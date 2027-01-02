@@ -15,6 +15,11 @@
   ],
   "jsPlugins": ["./scripts/lint/plugin.ts"],
   "categories": { "correctness": "error" },
+  "settings": {
+    // The pages of the Kit write `for`, as HTML does, and React writes `htmlFor`. `standard.mjs --write` copies this into each
+    // file that extends this one, because the linter does not take it over.
+    "jsx-a11y": { "attributes": { "for": ["for", "htmlFor"] } }
+  },
   "options": { "typeAware": true, "typeCheck": true, "reportUnusedDisableDirectives": "error" },
   "rules": {
     // Promises and errors: what compiles and is lost later.

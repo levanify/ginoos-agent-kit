@@ -15,12 +15,18 @@
     "bench": "node ../../scripts/bench.mjs sh -c 'pnpm --filter @agent-sites/node build >&2 && node evals/changes.ts'",
     "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm run lint && pnpm run test",
     "dev": "pnpm --filter @agent-sites/node dev",
+    "test:failures": "vitest run --project failures",
     "test:containers": "pnpm --filter @agent-sites/node run test:containers",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-sites ../.. && scripts/image.sh agent-sites",
     "test:infra": "infra/check.sh",
     "test:nightly": "RUNS=3000 vitest run --project unit packages/core/test/properties.test.ts packages/format/test/properties.test.ts",
     "nightly:oldest-node": "scripts/oldest-node.sh"
+  },
+  "ci": {
+    "test:failures": {
+      "shards": 2
+    }
   },
   "devDependencies": {
     "@agent-kit/testing": "workspace:*",

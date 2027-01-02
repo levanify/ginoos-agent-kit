@@ -196,9 +196,7 @@ describe("a product with the new tools", () => {
     "settings that are not those of the top": [
       /It differs from what the map/,
       ({ edit }) =>
-        edit(".oxlintrc.json", (text) =>
-          text.replace('"overrides"', '"settings": {}, "overrides"'),
-        ),
+        edit(".oxlintrc.json", (text) => text.replace('"htmlFor"', '"htmlFor", "name"')),
     ],
     "code that the linter leaves out": [
       /It differs from what the map/,
@@ -277,19 +275,15 @@ describe("a product with the new tools", () => {
       assert.match(product.standard(), expected);
     });
 
-  test("accepts a product with the settings of the top, and until all have them one without", () => {
+  test("demands the settings of the top in the file of a product", () => {
     using product = copy();
-    const settings = '"settings": { "jsx-a11y": { "attributes": { "for": ["for"] } } },';
-    product.edit("../../.oxlintrc.json", (text) =>
-      text.replace('"options"', `${settings} "options"`),
-    );
-    assert.equal(product.standard(), "");
-    product.edit(".oxlintrc.json", (text) =>
-      text.replace('"overrides"', `${settings} "overrides"`),
-    );
-    assert.equal(product.standard(), "");
-    product.edit(".oxlintrc.json", (text) => text.replace('["for"]', '["for", "name"]'));
+    product.edit(".oxlintrc.json", (text) => {
+      const { settings: _, ...now } = JSON.parse(text);
+      return json(now);
+    });
     assert.match(product.standard(), /It differs from what the map/);
+    product.standard("--write");
+    assert.equal(product.standard(), "");
   });
   test("refuses versions that do not belong together", () => {
     using product = copy();

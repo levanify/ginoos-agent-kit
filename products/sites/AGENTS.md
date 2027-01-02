@@ -13,6 +13,7 @@ One test file: `pnpm vitest run --project unit packages/core/test/publish.test.t
 | After a change to | Also run |
 | --- | --- |
 | Storage or SQL | `pnpm test:containers`, which needs Docker |
+| A tool, or how the server starts and stops | `pnpm test:failures`: what goes wrong with every server one day, tried with every tool. It needs a real Postgres in `TEST_DATABASE_URL` |
 | Publishing, versions, trash or `packages/format` | `RUNS=1000 pnpm vitest run --project unit properties`, as CI does each night with more |
 | The guide in `packages/core/src/mcp`, `packages/cli/plugin` or a version | `node scripts/build-plugin.ts && pnpm format`, and commit what it writes |
 | `packages/client`, the preview, `../../packages/product` or the client of Agent Access | `pnpm build`, and commit what it writes |
@@ -35,7 +36,7 @@ only stores bytes, runs SQL, sends requests and gives a tick.
 | actions | `packages/core/src/page-data.ts`, `packages/core/src/mcp/tool.ts`, `packages/core/src/mcp/tools/`, `packages/cli/src/commands.ts` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
 | edge | `packages/core/src/mcp/`, `packages/core/src/console/`, `packages/core/src/http/`, `targets/node/src/http.ts` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | pages | `packages/client/src/`, `packages/core/src/mcp/preview/`, `examples/` | what runs in a browser | pages, client, rules, data |
-| start, runtime | `packages/core/src/platform.ts`, `packages/cli/src/cli.ts`, `targets/node/src/server.ts`, `targets/node/src/main.ts` and 2 more | starts the program and puts all services together | everything |
+| start, runtime | `packages/core/src/platform.ts`, `packages/cli/src/cli.ts`, `targets/node/src/server.ts`, `targets/node/src/main.ts` and 3 more | starts the program and puts all services together | everything |
 
 What each file holds stands in `map` of `standard.json`.
 
@@ -70,6 +71,7 @@ What each file holds stands in `map` of `standard.json`.
 | A shipped step of the database never changes, and an upgrade keeps every row | `migrations.test.ts` |
 | Publishing needs the role, the scope `publish` and what was reviewed. Two at once cannot both win | `publish.test.ts`: every combination, and somebody else at work at every step |
 | After any steps by anybody, only what was allowed has happened | `properties.test.ts` |
+| A change is saved only if whoever makes it still may: `stillAllowed` in the batch | `sites-rights.test.ts`: every change, and the right gone before every step |
 | Every tool needs its scope and role, stays in its organization, can be sent twice, and is reported once | The table in `tools.test.ts`, which does not compile without a new tool |
 | Every address answers a stranger, an outsider and each role as it should | The table in `endpoints.test.ts`, which has every address of the catalogue |
 | Released tools keep their names, inputs and contracts | `contract.test.ts`. If a change is meant, raise its `actionVersion` and run it with `UPDATE_CONTRACT=1` |

@@ -6,10 +6,11 @@ import { SECRET_REFERENCE, type Source, secretsUsed } from "@agent-sites/format"
 import { Effect, Redacted } from "effect";
 import { attribute, requirePerson } from "../actors.ts";
 import { type Actor, Sites, type SourcesService } from "../contracts.ts";
-import { all, guard, guarded, run, sql } from "../db/sql.ts";
+import { all, guard, guarded, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
 import { attempt, certain } from "../library.ts";
 import { Control, consoleUrl, Settings } from "../ports.ts";
+import { accessChanged, stillAllowed } from "../sites/access.ts";
 import { logged } from "../sites/activity.ts";
 import { nowText } from "../time.ts";
 import { hostProblem, type SourceHeader } from "./fetch.ts";
@@ -80,7 +81,8 @@ export const makeSecrets = Effect.gen(function* () {
       const key = yield* encryptionKey;
       const ciphertext = yield* encrypt(key, value, `${site.id}/${name}/${host}`);
       const now = yield* nowText;
-      yield* run(control, [
+      const statements = [
+        stillAllowed(site, actor, "owner"),
         sql`INSERT INTO secrets (site_id, name, host, ciphertext, created_at)
             VALUES (${site.id}, ${name}, ${host}, ${ciphertext}, ${now})
             ON CONFLICT (site_id, name) DO UPDATE SET host = excluded.host,
@@ -89,7 +91,10 @@ export const makeSecrets = Effect.gen(function* () {
         sql`UPDATE sources SET next_run_at = ${now} WHERE site_id = ${site.id}
             AND next_run_at IS NOT NULL AND state IN ('waiting', 'failed')`,
         logged(site.id, now, attribute(actor, site.role), "secret.saved", { name, host }),
-      ]);
+      ];
+      yield* guarded(control, statements, () =>
+        Effect.andThen(sites.get(actor, site.id, "owner"), Effect.fail(accessChanged())),
+      );
     }),
 
     deleteSecret: Effect.fn("Sources.deleteSecret")(function* (actor, siteId, name) {
@@ -98,11 +103,16 @@ export const makeSecrets = Effect.gen(function* () {
       yield* guarded(
         control,
         [
+          stillAllowed(site, actor, "owner"),
           guard(sql`EXISTS (SELECT 1 FROM secrets WHERE site_id = ${site.id} AND name = ${name})`),
           sql`DELETE FROM secrets WHERE site_id = ${site.id} AND name = ${name}`,
           logged(site.id, at, attribute(actor, site.role), "secret.deleted", { name }),
         ],
-        () => Effect.fail(refuse("not_found", `There is no secret "${name}".`)),
+        () =>
+          Effect.andThen(
+            sites.get(actor, site.id, "owner"),
+            Effect.fail(refuse("not_found", `There is no secret "${name}".`)),
+          ),
       );
     }),
   };
