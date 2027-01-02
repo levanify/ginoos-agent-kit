@@ -11,6 +11,7 @@
     "**/generated/**",
     "**/reference/**",
     "**/released/**",
+    "**/catalogue.json",
     "**/evals/**/*.json",
     "**/fixtures/**/*.json",
     "**/tests/answers/**",
