@@ -27,7 +27,12 @@ const server = (env: Record<string, string>) => ({
   ownerKey,
 });
 
-journey("The Node server, as built, on SQLite and a folder", async () => server({}));
+// The Worker and the server on S3 get a folder as large as a site may be.
+journey(
+  "The Node server, as built, on SQLite and a folder",
+  async () => server({}),
+  20 * 1024 * 1024,
+);
 
 const databaseUrl = needs("TEST_DATABASE_URL", "The Node server on Postgres and S3");
 const s3 = process.env.TEST_S3_ENDPOINT;

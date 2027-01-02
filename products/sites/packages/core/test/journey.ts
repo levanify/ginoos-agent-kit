@@ -22,7 +22,11 @@ export interface ServerProcess {
   ownerKey: string;
 }
 
-export function journey(name: string, prepare: () => Promise<ServerProcess>) {
+export function journey(
+  name: string,
+  prepare: () => Promise<ServerProcess>,
+  siteBytes = LIMITS.siteBytes,
+) {
   describe(name, { timeout: 120_000 }, () => {
     let settings: ServerProcess;
     let server: Awaited<ReturnType<typeof start>>;
@@ -115,14 +119,14 @@ export function journey(name: string, prepare: () => Promise<ServerProcess>) {
     });
 
     const largest = randomBytes(LIMITS.fileBytes);
-    test("a folder close to the size limit goes in, is served, and moves to a new site", async () => {
+    test("a large folder goes in, is served, and moves to a new site", async () => {
       const { url } = (await agent(app, key, "get_upload_link", {
         site: site.id,
         base_version: 1,
         message: "Pictures",
       })) as { url: string };
       const sizes: number[] = [];
-      for (let left = LIMITS.siteBytes - 1024 * 1024; left > 0; left -= LIMITS.fileBytes)
+      for (let left = siteBytes - 1024 * 1024; left > 0; left -= LIMITS.fileBytes)
         sizes.push(Math.min(left, LIMITS.fileBytes));
       const body = gzipSync(
         await packTar(
