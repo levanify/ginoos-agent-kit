@@ -6,7 +6,7 @@ import { stripTypeScriptTypes } from "node:module";
 rmSync("dist/web", { recursive: true, force: true });
 cpSync("web", "dist/web", {
   recursive: true,
-  filter: (path) => !/^web\/(dev|tsconfig\.json)/.test(path),
+  filter: (path) => !/^web\/dev|\/tsconfig\.json$/.test(path),
 });
 for (const name of readdirSync("dist/web", { recursive: true, encoding: "utf8" }).filter((each) =>
   each.endsWith(".ts"),

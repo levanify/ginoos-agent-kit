@@ -1,21 +1,5 @@
 /** The brain beside a conversation, in Kit and in chat apps: search, open and what is related. */
-/** From the bridge of `panelPage`, which stands before this script. */
-declare const brainId: string | undefined, args: Asked;
-declare const tool: (name: string, params: Asked) => Promise<string>;
-declare const run: (work: () => unknown) => Promise<void>;
-declare const draw: (...parts: Node[]) => void;
-declare const row: (...parts: Node[]) => HTMLElement;
-declare const input: (label: string, value?: string) => HTMLInputElement;
-declare const button: (text: string, click: () => unknown, look?: string) => HTMLButtonElement;
-declare const link: (text: string, id: string, click: () => unknown) => HTMLButtonElement;
-declare const answer: (content: string, ids: RegExp, act: (id: string) => Node[]) => HTMLElement;
-declare const say: (message: string) => void;
-declare const context: (selection: Asked) => void;
-declare const boot: (
-  onOpen: (content: string) => void,
-  onReload: () => Promise<void>,
-  onEmpty: () => void,
-) => void;
+/** The names it uses without an import come from the bridge of `panelPage`, which stands before it in the page. */
 
 type Asked = Record<string, unknown>;
 interface Shown {

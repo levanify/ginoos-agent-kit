@@ -1,0 +1,7 @@
+{
+  // Only here, because these names stand in the page of the panel and in no other.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["@agent-kit/product/bridge"] },
+  "include": ["*.ts"],
+  "exclude": []
+}

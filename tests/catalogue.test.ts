@@ -24,12 +24,14 @@ test("Every tool, address and function is in the catalogue", async (t) => {
   };
   const functions: string[] = [];
   for (const { name, exports } of [product, database, testing])
-    for (const [path, { default: file }] of Object.entries(exports)) {
+    for (const [path, entry] of Object.entries(exports)) {
+      // Types alone.
+      if (!("default" in entry)) continue;
       // Only a test runner starts these, and two of them would start the guard in the middle of this test.
       if (["./node", "./setup", "./own-temp"].includes(path)) continue;
       const from = name + path.slice(1);
       const folder = `../packages/${name.split("/")[1]}/`;
-      const all = await import(new URL(file, new URL(folder, import.meta.url)).href);
+      const all = await import(new URL(entry.default, new URL(folder, import.meta.url)).href);
       functions.push(...Object.keys(all).map((each) => `${from} ${each}`));
     }
   const offered = {

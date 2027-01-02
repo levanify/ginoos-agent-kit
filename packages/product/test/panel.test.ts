@@ -1,6 +1,8 @@
 /** What every panel that is made with `panelPage` does, shown with the smallest one: a note that can be changed. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { type Browser, chromium, type FrameLocator } from "playwright";
 import { panelPage } from "../src/page.ts";
 import { showPanel, type ToolCall } from "../src/testing.ts";
@@ -25,6 +27,20 @@ boot(async (text) => {
   watch(read, async (now) => { if (stale || blank || now.revision !== note.revision) await display(now); });
 }, async () => display(await read()));
 `;
+test("The types promise only what the script of a panel finds in its page", () => {
+  const read = (name: string) =>
+    readFileSync(new URL(`../assets/${name}`, import.meta.url), "utf8");
+  const promised = [...read("bridge.d.ts").matchAll(/^declare (?:const|let|function) (\w+)/gm)];
+  const names = promised.map(([, name]) => name);
+  assert.ok(names.includes("boot"));
+  const inPage = (script: string) => {
+    const document = { getElementById: () => null, querySelector: () => null };
+    runInNewContext(`${read("bridge.js")}\n${script};`, { document });
+  };
+  inPage(names.join(";\n"));
+  assert.throws(() => inPage("notThere"), /notThere is not defined/);
+});
+
 const page = panelPage("agent-notes", "Notes <1>", SCRIPT);
 const answer = (value: object) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 const refusal = (kit: object) => ({

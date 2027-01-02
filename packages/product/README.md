@@ -8,10 +8,11 @@ explains the contract itself.
 | `.` | the types of the contract | everywhere |
 | `./check` | `checkContract`, `checkTools`: does Kit still work with the tools, and are they as released | Node |
 | `./panel`, `./page` | what a panel needs in any chat | a browser, everywhere |
+| `./bridge` | types for the script of a `panelPage`: the names that it finds in its page | `types` in a tsconfig.json |
 | `./testing` | `showPanel`: a stand-in for the chat app | Node |
 | `./effect` | actions, errors, edges, schemas, lanes, settings, bridge | Node, Bun, Workers |
 | `./effect/schema` | only the schemas below, `explain`, `problemText`, `inputJsonSchema`, for a page or a worker | everywhere |
-| `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile` | Node |
+| `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile`, `secretIn` | Node |
 | `./effect/web-server` | `serveWeb`, `webServer`, `CannotListen` | Node |
 | `./effect/outbound` | `sendPublic`, `publicLookup`, `isPublicAddress`, `AddressRefused`, `NoAnswer` | Node |
 | `./effect/testing` | `contractCases`, `callTool`, `callRoute`, `listTools`, `askMcp` | any test runner |
@@ -222,6 +223,8 @@ export const readSettings = settings({                 // the only file that rea
   ownerKey: Config.option(Config.Redacted("OWNER_KEY")),
 });
 const { port } = yield* readSettings();                // or readSettings(env); SettingsWrong names every wrong one
+// On somebody's own computer it starts without a key of theirs. `secretIn` is from ./effect/node, and makes it once.
+const key = isOnThisComputer(host) ? secretIn(join(folder, "owner-key")) : undefined;
 
 const lanes = makeLanes<string>();                     // one change at a time for one key, in this process
 yield* lanes.in(noteId, change);                       // inAll(keys, change) for several. Never enter a lane inside itself
