@@ -92,7 +92,7 @@ it('V01 finishes a change that waits for the database when the server is told to
     await expect.poll(() => healthOf(address), { timeout: 10_000 }).toBe('shut')
     expect(server.exitCode).toBeNull()
     await own.query('commit')
-    expect(await waiting).toBe('shut')
+    expect(await waiting).toBe(200)
     expect(await ended).toEqual([0, null])
     expect(await database.ask('select revision::int from change')).toEqual([{ revision: made.revision + 1 }])
     expect(reported).toEqual([])

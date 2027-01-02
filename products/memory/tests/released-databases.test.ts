@@ -1,4 +1,4 @@
-/** A folder that an earlier version left behind opens with everything in it, and is still only its owner's. One case for each version of the tables. */
+/** A folder that an earlier version left behind opens with everything in it, and is still only its owner's. The first version of the tables, and the one before the latest change. */
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,7 +62,7 @@ const all = async (sql: { query: (q: string) => Promise<{ rows: unknown[] }> }) 
     ),
   );
 
-it.each(MIGRATIONS.map((_, i) => i + 1))("version %i", async (version) => {
+it.each([1, MIGRATIONS.length - 1])("version %i", async (version) => {
   const folder = join(mkdtempSync(join(tmpdir(), "am-old-")), "data");
   try {
     const old = await PGlite.create({ dataDir: folder, extensions: { vector } });

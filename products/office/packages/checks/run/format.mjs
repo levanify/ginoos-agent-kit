@@ -1,22 +1,17 @@
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { changedSince } from '../factory/runtime/changed.ts'
 
 const cwd = fileURLToPath(new URL('../../../', import.meta.url))
-const baseline = '571a0931a2cf488653086c0fe0ab1a39c2fefa8b'
 const roots = ['packages', 'app', 'plugin', 'packaging']
 const write = process.argv[2] === '--write'
 const targets = process.argv.slice(write ? 3 : 2).map((name) => name.replace(/^\.\//, '').replace(/\/$/, ''))
-function git(...args) {
-  return execFileSync('git', [...args, '--', ...roots], { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-    .split('\0')
-    .filter(Boolean)
-}
-const changed = git('diff', '--relative', '--name-only', '--no-renames', '--diff-filter=ACMT', '-z', baseline)
-const added = git('ls-files', '--others', '--exclude-standard', '-z')
-const files = [...new Set([...changed, ...added])].filter((path) => /\.[cm]?[jt]sx?$/.test(path))
+const files = [...changedSince(cwd)].filter(
+  (path) => roots.some((root) => path.startsWith(root + '/')) && /\.[cm]?[jt]sx?$/.test(path) && existsSync(cwd + path),
+)
 for (const target of targets) {
   if (!files.some((path) => path === target || path.startsWith(target + '/')))
     throw Error('No changed source matches ' + target)

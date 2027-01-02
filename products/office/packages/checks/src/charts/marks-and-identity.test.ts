@@ -333,6 +333,27 @@ describe('marks, links and series keep to what they belong to', () => {
     growth.run('setHidden', { rows: ['Sheet1!2:4'], hidden: true })
     expect(sheetsIn(growth).some((text) => /0\.7320/.test(text))).toBe(false)
   })
+  it('H04 counts an average that is a column of the stack into the totals, also after its numbers changed', () => {
+    const work = chartIn.sheet({ kind: 'stacked_with_totals' }),
+      values = (): unknown => linesOf(work.again().chart()).map((l) => [l.name?.text, l.values.values])
+    work.run('addSeries', { straight: { averageOf: 'A', name: 'Mean' } })
+    work.run('setSeries', { series: 'Mean', kind: 'column' })
+    work.run('setCells', { at: 'Sheet1!B2', values: [[100]] })
+    expect(values()).toEqual([
+      ['A', [100, 20, 30]],
+      ['B', [2, 3, 4]],
+      ['Mean', [50, 50, 50]],
+      ['Total', [152, 73, 84]],
+    ])
+  })
+  it('H04 refuses to count an average of the totals into the totals, however far it is from them', () => {
+    const work = chartIn.deck({ kind: 'stacked_with_totals' })
+    work.run('addSeries', { straight: { averageOf: 'Total', name: 'Mean' } })
+    work.run('addSeries', { straight: { averageOf: 'Mean', name: 'Again' } })
+    for (const series of ['Mean', 'Again'])
+      expect(work.ask('setSeries', { series, kind: 'column' })).toMatchObject({ refused: 'not_that_kind' })
+    expect(work.says()).toEqual(work.again().says())
+  })
   it('H04 H09 lets the average of an average follow the cells in Excel too', () => {
     const work = chartIn.sheet({ data: { range: 'Sheet1!A1:B4' } })
     work.run('addSeries', { straight: { averageOf: 'A', name: 'First' } })

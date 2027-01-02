@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "vitest";
 import { nameOf, SDKS } from "../.vitepress/sdks.ts";
-import { checkout } from "../scripts/catalogue.ts";
+import { checkout } from "../scripts/places.ts";
 import { isHere, read } from "./site.ts";
 
 const rows = read("reference/settings.md")

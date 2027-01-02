@@ -154,7 +154,7 @@ export async function launch(person: string): Promise<void> {
 }
 ```
 
-Browse the [full SDK reference](/reference/sdks/) for every available tool and endpoint, or read [`examples/app/server.js`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js) for a complete working example.
+Look in the README of a product for its endpoints, or read [`examples/app/server.js`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js) for a complete working example.
 
 ## Good to know
 

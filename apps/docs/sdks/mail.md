@@ -2,7 +2,7 @@
 
 A self-hosted email client for Gmail and Outlook that brings multiple accounts into one unified inbox.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/mail) · [v%mail%](%mail-release%) · Node 26 · port 3000 · [Full reference](/reference/sdks/mail)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/mail) · [v%mail%](%mail-release%) · Node 26 · port 3000
 
 **Use Mail when** you want a self-hosted web client across multiple mailboxes. Drafts sync with Gmail and Outlook so you can pick them up in their native apps anytime.
 

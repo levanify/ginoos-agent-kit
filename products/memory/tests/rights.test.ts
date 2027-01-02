@@ -1,6 +1,6 @@
 /** What an agent may do is looked at again together with what it does, because the user may change that while a request waits. */
 import { must } from "@agent-kit/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Memory } from "../src/runtime.js";
 import type { ClientChange, Given } from "../src/types.js";
 import { fact, openTest, scripted } from "./helpers.js";
@@ -12,6 +12,10 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 const turn = { session: "s1", turn: "1", user: "I keep bees", assistant: "Done." };
+interface Change {
+  change: Given<ClientChange>;
+  code: string;
+}
 /** Everything that an agent can do with a memory. */
 const DOES: Record<
   string,
@@ -29,11 +33,15 @@ const DOES: Record<
   "list conversations": (memory) => memory.sessions(),
   "read a conversation": (memory) => memory.session("codex", "s1"),
 };
-const CHANGES: Record<string, { change: Given<ClientChange>; code: string }> = {
-  "was muted": { change: { muted: true }, code: "forbidden" },
-  "may read less": { change: { readSpaces: ["garden"] }, code: "conflict" },
-  "writes to another space": { change: { writeSpace: "garden" }, code: "conflict" },
-};
+const MUTED: Change = { change: { muted: true }, code: "forbidden" };
+/** All that an agent does is asked again in one place. So one change is tried with everything, and the others with reading and writing. */
+const MEANWHILE: [does: string, became: string, Change][] = [
+  ...Object.keys(DOES).map((does): [string, string, Change] => [does, "was muted", MUTED]),
+  ...["search", "replace a fact"].flatMap((does): [string, string, Change][] => [
+    [does, "may read less", { change: { readSpaces: ["garden"] }, code: "conflict" }],
+    [does, "writes to another space", { change: { writeSpace: "garden" }, code: "conflict" }],
+  ]),
+];
 
 /** A memory with a fact and a turn, and the connection of an agent that Agent Kit lets in. */
 async function aMemory() {
@@ -74,8 +82,10 @@ async function before(at: number, userId: string, meanwhile: () => Promise<unkno
   return () => isDone;
 }
 
-describe.each(Object.entries(CHANGES))("an agent that %s", (_, { change, code }) => {
-  it.each(Object.entries(DOES))("meanwhile does not get to %s", async (_, does) => {
+it.each(MEANWHILE)(
+  "an agent does not get to %s when it %s meanwhile",
+  async (name, _, { change, code }) => {
+    const does = must(DOES[name]);
     for (let at = 0; ; at++) {
       const { userId, memory, ids, holds, ...its } = await aMemory();
       const was = await holds();
@@ -93,8 +103,8 @@ describe.each(Object.entries(CHANGES))("an agent that %s", (_, { change, code })
       expect(answer, `before step ${at}`).toMatchObject({ code });
       expect(await holds(), `before step ${at}`).toBe(was);
     }
-  });
-});
+  },
+);
 
 it("an agent that was muted meanwhile hides nothing that others wrote", async () => {
   const p = await t.person();

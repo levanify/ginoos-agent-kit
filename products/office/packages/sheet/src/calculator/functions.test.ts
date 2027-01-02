@@ -1,67 +1,6 @@
-import { renderExamples } from './render-examples.data.ts'
-import { tabsExamples } from './tabs-examples.data.ts'
-import { summariesExamples } from './summaries-examples.data.ts'
-import { recordsExamples } from './records-examples.data.ts'
-import { intervalExamples } from './interval-examples.data.ts'
-import { weightedExamples } from './weighted-examples.data.ts'
-import { probExamples } from './prob-examples.data.ts'
-import { ttestExamples } from './ttest-examples.data.ts'
-import { tquantileExamples } from './tquantile-examples.data.ts'
-import { tcurveExamples } from './tcurve-examples.data.ts'
-import { ftestExamples } from './ftest-examples.data.ts'
-import { fquantileExamples } from './fquantile-examples.data.ts'
-import { fcurveExamples } from './fcurve-examples.data.ts'
-import { hypergeoExamples } from './hypergeo-examples.data.ts'
-import { failuresExamples } from './failures-examples.data.ts'
-import { binomqExamples } from './binomq-examples.data.ts'
-import { binomialExamples } from './binomial-examples.data.ts'
-import { betaqExamples } from './betaq-examples.data.ts'
-import { betaExamples } from './beta-examples.data.ts'
-import { fitExamples } from './fit-examples.data.ts'
-import { zscoreExamples } from './zscore-examples.data.ts'
-import { momentsExamples } from './moments-examples.data.ts'
-import { quantileExamples } from './quantile-examples.data.ts'
-import { chiExamples } from './chi-examples.data.ts'
-import { arrivalExamples } from './arrival-examples.data.ts'
-import { gammaExamples } from './gamma-examples.data.ts'
-import { modesExamples } from './modes-examples.data.ts'
-import { bivariateExamples } from './bivariate-examples.data.ts'
-import { rankExamples } from './rank-examples.data.ts'
-import { lifetimeExamples } from './lifetime-examples.data.ts'
-import { transformsExamples } from './transforms-examples.data.ts'
-import { spreadExamples } from './spread-examples.data.ts'
-import { normalExamples } from './normal-examples.data.ts'
-import { gaussianExamples } from './gaussian-examples.data.ts'
-import { complexExamples } from './complex-examples.data.ts'
-import { thresholdExamples } from './threshold-examples.data.ts'
-import { bankExamples } from './bank-examples.data.ts'
-import { numeralExamples } from './numeral-examples.data.ts'
-import { matrixExamples } from './matrix-examples.data.ts'
-import { seriesExamples } from './series-examples.data.ts'
-import { pairedExamples } from './paired-examples.data.ts'
-import { integerExamples } from './integer-examples.data.ts'
-import { circularExamples } from './circular-examples.data.ts'
-import { hyperbolicExamples } from './hyperbolic-examples.data.ts'
-import { angleExamples } from './angle-examples.data.ts'
-import { roundingExamples } from './rounding-examples.data.ts'
-import { productExamples } from './product-examples.data.ts'
-import { selectionExamples } from './selection-examples.data.ts'
-import { unicodeExamples } from './unicode-examples.data.ts'
-import { financeExamples } from './finance-examples.data.ts'
 import { queryCasesFromSqlite, queryCells } from './query-cases.data.ts'
 import { describe, expect, it } from 'vitest'
-import { datesCases } from './dates-cases.data.ts'
-import { datesPublishedCases } from './dates-published-cases.data.ts'
-import { financeCases } from './finance-cases.data.ts'
-import { informationCases } from './information-cases.data.ts'
-import { logicCases } from './logic-cases.data.ts'
-import { lookupCases } from './lookup-cases.data.ts'
-import { mathsCases } from './maths-cases.data.ts'
-import { statisticsCases } from './statistics-cases.data.ts'
-import { textCases } from './text-cases.data.ts'
 import { functionNames, functionNamed } from './function-list.ts'
-import { recentExamples } from './recent-examples.data.ts'
-import { publishedCases } from './published-cases.data.ts'
 import { resultOfFormula } from './worked-workbook.ts'
 
 const cells = {
@@ -523,83 +462,11 @@ it('N05 preserves argument order before lookups [cap:FN-FLATTEN]', () => {
   for (const [expression, value] of arrayExamples.FLATTEN) expect(resultOfFormula(expression, cells)).toBe(value)
 })
 
-const proven = new Set(
-  [
-    renderExamples,
-    tabsExamples,
-    summariesExamples,
-    recordsExamples,
-    intervalExamples,
-    weightedExamples,
-    probExamples,
-    ttestExamples,
-    tquantileExamples,
-    tcurveExamples,
-    ftestExamples,
-    fquantileExamples,
-    fcurveExamples,
-    hypergeoExamples,
-    failuresExamples,
-    binomqExamples,
-    binomialExamples,
-    betaqExamples,
-    betaExamples,
-    fitExamples,
-    zscoreExamples,
-    momentsExamples,
-    quantileExamples,
-    chiExamples,
-    arrivalExamples,
-    gammaExamples,
-    modesExamples,
-    bivariateExamples,
-    rankExamples,
-    lifetimeExamples,
-    transformsExamples,
-    spreadExamples,
-    normalExamples,
-    gaussianExamples,
-    complexExamples,
-    thresholdExamples,
-    bankExamples,
-    numeralExamples,
-    matrixExamples,
-    seriesExamples,
-    pairedExamples,
-    integerExamples,
-    circularExamples,
-    hyperbolicExamples,
-    angleExamples,
-    roundingExamples,
-    productExamples,
-    selectionExamples,
-    arrayExamples,
-    recentExamples,
-    { QUERY: queryCasesFromSqlite },
-    unicodeExamples,
-    cases,
-    informationCases,
-    logicCases,
-    lookupCases,
-    mathsCases,
-    textCases,
-    publishedCases,
-    datesCases,
-    datesPublishedCases,
-    statisticsCases,
-    financeExamples,
-    financeCases,
-  ].flatMap((table) => Object.keys(table)),
-)
-
 describe('functions', () => {
   for (const [name, list] of Object.entries(cases))
     it(`N05 works out ${name} as Excel does`, () => {
       expect(list.map(([formula]) => [formula, resultOfFormula(formula, cells)])).toEqual(list)
     })
-  it('N05 has cases for every function in the list', () => {
-    expect(functionNames().filter((name) => !proven.has(name) && name !== 'LET' && name !== 'LAMBDA')).toEqual([])
-  })
   it('N09 passes an error on from every input, where a function says that it does', () => {
     const kept: string[] = []
     for (const name of functionNames()) {

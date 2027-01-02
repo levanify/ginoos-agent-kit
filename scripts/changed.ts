@@ -77,7 +77,7 @@ const ON_POSTGRES = ["test:postgres", "test:failures"];
 const MOST = 256;
 /** What belongs to Kit alone. Everything else at the top counts for every part, also what is new and that nobody thought of. */
 const KITS =
-  /^((src|tests|pilot|evals|docs|\.claude-plugin|\.agents)\/|scripts\/(plugins|image|pack)\.\w+$|[^/]+\.md$|(Dockerfile|compose\.yaml|LICENSE|\.env\.example|\.dockerignore|\.git-blame-ignore-revs|kit\.oxlintrc\.json|catalogue\.json|knip\.json|standard\.json)$)/;
+  /^((src|tests|pilot|evals|docs|\.claude-plugin|\.agents)\/|scripts\/(plugins|image|pack)\.\w+$|[^/]+\.md$|(Dockerfile|compose\.yaml|LICENSE|\.env\.example|\.dockerignore|\.git-blame-ignore-revs|kit\.oxlintrc\.json|knip\.json|standard\.json)$)/;
 /** What judges the code, and does not change how it runs. So every part runs `check` and nothing more. */
 const JUDGES =
   /^scripts\/((standard|imports|borders|parts|bench)\.\w+$|lint\/)|^\.ox(lint|fmt)rc\.json$/;

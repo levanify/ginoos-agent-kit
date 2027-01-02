@@ -385,8 +385,9 @@ describe("the server's settings", () => {
     expect(started).toBe(1);
   });
 
-  it("refuses to start with a key that is too short, or with a sandbox and a login", async () => {
+  it("refuses to start with a key that is too short, a Kit without HTTPS, or a sandbox and a login", async () => {
     await expect(start(folder, { masterKey: "short" })).rejects.toThrow(/32 characters/);
+    await expect(start(folder, { kit: "http://kit.example/mcp" })).rejects.toThrow(/HTTPS/);
     const sandbox = { start: () => Promise.reject(new Error("Not needed here.")) };
     await expect(start(folder, { sandbox, login: true })).rejects.toThrow(/cannot use/);
     // It would run outside the sandbox, with a shell.

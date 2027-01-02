@@ -72,6 +72,10 @@ function withoutDeadJumps(tree: Element, gone: (path: string) => boolean): Eleme
   }
   return walk(tree)
 }
+function withoutWaysTo(part: Part, gone: (path: string) => boolean): Part {
+  const next = withTree(part, withoutDeadJumps(treeOf(part), gone))
+  return { ...next, relations: next.relations.filter((r) => r.external || r.referenced || !gone(r.target)) }
+}
 
 function handoutPart(part: Part): Part {
   const tree = treeOf(part),
@@ -111,7 +115,7 @@ function composed(deck: DeckReader, choice: WriteChoice): Composed {
     const linksAway =
       titled.relations.some((r) => gone(r.target)) ||
       (titled.content.kind === 'tree' && referencesIn(titled.content.tree).some((r) => gone(r.target)))
-    const part = linksAway ? withTree(titled, withoutDeadJumps(treeOf(titled), gone)) : titled,
+    const part = linksAway ? withoutWaysTo(titled, gone) : titled,
       texts = fits.get(path) ?? []
     const fitted = texts.length === 0 ? part : withTree(part, withFits(treeOf(part), texts))
     const value = counters.get(path)

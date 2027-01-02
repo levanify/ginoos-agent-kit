@@ -4,13 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { element, elementsOf, readXml, writeXml, type Element } from '@office/ooxml'
-import { run, type Ran } from '../closed/programs.ts'
+import { run, type Ran } from './programs.ts'
 import { compiled } from './compiled.ts'
 import { InvalidRun, nativeResults } from './junit.ts'
 import { problemsIn, type Problem } from './problems.ts'
 
-export const testTools = ['tests.config.ts', 'reporter.ts'] as const
-const ownTools = fileURLToPath(new URL('../closed/run', import.meta.url))
+const ownTools = fileURLToPath(new URL('.', import.meta.url))
 interface Options {
   readonly sharesModules?: boolean
   readonly tools?: string
@@ -26,7 +25,7 @@ export function argumentsFor(
   return [
     'node_modules/vitest/vitest.mjs',
     'run',
-    '--config=' + join(tools, 'tests.config.ts'),
+    '--config=' + join(tools, 'tests-config.ts'),
     sharesModules ? '--no-isolate' : '--isolate',
     '--maxWorkers=' + String(Math.min(files.length, workers)),
     '--reporter=default',

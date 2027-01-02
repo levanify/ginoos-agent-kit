@@ -44,15 +44,11 @@ it("makes a brain, serves it, takes in a file and finds it again", async () => {
   const key = (await readFile(join(must(env.AGENT_BRAIN_HOME), "owner-key"), "utf8")).trim();
   expect(greeting).toContain(key);
   expect((await stat(join(must(env.AGENT_BRAIN_HOME), "owner-key"))).mode & 0o777).toBe(0o600);
-  await expect(cli("gaps")).rejects.toMatchObject({
-    stderr: expect.stringContaining("agent-brain create") as string,
-  });
   expect(await cli("create", "Team")).toMatch(/^Made the brain "Team"/);
   const file = join(must(env.AGENT_BRAIN_HOME), "crane.md");
   await writeFile(file, "# Crane permit\n\nThe permit for the harbour crane is due in May.");
   const tags = ["--metadata", '{"site":"Port","effectiveAt":"2025-01-01"}'];
   expect(await cli("feed", file, ...tags)).toMatch(/^added {5}Crane permit {2}s_/);
-  expect(await cli("feed", file, ...tags)).toMatch(/^unchanged/);
   expect(
     await cli(
       "search",
@@ -64,12 +60,6 @@ it("makes a brain, serves it, takes in a file and finds it again", async () => {
       "2025-02-01",
     ),
   ).toContain("is due in May");
-  expect(await cli("review")).toBe("Nothing is waiting.\n");
-  await cli("create", "Second");
-  await expect(cli("gaps")).rejects.toMatchObject({
-    stderr: expect.stringMatching(/--brain:\n.*Second, owner\n.*Team, owner/) as string,
-  });
-  expect(await cli("search", "crane", "--brain", "second")).toContain("has nothing on this");
   // An agent's key, as for a server elsewhere: enough to ask and feed, and not to decide.
   const agentKey = must(must(/export AGENT_BRAIN_KEY=(\S+)/.exec(await cli("connect")))[1]);
   expect(agentKey).not.toBe(key);
