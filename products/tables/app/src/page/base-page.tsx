@@ -13,7 +13,7 @@ import { cleanText } from "../extensions/clean-text.tsx";
 import { describeTable } from "../extensions/describe-table.tsx";
 import { History } from "./history.tsx";
 import { Bell } from "./inbox.tsx";
-import { useAction, Wrong } from "./parts.tsx";
+import { useAction, Wrong } from "./parts.ts";
 import { ask, nothing } from "./server.ts";
 import { Sharing } from "./sharing.tsx";
 

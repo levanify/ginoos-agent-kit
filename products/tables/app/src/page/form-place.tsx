@@ -13,7 +13,7 @@ import { NotDone } from "@agent-tables/react/send";
 import { Schema } from "effect";
 import type { ReactNode } from "react";
 import { startWith, update } from "./form-lock.ts";
-import { Form, textIn, useAction, Wrong } from "./parts.tsx";
+import { Form, textIn, useAction, Wrong } from "./parts.ts";
 import { messageOf } from "./resource.ts";
 import { ask, nothing, openForm } from "./server.ts";
 

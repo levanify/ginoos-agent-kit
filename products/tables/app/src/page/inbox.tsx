@@ -8,7 +8,7 @@ import {
 } from "@agent-tables/engine";
 import { IconPress, PopupPress, Press, say, sayCount, sayList } from "@agent-tables/react";
 import { type ReactNode, useState } from "react";
-import { useAction, Wrong, when } from "./parts.tsx";
+import { useAction, Wrong, when } from "./parts.ts";
 import { Resource, useResource } from "./resource.ts";
 import { ask, nothing, toldAbout } from "./server.ts";
 

@@ -7,7 +7,7 @@ import {
   shownTable,
 } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { cellSaid } from "../language/table-words.ts";
 import { CellField } from "./cell-field.tsx";

@@ -13,7 +13,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import type { Herald } from "../controls/herald.ts";
 import { useModel } from "../controls/hooks/use-model.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { dated, perLanguage, phrase } from "../language/phrase.ts";
 import { reasonOf } from "../language/refusals.ts";
 import { isNewPart, newIn } from "./comment-news.ts";

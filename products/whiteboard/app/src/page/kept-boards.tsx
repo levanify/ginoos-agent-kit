@@ -1,7 +1,7 @@
 import type { AboutCopy } from "@agent-whiteboard/react";
 import { phrase } from "@agent-whiteboard/react";
 import type { ReactNode } from "react";
-import { when } from "./parts.tsx";
+import { when } from "./parts.ts";
 
 const idOf = ({ address }: AboutCopy): string => address.slice(address.lastIndexOf("/") + 1);
 /** Stands in for the list of boards without a connection. */

@@ -22,6 +22,9 @@
       "types": "./dist/page.d.ts",
       "default": "./dist/page.js"
     },
+    "./bridge": {
+      "types": "./assets/bridge.d.ts"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"

@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { nameIn, perLanguage, phrase } from "../language/phrase.ts";
 import type { Action } from "./actions.ts";
 import { shownKeys } from "./keys.ts";

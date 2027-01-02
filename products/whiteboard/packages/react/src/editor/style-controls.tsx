@@ -11,7 +11,7 @@ import { colourName } from "../controls/colour-name.ts";
 import { enterLeaves } from "../controls/enter-leaves.ts";
 import { usePart } from "../controls/hooks/use-part.ts";
 import { PickColour } from "../controls/pick-colour.tsx";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { nameIn, nameWithin, perLanguage, phrase } from "../language/phrase.ts";
 import type { Controls, WorldFrame } from "./frame-properties.tsx";
 import { ShapePicker } from "./shape-picker.tsx";

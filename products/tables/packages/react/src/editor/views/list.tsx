@@ -13,7 +13,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
 import { CellShow } from "../../cells/show.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { newId } from "../../host.ts";
 import { say, sayCount } from "../../words/say.ts";
 import { startValues } from "../fields.ts";

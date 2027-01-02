@@ -12,9 +12,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
-import { Icon } from "../../controls/icon.tsx";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
-import { IconPress } from "../../controls/press.tsx";
+import { Icon, IconPress } from "../../controls/press.ts";
 import type { BaseHost } from "../../host.ts";
 import { say } from "../../words/say.ts";
 import { FieldLock } from "../dialogs/access.tsx";

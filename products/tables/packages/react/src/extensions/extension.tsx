@@ -19,8 +19,7 @@ import {
   useContext,
   useState,
 } from "react";
-import type { IconName } from "../controls/icon.tsx";
-import { Press } from "../controls/press.tsx";
+import { type IconName, Press } from "../controls/press.ts";
 import { itsOpened, itsPicked, useEditor } from "../editor/state.ts";
 import { say } from "../words/say.ts";
 

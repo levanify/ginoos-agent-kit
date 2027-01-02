@@ -3,7 +3,7 @@
 | Folder | What it is | It may use |
 | --- | --- | --- |
 | `products/<name>` | A product. It works alone, and has its own `AGENTS.md`, version and releases | `packages/`, and the clients in `OFFERED` of `scripts/borders.ts`. Never another product |
-| `packages/` | What products share: `product` is the contract with Kit, `database` is Postgres, `testing` is only for tests | Only each other |
+| `packages/` | What products share: `product` is the contract with Kit, `database` is Postgres, `controls` is what pages of editors share, `testing` is only for tests | Only each other |
 | The top: `src/`, `tests/`, `pilot/`, `docs/` | Kit, the one MCP address in front of all products | `packages/` and those clients. `pilot/` starts real products |
 | `apps/` | The demo with the setup program, and the documentation | `packages/`, and what `OFFERED` allows it. Nothing uses an app |
 
@@ -63,7 +63,7 @@ pnpm pilot       # Office and Sites. Needs Docker
 | services | `packages/product/src/effect/lanes.ts`, `packages/product/src/effect/outbound.ts`, `packages/database/src/`, `packages/database/src/effect/` and 5 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `packages/product/src/effect/logs.ts`, `packages/product/src/effect/action.ts`, `packages/product/src/effect/product.ts`, `packages/product/src/effect/openapi.ts` and 1 more | one definition for each thing that an agent or a program can do | actions, services, rules, data |
 | edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/closing.ts` and 5 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| pages | `packages/product/assets/` | what runs in a browser | pages, client, rules, data |
+| pages | `packages/product/assets/`, `packages/controls/src/` | what runs in a browser | pages, client, rules, data |
 | start, runtime | `packages/product/src/effect/bridge.ts`, `src/main.ts`, `src/live.ts` | starts the program and puts all services together | everything |
 
 What each file holds stands in `map` of `standard.json`.
@@ -76,6 +76,7 @@ What each file holds stands in `map` of `standard.json`.
 | What breaks a product's users, as its own CI sees it | `packages/product/src/check-files.ts` |
 | What a panel needs to run in any chat | `packages/product/src/panel.ts` |
 | What every product shares on Effect: actions, errors, MCP, HTTP, settings, start and stop | `packages/product/src/effect/`, then `packages/product/README.md` |
+| The buttons, dialogs and styles that several editors have | `packages/controls/`, then look at every editor that uses it |
 | The database of the products: Postgres, migrations, large files, the move from SQLite | `packages/database/src/`, then `docs/database.md` |
 | What an agent can do through Kit, what a model reads when something fails, and what the operator reads | `src/calls.ts` |
 | Who may come in, and how many at once | `src/server.ts` |

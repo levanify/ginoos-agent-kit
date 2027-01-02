@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { nameWithin, phrase } from "../language/phrase.ts";
-import { Icon } from "./icon.tsx";
+import { Icon } from "./press.ts";
 
 /** Only some browsers have one, and the types of the DOM do not know it. */
 interface Dropper {

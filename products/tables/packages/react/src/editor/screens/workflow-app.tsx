@@ -1,6 +1,6 @@
 import { type AppName, appNames, apps, type Scope, type Step } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { whenChosen } from "../../controls/when-chosen.ts";
 import type { BaseHost, Connection, Secrets } from "../../host.ts";
 import { attempt, type Resource, useResource } from "../../resource.ts";

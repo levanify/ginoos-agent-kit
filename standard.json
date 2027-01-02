@@ -156,6 +156,11 @@
       "holds": "what every product tries on its own actions"
     },
     {
+      "path": "packages/controls/src/",
+      "kind": "pages",
+      "holds": "buttons, files and dialogs that the pages of several editors have"
+    },
+    {
       "path": "packages/testing/src/",
       "kind": "script",
       "holds": "the test kit: no internet, a clean environment, servers that misbehave, a browser"

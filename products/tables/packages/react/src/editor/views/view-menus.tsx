@@ -8,7 +8,7 @@ import {
 } from "@agent-tables/engine";
 import { keysOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { whenChosen } from "../../controls/when-chosen.ts";
 import { colorNames } from "../../words/names.ts";
 import { say } from "../../words/say.ts";

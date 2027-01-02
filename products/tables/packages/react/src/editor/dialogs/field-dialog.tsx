@@ -11,7 +11,7 @@ import {
 import type { ReactNode } from "react";
 import type { Act } from "../../cells/input.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { whenChosen } from "../../controls/when-chosen.ts";
 import { type BaseHost, newId } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";

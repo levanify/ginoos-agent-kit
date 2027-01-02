@@ -18,7 +18,7 @@ import { VERSION } from "../version.js";
 const panel = panelPage(
   "agent-brain",
   "Brain",
-  textFile(new URL("../../web/panel.ts", import.meta.url)),
+  textFile(new URL("../../web/panel/panel.ts", import.meta.url)),
 );
 
 const broken: Refusal = {

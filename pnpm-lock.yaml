@@ -200,6 +200,21 @@ importers:
         specifier: 3.5.48
         version: 3.5.48(typescript@7.1.2)
 
+  packages/controls:
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.4)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
   packages/database:
     dependencies:
       '@electric-sql/pglite':
@@ -1537,6 +1552,9 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../access/packages/client
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../packages/controls
       '@agent-kit/product':
         specifier: workspace:*
         version: link:../../../packages/product
@@ -1592,6 +1610,9 @@ importers:
 
   products/tables/packages/react:
     dependencies:
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../../packages/controls
       '@agent-tables/engine':
         specifier: workspace:*
         version: link:../engine
@@ -1781,6 +1802,9 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../access/packages/client
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../packages/controls
       '@agent-kit/database':
         specifier: workspace:*
         version: link:../../../packages/database
@@ -1864,6 +1888,9 @@ importers:
 
   products/whiteboard/packages/react:
     dependencies:
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../../packages/controls
       '@agent-whiteboard/engine':
         specifier: workspace:*
         version: link:../engine

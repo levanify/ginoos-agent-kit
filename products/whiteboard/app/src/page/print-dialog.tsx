@@ -2,7 +2,7 @@ import { type Frame, partsOf, slidesOf } from "@agent-whiteboard/engine";
 import { Press, phrase } from "@agent-whiteboard/react";
 import { type ReactNode, useState } from "react";
 import { LeftOut } from "./left-out.tsx";
-import { Dialog, useAction, Wrong } from "./parts.tsx";
+import { Dialog, useAction, Wrong } from "./parts.ts";
 import { printPages, takePages } from "./print.ts";
 
 const mostPages = 100;

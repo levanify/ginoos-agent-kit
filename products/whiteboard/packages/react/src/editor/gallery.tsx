@@ -17,8 +17,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { textOf } from "../controls/form-text.ts";
 import { useModel } from "../controls/hooks/use-model.ts";
-import { Icon } from "../controls/icon.tsx";
-import { IconPress, Press } from "../controls/press.tsx";
+import { Icon, IconPress, Press } from "../controls/press.ts";
 import { nameIn, phrase } from "../language/phrase.ts";
 import { roughLines } from "./drawn-line.tsx";
 import type { Controls, WorldFrame } from "./frame-properties.tsx";

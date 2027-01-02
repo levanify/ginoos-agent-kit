@@ -2,7 +2,7 @@ import type { Base, Row, Table } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { canDraft } from "../../cells/draft.tsx";
 import type { Act } from "../../cells/input.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { say } from "../../words/say.ts";
 import { Merge } from "../dialogs/merge.tsx";
 import { SetField } from "../dialogs/set-field.tsx";

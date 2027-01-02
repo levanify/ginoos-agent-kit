@@ -1,7 +1,7 @@
 import type { Base, Branch, Field, Table, View } from "@agent-tables/engine";
 import type { CSSProperties, ReactNode } from "react";
 import { Chip } from "../../cells/show.tsx";
-import { Icon } from "../../controls/icon.tsx";
+import { Icon } from "../../controls/press.ts";
 import { language, say } from "../../words/say.ts";
 import { GroupSum } from "./grid-sums.tsx";
 import { type Columns, edgeWidth, type Line, leftOf } from "./lines.ts";

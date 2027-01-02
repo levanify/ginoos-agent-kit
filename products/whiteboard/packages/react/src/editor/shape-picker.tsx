@@ -6,7 +6,7 @@ import {
   shapeKinds,
 } from "@agent-whiteboard/engine";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
-import { Icon } from "../controls/icon.tsx";
+import { Icon } from "../controls/press.ts";
 import { nameIn, phrase } from "../language/phrase.ts";
 import { language } from "../language/speaking.ts";
 import { keysOf } from "./keys-of.ts";

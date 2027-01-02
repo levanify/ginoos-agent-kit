@@ -10,7 +10,7 @@ import {
 import { type PointerEvent, type ReactNode, useState } from "react";
 import { surfaceOf } from "../controls/hooks/frames.ts";
 import { pointIn } from "../controls/hooks/place.ts";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { turnedBy } from "./chosen.ts";
 import { roughLines } from "./drawn-line.tsx";

@@ -16,7 +16,7 @@ import { type ReactNode, useState } from "react";
 import { ValueInput } from "../../cells/input.tsx";
 import { Picker } from "../../cells/picker.tsx";
 import { Popup } from "../../controls/popup.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { freshRule, isDay, isYesOrNo, shapeOf, testName, testsFor, withTest } from "../fields.ts";

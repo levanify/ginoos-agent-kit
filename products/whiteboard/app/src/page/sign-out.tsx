@@ -10,7 +10,7 @@ import {
   waitingChanges,
 } from "@agent-whiteboard/react";
 import { type ReactNode, useState } from "react";
-import { Dialog, useAction, Wrong } from "./parts.tsx";
+import { Dialog, useAction, Wrong } from "./parts.ts";
 import type { Person } from "./server.ts";
 
 /**

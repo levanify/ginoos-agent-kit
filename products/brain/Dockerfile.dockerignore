@@ -24,4 +24,4 @@
 **/.env
 **/.agent-brain
 products/brain/research_notes
-products/brain/web/tsconfig.json
+products/brain/web/**/tsconfig.json

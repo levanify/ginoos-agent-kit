@@ -1,3 +1,4 @@
+import { DropFiles } from "@agent-kit/controls";
 import {
   type Field,
   filesIn,
@@ -10,9 +11,8 @@ import {
   type Value,
 } from "@agent-tables/engine";
 import { type ClipboardEvent, type DragEvent, type ReactNode, useState } from "react";
-import { DropFiles } from "../controls/choose-files.tsx";
 import { Popup } from "../controls/popup.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import type { BaseHost } from "../host.ts";
 import { attempt } from "../resource.ts";
 import { say, sayCount } from "../words/say.ts";
@@ -193,7 +193,13 @@ export function FilesField(place: FilesPlace & { readonly mayEdit: boolean }): R
         ))}
       </ul>
       {take === undefined ? null : (
-        <DropFiles says={say("Add files")} accept="" many onFiles={take} />
+        <DropFiles
+          says={say("Add files")}
+          hint={say("or drop it here")}
+          accept=""
+          many
+          onFiles={take}
+        />
       )}
       <span className="ao-quiet" role="status">
         {adding === 0 ? "" : sayCount(adding, "Adding a file…", "Adding {count} files…")}

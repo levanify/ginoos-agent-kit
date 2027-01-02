@@ -1,6 +1,6 @@
 import { isRefusal, mostNotes, noteGrid, type Viewport } from "@agent-whiteboard/engine";
 import { type ReactNode, useState } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Box, Point } from "./chosen.ts";
 import type { Command, Controls, WorldFrame } from "./frame-properties.tsx";

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
+    "@agent-kit/controls": "workspace:*",
     "@agent-kit/database": "workspace:*",
     "@agent-kit/product": "workspace:*",
     "@agent-whiteboard/engine": "workspace:*",
