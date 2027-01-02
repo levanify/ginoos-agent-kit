@@ -1,17 +1,18 @@
-import { type Plain, updating } from './model.ts'
+import { type Plain, updating } from "./model.ts";
 
 /** Work that a button starts and that takes a while. */
 export interface Model {
-  readonly isBusy: boolean
+  readonly isBusy: boolean;
 }
 interface Messages {
-  readonly Asked: { readonly work: () => Promise<unknown> }
-  readonly Ended: Plain
+  readonly Asked: { readonly work: () => Promise<unknown> };
+  readonly Ended: Plain;
 }
-export type Command = { readonly _tag: 'Start'; readonly work: () => Promise<unknown> }
-export const begin = (): Model => ({ isBusy: false })
+export type Command = { readonly _tag: "Start"; readonly work: () => Promise<unknown> };
+export const begin = (): Model => ({ isBusy: false });
 /** A second press while the first one is still at work starts nothing. */
 export const update = updating<Model, Command, Messages>({
-  Asked: (model, { work }) => (model.isBusy ? [model, []] : [{ isBusy: true }, [{ _tag: 'Start', work }]]),
+  Asked: (model, { work }) =>
+    model.isBusy ? [model, []] : [{ isBusy: true }, [{ _tag: "Start", work }]],
   Ended: () => [begin(), []],
-})
+});

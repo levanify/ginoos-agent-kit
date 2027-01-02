@@ -1,20 +1,20 @@
-import { Layer } from 'effect'
-import { MeetingNews } from './meeting-news.ts'
-import { Meetings } from './meetings.ts'
-import { Previews } from './previews.ts'
-import { PrivateNotes } from './private-notes.ts'
-import { SeenComments } from './seen-comments.ts'
-import { Shelf } from './shelf.ts'
-import { SavedTemplates } from './templates.ts'
-import { Versions } from './versions.ts'
+import { Layer } from "effect";
+import { meetingNewsLayer } from "./meeting-news.ts";
+import { meetingsLayer } from "./meetings.ts";
+import { previewsLayer } from "./previews.ts";
+import { privateNotesLayer } from "./private-notes.ts";
+import { seenCommentsLayer } from "./seen-comments.ts";
+import { shelfLayer } from "./shelf.ts";
+import { savedTemplatesLayer } from "./templates.ts";
+import { versionsLayer } from "./versions.ts";
 
 /** What people keep about boards, and what they do together on one. */
 export const aroundLayer = Layer.mergeAll(
-  Meetings.layer,
-  PrivateNotes.layer,
-  Previews.layer,
-  SavedTemplates.layer,
-  SeenComments.layer,
-  Shelf.layer,
-  Versions.layer,
-).pipe(Layer.provideMerge(MeetingNews.layer))
+  meetingsLayer,
+  privateNotesLayer,
+  previewsLayer,
+  savedTemplatesLayer,
+  seenCommentsLayer,
+  shelfLayer,
+  versionsLayer,
+).pipe(Layer.provideMerge(meetingNewsLayer));
