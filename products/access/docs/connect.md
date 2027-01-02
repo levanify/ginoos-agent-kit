@@ -6,10 +6,10 @@ of it in one small app.
 ## Install the client
 
 It is not on npm yet. Take `agent-access-client-<version>.tgz` from the
-[release](https://github.com/levanify/miso-agent-stack/releases/tag/access-v0.6.0), and put the file into yours:
+[release](https://github.com/levanify/miso-agent-stack/releases/tag/access-v0.6.1), and put the file into yours:
 
 ```bash
-pnpm add ./vendor/agent-access-client-0.6.0.tgz
+pnpm add ./vendor/agent-access-client-0.6.1.tgz
 pnpm add --save-exact effect@4.2.3
 ```
 

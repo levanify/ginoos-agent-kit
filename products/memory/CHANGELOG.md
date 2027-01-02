@@ -3,6 +3,14 @@
 The newest version first. A release takes its notes from here. Earlier notes are in the
 [releases](https://github.com/levanify/agent-memory-sdk/releases).
 
+## 0.12.1
+
+Released on 3 January 2027.
+
+Agent Kit is now called **Miso Agent Stack**, and its repository is
+[miso-agent-stack](https://github.com/levanify/miso-agent-stack). Messages have the new name. Nothing else changed.
+Settings, addresses and data stay as they are, and 0.12.0 starts with the same data again.
+
 ## 0.12.0
 
 Released on 2 January 2027.
