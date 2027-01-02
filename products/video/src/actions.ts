@@ -151,11 +151,12 @@ export const actions = [
       name: title,
       type: Schema.Literals(["audio/mpeg", "audio/wav", "video/mp4"]),
       base64: Schema.String.check(Schema.isMinCodePoints(4), Schema.isMaxCodePoints(5592408)),
+      ...retried,
     },
     answer: media,
     errors: [...opens, Invalid],
-    kit: { panel: false },
-    run: Effect.fnUntraced(function* ({ video, name, type, base64 }) {
+    kit: { panel: false, actionVersion: 2, retry: "key" },
+    run: Effect.fnUntraced(function* ({ video, name, type, base64, operationKey }) {
       const store = yield* Store;
       const who = yield* Actor;
       yield* store.access(who, video, "editor"); // Before the work of reading the file.
@@ -163,7 +164,7 @@ export const actions = [
       if (bytes.length > 4 * 1024 * 1024 || bytes.toString("base64") !== base64)
         return yield* new Invalid({ message: "Supply valid base64 for at most 4 MiB." });
       const known = yield* probe(bytes, name, type);
-      return yield* store.add(who, video, known, bytes);
+      return yield* store.add(who, video, known, bytes, operationKey);
     }),
   }),
   action({

@@ -12,6 +12,10 @@ on. Studio looks again if the server does not answer for a minute. Nothing has t
 
 `DATABASE_POOL` has to be at least 1. With 0 Video started, and then every request waited for a connection that never came.
 
+Fixed: an agent that sent `import_media` again after a lost answer got the file twice, and both counted towards the 256
+MiB of the project. The tool takes an `operationKey` now, as uploads over HTTP do: the same key gives the first answer
+again. Without one everything is as before.
+
 ## 0.5.1 (1 January 2027)
 
 Fixed: when a program that serves Video itself closes it while a change is under way, whoever sent the change now
