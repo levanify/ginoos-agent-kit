@@ -6,7 +6,7 @@
   },
   "a first setup": {
     "status": 0,
-    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack   https://kit.example.com            settings/kit.env\n  Tables      https://tables.example.com         settings/tables.env\n  Kanban      https://kanban.example.com         settings/kanban.env\n  AI chat     https://chat.example.com           settings/harness.env\n  Shop        https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
+    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack https://kit.example.com            settings/kit.env\n  Tables           https://tables.example.com         settings/tables.env\n  Kanban           https://kanban.example.com         settings/kanban.env\n  AI chat          https://chat.example.com           settings/harness.env\n  Shop             https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
     "stderr": ""
   },
   "a wrong key": {
@@ -26,22 +26,22 @@
   },
   "without Kit": {
     "status": 0,
-    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Tables      https://tables.example.com         settings/tables.env\n  Kanban      https://kanban.example.com         settings/kanban.env\n  AI chat     https://chat.example.com           settings/harness.env\n  Shop        https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
+    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Tables           https://tables.example.com         settings/tables.env\n  Kanban           https://kanban.example.com         settings/kanban.env\n  AI chat          https://chat.example.com           settings/harness.env\n  Shop             https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
     "stderr": ""
   },
   "with Kit from .env": {
     "status": 0,
-    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack   https://kit.example.com            settings/kit.env\n  Tables      https://tables.example.com         settings/tables.env\n  Kanban      https://kanban.example.com         settings/kanban.env\n  AI chat     https://chat.example.com           settings/harness.env\n  Shop        https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
+    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack https://kit.example.com            settings/kit.env\n  Tables           https://tables.example.com         settings/tables.env\n  Kanban           https://kanban.example.com         settings/kanban.env\n  AI chat          https://chat.example.com           settings/harness.env\n  Shop             https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
     "stderr": ""
   },
   "a lost file": {
     "status": 0,
-    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack   https://kit.example.com            settings/kit.env\n  Tables      https://tables.example.com         settings/tables.env\n  Kanban      https://kanban.example.com         settings/kanban.env\n  Shop        https://shop.example.com           settings/app.env\n\nThe AI chat was set up before: keep the HARNESS_MASTER_KEY that its server has.\n\nLeft as they were: AI chat. Their secrets are not here, and --replace-secrets makes new ones.\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
+    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack https://kit.example.com            settings/kit.env\n  Tables           https://tables.example.com         settings/tables.env\n  Kanban           https://kanban.example.com         settings/kanban.env\n  Shop             https://shop.example.com           settings/app.env\n\nThe AI chat was set up before: keep the HARNESS_MASTER_KEY that its server has.\n\nLeft as they were: AI chat. Their secrets are not here, and --replace-secrets makes new ones.\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
     "stderr": ""
   },
   "a new secret": {
     "status": 0,
-    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack   https://kit.example.com            settings/kit.env\n  Tables      https://tables.example.com         settings/tables.env\n  Kanban      https://kanban.example.com         settings/kanban.env\n  AI chat     https://chat.example.com           settings/harness.env\n  Shop        https://shop.example.com           settings/app.env\n\nThe AI chat was set up before: keep the HARNESS_MASTER_KEY that its server has.\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
+    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack https://kit.example.com            settings/kit.env\n  Tables           https://tables.example.com         settings/tables.env\n  Kanban           https://kanban.example.com         settings/kanban.env\n  AI chat          https://chat.example.com           settings/harness.env\n  Shop             https://shop.example.com           settings/app.env\n\nThe AI chat was set up before: keep the HARNESS_MASTER_KEY that its server has.\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
     "stderr": ""
   },
   "one more and one less": {
@@ -51,7 +51,7 @@
   },
   "one more, with where it is": {
     "status": 0,
-    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack   https://kit.example.com            settings/kit.env\n  Tables      https://tables.example.com         settings/tables.env\n  Memory      https://m.example.com              settings/memory.env\n  AI chat     https://chat.example.com           settings/harness.env\n  Shop        https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
+    "stdout": "\nConnected to <access>. Start each on its server with its settings:\n\n  Miso Agent Stack https://kit.example.com            settings/kit.env\n  Tables           https://tables.example.com         settings/tables.env\n  Memory           https://m.example.com              settings/memory.env\n  AI chat          https://chat.example.com           settings/harness.env\n  Shop             https://shop.example.com           settings/app.env\n\nThese files hold secrets. How to run each product: https://levanify.github.io/miso-agent-stack/integrate/deploy\n",
     "stderr": ""
   },
   "settings/tables.env": "AGENT_ACCESS_URL=<access>\nAGENT_ACCESS_ID=app_tables\nAGENT_ACCESS_SECRET=secret-of-app_tables\nORIGIN=https://tables.example.com\n",

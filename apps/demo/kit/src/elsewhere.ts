@@ -78,7 +78,7 @@ const connectAll = Effect.fn("connectAll")(function* (
     });
   }
   const row = (name: string, url: string, settings: string) =>
-    Console.log(`  ${name.padEnd(11)} ${url.padEnd(34)} ${settings}`);
+    Console.log(`  ${name.padEnd(16)} ${url.padEnd(34)} ${settings}`);
   yield* Console.log(`\nConnected to ${kit.access}. Start each on its server with its settings:\n`);
   if (gateway && people) yield* row("Miso Agent Stack", gateway, "settings/kit.env");
   for (const { id, url } of ready) yield* row(labelOf(id), url, `settings/${id}.env`);
