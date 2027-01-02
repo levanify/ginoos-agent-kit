@@ -49,11 +49,7 @@ test("catalogue.json lists all that others can use, and nothing else", async () 
       .map(({ name }) => name),
   };
   expect((await read("package.json"))["scripts"]).toHaveProperty("start");
-  const listed = Object.entries(await read("catalogue.json")).map(([kind, entries]) => [
-    kind,
-    Object.keys(entries).sort(),
-  ]);
-  expect(Object.fromEntries(listed)).toEqual(
+  expect(await read("catalogue.json")).toEqual(
     Object.fromEntries(
       Object.entries(offered).map(([kind, names]) => [kind, [...new Set(names)].sort()]),
     ),

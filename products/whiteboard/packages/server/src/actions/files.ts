@@ -29,11 +29,9 @@ import {
 
 const frameIds = Schema.Array(Schema.String).check(Schema.isMinLength(1), Schema.isMaxLength(500));
 const chosen = Schema.optional(
-  Schema.Array(Schema.String)
-    .check(Schema.isMinLength(1), Schema.isMaxLength(5_000))
-    .annotate({
-      description: "Only these frames, with all that is in them. Add the IDs of loose lines",
-    }),
+  Schema.Array(Schema.String).check(Schema.isMinLength(1), Schema.isMaxLength(5_000)).annotate({
+    description: "Only these frames, with all that is in them. Add the IDs of loose lines",
+  }),
 );
 const size = Schema.Struct({ width: Schema.Finite, height: Schema.Finite });
 const broughtIn = Schema.Struct({ ...saved, leftOut: texts });

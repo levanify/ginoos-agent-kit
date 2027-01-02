@@ -166,14 +166,12 @@ export function useDoing(on: Input): Doing {
       linkTo === undefined
         ? undefined
         : (id) =>
-            void navigator.clipboard
-              .writeText(linkTo(id))
-              .catch(() =>
-                dispatch({
-                  _tag: "Refused",
-                  says: phrase("The browser did not let this page use the clipboard"),
-                }),
-              ),
+            void navigator.clipboard.writeText(linkTo(id)).catch(() =>
+              dispatch({
+                _tag: "Refused",
+                says: phrase("The browser did not let this page use the clipboard"),
+              }),
+            ),
     find: () => dispatch({ _tag: "FindAsked" }),
     openTemplates: () => dispatch({ _tag: "OverTurned", over: "templates" }),
     showThemes: () => dispatch({ _tag: "ThemesAsked", was: chosen }),

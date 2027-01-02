@@ -25,7 +25,7 @@ const asked = async (app: App, path: string, body?: object) => {
     `/v1${path}`,
     body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) },
   );
-  // biome-ignore lint/suspicious/noExplicitAny: a board, or what came of a change
+  // oxlint-disable-next-line typescript/no-explicit-any -- a board, or what came of a change
   return { status: reply.status, said: (await reply.json()) as any };
 };
 const adding = (id: string) => ({

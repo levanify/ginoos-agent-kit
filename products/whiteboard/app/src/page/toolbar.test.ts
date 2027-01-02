@@ -7,15 +7,13 @@ import { Toolbar } from "../../../packages/react/src/editor/toolbar.tsx";
 const nothing = () => {};
 const ids =
   "select lasso hand note text box line arrow draw erase undo redo find grid shortcuts present outline zoomIn zoomOut fit zoomReset selectAll paste map palette templates";
-const actions = ids
-  .split(" ")
-  .map((id): Action => ({
-    id: id as ActionId,
-    part: "View",
-    says: `Do ${id}`,
-    icon: "plus",
-    run: nothing,
-  }));
+const actions = ids.split(" ").map((id): Action => ({
+  id: id as ActionId,
+  part: "View",
+  says: `Do ${id}`,
+  icon: "plus",
+  run: nothing,
+}));
 
 test.each(["wide", "tablet", "phone"] as const)(
   "on a %s screen each thing is offered once, whoever looks",

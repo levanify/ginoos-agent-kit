@@ -84,22 +84,7 @@ function byHand(changed: Set<string>): readonly string[] {
 }
 /** Puts the lines and the imports in order. */
 const tidied = (files: readonly string[]) =>
-  spawnSync(
-    "pnpm",
-    [
-      "exec",
-      "biome",
-      "check",
-      "--write",
-      "--log-level=error",
-      "--diagnostic-level=error",
-      ...files,
-    ],
-    {
-      cwd: root,
-      stdio: "inherit",
-    },
-  );
+  spawnSync("pnpm", ["exec", "oxfmt", ...files], { cwd: root, stdio: "inherit" });
 function moveOver(): void {
   const changed = new Set<string>(),
     missed = byHand(changed);

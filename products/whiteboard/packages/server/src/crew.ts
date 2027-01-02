@@ -2,7 +2,7 @@ import { type Pretender, pretendPeople } from "@agent-access/client/testing";
 import { peopleOf } from "./index.ts";
 import { type Actor, type Agent, agentOf } from "./rules/people.ts";
 
-// biome-ignore lint/suspicious/noExplicitAny: each test looks at the part of an answer that it asked for
+// oxlint-disable-next-line typescript/no-explicit-any -- each test looks at the part of an answer that it asked for
 export type Said = any;
 export interface Reply {
   readonly status: number;

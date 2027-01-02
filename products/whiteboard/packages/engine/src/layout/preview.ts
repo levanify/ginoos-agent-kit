@@ -144,14 +144,12 @@ export function preview(state: BoardReader, width = 320, height = 180): string {
 
   const boxes = [
     ...seen.map(({ paint }) => paint),
-    ...lines
-      .map(reachOf)
-      .map((box) => ({
-        left: box.x,
-        top: box.y,
-        right: box.x + box.width,
-        bottom: box.y + box.height,
-      })),
+    ...lines.map(reachOf).map((box) => ({
+      left: box.x,
+      top: box.y,
+      right: box.x + box.width,
+      bottom: box.y + box.height,
+    })),
   ];
   const { left, top, right, bottom } = around(boxes),
     across = right - left,

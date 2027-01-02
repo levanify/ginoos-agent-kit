@@ -187,7 +187,7 @@ test("a server that stops saves what it was asked for before", async () => {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    // biome-ignore lint/suspicious/noExplicitAny: a board, or what came of a change
+    // oxlint-disable-next-line typescript/no-explicit-any -- a board, or what came of a change
     return (await reply.json()) as any;
   };
   const { board } = await from(first.app)("/boards", { title: "Plan" });

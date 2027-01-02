@@ -352,7 +352,7 @@ export const templates: readonly Template[] = [
       [328, 456],
       [520, 456],
       [712, 456],
-    ] as const; // prettier-ignore
+    ] as const;
     for (const [index, [x, y]] of places.entries())
       draft.note(
         index === 0 ? "Write one idea on each note" : index === 1 ? "Wild ideas are welcome" : "",
