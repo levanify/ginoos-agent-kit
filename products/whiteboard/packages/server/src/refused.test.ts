@@ -302,7 +302,10 @@ test("an address or a method that is not there says so, inside and outside of wh
       (method, path) => page(method, path),
     ).then((answers) =>
       Object.fromEntries(
-        Object.entries(answers).map(([answer, routes]) => [answer.slice(0, 90), routes]),
+        Object.entries(answers).map(([answer, routes]) => [
+          answer.replace(/"version":"[\d.]+"/, '"version":"..."').slice(0, 90),
+          routes,
+        ]),
       ),
     ),
     "as an agent": await table(
