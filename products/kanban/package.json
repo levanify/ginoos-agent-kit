@@ -36,6 +36,7 @@
     "format": "oxfmt",
     "test": "pnpm build && pnpm unit",
     "unit": "vitest run --project unit",
+    "test:failures": "pnpm build && vitest run --project failures",
     "test:browser": "pnpm build && vitest run --project browser",
     "bench": "node ../../scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/reading.ts'",
     "check": "pnpm standard && node ../../scripts/bench.mjs --check && pnpm build && oxfmt --check && pnpm lint && pnpm unit",
