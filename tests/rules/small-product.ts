@@ -46,7 +46,7 @@ export const EXAMPLES = new Map(
 const FILES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(EXAMPLES),
   "tests/state.test.ts":
-    'import { test } from "node:test";\nimport { update } from "../public/state.ts";\ntest("a second click does nothing", () => {\n  update({ text: catalogue.tools.join(), saving: true }, { is: "save", changeId: "1" });\n});\n',
+    'import { test } from "node:test";\nimport { update } from "../public/state.ts";\ntest("a second click does nothing", () => {\n  update({ text: "Milk", saving: true }, { is: "save", changeId: "1" });\n});\n',
   "scripts/say.ts": 'console.log("hello");\n',
   "AGENTS.md":
     "# Notes\n\n## Where things go\n\n## Rules\n\n| Rule | Enforced by |\n| --- | --- |\n",
