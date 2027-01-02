@@ -7,7 +7,7 @@ import type { Values } from "./options.ts";
 import { type Running, storeFolder } from "./running.ts";
 import { isAsking, typedIn } from "./settings.ts";
 import { textOf } from "./stop.ts";
-import { Store } from "./store.ts";
+import { storeLayer } from "./store.ts";
 
 const whole = (folder: string, values: Values, runs: Running | null) =>
   command(folder, values, runs, { typedIn, isAsking }).pipe(
@@ -20,7 +20,7 @@ const whole = (folder: string, values: Values, runs: Running | null) =>
           130,
         ),
     }),
-    Effect.provide(Store.at(storeFolder(folder))),
+    Effect.provide(storeLayer(storeFolder(folder))),
   );
 /** It ends the program: what is left then, such as an open connection, keeps nobody waiting. */
 export function start(folder: string, values: Values, runs: Running | null): void {

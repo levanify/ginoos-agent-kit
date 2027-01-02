@@ -29,25 +29,26 @@ export interface Known {
    */
   readonly freshPasses: () => AskPass;
 }
-export class Registered extends Context.Service<Registered, Known>()("demo/Registered") {
-  /** `projectOf`: what the chat is, for somebody who allows an agent to use it. */
-  static readonly layer = (projectOf: (origin: string) => Project) =>
-    Layer.effect(
-      Registered,
-      Effect.gen(function* () {
-        const { appUrl, kitResource } = yield* Demo;
-        const { organization, projects } = (yield* Started).prepared;
-        if (!projects.app) return yield* notComplete;
-        const people = readPeople({ ...projects.app }, projectOf(appUrl));
-        const registration = readAccessSettings({ ...projects.app });
-        if (!registration || !people.passes) return yield* notComplete;
-        const freshPasses = () => {
-          const access = connectAccess(registration);
-          return (person: string) => access.pass(person, kitResource);
-        };
-        return { people, organization, freshPasses };
-      }),
-    );
-}
+export class Registered extends Context.Service<Registered, Known>()(
+  "agent-kit-demo-app/server/people/Registered",
+) {}
+/** `projectOf`: what the chat is, for somebody who allows an agent to use it. */
+export const registeredLayer = (projectOf: (origin: string) => Project) =>
+  Layer.effect(
+    Registered,
+    Effect.gen(function* () {
+      const { appUrl, kitResource } = yield* Demo;
+      const { organization, projects } = (yield* Started).prepared;
+      if (!projects.app) return yield* notComplete;
+      const people = readPeople({ ...projects.app }, projectOf(appUrl));
+      const registration = readAccessSettings({ ...projects.app });
+      if (!registration || !people.passes) return yield* notComplete;
+      const freshPasses = () => {
+        const access = connectAccess(registration);
+        return (person: string) => access.pass(person, kitResource);
+      };
+      return { people, organization, freshPasses };
+    }),
+  );
 /** The same people, for our own code. */
 export const PeopleLive = Layer.unwrap(Effect.map(Registered, ({ people }) => layerFrom(people)));

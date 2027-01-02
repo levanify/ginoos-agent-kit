@@ -57,7 +57,7 @@ export function claim(folder: string): Running | null {
         linkSync(own, file);
         return null;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
+        if (error instanceof Error && "code" in error && error.code === "EEXIST") continue;
         // Not every disk can link.
         renameSync(own, file);
         return null;

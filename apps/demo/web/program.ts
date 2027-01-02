@@ -9,7 +9,7 @@ const first = () => starting(placeOf(location.hash), localStorage.getItem("model
 export function useProgram(): readonly [Model, Tell] {
   const [model, setModel] = useState(first);
   const now = useRef(model);
-  const tell = useCallback((message: Message) => {
+  const tell = useCallback(function tell(message: Message) {
     const [next, commands] = update(now.current, message);
     now.current = next;
     setModel(next);

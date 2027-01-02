@@ -76,8 +76,8 @@ export const connect = Effect.fn("connect")(function* (
       keep: (key, settings) =>
         Effect.gen(function* () {
           // It can be the file of somebody's app, which stays as it is when nothing is new.
-          if (!isDeepStrictEqual(yield* settingsIn(file(key)), settings))
-            yield* keepSettings(file(key), settings);
+          const before = yield* settingsIn(file(key));
+          if (!isDeepStrictEqual(before, settings)) yield* keepSettings(file(key), settings);
         }),
       replaceSecret: (key) =>
         Effect.gen(function* () {

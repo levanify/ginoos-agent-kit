@@ -1,1 +1,41 @@
-{ "catalogue": "Only documents.", "skip": ["public/"] }
+{
+  "catalogue": "Only documents.",
+  "skip": ["public/"],
+  "map": [
+    {
+      "path": ".vitepress/site.ts",
+      "kind": "data",
+      "holds": "where this site is"
+    },
+    {
+      "path": ".vitepress/sdks.ts",
+      "kind": "script",
+      "holds": "the names and versions of the SDKs, as the site is built"
+    },
+    {
+      "path": ".vitepress/theme/film.ts",
+      "kind": "data",
+      "holds": "the film on the first page, with its chapters"
+    },
+    {
+      "path": ".vitepress/theme/",
+      "kind": "pages",
+      "holds": "what the pages look like, and the first page"
+    },
+    {
+      "path": ".vitepress/",
+      "kind": "script",
+      "holds": "how the site is built, also for agents"
+    },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "commands that fetch what releases say"
+    },
+    {
+      "path": "examples/",
+      "kind": "script",
+      "holds": "code that readers copy whole"
+    }
+  ]
+}

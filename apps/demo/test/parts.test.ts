@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
-import { test } from "node:test";
 import { Effect, Redacted, Result } from "effect";
+import { test } from "vitest";
 import { aboutDemo } from "../server/demo.ts";
 import { framedBy } from "../server/proxy.ts";
 import { headroomOf, leverageOf, readReport } from "../server/story/report.ts";

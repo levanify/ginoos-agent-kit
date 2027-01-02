@@ -30,7 +30,9 @@ export interface Standing {
   readonly products: Connection;
   readonly write: ReturnType<typeof writer>;
 }
-export class Stage extends Context.Service<Stage, Standing>()("demo/Stage") {}
+export class Stage extends Context.Service<Stage, Standing>()(
+  "agent-kit-demo-app/server/story/stage",
+) {}
 export type Play<R = never> = Effect.Effect<Outcome, StepFailed, Stage | R>;
 
 /** These take a key for the operation, so that the same call again changes nothing. */
@@ -66,7 +68,7 @@ export const writer = (
         message: "The inputs changed. Review the previous step before starting another run.",
       });
     if (prior?.done)
-      return yield* Schema.decodeUnknownEffect(Said)(prior.done).pipe(
+      return yield* Schema.decodeEffect(Said)(prior.done).pipe(
         Effect.mapError(
           ({ message }) =>
             new Stop({
@@ -89,5 +91,6 @@ export const writer = (
 export const newRun = Effect.sync(() => randomUUID());
 export const sample = Effect.tryPromise({
   try: () => readFile(join(root, "samples/nordvik-report.pdf")),
-  catch: () => new Stop({ reason: "file", message: "samples/nordvik-report.pdf cannot be read." }),
+  catch: (cause) =>
+    new Stop({ reason: "file", message: "samples/nordvik-report.pdf cannot be read.", cause }),
 });

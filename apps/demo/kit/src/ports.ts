@@ -37,7 +37,7 @@ export const keptPort = Effect.fn("keptPort")(function* (
   taken: Set<number>,
 ) {
   const store = yield* Store;
-  const known = Number(yield* store.load(`ports/${name}`));
+  const known = yield* Effect.map(store.load(`ports/${name}`), Number);
   if (known) return known;
   const port = yield* freePort(usual, taken);
   yield* store.save(`ports/${name}`, String(port));

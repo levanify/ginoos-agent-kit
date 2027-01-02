@@ -5,9 +5,10 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { Effect, Fiber, Redacted } from "effect";
 import { TestClock } from "effect/testing";
+import { afterAll, type TestContext, test } from "vitest";
 import catalogue from "../catalogue.json" with { type: "json" };
 import kit from "../kit/package.json" with { type: "json" };
 import { again } from "../kit/src/again.ts";
@@ -30,7 +31,7 @@ import { promised } from "./promised.ts";
 
 const root = join(import.meta.dirname, "..");
 const folder = mkdtempSync(join(tmpdir(), "kit-"));
-after(() => rmSync(folder, { recursive: true }));
+afterAll(() => rmSync(folder, { recursive: true }));
 const run = (...args: string[]) =>
   spawnSync(process.execPath, [join(root, "kit/src/main.ts"), ...args], {
     ...{ encoding: "utf8", cwd: folder, env: outside },
@@ -59,7 +60,7 @@ test("a download that breaks off is tried again, and what goes on failing is sai
 
 test("what runs is found again by a shell in another language", async (t) => {
   const own = mkdtempSync(join(tmpdir(), "kit-"));
-  t.after(() => rmSync(own, { recursive: true }));
+  atEnd(t, () => rmSync(own, { recursive: true }));
   const remember = `
     const { ownMark } = await import("./kit/src/running.ts");
     const { mkdirSync, writeFileSync } = await import("node:fs");
@@ -71,13 +72,13 @@ test("what runs is found again by a shell in another language", async (t) => {
     ...{ cwd: root, env: { ...outside, LC_ALL: "de_DE.UTF-8" } },
     stdio: ["ignore", "pipe", "inherit"],
   });
-  t.after(() => started.kill());
+  atEnd(t, () => started.kill());
   await once(started.stdout, "data");
   assert.equal(running(own)?.pid, started.pid);
 });
 
 test("a choice is written without secrets and read again", async (t) => {
-  t.after(() => rmSync(join(folder, KIT)));
+  atEnd(t, () => rmSync(join(folder, KIT)));
   const kit: Kit = {
     ...{
       organization: "Acme",
@@ -173,7 +174,7 @@ async function pretendRunning(t: TestContext, failed: string[]) {
   const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
     stdio: ["ignore", "pipe", "inherit"],
   });
-  t.after(() => {
+  atEnd(t, () => {
     child.kill();
     rmSync(at, { recursive: true });
   });
@@ -247,10 +248,10 @@ test("the guide names what the client of Agent Access needs beside it", () => {
 
 test("the catalogue has every command that people have", () => {
   /** For whoever works on this repository. */
-  const inside = ["check", "standard", "lint", "format", "typecheck", "test", "build"];
+  const inside = ["check", "standard", "lint", "format", "test", "build"];
   const scripts = Object.keys(manifest.scripts).filter(
     (name) => !inside.includes(name) && !name.startsWith("test:") && !name.startsWith("kit"),
   );
   const options = Object.keys(OPTIONS).map((name) => `kit --${name}`);
-  assert.deepEqual(Object.keys(catalogue.commands).sort(), [...scripts, ...options].sort());
+  assert.deepEqual(catalogue.commands.toSorted(), [...scripts, ...options].sort());
 });

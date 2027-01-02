@@ -33,12 +33,21 @@ const bundles = assistants.map((_, row) => {
         <b>Launch plan</b>
         <span>a page in Sites</span>
         <dl>
-          <div><dt>Version 1</dt><dd>Claude</dd></div>
-          <div><dt>Version 2</dt><dd>Codex</dd></div>
+          <div>
+            <dt>Version 1</dt>
+            <dd>Claude</dd>
+          </div>
+          <div>
+            <dt>Version 2</dt>
+            <dd>Codex</dd>
+          </div>
         </dl>
         <p>On your server</p>
       </div>
     </div>
-    <figcaption>One site, three assistants, and nothing to export. The same works for tables, files, boards, and tasks.</figcaption>
+    <figcaption>
+      One site, three assistants, and nothing to export. The same works for tables, files, boards,
+      and tasks.
+    </figcaption>
   </figure>
 </template>

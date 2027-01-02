@@ -15,7 +15,7 @@ import { Context, Effect } from "effect";
 import * as actions from "./actions.ts";
 
 /** Who asks. */
-class Asker extends Context.Service<Asker, Identity>()("demo/Asker") {}
+class Asker extends Context.Service<Asker, Identity>()("agent-kit-demo-app/server/app/Asker") {}
 const signedIn = ({ request }: Ask) =>
   Effect.map(actions.whoAsks(request), (who) => Context.make(Asker, who));
 

@@ -9,15 +9,14 @@
     "node": ">=26"
   },
   "scripts": {
-    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm standard && oxfmt --check && pnpm lint && pnpm test",
     "standard": "node ../../scripts/standard.mjs",
-    "lint": "biome check --error-on-warnings .",
-    "format": "biome check --write .",
-    "typecheck": "effect-tsgo tsc -p .",
-    "test": "node --test --test-timeout=120000 \"test/*.test.ts\"",
-    "test:installed": "pnpm kit:build && node --test test/installed/installed.test.ts",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
+    "test": "vitest run --project unit",
+    "test:installed": "pnpm kit:build && vitest run --project installed test/installed/installed.test.ts",
     "test:package": "scripts/pack.sh ../../dist/files && pnpm build",
-    "test:nightly": "pnpm pins --check && pnpm run setup && pnpm build && pnpm test:demo && pnpm kit:build && node --test test/installed/upgrade.test.ts",
+    "test:nightly": "pnpm pins --check && pnpm run setup && pnpm build && pnpm test:demo && pnpm kit:build && vitest run --project installed test/installed/upgrade.test.ts",
     "test:demo": "node --env-file-if-exists=.env scripts/test-demo.ts",
     "kit": "node kit/src/main.ts",
     "pins": "node scripts/pins.ts",
@@ -46,8 +45,8 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
+    "@agent-kit/testing": "workspace:*",
+    "@effect/vitest": "4.2.3",
     "@levanify/harness-adapters": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^26.6.12",
@@ -56,6 +55,7 @@
     "@vitejs/plugin-react": "6.4.0",
     "esbuild": "0.28.2",
     "typescript": "7.1.2",
-    "vite": "8.4.6"
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   }
 }

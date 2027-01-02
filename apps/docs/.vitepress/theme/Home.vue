@@ -144,7 +144,12 @@ const pageOf = (id: string) => withBase(id === "kit" ? "/integrate/kit" : `/sdks
     <section class="inner top">
       <div>
         <h1>Your work shouldn't be locked inside one assistant.</h1>
-        <p>What you create in one AI assistant usually stays trapped in its app, out of reach for every other tool. Agent Kit is a suite of open-source, self-hosted products—tables, spreadsheets, boards, sites, and more—where Claude, Codex, ChatGPT, and your own agents work right alongside your team.</p>
+        <p>
+          What you create in one AI assistant usually stays trapped in its app, out of reach for
+          every other tool. Agent Kit is a suite of open-source, self-hosted products—tables,
+          spreadsheets, boards, sites, and more—where Claude, Codex, ChatGPT, and your own agents
+          work right alongside your team.
+        </p>
         <p class="go">
           <a class="main" :href="withBase('/start/set-up')">Set up with an agent</a>
           <a :href="withBase('/start/quick-start')">Run the demo first</a>
@@ -158,17 +163,26 @@ const pageOf = (id: string) => withBase(id === "kit" ? "/integrate/kit" : `/sdks
     <section class="inner three">
       <div>
         <h3>You own the data</h3>
-        <p>Everything lives on your laptop or your own servers. A model provider only sees what you and your agents choose to send it.</p>
+        <p>
+          Everything lives on your laptop or your own servers. A model provider only sees what you
+          and your agents choose to send it.
+        </p>
         <a :href="withBase('/integrate/deploy')">Deploy to a server</a>
       </div>
       <div>
         <h3>Switch assistants, keep the work</h3>
-        <p>Connect each assistant once to a single address. Conversations stay in the chat app, while the actual work stays in your products so any assistant can continue it.</p>
+        <p>
+          Connect each assistant once to a single address. Conversations stay in the chat app, while
+          the actual work stays in your products so any assistant can continue it.
+        </p>
         <a :href="withBase('/integrate/kit')">Connect Claude, ChatGPT, or Codex</a>
       </div>
       <div>
         <h3>You control what agents can do</h3>
-        <p>An agent can only open what you can open. You choose whether it can read, write, or publish—and you can revoke access anytime.</p>
+        <p>
+          An agent can only open what you can open. You choose whether it can read, write, or
+          publish—and you can revoke access anytime.
+        </p>
         <a :href="withBase('/integrate/how-it-fits')">How it fits together</a>
       </div>
     </section>
@@ -176,23 +190,33 @@ const pageOf = (id: string) => withBase(id === "kit" ? "/integrate/kit" : `/sdks
     <section class="inner beside">
       <div>
         <h2>Start with one prompt</h2>
-        <p>Paste this into Claude Code, Codex, Cursor, or any coding agent that can run commands. It asks which products you want, starts them, and wires up your app.</p>
+        <p>
+          Paste this into Claude Code, Codex, Cursor, or any coding agent that can run commands. It
+          asks which products you want, starts them, and wires up your app.
+        </p>
         <p><a :href="withBase('/start/set-up')">See what it asks and what you need</a></p>
       </div>
       <div class="prompt">
         <div>
           <span>Prompt</span>
-          <button type="button" @click="copy" aria-live="polite">{{ copied ? "Copied" : "Copy" }}</button>
+          <button type="button" @click="copy" aria-live="polite">
+            {{ copied ? "Copied" : "Copy" }}
+          </button>
         </div>
         <pre tabindex="0" aria-label="Prompt">{{ prompt }}</pre>
-        <p v-if="copyFailed" role="status">Your browser blocked clipboard access. Select the text above to copy it manually.</p>
+        <p v-if="copyFailed" role="status">
+          Your browser blocked clipboard access. Select the text above to copy it manually.
+        </p>
       </div>
     </section>
 
     <section class="inner">
       <div class="sdks-head">
         <h2>Pick the products you need</h2>
-        <p>Every product runs standalone, and they fit together when you want more. <a :href="withBase('/start/choose')">Help me choose</a></p>
+        <p>
+          Every product runs standalone, and they fit together when you want more.
+          <a :href="withBase('/start/choose')">Help me choose</a>
+        </p>
       </div>
       <div v-for="{ title, about, sdks } in groups" :key="title" class="shelf">
         <div>
@@ -208,25 +232,49 @@ const pageOf = (id: string) => withBase(id === "kit" ? "/integrate/kit" : `/sdks
           </li>
         </ul>
       </div>
-      <p class="after">Need something custom? <a :href="withBase('/integrate/your-product')">Build your own product</a></p>
+      <p class="after">
+        Need something custom?
+        <a :href="withBase('/integrate/your-product')">Build your own product</a>
+      </p>
     </section>
 
     <section class="inner beside">
       <div>
         <h2>Check the work as it happens</h2>
-        <p>Files stay open right beside the conversation. Click a cell to inspect its formula or edit it yourself—your team can keep working on the same file long after the chat ends.</p>
+        <p>
+          Files stay open right beside the conversation. Click a cell to inspect its formula or edit
+          it yourself—your team can keep working on the same file long after the chat ends.
+        </p>
         <p><a :href="withBase('/start/tour')">Tour the demo</a></p>
       </div>
-      <img :src="withBase('/workspace.png')" width="2250" height="1380" loading="lazy" alt="The demo showing the agent's tool calls on the left and the Office spreadsheet it created on the right" />
+      <img
+        :src="withBase('/workspace.png')"
+        width="2250"
+        height="1380"
+        loading="lazy"
+        alt="The demo showing the agent's tool calls on the left and the Office spreadsheet it created on the right"
+      />
     </section>
 
     <section class="inner">
       <h2>Where to go next</h2>
       <ul class="paths">
-        <li><a :href="withBase('/start/quick-start')">Try the demo first</a> Explore sample data and a guided tour with no AI key required.</li>
-        <li><a :href="withBase('/integrate/your-app')">Call products from your app</a> Create, read, and edit items on behalf of the signed-in user.</li>
-        <li><a :href="withBase('/integrate/deploy')">Deploy for your team</a> Host on your own server. The software is still early, so review the security setup first.</li>
-        <li><a :href="withBase('/integrate/troubleshooting')">Troubleshooting</a> Common issues and how to fix them.</li>
+        <li>
+          <a :href="withBase('/start/quick-start')">Try the demo first</a> Explore sample data and a
+          guided tour with no AI key required.
+        </li>
+        <li>
+          <a :href="withBase('/integrate/your-app')">Call products from your app</a> Create, read,
+          and edit items on behalf of the signed-in user.
+        </li>
+        <li>
+          <a :href="withBase('/integrate/deploy')">Deploy for your team</a> Host on your own server.
+          The software is still early, so review the security setup first.
+        </li>
+        <li>
+          <a :href="withBase('/integrate/troubleshooting')">Troubleshooting</a> Common issues and
+          how to fix them.
+        </li>
       </ul>
     </section>
   </div>

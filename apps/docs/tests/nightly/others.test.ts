@@ -1,7 +1,7 @@
 /** What depends on releases and on other websites, so that it cannot stop a pull request: pnpm test:nightly */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { test } from "node:test";
+import { test } from "vitest";
 import { root } from "../../scripts/catalogue.ts";
 
 for (const [name, ...args] of [
@@ -15,7 +15,8 @@ for (const [name, ...args] of [
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
       [`scripts/${script}`, ...flags],
-      { cwd: root, encoding: "utf8" },
+      // These are about other websites. So they do not get the setting that keeps tests from the internet.
+      { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH, HOME: process.env.HOME } },
     );
     assert.equal(status, 0, `${stdout}${stderr}`);
   });
