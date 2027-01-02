@@ -1,7 +1,7 @@
-# Agent Kit
+<h1><img alt="" src=".github/images/miso-agent-stack.svg" width="34"> Miso Agent Stack</h1>
 
-One MCP address for the work people do with their agents: Office, Sites, Tables, Whiteboard, Video, Brain, Memory,
-Kanban, CRM, and products of your own.
+Miso Agent Stack is one MCP address for the work people do with their agents: Office, Sites, Tables, Whiteboard, Video,
+Brain, Memory, Kanban, CRM, and products of your own.
 
 Someone connects Claude, ChatGPT or Codex to it once. They then have every product that their organization turned on,
 also those it adds later. They can open the same workbook, video, board or site from each app, and see what changed.
@@ -17,13 +17,13 @@ Claude, Codex or ChatGPT yet: see the [checklist](docs/pilot.md#desktop-acceptan
 - **Try it** with data that is gone afterwards: [the demo](apps/demo) has a chat and all products, and
   `DEMO_PRODUCTS=tables,kanban` starts only those.
 - **Connect a product of your own**: [what Kit asks of it](docs/product-contract.md).
-- **Read** the [documentation](https://levanify.github.io/ginoos-agent-kit/).
+- **Read** the [documentation](https://levanify.github.io/miso-agent-stack/).
 
 ## What is here
 
 | Folder | What it holds |
 | --- | --- |
-| The top | **Kit**: the one address in front of all products |
+| The top | **Kit**: the one address in front of all products of Miso Agent Stack |
 | [`products/`](products) | One folder for each product. Each works alone, and has a version and releases of its own |
 | [`packages/`](packages) | Code that the products share: [the contract with Kit](packages/product), [the database](docs/database.md), [the controls of editors](packages/controls) and [the test kit](packages/testing) |
 | [`apps/`](apps) | What puts products together: [the demo](apps/demo) with the setup program, and [the documentation](apps/docs) |

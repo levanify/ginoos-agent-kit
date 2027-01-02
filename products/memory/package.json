@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/levanify/ginoos-agent-kit.git",
+    "url": "git+https://github.com/levanify/miso-agent-stack.git",
     "directory": "products/memory"
   },
   "type": "module",

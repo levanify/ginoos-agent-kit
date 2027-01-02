@@ -44,14 +44,14 @@ Put it beside their project and not inside it:
 
 ```sh
 mkdir -p ../create-agent-kit
-curl -fL https://github.com/levanify/ginoos-agent-kit/releases/download/demo-v0.8.0/levanify-create-agent-kit-0.8.0.tgz | tar xz -C ../create-agent-kit
-git clone --depth 1 --filter=blob:none --sparse https://github.com/levanify/ginoos-agent-kit.git ../ginoos-agent-kit
-git -C ../ginoos-agent-kit sparse-checkout set apps/docs/examples apps/docs/integrate apps/docs/reference apps/docs/sdks apps/docs/start
+curl -fL https://github.com/levanify/miso-agent-stack/releases/download/demo-v0.8.0/levanify-create-agent-kit-0.8.0.tgz | tar xz -C ../create-agent-kit
+git clone --depth 1 --filter=blob:none --sparse https://github.com/levanify/miso-agent-stack.git ../miso-agent-stack
+git -C ../miso-agent-stack sparse-checkout set apps/docs/examples apps/docs/integrate apps/docs/reference apps/docs/sdks apps/docs/start
 ```
 
 Do not use `create-agent-kit` from npm. That is somebody else's package.
 
-The program is one small download, and gets only the products that they want. All documentation is now on this computer, in `../ginoos-agent-kit/apps/docs`, without its pictures.
+The program is one small download, and gets only the products that they want. All documentation is now on this computer, in `../miso-agent-stack/apps/docs`, without its pictures.
 
 ## 3. Run it on this computer
 
@@ -82,7 +82,7 @@ Run it again at any time. It changes only what differs:
 
 ## 3b. Or connect products on a server
 
-Agent Access must run there already: `../ginoos-agent-kit/apps/docs/integrate/deploy.md`. The person puts its owner key in the variable `AGENT_ACCESS_OWNER_KEY` where you run commands. Set `KIT_ORIGIN` to the public address of Agent Kit, such as `https://kit.example.com`. Without it, the products are connected and Agent Kit is left out.
+Agent Access must run there already: `../miso-agent-stack/apps/docs/integrate/deploy.md`. The person puts its owner key in the variable `AGENT_ACCESS_OWNER_KEY` where you run commands. Set `KIT_ORIGIN` to the public address of Agent Kit, such as `https://kit.example.com`. Without it, the products are connected and Agent Kit is left out.
 
 ```sh
 node ../create-agent-kit/package/dist/main.js "$(cd .. && pwd)/agent-kit" \
@@ -116,10 +116,10 @@ npm install --save-exact effect@4.2.3 ./vendor/agent-access-client-*.tgz
 
 pnpm has `pnpm add --save-exact` for the same. Their own code does not have to use `effect`. Then follow the way their app is built, with these:
 
-- `../ginoos-agent-kit/apps/docs/examples/app/server.js`: a whole app with sign-in and a button that works in Tables. It shows how to use the client with Node's own server or Express
-- `../ginoos-agent-kit/apps/docs/examples/app/products.js`: copy this to work in the products for a person
-- `../ginoos-agent-kit/apps/docs/integrate/your-app.md`: the same, explained. You have installed the client already
-- `../ginoos-agent-kit/apps/docs/sdks/<id>.md` for each product, and `../ginoos-agent-kit/apps/docs/reference/sdks/<id>.md` for every tool that agents have
+- `../miso-agent-stack/apps/docs/examples/app/server.js`: a whole app with sign-in and a button that works in Tables. It shows how to use the client with Node's own server or Express
+- `../miso-agent-stack/apps/docs/examples/app/products.js`: copy this to work in the products for a person
+- `../miso-agent-stack/apps/docs/integrate/your-app.md`: the same, explained. You have installed the client already
+- `../miso-agent-stack/apps/docs/sdks/<id>.md` for each product, and `../miso-agent-stack/apps/docs/reference/sdks/<id>.md` for every tool that agents have
 - `../agent-kit/.agent-kit/sdks/access/products/access/docs/connect.md`: only if their app has items that people share with each other
 
 **A link to what the app made** goes through the sign-in of the product. Whoever is signed in to Agent Access then sees it at once, and not a page to sign in. For the address `http://localhost:4500/#a_9b88`, that is `http://localhost:4500/access/signin?return=%2F%23a_9b88`: the path and what follows it, encoded.
@@ -167,5 +167,5 @@ codex mcp login agent-kit
 
 - Each product writes to `<folder>/.agent-kit/logs/<product>.log`.
 - **"Something else already answers"**: another program uses that port. Stop it, or change the port of that product in `agent-kit.json`. Then run the setup program with `--background` again, also while the other products run.
-- More in `../ginoos-agent-kit/apps/docs/integrate/troubleshooting.md`.
+- More in `../miso-agent-stack/apps/docs/integrate/troubleshooting.md`.
 - If a product itself is broken, say so with the lines from its log. Do not change the code in `.agent-kit/sdks`: it is replaced with the next version.

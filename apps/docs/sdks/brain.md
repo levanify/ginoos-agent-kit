@@ -2,11 +2,11 @@
 
 A shared knowledge base for your team. Feed it emails, meeting notes, and documents, and any agent can query it and cite the original sources.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/brain) · [v%brain%](%brain-release%) · Node 26 · port 4747
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/brain) · [v%brain%](%brain-release%) · Node 26 · port 4747
 
 **Use Brain when** answers are scattered across documents, threads, and inboxes. For personal context that agents learn about one individual, use [Memory](./memory).
 
-[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/brain#try-it) · [Integrate in your app](https://github.com/levanify/ginoos-agent-kit/blob/main/products/brain/docs/integrate.md) · [Scheduled ingestion](https://github.com/levanify/ginoos-agent-kit/tree/main/products/brain#feed-it-on-a-schedule) · [Research and scans](https://github.com/levanify/ginoos-agent-kit/blob/main/products/brain/docs/analysis.md) · [Host for a team](https://github.com/levanify/ginoos-agent-kit/tree/main/products/brain#host-it-for-a-team)
+[Get started](https://github.com/levanify/miso-agent-stack/tree/main/products/brain#try-it) · [Integrate in your app](https://github.com/levanify/miso-agent-stack/blob/main/products/brain/docs/integrate.md) · [Scheduled ingestion](https://github.com/levanify/miso-agent-stack/tree/main/products/brain#feed-it-on-a-schedule) · [Research and scans](https://github.com/levanify/miso-agent-stack/blob/main/products/brain/docs/analysis.md) · [Host for a team](https://github.com/levanify/miso-agent-stack/tree/main/products/brain#host-it-for-a-team)
 
 ## With and without a model
 

@@ -114,7 +114,7 @@ A nested `followUp` inherits all links and privacy from its parent. Supplying `p
 
 ## TypeScript
 
-Install the `.tgz` of a [release](https://github.com/levanify/ginoos-agent-kit/releases), or make one with `scripts/pack.sh files`. The package is ESM and exports types and schemas. A refusal is thrown as `CrmError` with its `code`. It works with Effect inside, so install `effect` 4.2.3 beside it if your program uses Effect itself.
+Install the `.tgz` of a [release](https://github.com/levanify/miso-agent-stack/releases), or make one with `scripts/pack.sh files`. The package is ESM and exports types and schemas. A refusal is thrown as `CrmError` with its `code`. It works with Effect inside, so install `effect` 4.2.3 beside it if your program uses Effect itself.
 
 ```ts
 import { CrmClient } from "agent-crm-sdk";

@@ -26,7 +26,7 @@ pnpm build:packages                  # after a change in packages/: products imp
   `check` of a product ends within about a minute and a half.
 - **Shared code.** A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
 - **Release.** Raise the version of the part, write into its `CHANGELOG.md` what changed for users, and merge. Then start
-  [Release](https://github.com/levanify/ginoos-agent-kit/actions/workflows/release.yml) on `main` and choose the part. It checks and packs
+  [Release](https://github.com/levanify/miso-agent-stack/actions/workflows/release.yml) on `main` and choose the part. It checks and packs
   that one part, and makes the tag, such as `crm-v0.5.2`, and the release when all files are there. Never make them by hand:
   they stay empty. On another branch it only rehearses. A merge releases nothing.
 - **How it ships.** `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a built

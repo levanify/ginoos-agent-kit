@@ -1,7 +1,7 @@
 {
-  "name": "ginoos",
+  "name": "miso-agent-stack",
   "interface": {
-    "displayName": "Agent Kit"
+    "displayName": "Miso Agent Stack"
   },
   "plugins": [
     {

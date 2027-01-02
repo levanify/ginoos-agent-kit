@@ -27,8 +27,8 @@ Agents cannot do those things, whatever a prompt tells them.
 You need Node 26 or later and pnpm (`npm install --global pnpm@10.34.11`).
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/sites
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/sites
 pnpm install
 pnpm dev
 ```
@@ -55,11 +55,11 @@ There are also [plugins](plugin/README.md) for Claude Code, Codex and Antigravit
 editing skills to the connection. For Claude Code and a server on your own computer:
 
 ```sh
-claude plugin marketplace add levanify/ginoos-agent-kit
-claude plugin install agent-sites@ginoos
+claude plugin marketplace add levanify/miso-agent-stack
+claude plugin install agent-sites@miso-agent-stack
 ```
 
-For Codex it is `codex plugin marketplace add levanify/ginoos-agent-kit`, then `codex plugin add agent-sites@ginoos`. For
+For Codex it is `codex plugin marketplace add levanify/miso-agent-stack`, then `codex plugin add agent-sites@miso-agent-stack`. For
 Antigravity, `<source>` in that guide is the folder `products/sites` of your clone.
 
 To look at a finished site first, import the example:

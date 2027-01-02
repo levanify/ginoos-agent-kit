@@ -2,9 +2,9 @@
 
 The documentation site for Agent Kit—open-source workspace products that people and AI agents use together on your own servers.
 
-**Read it at [levanify.github.io/ginoos-agent-kit](https://levanify.github.io/ginoos-agent-kit/).**
+**Read it at [levanify.github.io/miso-agent-stack](https://levanify.github.io/miso-agent-stack/).**
 
-[![One company, five agents: watch the 3-minute film about Agent Kit](public/film-link.jpg)](https://levanify.github.io/ginoos-agent-kit/#film)
+[![One company, five agents: watch the 3-minute film about Agent Kit](public/film-link.jpg)](https://levanify.github.io/miso-agent-stack/#film)
 
 ## Local development
 

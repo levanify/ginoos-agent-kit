@@ -2,11 +2,11 @@
 
 Run Claude, GPT, and Gemini in a single self-hosted conversation, each on its provider's official runtime. Your app gets one conversation model, one event stream, and one approval flow across all three.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness) · [v%harness%](%harness-release%) · Node 26 · server on port 4700, example chat on 4710
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/harness) · [v%harness%](%harness-release%) · Node 26 · server on port 4700, example chat on 4710
 
 **Use Harness when** you want an agentic chat inside your app without building an agent loop from scratch or locking into a single model provider.
 
-[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#start) · [Embed in your app](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#put-it-in-your-app) · [Shell and files](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#shell-and-files) · [Extend it](https://github.com/levanify/ginoos-agent-kit/blob/main/products/harness/docs/extending.md)
+[Get started](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#start) · [Embed in your app](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#put-it-in-your-app) · [Shell and files](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#shell-and-files) · [Extend it](https://github.com/levanify/miso-agent-stack/blob/main/products/harness/docs/extending.md)
 
 ## Supported runtimes
 
@@ -30,4 +30,4 @@ When you switch models mid-conversation, Harness hands off the context the new r
 - An agent that may `write` can also answer approvals, and can turn them off for a conversation with `approval: "auto"`.
 - Runs on macOS and Linux (Windows isn't supported).
 - Conversations are private to one user and can't be shared.
-- Review [what is tested and what is not](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#what-is-tested-and-what-is-not) and provider licensing terms [before offering Harness to external users](https://github.com/levanify/ginoos-agent-kit/tree/main/products/harness#before-you-offer-this-to-others).
+- Review [what is tested and what is not](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#what-is-tested-and-what-is-not) and provider licensing terms [before offering Harness to external users](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#before-you-offer-this-to-others).

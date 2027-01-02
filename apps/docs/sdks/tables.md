@@ -2,11 +2,11 @@
 
 Structured records, views, forms, dashboards, and workflows that people and agents build together. If you've used Airtable, you'll feel right at home.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables) · [v%tables%](%tables-release%) · Node 26 · port 4500
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/tables) · [v%tables%](%tables-release%) · Node 26 · port 4500
 
 **Use Tables when** you're tracking many items of the same kind as they move through stages—customers, applicants, orders, or assets.
 
-[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#try-it) · [HTTP API](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#for-programs) · [Embed in your app](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#in-your-own-app) · [Settings](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables#run-it-for-real) · [Custom views and widgets](https://github.com/levanify/ginoos-agent-kit/blob/main/products/tables/docs/extensions.md)
+[Get started](https://github.com/levanify/miso-agent-stack/tree/main/products/tables#try-it) · [HTTP API](https://github.com/levanify/miso-agent-stack/tree/main/products/tables#for-programs) · [Embed in your app](https://github.com/levanify/miso-agent-stack/tree/main/products/tables#in-your-own-app) · [Settings](https://github.com/levanify/miso-agent-stack/tree/main/products/tables#run-it-for-real) · [Custom views and widgets](https://github.com/levanify/miso-agent-stack/blob/main/products/tables/docs/extensions.md)
 
 ## Core concepts
 

@@ -12,7 +12,7 @@ Four ports must be free: 4200 for the Office server, 4310 for the page, 4311 for
 
 ## Get the packages
 
-If you downloaded the archives with a release, read this page at its tag, such as [office-v0.7.0](https://github.com/levanify/ginoos-agent-kit/blob/office-v0.7.0/products/office/docs/guide/put-it-in-your-app.md), because the names of the files change with each release. Make an empty folder with a folder `archives` in it, put the twelve `.tgz` files there, and go on with `package.json` below. This page uses eleven of them. The twelfth, `office-office-addins`, is for a task pane inside Excel or PowerPoint. It is a preview, and you can leave it where it is.
+If you downloaded the archives with a release, read this page at its tag, such as [office-v0.7.0](https://github.com/levanify/miso-agent-stack/blob/office-v0.7.0/products/office/docs/guide/put-it-in-your-app.md), because the names of the files change with each release. Make an empty folder with a folder `archives` in it, put the twelve `.tgz` files there, and go on with `package.json` below. This page uses eleven of them. The twelfth, `office-office-addins`, is for a task pane inside Excel or PowerPoint. It is a preview, and you can leave it where it is.
 
 If you have the source, build them from the root of the repository:
 

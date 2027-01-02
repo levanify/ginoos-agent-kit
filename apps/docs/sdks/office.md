@@ -2,15 +2,15 @@
 
 Spreadsheets, documents, and slide decks that people and agents edit together—with native support for opening and saving Excel, Word, and PowerPoint files.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office) · [v%office%](%office-release%) · Node 26 and Docker · port 4100
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/office) · [v%office%](%office-release%) · Node 26 and Docker · port 4100
 
 **Use Office when** your deliverable needs to be a real file: a financial model with formulas, a formatted report, or a presentation deck.
 
 ::: warning Keep backups of important originals
-Not every Microsoft Office feature has been verified for exact parity. Check [what exists and how far it is proven](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/status.md).
+Not every Microsoft Office feature has been verified for exact parity. Check [what exists and how far it is proven](https://github.com/levanify/miso-agent-stack/blob/main/products/office/docs/status.md).
 :::
 
-[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office#run-the-app-locally) · [For agents and code](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/guide/agents.md) · [Embed in your app](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/guide/put-it-in-your-app.md) · [Self-hosting](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/guide/run-it.md)
+[Get started](https://github.com/levanify/miso-agent-stack/tree/main/products/office#run-the-app-locally) · [For agents and code](https://github.com/levanify/miso-agent-stack/blob/main/products/office/docs/guide/agents.md) · [Embed in your app](https://github.com/levanify/miso-agent-stack/blob/main/products/office/docs/guide/put-it-in-your-app.md) · [Self-hosting](https://github.com/levanify/miso-agent-stack/blob/main/products/office/docs/guide/run-it.md)
 
 ## How safe edits work
 
@@ -28,7 +28,7 @@ Agents can also work in an isolated draft, leaving the live file untouched until
 
 - `setSize` takes points or `"fit"` (not Excel character widths). Pass an explicit point width for columns containing new formulas, since `"fit"` can size them too narrowly.
 - Every cell reports whether its value is `typed`, `calculated`, or `empty`, so stale cached values can't masquerade as fresh calculations.
-- A program can draw a slide as a PNG or JPEG without running the Office server. [This guide](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/guide/use-a-deck-without-a-server.md) shows how.
+- A program can draw a slide as a PNG or JPEG without running the Office server. [This guide](https://github.com/levanify/miso-agent-stack/blob/main/products/office/docs/guide/use-a-deck-without-a-server.md) shows how.
 
 ## Limitations
 

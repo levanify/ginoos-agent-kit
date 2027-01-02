@@ -54,7 +54,7 @@ The mistake was an outsider who wrote under a colleague's name. Now the address 
 
 - **Size.** The first code refused anything above 400,000 characters. Search lost the last line of a price list from 200,000 characters on, because the index stopped after about 10,000 different words. Both fixed.
 - **Kinds.** 46 files as people send them ([evals/messy](../evals/messy)): 35 of 35 hidden words found with the document parser, 30 without. The other 5 are in pictures. It also showed a real bug: a damaged PDF lost its original.
-- **The parser.** Docling, in a [service of its own](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser): about 1.5 s a page, 3 GB for a busy worker. 24 files took 109 s with one worker and 72 s with two on the same four cores. Killing a busy worker loses nothing.
+- **The parser.** Docling, in a [service of its own](https://github.com/levanify/miso-agent-stack/tree/main/products/doc-parser): about 1.5 s a page, 3 GB for a busy worker. 24 files took 109 s with one worker and 72 s with two on the same four cores. Killing a busy worker loses nothing.
 - **Hard cases.** 43 cases, 59 questions ([evals/corners](../evals/corners)): 59 of 59 with facts, with labels, and search only. Among 3,778 other papers, 58 of 59.
 
 ## 4. How old is a fact?

@@ -4,14 +4,14 @@ A brain your team feeds on purpose, and any AI agent can ask.
 
 People bring it emails, meetings, notes and files of any kind. It keeps every original, finds the right part of the right one, and answers with sources. If you want, it also works out the people, companies and projects in them, and keeps track of what changes. It works with Claude, Codex, Antigravity and anything else that speaks MCP. You host it yourself.
 
-**A brain is not a memory.** [Agent Memory](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory) builds itself, for one person, from their conversations. A brain belongs to a team or a topic, and holds only what someone chose to give it.
+**A brain is not a memory.** [Agent Memory](https://github.com/levanify/miso-agent-stack/tree/main/products/memory) builds itself, for one person, from their conversations. A brain belongs to a team or a topic, and holds only what someone chose to give it.
 
 ## Try it
 
 You need Node 26 and pnpm (`npm install --global pnpm@10.34.11`). The database is built in.
 
 ```bash
-git clone https://github.com/levanify/ginoos-agent-kit.git && cd ginoos-agent-kit/products/brain
+git clone https://github.com/levanify/miso-agent-stack.git && cd miso-agent-stack/products/brain
 ```
 
 ```bash
@@ -54,7 +54,7 @@ The brain keeps no accounts or passwords. Set one of these:
 
 | Set | Who can come in |
 |---|---|
-| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` | the people of your [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access), with their organisations and groups. [Set it up](#set-up-agent-access) |
+| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` | the people of your [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access), with their organisations and groups. [Set it up](#set-up-agent-access) |
 | `HOST_APP_URL`, `HOST_APP_SECRET` | the people of your own app |
 | `OWNER_KEY` | you alone, so there is nobody to share with |
 
@@ -62,13 +62,13 @@ On your own computer you need none of them: the server makes an owner key once a
 
 ## Set up Agent Access
 
-[Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it to share a brain with other people. Alone, an owner key is enough.
+[Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it to share a brain with other people. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/access
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/access
 pnpm install
 pnpm dev
 ```
@@ -114,7 +114,7 @@ Open the **Agents** page here. It has the command for Claude Code, Codex and the
 
 - Set only one of `AGENT_ACCESS_…`, `HOST_APP_…` and `OWNER_KEY`. With two of them the server does not start.
 - Decide before you begin to work. With another one of the three, people get other IDs, and cannot open what they made before.
-- Outside your own computer both servers need an `https://` address. Set `AGENT_BRAIN_ORIGIN` to the one of the brain. [Run Agent Access](https://github.com/levanify/ginoos-agent-kit/blob/main/products/access/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
+- Outside your own computer both servers need an `https://` address. Set `AGENT_BRAIN_ORIGIN` to the one of the brain. [Run Agent Access](https://github.com/levanify/miso-agent-stack/blob/main/products/access/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
 - With `docker compose`, put the three settings in `.env`. In Docker, `localhost` is the container itself, so give Agent Access an address that the container can reach too.
 - Whoever is removed in Agent Access loses access here within about a minute.
 
@@ -155,7 +155,7 @@ Agents search the text and get a link to the original when they need the file it
 
 **Where originals go.** A folder next to the database, unless you set `AGENT_BRAIN_FILES=s3://<bucket>/<folder>`. Keys are found as by any AWS tool. For S3 that is not Amazon's, set `AGENT_BRAIN_S3_ENDPOINT`.
 
-**Scans, pictures and PDF layout** need [agent-doc-parser](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser), a service of its own around [Docling](https://docling.ai). Start it, then set `AGENT_DOC_PARSER_URL` and `AGENT_DOC_PARSER_KEY`. Pictures that came before it are read once it is there. While it is down or refuses the key, files wait, and the log of the server says why. A file it does not finish in 5 tries, over about two days, is kept without its text and says so; a try counts only if it could read another file in between, of any brain, and feeding the file again starts over. Old Office files and RTF are read by the brain itself, with or without it.
+**Scans, pictures and PDF layout** need [agent-doc-parser](https://github.com/levanify/miso-agent-stack/tree/main/products/doc-parser), a service of its own around [Docling](https://docling.ai). Start it, then set `AGENT_DOC_PARSER_URL` and `AGENT_DOC_PARSER_KEY`. Pictures that came before it are read once it is there. While it is down or refuses the key, files wait, and the log of the server says why. A file it does not finish in 5 tries, over about two days, is kept without its text and says so; a try counts only if it could read another file in between, of any brain, and feeding the file again starts over. Old Office files and RTF are read by the brain itself, with or without it.
 
 ## Choose what comes in
 

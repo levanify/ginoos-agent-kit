@@ -9,8 +9,8 @@ A project board for people and AI agents. Use the self-hosted app, embed the Typ
 Use Node 26 and pnpm 10 (`npm install --global pnpm@10.34.11`). There is no database to install: Postgres is built in.
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/kanban
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/kanban
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -19,7 +19,7 @@ Open [localhost:4610](http://localhost:4610) and enter the temporary owner key p
 
 ## Work with your organization
 
-1. Start [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) and sign in as its operator. Create an organization and invite your colleagues.
+1. Start [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) and sign in as its operator. Create an organization and invite your colleagues.
 2. In `products/access`, register this product with the address people will visit. Use HTTPS outside local development.
 
    ```sh

@@ -65,7 +65,7 @@ Start the product. It makes its own tables.
 
 **What was tested.** The tests run on Postgres 18, those of Access on 17, and those of Office on 16. They use stand-ins for PgBouncer and for the bucket, not the real ones. Try yours before you rely on it.
 
-[Office](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/guide/run-it.md) comes with its own Postgres in Docker. If you use another one:
+[Office](https://github.com/levanify/miso-agent-stack/blob/main/products/office/docs/guide/run-it.md) comes with its own Postgres in Docker. If you use another one:
 
 - Give each Office a Postgres server of its own.
 - `OFFICE_DATABASE` is the direct address, usually with port 5432. Office always needs it, also when a pooler stands in between.
@@ -94,11 +94,11 @@ AWS_SECRET_ACCESS_KEY=…
 | Harness | Images | |
 | Office | All files, and the record of what was taken away | Both are in folders |
 
-For **Office**, give each installation a bucket of its own, and set `OWNER_KEY` if you are the only user. Files are not copied over when you change from a folder to a bucket. The [guide](https://github.com/levanify/ginoos-agent-kit/blob/main/products/office/docs/guide/run-it.md#files-in-a-bucket) says how to do it yourself.
+For **Office**, give each installation a bucket of its own, and set `OWNER_KEY` if you are the only user. Files are not copied over when you change from a folder to a bucket. The [guide](https://github.com/levanify/miso-agent-stack/blob/main/products/office/docs/guide/run-it.md#files-in-a-bucket) says how to do it yourself.
 
 Two products use other settings:
 
-- **Sites** needs `BLOBS=s3` as well, or `BLOBS=azure` with [the Azure settings](https://github.com/levanify/ginoos-agent-kit/blob/main/products/sites/docs/self-hosting.md#settings).
+- **Sites** needs `BLOBS=s3` as well, or `BLOBS=azure` with [the Azure settings](https://github.com/levanify/miso-agent-stack/blob/main/products/sites/docs/self-hosting.md#settings).
 - **Brain** takes `AGENT_BRAIN_FILES=s3://bucket/folder` for the original files, and `AGENT_BRAIN_S3_ENDPOINT` for storage that isn't Amazon's.
 
 ## Back up {#backups}
@@ -153,7 +153,7 @@ The built-in database is then in a folder beside the old file:
 
 The product compares every row. If one differs, it stops and says so, and the next start tries again. The old file is only read, and nothing new is written to it. You can delete it once all is well. For Mail, do delete it: it still holds the encrypted access to mailboxes, also of those that you disconnect later.
 
-**Access and Sites don't move by themselves.** They stay on SQLite until you set `DATABASE_URL`, and then they start empty. Sites can [move one site at a time](https://github.com/levanify/ginoos-agent-kit/blob/main/products/sites/docs/self-hosting.md#moving-a-site). For Access no way is documented, so choose Postgres at the start if you will want several copies.
+**Access and Sites don't move by themselves.** They stay on SQLite until you set `DATABASE_URL`, and then they start empty. Sites can [move one site at a time](https://github.com/levanify/miso-agent-stack/blob/main/products/sites/docs/self-hosting.md#moving-a-site). For Access no way is documented, so choose Postgres at the start if you will want several copies.
 
 Brain, Memory, and Office already used Postgres. Nothing moves there.
 

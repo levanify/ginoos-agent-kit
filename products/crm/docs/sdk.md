@@ -16,10 +16,10 @@ Use a TypeScript domain library, PostgreSQL and a background worker. Ship a self
 
 ### Agent Kit integration
 
-- Use [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) for sign-in, organizations, groups and shared grants. CRM checks deal membership, field restrictions and action permissions on every request. Keep CRM contacts distinct from authenticated users.
+- Use [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) for sign-in, organizations, groups and shared grants. CRM checks deal membership, field restrictions and action permissions on every request. Keep CRM contacts distinct from authenticated users.
 - Follow the [Agent Kit product contract](../../../docs/product-contract.md). Advertise version 1 under `_meta.kit`, declare scopes and a single home search tool, and return at most 30 authorized items. Verify product passes on each call. Register CRM in Kit after standalone tests pass.
-- Evaluate [Agent Tables](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables) for grid and board components. Test whether components can render authorized CRM results without copying restricted rows into a shared base. Keep CRM authoritative for transitions and history.
-- Allow opt-in references to [Agent Brain](https://github.com/levanify/ginoos-agent-kit/tree/main/products/brain) sources and [Agent Office](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office) memos. Check source access at read time. Do not silently import private memories or publish a document when a deal is shared.
+- Evaluate [Agent Tables](https://github.com/levanify/miso-agent-stack/tree/main/products/tables) for grid and board components. Test whether components can render authorized CRM results without copying restricted rows into a shared base. Keep CRM authoritative for transitions and history.
+- Allow opt-in references to [Agent Brain](https://github.com/levanify/miso-agent-stack/tree/main/products/brain) sources and [Agent Office](https://github.com/levanify/miso-agent-stack/tree/main/products/office) memos. Check source access at read time. Do not silently import private memories or publish a document when a deal is shared.
 
 ## Record model
 

@@ -28,7 +28,7 @@ Rough edges you might hit when running multiple SDKs together, along with curren
 | **All products** | Even when already signed in to Access, users still click **Sign in** once per product | [Link through `/access/signin`](/integrate/embed#a-link) |
 | **All products** | Products block iframe embedding and don't expose an allowlist setting yet | Put a [lightweight proxy](/integrate/embed#a-frame) in front |
 | **Access** | Signing out redirects to `/`; if `/` requires authentication, the user is immediately signed back in | Keep `/` publicly viewable |
-| **Access** | `@agent-access/client` uses Web `Request`/`Response`, not Node `http` or Express | Use the [small adapter](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js) |
+| **Access** | `@agent-access/client` uses Web `Request`/`Response`, not Node `http` or Express | Use the [small adapter](https://github.com/levanify/miso-agent-stack/blob/main/apps/docs/examples/app/server.js) |
 | **Harness** | Local products are silently ignored unless explicitly allowed | Add them to `HARNESS_TRUSTED_HOSTS` |
 
 ## Building integrations
@@ -49,4 +49,4 @@ Rough edges you might hit when running multiple SDKs together, along with curren
 | **Tables** | Number fields hide decimals by default (`118.50` displays as `119`) | Set `decimals: 2` or `format: "money"` |
 | **Office** | Using `"size": "fit"` on columns with new formulas in the same request makes columns too narrow | Pass an explicit point width, such as `80` |
 
-Spot something else? [Open an issue](https://github.com/levanify/ginoos-agent-kit/issues) and name the product.
+Spot something else? [Open an issue](https://github.com/levanify/miso-agent-stack/issues) and name the product.

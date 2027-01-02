@@ -50,8 +50,8 @@ same records change as it happens, and the history says who did what.
 You need Node 26 and pnpm: `npm install --global pnpm@10.34.11`.
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/tables
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/tables
 pnpm install
 pnpm dev
 ```
@@ -70,14 +70,14 @@ Then ask for something:
 
 ## Set up Agent Access
 
-[Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and
+[Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and
 invitations for every Agent Kit product, so people sign in once for all of them. You need it to share bases with other people. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/access
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/access
 pnpm install
 pnpm dev
 ```
@@ -133,7 +133,7 @@ Start Claude Code, type `/mcp`, choose agent-tables and sign in. A page of Agent
 - Decide before you begin to work. With another one of the three, people get other IDs, and cannot open what they
   made before.
 - Outside your own computer both servers need an `https://` address. Set `ORIGIN` to the one of the tables.
-  [Run Agent Access](https://github.com/levanify/ginoos-agent-kit/blob/main/products/access/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
+  [Run Agent Access](https://github.com/levanify/miso-agent-stack/blob/main/products/access/docs/self-hosting.md) has its settings, with sign-in by Google or a company account.
 - With `docker compose`, put the three settings in `.env`. In Docker, `localhost` is the container itself, so give
   Agent Access an address that the container can reach too.
 - Whoever is removed in Agent Access loses access here within about a minute.
@@ -280,7 +280,7 @@ Agent Tables has no accounts of its own. One of these settings says who comes in
 
 | Setting | For |
 | --- | --- |
-| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` | **A team.** [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access) has the accounts, organizations, groups, invitations and agents. [Set it up](#set-up-agent-access) step by step |
+| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` | **A team.** [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) has the accounts, organizations, groups, invitations and agents. [Set it up](#set-up-agent-access) step by step |
 | `HOST_APP_URL`, `HOST_APP_SECRET` | **Your own app**, whose people are signed in already. It signs a short token for each of them |
 | `OWNER_KEY` | **Just you.** A key of at least 16 characters that you make up. You sign in with it, and there is nobody to share with |
 
@@ -339,5 +339,5 @@ Not there yet: more than one server for the same bases. [The parity map](docs/pa
 | [`app`](app) | The app that puts them together |
 
 [Agent Whiteboard](../whiteboard) and
-[Agent Office](https://github.com/levanify/ginoos-agent-kit/tree/main/products/office) do the same for boards and for documents,
+[Agent Office](https://github.com/levanify/miso-agent-stack/tree/main/products/office) do the same for boards and for documents,
 spreadsheets and slides.

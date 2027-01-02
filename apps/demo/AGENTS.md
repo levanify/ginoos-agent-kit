@@ -16,7 +16,7 @@ pnpm test:nightly                        # the pins, the whole demo, and an upgr
 One file: `pnpm exec vitest run --project unit test/setup.test.ts`.
 
 With `--from ../../..`, `pnpm run setup` and `pnpm run kit` take what is committed in the checkouts in that folder, the
-one above this repository. `SDKS_FROM=../../.. pnpm test:installed` does too. It takes `ginoos-agent-kit` for a product whose pin names it, and the old checkout of the product for the others.
+one above this repository. `SDKS_FROM=../../.. pnpm test:installed` does too. It takes `miso-agent-stack` for a product whose pin names it, and the old checkout of the product for the others.
 
 ## Where things go
 

@@ -9,8 +9,8 @@ A self-hostable email client and TypeScript SDK for Gmail and Outlook. Open a co
 Use Node.js 26 and pnpm (`npm install --global pnpm@10.34.11`).
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/mail
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/mail
 pnpm install
 pnpm dev
 ```

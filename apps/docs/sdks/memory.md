@@ -2,11 +2,11 @@
 
 Personal memory for each user, shared across every agent they connect. Tell Claude Code a preference once, and Codex knows it too.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory) · [v%memory%](%memory-release%) · Node 26 · port 7490
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/memory) · [v%memory%](%memory-release%) · Node 26 · port 7490
 
 **Use Memory when** you want agents to remember a person across sessions and tools. For shared team knowledge, use [Brain](./brain).
 
-[Get started](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory#start) · [Integrate in your agent](https://github.com/levanify/ginoos-agent-kit/blob/main/products/memory/docs/integrate.md) · [HTTP API](https://github.com/levanify/ginoos-agent-kit/blob/main/products/memory/docs/http-api.md) · [Self-hosting](https://github.com/levanify/ginoos-agent-kit/blob/main/products/memory/docs/self-hosting.md)
+[Get started](https://github.com/levanify/miso-agent-stack/tree/main/products/memory#start) · [Integrate in your agent](https://github.com/levanify/miso-agent-stack/blob/main/products/memory/docs/integrate.md) · [HTTP API](https://github.com/levanify/miso-agent-stack/blob/main/products/memory/docs/http-api.md) · [Self-hosting](https://github.com/levanify/miso-agent-stack/blob/main/products/memory/docs/self-hosting.md)
 
 ## What it stores
 
@@ -32,4 +32,4 @@ Memory is treated as a personal product. Checking **All current and future work 
 - Memories are strictly personal and cannot be shared with other users.
 - Semantic search is optimized for English; keyword search works in any language.
 - Third-party chat apps don't expose raw conversation hooks, so in those apps the model decides what to save.
-- See [what is proven and what is not](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory#what-is-proven-and-what-is-not).
+- See [what is proven and what is not](https://github.com/levanify/miso-agent-stack/tree/main/products/memory#what-is-proven-and-what-is-not).

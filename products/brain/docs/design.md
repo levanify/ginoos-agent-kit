@@ -213,7 +213,7 @@ What people send each other is messy, so nothing is refused. Every file is a sou
 
 - **The original goes to a blob store** (a folder, or S3), byte for byte. The text goes to Postgres. An agent searches the text, and can then get a link to the original that works for 15 minutes without a key. A file is written before its row, and a sweep removes what never got one.
 - **Text is read here at once**: mail, Office files old and new, sheets with every tab, web pages, calendars, archives.
-- **Scans, pictures and PDFs wait for a [document parser](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser)**, a service of its own that runs Docling. Reading a page takes a hundred times what the rest takes, so it has to grow apart from the brain. While it is down files wait and everything else goes on.
+- **Scans, pictures and PDFs wait for a [document parser](https://github.com/levanify/miso-agent-stack/tree/main/products/doc-parser)**, a service of its own that runs Docling. Reading a page takes a hundred times what the rest takes, so it has to grow apart from the brain. While it is down files wait and everything else goes on.
 - **A long document is read in windows**, and no part of it is left out. A sheet keeps its headings with each row.
 - **A reply is stored without what it quotes**, if that mail is here too. In a thread of forty mails the first would otherwise be read forty times. Whoever needs the mail as it was gets the original.
 - **A reply is read next to what it answers**, or "Yes, I will do it" says nothing. Without the headers that say which, it is the last mail of that subject between the same people in 90 days.
@@ -230,7 +230,7 @@ Then there are two prompts in plain words, of the brain and of each person. One 
 
 ### Somebody else says who people are
 
-Accounts, organisations, groups, passwords and the sign-in of agents belong to [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access), to the app that hosts the brain, or to nobody when one person uses it with an owner key. The server takes one `People` and does not know which it is.
+Accounts, organisations, groups, passwords and the sign-in of agents belong to [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access), to the app that hosts the brain, or to nobody when one person uses it with an owner key. The server takes one `People` and does not know which it is.
 
 A brain keeps only its organisation and a list of shares: a principal, such as a person in an organisation, a group or everyone in it, with a role. Principals are compared and never read. One function, `callerOf` in `access.ts`, turns the shares that name someone into what they may do, and both the list of brains and the opening of one go through it. It is asked again on every request, and nothing stays open in between, so someone who is taken off is out at once.
 

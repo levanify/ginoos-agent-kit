@@ -2,7 +2,7 @@
 
 Asks a few questions, then gets the products you want, connects them to one sign-in and starts them.
 
-Most people let [their agent](../SETUP.md) use it. By yourself, with the file of a [release](https://github.com/levanify/ginoos-agent-kit/releases), unpacked:
+Most people let [their agent](../SETUP.md) use it. By yourself, with the file of a [release](https://github.com/levanify/miso-agent-stack/releases), unpacked:
 
 ```sh
 node package/dist/main.js ../agent-kit

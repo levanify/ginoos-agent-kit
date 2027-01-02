@@ -53,7 +53,7 @@ export async function handle(request: Request): Promise<Response> {
 
 Call `people.who` on every request instead of caching the result yourself. The client caches it for one minute, ensuring that removing a user in Access takes effect within a minute.
 
-The client uses standard Web `Request` and `Response` objects, matching Hono, Next.js, and Cloudflare Workers. If you use Node's built-in `http` server or Express, copy the short adapter at the bottom of [`examples/app/server.js`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js).
+The client uses standard Web `Request` and `Response` objects, matching Hono, Next.js, and Cloudflare Workers. If you use Node's built-in `http` server or Express, copy the short adapter at the bottom of [`examples/app/server.js`](https://github.com/levanify/miso-agent-stack/blob/main/apps/docs/examples/app/server.js).
 
 **Signing out** works via a `POST` form to `/access/signout` from your own page. It ends the session in your app only and redirects to `/`. Make sure `/` is viewable without signing in—otherwise the browser bounces back to Access (where the user is still signed in) and logs them right back in.
 
@@ -154,7 +154,7 @@ export async function launch(person: string): Promise<void> {
 }
 ```
 
-Look in the README of a product for its endpoints, or read [`examples/app/server.js`](https://github.com/levanify/ginoos-agent-kit/blob/main/apps/docs/examples/app/server.js) for a complete working example.
+Look in the README of a product for its endpoints, or read [`examples/app/server.js`](https://github.com/levanify/miso-agent-stack/blob/main/apps/docs/examples/app/server.js) for a complete working example.
 
 ## Good to know
 

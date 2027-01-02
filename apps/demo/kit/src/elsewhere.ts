@@ -15,7 +15,7 @@ import { isAsking, kitOrigin, ownerKey } from "./settings.ts";
 import { Stop } from "./stop.ts";
 import { Store } from "./store.ts";
 
-const DOCS = "https://levanify.github.io/ginoos-agent-kit";
+const DOCS = "https://levanify.github.io/miso-agent-stack";
 
 const gatewayOrigin = Effect.fn("gatewayOrigin")(function* (folder: string) {
   const origin = kitOrigin ?? (yield* allIn(join(folder, ".env"))).KIT_ORIGIN;

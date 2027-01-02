@@ -11,8 +11,8 @@ Self-hosted CRM for investment and sales teams. Track people, companies, interac
 Use Node.js 26 and pnpm (`npm install --global pnpm@10.34.11`).
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/crm
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/crm
 pnpm install --frozen-lockfile
 pnpm build
 pnpm demo
@@ -62,7 +62,7 @@ All organizations are in one database. Every query names its organization, and P
 
 ## Work with your organization
 
-With [Agent Access](https://github.com/levanify/ginoos-agent-kit/tree/main/products/access), one CRM serves any number of organizations. People and agents come from there, so there is nobody to add or link here.
+With [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access), one CRM serves any number of organizations. People and agents come from there, so there is nobody to add or link here.
 
 1. In the Agent Access checkout, register CRM with the address people will visit. Use HTTPS outside local development.
 

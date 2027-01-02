@@ -52,7 +52,7 @@ For the next agent or person. State on 26 December 2026.
 | **Labels**: whom and what each part is about | an owner defines a kind or switches them on | small | 2.1 million, 9 minutes |
 | **Facts**: dated claims, history, map | an owner switches them on | small | 7.4 million, 99 minutes |
 
-- Files with layout, scans and pictures go to a service of its own, [agent-doc-parser-sdk](https://github.com/levanify/ginoos-agent-kit/tree/main/products/doc-parser).
+- Files with layout, scans and pictures go to a service of its own, [agent-doc-parser-sdk](https://github.com/levanify/miso-agent-stack/tree/main/products/doc-parser).
 
 **What the tests say, in one line:** search alone is as good as labels or facts on almost everything, now that it shows up to three parts of a document. Labels win only with kinds an owner defined. Facts may win a little on long chats. They lose on short mail.
 

@@ -2,7 +2,7 @@
 
 Agent Kit gives Claude, ChatGPT, Codex, and your own apps a single MCP address for all your products. Connect each assistant once, and it automatically gains access to every product permitted for your organization—including products you add later.
 
-[Source](https://github.com/levanify/ginoos-agent-kit) · [v%kit%](%kit-release%) · Node 26 · port 4600
+[Source](https://github.com/levanify/miso-agent-stack) · [v%kit%](%kit-release%) · Node 26 · port 4600
 
 ## Start Kit {#start-it}
 
@@ -15,7 +15,7 @@ pnpm agent-access connect kit --url https://kit.example.com --out kit.env
 pnpm agent-access permit tables --to "Acme" --scopes read,write
 ```
 
-Start Kit with `kit.env` following the [installation guide](https://github.com/levanify/ginoos-agent-kit/blob/main/docs/installation.md). Permits take effect immediately. You can also manage permits—including per-group permits—from the **Products** page of an organization in Access.
+Start Kit with `kit.env` following the [installation guide](https://github.com/levanify/miso-agent-stack/blob/main/docs/installation.md). Permits take effect immediately. You can also manage permits—including per-group permits—from the **Products** page of an organization in Access.
 
 ### Permit a product for everybody {#everybody}
 
@@ -44,7 +44,7 @@ Kit doesn't keep its own product registry. To add another product, connect it in
 | Any other MCP agent | Point it at the same URL (the client must support OAuth sign-in) |
 | Your own chat | Set `KIT_MCP` in [Harness](/sdks/harness) to this URL |
 
-Cloud apps like Claude and ChatGPT require a public `https` URL. Kit can also [generate a plugin](https://github.com/levanify/ginoos-agent-kit/blob/main/docs/installation.md#connect-the-chat-apps) for Claude and Codex.
+Cloud apps like Claude and ChatGPT require a public `https` URL. Kit can also [generate a plugin](https://github.com/levanify/miso-agent-stack/blob/main/docs/installation.md#connect-the-chat-apps) for Claude and Codex.
 
 When you connect an app, it redirects you to Access to choose an organization and approve what the app can use:
 
@@ -86,4 +86,4 @@ A write can succeed even if the network response gets lost in transit. When that
 
 ## Link things across products
 
-Set `KIT_REFERENCE_KEYS` to let agents link items across products—for example, attaching a CRM deal to a Kanban task. Whenever someone opens the link, CRM re-checks their permissions; anyone without access sees nothing, not even what the link points to. See the [installation guide](https://github.com/levanify/ginoos-agent-kit/blob/main/docs/installation.md#links-between-products) for setup.
+Set `KIT_REFERENCE_KEYS` to let agents link items across products—for example, attaching a CRM deal to a Kanban task. Whenever someone opens the link, CRM re-checks their permissions; anyone without access sees nothing, not even what the link points to. See the [installation guide](https://github.com/levanify/miso-agent-stack/blob/main/docs/installation.md#links-between-products) for setup.

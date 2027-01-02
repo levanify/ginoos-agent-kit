@@ -11,7 +11,7 @@ This is the list for the person who makes a release. [RELEASING.md](../RELEASING
 | 5 | Open a pull request, and wait for `gate`. Start "Nightly" and "Release" with `office` for the branch under Actions, and wait for both | Everything passes on this commit, also the slow tests and the rehearsal below |
 | 6 | Run the test files that need a Mac, one or a few at a time. `packages/checks/factory/runtime/needs-more.ts` names them | The rest of the tests pass |
 | 7 | Merge, and wait for "CI" on `main` | `main` holds what was tested |
-| 8 | Start [Release](https://github.com/levanify/ginoos-agent-kit/actions/workflows/release.yml) on `main` with `office` | GitHub publishes it, and makes the tag |
+| 8 | Start [Release](https://github.com/levanify/miso-agent-stack/actions/workflows/release.yml) on `main` with `office` | GitHub publishes it, and makes the tag |
 | 9 | Download the files again without an account, and compare them with `SHA256SUMS` | What people get is what was checked |
 
 ## What GitHub does

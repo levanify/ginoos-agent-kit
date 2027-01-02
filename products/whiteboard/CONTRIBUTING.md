@@ -4,8 +4,8 @@ Fixes and small improvements are welcome as pull requests. For a new feature, or
 open an issue first: boards that people have saved must keep opening.
 
 ```sh
-git clone https://github.com/levanify/ginoos-agent-kit.git
-cd ginoos-agent-kit/products/whiteboard
+git clone https://github.com/levanify/miso-agent-stack.git
+cd miso-agent-stack/products/whiteboard
 pnpm install
 pnpm dev      # http://localhost:4400
 pnpm check    # the standard, lint, types, texts and tests: run this before you push
