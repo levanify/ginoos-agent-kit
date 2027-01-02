@@ -105,9 +105,9 @@ test("Agent Kit can work with every tool, and a released one stays as it is or g
   expect(written).toMatchInlineSnapshot(`
     [
       "rename_base(base, title)",
-      "duplicate_base(base, title)",
+      "duplicate_base(base, title, changeId?)",
       "export_base(base)",
-      "import_base(file, title?)",
+      "import_base(file, title?, changeId?)",
       "restore_version(base, revision, changeId?)",
       "read_trash(base, after?, limit?)",
       "bring_back(base, items, changeId?)",

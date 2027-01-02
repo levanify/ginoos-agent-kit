@@ -12,7 +12,7 @@ import { treeOf } from "@agent-tables/engine/parts";
 import { Context, Effect, Layer, type Result } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
 import { type Actor, mayOnlyRead } from "../rules/people.ts";
-import { newId } from "../rules/tokens.ts";
+import { madeId } from "../rules/tokens.ts";
 import { Bases, noBase } from "./bases.ts";
 import { Changes } from "./changes.ts";
 import { Crowd } from "./crowd.ts";
@@ -26,6 +26,8 @@ import { Turns } from "./turns.ts";
 export interface Place {
   readonly organization?: string | undefined;
   readonly beside?: string | undefined;
+  /** Their own ID for this. The same once more gives the base that is there. */
+  readonly changeId?: string | undefined;
 }
 /** Says whether whoever asks may share, going by the shares as they are at that moment. */
 type Check = (shares: readonly Share[]) => Result.Result<void, AccessFailure>;
@@ -50,7 +52,12 @@ export class Catalog extends Context.Service<
       more?: Place & { readonly title?: string | undefined },
     ) => Effect.Effect<string, Fails>;
     /** A copy starts quiet: its forms are closed, its workflows are off, nothing fills it and nobody has commented. */
-    readonly duplicate: (actor: Actor, base: string, title: string) => Effect.Effect<string, Fails>;
+    readonly duplicate: (
+      actor: Actor,
+      base: string,
+      title: string,
+      changeId?: string,
+    ) => Effect.Effect<string, Fails>;
     readonly rename: (actor: Actor, base: string, title: string) => Effect.Effect<void, Fails>;
     readonly remove: (actor: Actor, base: string) => Effect.Effect<void, Fails>;
     readonly bringBack: (actor: Actor, base: string) => Effect.Effect<void, Fails>;
@@ -116,14 +123,16 @@ export const catalogLayer = Layer.effect(
     ): Effect.fn.Return<string, Fails> {
       if (!actor.mayEdit) return yield* refuse("not_allowed", mayOnlyRead);
       const organization = yield* home(actor, place),
-        id = newId("a_"),
+        id = madeId("a_", actor.person.id, place.changeId),
         now = yield* moment;
       yield* db.transaction(
         Effect.gen(function* () {
-          yield* db.run(
-            "INSERT INTO bases (id, organization, title, revision, created, updated) VALUES ($1, $2, $3, 0, $4, $4)",
+          const made = yield* db.run(
+            `INSERT INTO bases (id, organization, title, revision, created, updated) VALUES ($1, $2, $3, 0, $4, $4)
+             ON CONFLICT (id) DO NOTHING`,
             [id, organization, title, now],
           );
+          if (made === 0) return;
           yield* kept.snapshotIfTime(id, { base: start, revision: 0 });
           // As part of the organization, so that a base stays with it when this person leaves.
           const owner =
@@ -179,7 +188,7 @@ export const catalogLayer = Layer.effect(
           read = yield* orRefuse(baseFromFile(file, actor.shownAs === name ? id : actor.shownAs));
         return yield* create(actor, title ?? read.title, { ...place, start: read.base });
       }),
-      duplicate: Effect.fn("Catalog.duplicate")(function* (actor, base, title) {
+      duplicate: Effect.fn("Catalog.duplicate")(function* (actor, base, title, changeId) {
         const { base: from } = yield* bases.openAll(
           actor,
           base,
@@ -198,7 +207,7 @@ export const catalogLayer = Layer.effect(
           ),
         };
         return yield* create(actor, title, {
-          ...{ beside: base, start },
+          ...{ beside: base, start, changeId },
           also: Effect.fnUntraced(function* (copy) {
             yield* files.share(base, copy, treeOf(start));
             // Its records can still name them.

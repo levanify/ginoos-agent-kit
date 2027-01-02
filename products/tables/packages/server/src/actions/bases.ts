@@ -98,11 +98,11 @@ export const baseActions = [
     description: "Make an empty base. Only this person can open it until they share it.",
     scope: "write",
     path: "/bases",
-    kit: {},
-    input: { title },
+    kit: { version: 2 },
+    input: { title, changeId },
     answer: newBase,
-    run: Effect.fnUntraced(function* ({ title }, actor) {
-      const id = yield* (yield* Catalog).create(actor, title);
+    run: Effect.fnUntraced(function* ({ title, changeId }, actor) {
+      const id = yield* (yield* Catalog).create(actor, title, { changeId });
       return yield* made(id);
     }),
   }),
@@ -124,10 +124,10 @@ export const baseActions = [
       "Make a copy of a base with its records and files. Only this person can open the copy. It has no comments, its forms are closed, its workflows are off and nothing fills its tables from elsewhere.",
     scope: "write",
     path: "/bases/:base/duplicate",
-    input: { base, title: title.annotate({ description: "The name of the copy" }) },
+    input: { base, title: title.annotate({ description: "The name of the copy" }), changeId },
     answer: newBase,
-    run: Effect.fnUntraced(function* ({ base, title }, actor) {
-      const id = yield* (yield* Catalog).duplicate(actor, base, title);
+    run: Effect.fnUntraced(function* ({ base, title, changeId }, actor) {
+      const id = yield* (yield* Catalog).duplicate(actor, base, title, changeId);
       return yield* made(id);
     }),
   }),
@@ -202,10 +202,11 @@ export const baseActions = [
         description: '"file" of export_base',
       }),
       title: Schema.optional(title),
+      changeId,
     },
     answer: newBase,
-    run: Effect.fnUntraced(function* ({ file, title }, actor) {
-      const id = yield* (yield* Catalog).createFrom(actor, file, { title });
+    run: Effect.fnUntraced(function* ({ file, title, changeId }, actor) {
+      const id = yield* (yield* Catalog).createFrom(actor, file, { title, changeId });
       return yield* made(id);
     }),
   }),

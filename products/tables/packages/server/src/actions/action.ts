@@ -92,6 +92,8 @@ interface ForKit {
   readonly reference?: readonly string[];
   /** On the action that lists what somebody worked on last. It names the input that takes words to look for. */
   readonly home?: string;
+  /** Goes up with each change of what it takes or answers. Left out: 1. */
+  readonly version?: number;
 }
 interface Definition<
   Name extends string,
@@ -143,7 +145,8 @@ export function act<
 >({ kit, input, errors = refusals, run, ...about }: Definition<Name, Shape, Answer, R>) {
   const { name, scope } = about;
   const contract = kit && {
-    ...{ actionVersion: 1, retry: scope === "read" ? ("read" as const) : ("reconcile" as const) },
+    actionVersion: kit.version ?? 1,
+    retry: scope === "read" ? ("read" as const) : ("reconcile" as const),
     ...(kit.reference && { reference: [...kit.reference] }),
     ...(kit.home !== undefined && { home: { search: kit.home } }),
   };

@@ -62,7 +62,8 @@
        "schema": {
         "type": "object",
         "properties": {
-         "title": "as in the tool"
+         "title": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "title"
@@ -168,7 +169,8 @@
        "schema": {
         "type": "object",
         "properties": {
-         "title": "as in the tool"
+         "title": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "title"
@@ -287,7 +289,8 @@
         "type": "object",
         "properties": {
          "file": "as in the tool",
-         "title": "as in the tool"
+         "title": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "file"

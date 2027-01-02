@@ -43,6 +43,12 @@
        "type": "string",
        "minLength": 1,
        "maxLength": 200
+      },
+      "changeId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "Your own ID for this change. The same request sent twice with the same one happens once"
       }
      },
      "required": [
@@ -58,7 +64,7 @@
     "_meta": {
      "kit": {
       "v": 1,
-      "actionVersion": 1,
+      "actionVersion": 2,
       "scope": "write",
       "retry": "reconcile"
      }
@@ -109,6 +115,12 @@
        "minLength": 1,
        "maxLength": 200,
        "description": "The name of the copy"
+      },
+      "changeId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "Your own ID for this change. The same request sent twice with the same one happens once"
       }
      },
      "required": [
@@ -197,6 +209,12 @@
        "type": "string",
        "minLength": 1,
        "maxLength": 200
+      },
+      "changeId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "Your own ID for this change. The same request sent twice with the same one happens once"
       }
      },
      "required": [

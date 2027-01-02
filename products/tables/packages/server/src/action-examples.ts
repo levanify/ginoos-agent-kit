@@ -40,14 +40,13 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   create_base: {
     least: "anyone",
-    input: () => ({ title: "Cups" }),
+    input: () => ({ title: "Cups", changeId: "cups-1" }),
     gives: () => ({ base: id("a"), revision: 0 }),
     after: (_, { base }) => [
       "read_base",
       { base },
       { title: "Cups", yourRole: "owner", tables: [] },
     ],
-    repeats: "It makes a second base. list_bases shows both.",
   },
   rename_base: {
     least: "editor",
@@ -57,7 +56,7 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   duplicate_base: {
     least: "viewer",
-    input: ({ base }) => ({ base, title: "Copy" }),
+    input: ({ base }) => ({ base, title: "Copy", changeId: "copy-1" }),
     gives: () => ({ base: id("a"), revision: 0 }),
     after: (_, { base }) => [
       "read_base",
@@ -70,7 +69,6 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
         workflows: [{}, {}],
       },
     ],
-    repeats: "It makes a second copy. list_bases shows both.",
   },
   read_base: {
     least: "viewer",
@@ -99,6 +97,7 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
     least: "anyone",
     input: () => ({
       title: "Came in",
+      changeId: "in-1",
       file: {
         ...{ kind: "agent-tables-base", version: 1, title: "Cups" },
         base: { tables: {}, comments: {}, forms: {}, dashboards: {}, workflows: {} },
@@ -106,7 +105,6 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
     }),
     gives: () => ({ base: id("a"), revision: 0 }),
     after: (_, { base }) => ["read_base", { base }, { title: "Came in", tables: [] }],
-    repeats: "It makes a second base. list_bases shows both.",
   },
   undo_change: {
     least: "editor",
