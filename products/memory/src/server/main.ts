@@ -30,6 +30,8 @@ export interface Defaults {
   readonly models: string;
   /** The key of whoever runs this on their own computer, where nobody else is to be told apart. */
   readonly ownerKey: () => string;
+  /** Who people are, for a program that knows it. Left out: the settings say it. */
+  readonly people?: Layer.Layer<People>;
 }
 
 /** A model call can take minutes. Its lease runs out by itself, so there is no need to wait for it. */
@@ -95,7 +97,10 @@ const start = Effect.fnUntraced(function* (
   { port, behind }: Record<"port" | "behind", Scope.Closeable>,
 ) {
   const s = yield* readSettings(env, defaults);
-  const people = yield* Layer.buildWithScope(peopleOf(s, defaults.ownerKey), behind);
+  const people = yield* Layer.buildWithScope(
+    defaults.people ?? peopleOf(s, defaults.ownerKey),
+    behind,
+  );
   // Take the port first: a second copy leaves at once, and callers wait for the database instead of failing.
   const answer =
     yield* Deferred.make<(request: Request, peer?: string) => Effect.Effect<Response>>();

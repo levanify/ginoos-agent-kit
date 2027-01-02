@@ -1,12 +1,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestContext } from "node:test";
 import type { Api, Scope } from "@agent-access/client";
 import { pretendPeople } from "@agent-access/client/testing";
 import { testDatabase } from "@agent-kit/database/testing";
-import { application } from "../dist/http.js";
-import { Kanban } from "../dist/index.js";
+import { atEnd } from "@agent-kit/testing";
+import type { TestContext } from "vitest";
+import { application } from "../src/http.ts";
+import { Kanban } from "../src/index.ts";
 
 export const origin = "http://localhost:4610";
 
@@ -14,7 +15,7 @@ export const origin = "http://localhost:4610";
 export async function openKanban(t: TestContext) {
   const { url, remove } = await testDatabase();
   const db = await Kanban.open(url);
-  t.after(async () => {
+  atEnd(t, async () => {
     await db.close();
     await remove();
   });
@@ -25,7 +26,7 @@ export async function openKanban(t: TestContext) {
 export async function lastingPlace(t: TestContext) {
   const { url, remove } = await testDatabase();
   const folder = mkdtempSync(join(tmpdir(), "kanban-"));
-  t.after(async () => {
+  atEnd(t, async () => {
     await remove();
     rmSync(folder, { recursive: true });
   });
@@ -63,11 +64,7 @@ export async function setup(t: TestContext, given?: Kanban) {
     request: (url: string, init?: RequestInit) =>
       kanban.fetch(new Request(new URL(url, origin), init)),
   };
-  const post = async (
-    path: string,
-    data: unknown = {},
-    headers: Record<string, string> = {},
-  ) =>
+  const post = async (path: string, data: unknown = {}, headers: Record<string, string> = {}) =>
     app.request(origin + path, {
       method: "POST",
       headers: {
@@ -81,33 +78,24 @@ export async function setup(t: TestContext, given?: Kanban) {
   /** An agent of Anna. A delegated one comes through Agent Kit. */
   function agent(scopes: Scope[], { delegated = false } = {}) {
     const headers = {
-      authorization:
-        "Bearer " +
-        people.allow(a.id, { organization: org, scopes, name: "Planner" }),
+      authorization: "Bearer " + people.allow(a.id, { organization: org, scopes, name: "Planner" }),
       accept: "application/json, text/event-stream",
     };
     if (delegated) {
       const who = people.agent.bind(people);
       people.agent = async (request) => {
         const found = await who(request);
-        return found instanceof Response
-          ? found
-          : { ...found, kit: { personal: false } };
+        return found instanceof Response ? found : { ...found, kit: { personal: false } };
       };
     }
     const rpc = async (method: string, params: object = {}) => {
-      const response = await post(
-        "/mcp",
-        { jsonrpc: "2.0", id: 1, method, params },
-        headers,
-      );
+      const response = await post("/mcp", { jsonrpc: "2.0", id: 1, method, params }, headers);
       return (await response.json()).result;
     };
     return {
       headers,
       rpc,
-      call: (name: string, args: object = {}) =>
-        rpc("tools/call", { name, arguments: args }),
+      call: (name: string, args: object = {}) => rpc("tools/call", { name, arguments: args }),
     };
   }
   return { app, db, people, org, other, a, b, c, post, agent, asked };

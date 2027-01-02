@@ -1,5 +1,6 @@
 import { tests } from "@agent-kit/testing/vitest";
 
+const failures = "packages/server/test/failures/*.test.ts";
 const inDocker = "packages/harnesses/test/sandbox/**/*.test.ts";
 /**
  * These start the labs' own programs on this machine. On a Mac those may look into the keychain of
@@ -20,10 +21,11 @@ const given: Record<string, { url: string }> = JSON.parse(
 export default tests({
   unit: {
     include: ["{packages,examples}/*/test/**/*.test.ts"],
-    exclude: [inDocker, ...(leaveOut ? programs : [])],
+    exclude: [inDocker, failures, ...(leaveOut ? programs : [])],
     // Which real models or real servers to ask, for whoever wants that.
     keep: ["HARNESS_TEST_LIVE", "HARNESS_TEST_SIBLINGS"],
     allow: Object.values(given).map(({ url }) => new URL(url).hostname),
   },
   sandbox: [inDocker],
+  failures: [failures],
 });

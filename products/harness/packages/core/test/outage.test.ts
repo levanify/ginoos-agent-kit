@@ -60,9 +60,10 @@ const world = Effect.fnUntraced(function* (fault: Fault, place: Place, times: nu
       Effect.succeed({
         id: "s",
         run: ({ text }) =>
-          Effect.sync(() => {
+          Effect.suspend(() => {
             prompts.push(text);
-            return { result: { status: "completed" as const }, usage: null };
+            const done = { result: { status: "completed" as const }, usage: null };
+            return text === "for ever" ? Effect.never : Effect.succeed(done);
           }),
         interrupt: Effect.void,
       }),
@@ -137,6 +138,28 @@ it.effect.each(faults)("stops in time, though the end of a turn is not saved: it
     yield* pass(15);
     expect(closing.pollUnsafe()).toMatchObject({ _tag: "Success" });
   }),
+);
+
+it.effect.each([false, true])(
+  "stops before its host kills it, though a harness does not. Somebody had stopped the turn: %s",
+  (isStopped) =>
+    Effect.gen(function* () {
+      const { engine, scope, id, prompts, ends } = yield* world(Effect.never, "image", 0);
+      yield* endOf(engine.send(id, { ...message, text: "for ever" }));
+      // The message is saved before the harness hears it.
+      while (!prompts.length) yield* pass(5);
+      if (isStopped) yield* engine.interrupt(id);
+      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void), {
+        startImmediately: true,
+      });
+      let seconds = 0;
+      for (; !closing.pollUnsafe(); seconds += 1) {
+        yield* TestClock.withLive(Effect.sleep("10 millis"));
+        yield* TestClock.adjust("1 second");
+      }
+      expect(seconds).toBeLessThan(8);
+      expect(yield* ends).toHaveLength(1);
+    }),
 );
 
 it.effect("gives up the end of a turn whose conversation is gone", () =>

@@ -28,9 +28,29 @@ interface Atom {
 
 const LAST = 0x10ffff;
 const DIGIT: Range[] = [[48, 57]];
-const WORD: Range[] = [[48, 57], [65, 90], [95, 95], [97, 122]]; // biome-ignore format: a table
-const SPACE: Range[] = [[9, 13], [32, 32], [0xa0, 0xa0], [0x1680, 0x1680], [0x2000, 0x200a], [0x2028, 0x2029], [0x202f, 0x202f], [0x205f, 0x205f], [0x3000, 0x3000], [0xfeff, 0xfeff]]; // biome-ignore format: a table
-const LINE_END: Range[] = [[10, 10], [13, 13], [0x2028, 0x2029]]; // biome-ignore format: a table
+const WORD: Range[] = [
+  [48, 57],
+  [65, 90],
+  [95, 95],
+  [97, 122],
+];
+const SPACE: Range[] = [
+  [9, 13],
+  [32, 32],
+  [0xa0, 0xa0],
+  [0x1680, 0x1680],
+  [0x2000, 0x200a],
+  [0x2028, 0x2029],
+  [0x202f, 0x202f],
+  [0x205f, 0x205f],
+  [0x3000, 0x3000],
+  [0xfeff, 0xfeff],
+];
+const LINE_END: Range[] = [
+  [10, 10],
+  [13, 13],
+  [0x2028, 0x2029],
+];
 
 const outside = (ranges: Range[]): Range[] =>
   [[-1, -1] as Range, ...ranges]
@@ -64,7 +84,8 @@ function readAtom(source: string, at: number, inClass: boolean): Compiled<Atom> 
       return bad("writes a character as half of a surrogate pair. Use the character itself");
     return Result.succeed({ end, ranges: [[codePoint, codePoint]] });
   };
-  const codePoint = source.codePointAt(at) as number;
+  const codePoint = source.codePointAt(at);
+  if (codePoint === undefined) return unreadable(source, at);
   if (source[at] !== "\\") return one(codePoint, at + String.fromCodePoint(codePoint).length);
   if (inClass && source[at + 1] === "-") return one(45, at + 2);
   if (inClass && source[at + 1] === "b") return one(8, at + 2);
@@ -74,12 +95,14 @@ function readAtom(source: string, at: number, inClass: boolean): Compiled<Atom> 
   if (!found) return unreadable(source, at);
   const end = at + found[0].length;
   const { shorthand, control, letter, byte, unit, code, not, property, itself } =
-    found.groups as Record<string, string | undefined>;
+    found.groups ?? {};
   const hex = byte ?? unit ?? code;
-  if (shorthand) return Result.succeed({ end, ranges: SHORTHANDS[shorthand] as Range[] });
+  const ranges = SHORTHANDS[shorthand ?? ""];
+  if (ranges) return Result.succeed({ end, ranges });
   if (property)
     return Result.succeed({ end, ranges: [], property: { name: property, is: not === "p" } });
-  if (control) return one(CONTROLS[control] as number, end);
+  const controlled = CONTROLS[control ?? ""];
+  if (controlled !== undefined) return one(controlled, end);
   if (letter) return one(letter.charCodeAt(0) % 32, end);
   if (hex) return one(Number.parseInt(hex, 16), end);
   return one(itself ? itself.charCodeAt(0) : 0, end);
@@ -96,7 +119,7 @@ export function readCharacters(
   if (!compiling.spend(ATOM_COST)) return Result.fail(new TooMuchWork());
   if (source[at] === ".") return read([], outside(LINE_END), false, at + 1);
   if (source[at] !== "[") {
-    if ("]{}*+?".includes(source[at] as string)) return unreadable(source, at);
+    if ("]{}*+?".includes(source.charAt(at))) return unreadable(source, at);
     return Result.flatMap(readAtom(source, at, false), (atom) => read([atom], [], false, atom.end));
   }
 
@@ -175,14 +198,15 @@ const characterSet = (atoms: Atom[], more: Range[], isNegated: boolean, compilin
         let high = ranges.length;
         while (low < high) {
           const middle = (low + high) >> 1;
-          if ((ranges[middle] as Range)[1] < codePoint) low = middle + 1;
+          const [, to = LAST] = ranges[middle] ?? [];
+          if (to < codePoint) low = middle + 1;
           else high = middle;
         }
-        const inRanges = low < ranges.length && (ranges[low] as Range)[0] <= codePoint;
+        const [from = LAST + 1] = ranges[low] ?? [];
+        const inRanges = from <= codePoint;
         const isIn =
           inRanges ||
-          (properties.length > 0 &&
-            properties.some(({ is, test }) => test.test(String.fromCodePoint(codePoint)) === is));
+          properties.some(({ is, test }) => test.test(String.fromCodePoint(codePoint)) === is);
         return isIn !== isNegated;
       },
       cost: 1 + (Math.log2(ranges.length + 1) >> 1) + PROPERTY_COST * properties.length,

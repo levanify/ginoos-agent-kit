@@ -19,6 +19,18 @@ const runningIn = Effect.fnUntraced(function* (
   return running.tools.filter(({ id }) => !ended.has(id));
 });
 
+/** What resolves the requests of a turn that the log has as open. Nobody can answer them any more. */
+export const cancelling = (events: readonly LogEvent[]) => {
+  const resolved = new Set(
+    events.flatMap((event) => (event.type === "request.resolved" ? [event.requestId] : [])),
+  );
+  return events.flatMap((event) =>
+    event.type === "request.opened" && !resolved.has(event.request.id)
+      ? [{ type: "request.resolved", requestId: event.request.id, outcome: "cancelled" } as const]
+      : [],
+  );
+};
+
 /**
  * After a crash, ends each turn as the server would have: with every request resolved, and with the
  * tools that were running, which may have done their work. None is run again.
@@ -29,17 +41,8 @@ export const endUnfinishedTurns = Effect.gen(function* () {
     const events = (yield* store.readLog(conversationId, 0)).filter(
       (event) => event.turnId === turnId,
     );
-    const settled = new Set(
-      events.flatMap((event) => (event.type === "request.resolved" ? [event.requestId] : [])),
-    );
-    for (const event of events) {
-      if (event.type !== "request.opened" || settled.has(event.request.id)) continue;
-      yield* store.append(conversationId, turnId, {
-        type: "request.resolved",
-        requestId: event.request.id,
-        outcome: "cancelled",
-      });
-    }
+    for (const cancelled of cancelling(events))
+      yield* store.append(conversationId, turnId, cancelled);
     for (const item of yield* runningIn(conversationId, turnId, events))
       yield* store.append(conversationId, turnId, {
         ...{ type: "item.completed", item, status: "interrupted" },

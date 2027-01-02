@@ -1,5 +1,5 @@
 import { ConfigError } from "@agent-sites/core";
-import { Cause, Console, Effect, Exit, Fiber, Redacted } from "effect";
+import { Cause, Console, Effect, Exit, Fiber, Redacted, Schema } from "effect";
 import { startServer } from "./server.ts";
 import { readSettings, type Settings } from "./settings.ts";
 
@@ -35,7 +35,7 @@ const wasAsked = (exit: Exit.Exit<unknown, unknown>) =>
 const say = (exit: Exit.Exit<unknown, unknown>) => {
   if (Exit.isSuccess(exit) || wasAsked(exit)) return Effect.void;
   const error = Cause.squash(exit.cause);
-  return Console.error(error instanceof ConfigError ? `Cannot start. ${error.message}` : error);
+  return Console.error(Schema.is(ConfigError)(error) ? `Cannot start. ${error.message}` : error);
 };
 
 let stopping = false;

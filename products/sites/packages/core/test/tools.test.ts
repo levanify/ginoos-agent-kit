@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Role, Scope } from "../src/contracts.ts";
+import { refuse } from "../src/errors.ts";
 import type { ToolName } from "../src/mcp/index.ts";
 import { ann, bob, member, setup } from "./mcp-support.ts";
 import { rowsOf } from "./support.ts";
@@ -298,5 +299,30 @@ describe.each(Object.entries(examples))("%s", (name, { scope, least, input, give
     const outcome = hints?.readOnlyHint ? "failed" : "unconfirmed";
     expect(people.actions).toMatchObject(heard({ action: name, outcome }));
     expect(answer.meta?.kit?.unconfirmed ?? false).toBe(outcome === "unconfirmed");
+  });
+
+  test("says what to do while the database does not answer", async () => {
+    const { connect, people, project, ports } = await prepare();
+    const { client, call } = await connect(ann);
+    const hints = (await client.listTools()).tools.find((tool) => tool.name === name)?.annotations;
+    const { batch } = ports.control;
+    ports.control.batch = async () => {
+      throw refuse("unavailable", "The database does not answer.");
+    };
+    const answer = await call(name, input(project));
+    ports.control.batch = batch;
+    if (name === "get_guide") return expect(answer.isError).toBe(false);
+    const reads = hints?.readOnlyHint ?? false;
+    expect(answer).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(
+        /^Error \(unavailable\): The database does not answer\.\nNext step: .*Try once more/,
+      ),
+    });
+    expect(answer.text.includes("Part of this may have been done")).toBe(!reads);
+    expect(answer.meta?.kit?.unconfirmed ?? false).toBe(!reads);
+    expect(people.actions).toMatchObject(
+      heard({ action: name, outcome: reads ? "failed" : "unconfirmed" }),
+    );
   });
 });

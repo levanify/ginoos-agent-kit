@@ -22,7 +22,7 @@ interface Connect {
 export interface ToolResult {
   text: string;
   isError: boolean;
-  // biome-ignore lint/suspicious/noExplicitAny: each test knows the shape it asked for
+  // oxlint-disable-next-line typescript/no-explicit-any -- each test knows the shape it asked for
   data: any;
   meta?: { kit?: { items?: unknown[]; unconfirmed?: boolean } } | undefined;
 }

@@ -90,15 +90,13 @@ export const conversations = Effect.fnUntraced(function* (
 });
 export const createConversation = Effect.fnUntraced(function* (
   asked: Asked,
-  { organization, ...settings }: NewConversation,
+  { id, organization, ...settings }: NewConversation,
   kit: string | undefined,
 ) {
   const owner = yield* Effect.fromResult(ownerFor(asked.who, organization));
   const connected = kit && settings.connections === undefined;
-  asked.conversation = yield* (yield* Engine).createConversation(owner, {
-    ...settings,
-    ...(connected && { connections: ["agent-kit"] }),
-  });
+  const wanted = { ...settings, ...(connected && { connections: ["agent-kit"] }) };
+  asked.conversation = yield* (yield* Engine).createConversation(owner, wanted, id);
   return shown(asked.conversation);
 });
 export const readConversation = (conversation: Conversation) => Effect.succeed(shown(conversation));

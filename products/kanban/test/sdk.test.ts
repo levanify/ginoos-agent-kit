@@ -1,8 +1,8 @@
 /** What a host that embeds the SDK builds on, beyond the edits and filters of edits.test.ts. */
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
 import { Effect } from "effect";
-import * as effects from "../dist/effect.js";
+import { type TestContext, test } from "vitest";
+import * as effects from "../src/effect.ts";
 import {
   change,
   defaults,
@@ -15,7 +15,7 @@ import {
   key,
   report,
   requireThat,
-} from "../dist/index.js";
+} from "../src/index.ts";
 import { openKanban } from "./support.ts";
 
 const ana = { id: "a", name: "Ana" },
@@ -79,8 +79,7 @@ test("the schemas take what the guide shows and nothing else", () => {
     bad: unknown[],
   ) => {
     for (const x of good) assert(schema.safeParse(x).success, String(x));
-    for (const x of bad)
-      assert(!schema.safeParse(x).success, JSON.stringify(x));
+    for (const x of bad) assert(!schema.safeParse(x).success, JSON.stringify(x));
   };
   takes(key, ["W", "WEB2", "A23456789012"], ["", "web", "2W", "A234567890123"]);
   takes(id, ["x", "x".repeat(160)], ["", "  ", "x".repeat(161), 1]);
@@ -186,8 +185,7 @@ test("a report counts what the filter selects", async (t) => {
 test("notices are read up to a number and history in parts", async (t) => {
   const { w, ben, edit } = await open(t);
   await edit({ type: "create", fields: { title: "One", assignee: "b" } });
-  for (let i = 0; i < 101; i++)
-    await edit({ type: "comment", task: "WEB-1", body: "Look" });
+  for (let i = 0; i < 101; i++) await edit({ type: "comment", task: "WEB-1", body: "Look" });
   const first = await ben.inbox();
   assert.equal(first.length, 100);
   const last = first.at(-1)?.id ?? 0;
@@ -247,14 +245,10 @@ test("a program with Effect has the same boards, and refusals with a tag", async
     const { revision } = yield* w.commit({ project, edits });
     const twice = yield* w
       .commit({ project, edits, expectedRevision: 0 })
-      .pipe(
-        Effect.catchTag("Conflict", ({ status }) => Effect.succeed(status)),
-      );
+      .pipe(Effect.catchTag("Conflict", ({ status }) => Effect.succeed(status)));
     const { name } = yield* w.get(project);
     return [none, revision, twice, name];
   });
-  const said = await Effect.runPromise(
-    program.pipe(Effect.provide(effects.boardsIn("memory:"))),
-  );
+  const said = await Effect.runPromise(program.pipe(Effect.provide(effects.boardsIn("memory:"))));
   assert.deepEqual(said, ["missing", 1, 409, "Web"]);
 });

@@ -4,13 +4,7 @@ import { action, reply } from "@agent-kit/product/effect";
 import { DateTime, Effect, Exit } from "effect";
 import { Boards, READ_ONLY } from "./boards.js";
 import { calls } from "./calls.js";
-import {
-  Conflict,
-  Forbidden,
-  Invalid,
-  Missing,
-  Unreachable,
-} from "./refusals.js";
+import { Conflict, Forbidden, Invalid, Missing, Unreachable } from "./refusals.js";
 import { report } from "./select.js";
 import { commit, enter, find, involved, overview } from "./visit.js";
 import { Visitor } from "./visitor.js";
@@ -39,15 +33,13 @@ export const tools = [
     ...read,
     ...calls.projects,
     name: "projects",
-    description:
-      "Find active projects by name or key. Open a project with project.",
+    description: "Find active projects by name or key. Open a project with project.",
     kit: { retry: "read", actionVersion: 1, home: { search: "text" } },
     run: Effect.fnUntraced(function* ({ text, after }) {
       const needle = text?.toLowerCase() ?? "";
       const all = yield* (yield* enter).list;
       const projects = all.filter(
-        (p) =>
-          !p.archived && (p.key + " " + p.name).toLowerCase().includes(needle),
+        (p) => !p.archived && (p.key + " " + p.name).toLowerCase().includes(needle),
       );
       const shown = projects.slice(after, after + 30);
       return yield* said(
@@ -101,8 +93,7 @@ export const tools = [
     name: "members",
     description: "Find eligible assignees by name. Use the returned member ID.",
     kit: { retry: "read", actionVersion: 1 },
-    run: ({ text, after }) =>
-      Effect.flatMap(find(text ?? "", after, 100), (found) => said(found)),
+    run: ({ text, after }) => Effect.flatMap(find(text ?? "", after, 100), (found) => said(found)),
   }),
   action({
     ...read,
@@ -112,7 +103,8 @@ export const tools = [
       "Latest 100 notifications for the signed-in person. Page backwards using the last ID.",
     kit: { retry: "read", actionVersion: 1 },
     run: Effect.fnUntraced(function* ({ before }) {
-      return yield* said(yield* (yield* enter).inbox(before));
+      const notices = yield* (yield* enter).inbox(before);
+      return yield* said(notices);
     }),
   }),
   action({
@@ -123,19 +115,20 @@ export const tools = [
     kit: { retry: "reconcile", actionVersion: 1 },
     run: Effect.fnUntraced(function* ({ through }) {
       yield* mayWrite;
-      return yield* said(yield* (yield* enter).markRead(through));
+      const done = yield* (yield* enter).markRead(through);
+      return yield* said(done);
     }),
   }),
   action({
     ...read,
     ...calls.project,
     name: "project",
-    description:
-      "Read a project, ordered tasks, columns, cycles and saved views.",
+    description: "Read a project, ordered tasks, columns, cycles and saved views.",
     kit: { retry: "read", actionVersion: 1 },
     opensPanel: true,
     run: Effect.fnUntraced(function* ({ project }) {
-      return yield* said(yield* (yield* enter).get(project));
+      const board = yield* (yield* enter).get(project);
+      return yield* said(board);
     }),
   }),
   action({
@@ -148,10 +141,7 @@ export const tools = [
     run: Effect.fnUntraced(function* ({ filter = {}, project }) {
       const found = yield* (yield* enter).search(filter, project);
       return yield* said(
-        found.map(
-          ({ description, comments, checklist, links, references, ...task }) =>
-            task,
-        ),
+        found.map(({ description, comments, checklist, links, references, ...task }) => task),
       );
     }),
   }),
@@ -159,12 +149,11 @@ export const tools = [
     ...read,
     ...calls.metrics,
     name: "metrics",
-    description:
-      "Count tasks, estimates, overdue and blocked work and average cycle hours.",
+    description: "Count tasks, estimates, overdue and blocked work and average cycle hours.",
     kit: { retry: "read", actionVersion: 1 },
     run: Effect.fnUntraced(function* ({ project, filter = {} }) {
       const board = yield* (yield* enter).get(project);
-      const today = DateTime.formatIsoDateUtc(yield* DateTime.now);
+      const today = yield* Effect.map(DateTime.now, DateTime.formatIsoDateUtc);
       return yield* said(report(board, filter, today));
     }),
   }),
@@ -172,11 +161,11 @@ export const tools = [
     ...read,
     ...calls.history,
     name: "history",
-    description:
-      "Read activity in revision order, after an exclusive revision.",
+    description: "Read activity in revision order, after an exclusive revision.",
     kit: { retry: "read", actionVersion: 1 },
     run: Effect.fnUntraced(function* ({ project, after, limit }) {
-      return yield* said(yield* (yield* enter).history(project, after, limit));
+      const events = yield* (yield* enter).history(project, after, limit);
+      return yield* said(events);
     }),
   }),
   action({
@@ -192,7 +181,8 @@ export const tools = [
     },
     run: Effect.fnUntraced(function* (change) {
       yield* mayWrite;
-      return yield* said(yield* commit(change));
+      const event = yield* commit(change);
+      return yield* said(event);
     }),
   }),
   // The page has the first people of the directory. In a large organization a board can show others too.
@@ -207,12 +197,10 @@ export const tools = [
 ];
 
 export type ToolName = Exclude<(typeof tools)[number]["name"], "people">;
-export const toolNames = tools.flatMap(({ name }) =>
-  name === "people" ? [] : [name],
-);
+export const toolNames = tools.flatMap(({ name }) => (name === "people" ? [] : [name]));
 
 /** For what watches the server. However the database fails, it is not well. */
 export const isWell = Effect.gen(function* () {
   const boards = yield* Boards;
-  return Exit.isSuccess(yield* Effect.exit(boards.ping));
+  return yield* Effect.map(Effect.exit(boards.ping), Exit.isSuccess);
 });

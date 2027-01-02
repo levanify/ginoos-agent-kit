@@ -147,7 +147,8 @@ const readJson = Effect.fnUntraced(function* (response: Response, host: string) 
         : "";
     return yield* upstream(`${host} answered with status ${response.status}.${hint}`);
   }
-  const text = new TextDecoder().decode(yield* readBody(response));
+  const body = yield* readBody(response);
+  const text = new TextDecoder().decode(body);
   return yield* Effect.fromResult(
     Result.mapError(parseJson(text), () => {
       // Not decided by the content type: many hosts serve .json files as text/plain.

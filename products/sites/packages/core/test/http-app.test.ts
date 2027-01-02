@@ -1,22 +1,9 @@
 import { LIMITS } from "@agent-sites/format";
-import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { roleIn } from "../src/actors.ts";
 import { refuse } from "../src/errors.ts";
-import { readBody } from "../src/http/respond.ts";
 import { Browser, httpsConfig, post, type TestApp, testApp } from "./http-support.ts";
 import { jsonOf } from "./support.ts";
-
-vi.mock("../src/mcp/index.ts", () => ({ handleMcp: () => Effect.sync(() => new Response("mcp")) }));
-vi.mock("../src/console/index.tsx", () => ({
-  handleConsole: (request: Request) =>
-    request.method === "POST"
-      ? Effect.map(
-          readBody(() => request.text()),
-          (body) => new Response(String(body.length)),
-        )
-      : Effect.sync(() => new Response("console")),
-}));
 
 const APP = httpsConfig.appOrigin;
 let test: TestApp;
@@ -40,8 +27,12 @@ const stream = (megabytes: number) => {
 describe("the app origin", () => {
   it("tells hosts apart, and answers health checks on any of them", async () => {
     test.addSite("trip");
-    expect(await (await browser.once(`${APP}/`)).text()).toBe("console");
-    expect(await (await browser.once(`${APP}/mcp`)).text()).toBe("mcp");
+    expect(await (await browser.once(`${APP}/`)).text()).toMatch(/<title>[^<]*Agent Sites/);
+    const mcp = await browser.once(`${APP}/mcp`, post("{}"));
+    expect([mcp.status, mcp.headers.get("www-authenticate")]).toEqual([
+      401,
+      expect.stringContaining("Bearer"),
+    ]);
     expect(await (await browser.once(`${test.origin("trip")}/`)).text()).toBe("<h1>Home</h1>");
     for (const url of [
       "https://evil.example/",
@@ -60,16 +51,32 @@ describe("the app origin", () => {
   });
 
   it("limits bodies while reading them, and archives only for people signed in", async () => {
-    const form = await browser.once(`${APP}/settings`, post(stream(3)));
-    expect(form.status).toBe(413);
-    expect((await browser.once(`${APP}/import`, post(stream(3)))).status).toBe(413);
+    const large = { "content-length": String(3 * 1024 * 1024) };
+    expect((await browser.once(`${APP}/import`, post("x", large))).status).toBe(413);
     browser.signInToConsole(test.cookieOf("ann"));
-    expect(await (await browser.once(`${APP}/import`, post(stream(3)))).text()).toBe(
-      String(3 * 1024 * 1024),
-    );
+    const ours = { origin: APP };
+    expect((await browser.once(`${APP}/`, post(stream(3), ours))).status).toBe(413);
+    // Read to its end, and it is no form.
+    const archive = await browser.once(`${APP}/import`, post(stream(3), ours));
+    expect([archive.status, await archive.text()]).toEqual([
+      400,
+      expect.stringContaining("This form arrived damaged"),
+    ]);
     const declared = await browser.once(`${APP}/mcp`, post("x", { "content-length": "99999999" }));
     expect(declared.status).toBe(413);
     expect(await declared.json()).toMatchObject({ error: { code: "limit" } });
+  });
+
+  it("says that a request arrived damaged when its body breaks off", async () => {
+    const broken = () =>
+      new ReadableStream({
+        pull: (controller) => controller.error(new Error("The connection was lost")),
+      });
+    const sent = await browser.once(`${APP}/transfer/up_1`, post(broken()));
+    expect([sent.status, await sent.json()]).toEqual([
+      400,
+      { error: { code: "invalid", message: "The request arrived damaged. Send it again." } },
+    ]);
   });
 
   it("receives and sends archives", async () => {

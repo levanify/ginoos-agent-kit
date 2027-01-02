@@ -9,10 +9,8 @@ import {
   dataPath,
   FORMAT_VERSION,
   isArchiveJunk,
-  knownJson,
   LIMITS,
   MANIFEST_PATH,
-  type Manifest,
 } from "@agent-sites/format";
 import { DateTime, Effect, Result } from "effect";
 import {
@@ -24,7 +22,7 @@ import {
 } from "modern-tar";
 import { type Archive, type Files, plain } from "./contents.ts";
 import { onDisk } from "./disk.ts";
-import { type CliError, failed } from "./errors.ts";
+import { type CliError, codeOf, failed } from "./errors.ts";
 import { parseObject } from "./json.ts";
 import { isHidden } from "./names.ts";
 
@@ -38,7 +36,8 @@ export const pack = Effect.fn("pack")(function* ({ files, info, data }: Archive)
   const entries: Files = new Map(files);
   if (info || data.size) {
     entries.clear();
-    entries.set(ARCHIVE.info, info ?? newInfo(files, DateTime.formatIso(yield* DateTime.now)));
+    const now = yield* DateTime.now;
+    entries.set(ARCHIVE.info, info ?? newInfo(files, DateTime.formatIso(now)));
     for (const [path, bytes] of files) entries.set(ARCHIVE.files + path, bytes);
     for (const [collection, bytes] of data)
       for (const [index, part] of split(bytes).entries())
@@ -73,11 +72,12 @@ function split(bytes: Uint8Array): Uint8Array[] {
 }
 
 function newInfo(files: Files, now: string): Uint8Array {
-  const { name } = knownJson(new TextDecoder().decode(files.get(MANIFEST_PATH))) as Manifest;
+  const { name } = parseObject(new TextDecoder().decode(files.get(MANIFEST_PATH))) ?? {};
   const info: ArchiveInfo = {
     format: FORMAT_VERSION,
     exportedAt: now,
-    name,
+    // It was checked before, so it has one.
+    name: typeof name === "string" ? name : "",
     slug: "import",
     version: 1,
   };
@@ -91,7 +91,7 @@ export const unpack = Effect.fn("unpack")(function* (bytes: Uint8Array) {
   const tar = yield* Effect.tryPromise({
     try: () => promisify(gunzip)(bytes, { maxOutputLength: UNPACKED_MB * 1024 * 1024 }),
     catch: (error) =>
-      (error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE"
+      codeOf(error) === "ERR_BUFFER_TOO_LARGE"
         ? failed(
             `This unpacks to more than ${UNPACKED_MB} MB, which is too large for this command. Only "agent-sites export" takes a site of any size.`,
           )
@@ -131,7 +131,8 @@ function arrange(entries: Files): Result.Result<Archive, CliError> {
   const archive = plain(new Map());
   const parts = new Map<string, Uint8Array[]>();
   for (const [path, place] of layout.places) {
-    const bytes = entries.get(path) as Uint8Array;
+    const bytes = entries.get(path);
+    if (!bytes) continue;
     if (place.kind === "info") archive.info = bytes;
     if (place.kind === "file") archive.files.set(place.path, bytes);
     if (place.kind === "data") {
@@ -155,6 +156,7 @@ const scan = (
   Effect.acquireUseRelease(
     Effect.sync(() => Readable.from([bytes]).pipe(createGunzip({ chunkSize: 1024 * 1024 }))),
     Effect.fnUntraced(function* (tar) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it is the same stream, for which Node and the web have a type each
       const entries = (Readable.toWeb(tar) as ReadableStream<Uint8Array>)
         .pipeThrough(createTarDecoder({ strict: true }))
         .getReader();
@@ -168,19 +170,19 @@ const read = <A>(reader: ReadableStreamDefaultReader<A>) =>
 
 /** Finds archive.json in an export that may be too large to unpack. */
 export const readInfo = Effect.fn("readInfo")(function* (bytes: Uint8Array) {
-  let info: Uint8Array | null = null;
+  const infos: Uint8Array[] = [];
   yield* scan(
     bytes,
     Effect.fnUntraced(function* (path, { body }) {
-      const all = yield* Effect.tryPromise({
-        try: () => new Response(body as BodyInit).arrayBuffer(),
-        catch: damaged,
-      });
-      if (path === ARCHIVE.info) info = new Uint8Array(all);
-      return info !== null;
+      const chunks: Uint8Array[] = [];
+      const reader = body.getReader();
+      for (let next = yield* read(reader); !next.done; next = yield* read(reader))
+        if (path === ARCHIVE.info) chunks.push(next.value);
+      if (path === ARCHIVE.info) infos.push(Buffer.concat(chunks));
+      return infos.length > 0;
     }),
   );
-  return info as Uint8Array | null;
+  return infos[0] ?? null;
 });
 
 /** Counts the files and, by collection, the documents of an export of any size. */
@@ -206,8 +208,7 @@ export const countContents = Effect.fn("countContents")(function* (bytes: Uint8A
   for (const [path, place] of layout.places) {
     if (place.kind === "file") files++;
     if (place.kind === "data")
-      collections[place.collection] =
-        (collections[place.collection] ?? 0) + (lines.get(path) as number);
+      collections[place.collection] = (collections[place.collection] ?? 0) + (lines.get(path) ?? 0);
   }
   return { files, collections };
 });

@@ -26,12 +26,9 @@ const read = settings({
 
 /** `demo` fills an empty board. */
 export const readSettings = Effect.fnUntraced(function* (demo: boolean) {
-  const { origin, managed, accessUrl, accessId, accessSecret, ...rest } =
-    yield* read();
+  const { origin, managed, accessUrl, accessId, accessSecret, ...rest } = yield* read();
   const hasAccess =
-    Option.isSome(accessUrl) &&
-    Option.isSome(accessId) &&
-    Option.isSome(accessSecret);
+    Option.isSome(accessUrl) && Option.isSome(accessId) && Option.isSome(accessSecret);
   // For who wants no server at all rather than one for a single person.
   if (Option.contains(managed, "1") && (!hasAccess || demo))
     return yield* new SettingsWrong({

@@ -57,12 +57,12 @@
         "{build,pack}.mjs"
       ]
     },
-    // Its tests use what was built, in `dist/`, which is not there before a build.
     "products/kanban": {
       "entry": [
         "src/{index,server,effect,demo,edge,http,promises,tools}.ts",
         "web/app.ts",
         "{evals,examples}/*.{ts,mjs}",
+        "lint/*.ts",
         "test/**/*.ts",
         "build.mjs"
       ]

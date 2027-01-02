@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { type Browser, chromium, type Page } from "@playwright/test";
+import type { TestContext } from "vitest";
 
 /** Playwright's own browser, or the one that `CHROMIUM` names. */
-export async function chrome(t: TestContext) {
-  const browser = await chromium.launch({
+export const launched = () =>
+  chromium.launch({
     args: ["--no-sandbox"],
     ...(process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
   });
-  t.after(() => browser.close());
+/** For one test. */
+export async function chrome(t: TestContext) {
+  const browser = await launched();
+  atEnd(t, () => browser.close());
   return browser;
 }
 /** A page that fails the test when a script in it fails. */
@@ -19,6 +23,6 @@ export async function newPage(t: TestContext, browser: Browser): Promise<Page> {
   page.setDefaultTimeout(10_000);
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(String(error)));
-  t.after(() => assert.deepEqual(problems, []));
+  atEnd(t, () => assert.deepEqual(problems, []));
   return page;
 }

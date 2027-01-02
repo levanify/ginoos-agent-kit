@@ -20,10 +20,11 @@ import type {
   TurnResult,
   Usage,
 } from "./contracts.ts";
-import { Conflict, Invalid, PartFailed, TurnStopped } from "./errors.ts";
+import { Conflict, Invalid, PartFailed, TurnStopped, Upstream } from "./errors.ts";
 import { withDelta } from "./events.ts";
 import { type ApprovalRecord, Host, type McpServer, Store, type TurnContext } from "./parts.ts";
 import { isAllowed, scopeOf, titleOf } from "./policy.ts";
+import { cancelling } from "./recover.ts";
 import { kindOf, type StopReason, unsaved } from "./results.ts";
 
 /**
@@ -35,7 +36,7 @@ const AGAIN = Schedule.min([
   Schedule.spaced("10 seconds"),
 ]);
 /** How long a server that stops still tries. The next one ends what is left open. */
-const LAST_TRIES = "10 seconds";
+const LAST_TRIES = "5 seconds";
 
 const isSame = (one: ToolCall, other: ToolCall) =>
   one.server === other.server &&
@@ -315,7 +316,7 @@ export const makeTurn = Effect.fnUntraced(function* (given: Given) {
         ...{ type: "item.started", item, conversationId: conversation.id, turnId: id },
       })),
 
-    /** The first one counts. Its type is that of the request. */
+    /** The first one counts. Its type is that of the request. Fails when it was not saved, or nobody can say so. */
     answer: Effect.fnUntraced(function* (requestId: string, answer: Answer) {
       const waiting = requests.get(requestId);
       if (!waiting)
@@ -324,29 +325,43 @@ export const makeTurn = Effect.fnUntraced(function* (given: Given) {
         });
       const resolve = (outcome: "allowed" | "denied" | "answered") => {
         requests.delete(requestId);
-        log({ type: "request.resolved", requestId, outcome });
+        const saved = Deferred.makeUnsafe<void, Upstream>();
+        // The turn stops without it, and the harness may not do what it asked about.
+        const cut = new Upstream({
+          message:
+            "The turn was stopped, because the database broke off. Your answer may have been saved. Send a new message to go on.",
+        });
+        const event = save({ type: "request.resolved", requestId, outcome });
+        enqueue(
+          Effect.onExit(event, (exit) =>
+            Deferred.done(saved, Exit.isSuccess(exit) ? Exit.void : Exit.fail(cut)),
+          ),
+        );
+        return Deferred.await(saved);
       };
       if (waiting.type === "question" && answer.type === "question") {
-        resolve("answered");
+        const saved = resolve("answered");
         yield* Deferred.succeed(waiting.answer, answer);
-        return;
+        return yield* saved;
       }
       if (waiting.type !== "approval" || answer.type !== "approval")
         return yield* new Invalid({
           message: `This request needs an answer of type "${waiting.type}".`,
         });
-      resolve(answer.decision === "deny" ? "denied" : "allowed");
+      const saved = resolve(answer.decision === "deny" ? "denied" : "allowed");
       yield* Deferred.succeed(waiting.answer, answer);
+      const scope =
+        answer.decision === "allow_always" ? scopeOf(waiting.request, servers) : undefined;
       // Last, because the harness must get its answer even when this cannot be saved.
-      if (answer.decision !== "allow_always") return;
-      const scope = scopeOf(waiting.request, servers);
-      if (scope === undefined) return;
-      conversation.allowed = [...new Set([...conversation.allowed, scope])];
-      yield* allowing.withPermit(
-        Effect.suspend(() =>
-          store.updateConversation(conversation.id, { allowed: conversation.allowed }),
-        ),
-      );
+      if (scope !== undefined) {
+        conversation.allowed = [...new Set([...conversation.allowed, scope])];
+        yield* allowing.withPermit(
+          Effect.suspend(() =>
+            store.updateConversation(conversation.id, { allowed: conversation.allowed }),
+          ),
+        );
+      }
+      yield* saved;
     }, Effect.uninterruptible),
 
     end: Effect.fnUntraced(function* (result: TurnResult, usage: Usage | null) {
@@ -362,9 +377,14 @@ export const makeTurn = Effect.fnUntraced(function* (given: Given) {
       );
       // From here on, whatever a harness still says comes too late.
       isEnded = true;
-      const last: Effect.Effect<LogEvent, PartFailed> = Effect.suspend(() =>
-        save({ type: "turn.ended", result: unsavedBy ? unsaved : result, usage }),
-      );
+      const last: Effect.Effect<LogEvent, PartFailed> = Effect.gen(function* () {
+        if (!unsavedBy) return yield* save({ type: "turn.ended", result, usage });
+        // An answer may be what was not saved, and only the log knows.
+        const events = yield* store.readLog(conversation.id, 0);
+        const own = events.filter(({ turnId }) => turnId === id);
+        for (const cancelled of cancelling(own)) yield* save(cancelled);
+        return yield* save({ type: "turn.ended", result: unsaved, usage });
+      });
       const saving = Effect.gen(function* () {
         yield* settled;
         // Whoever changes the settings next must find it saved.

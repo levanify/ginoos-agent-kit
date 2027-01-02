@@ -390,6 +390,101 @@ describe("a product with the new tools", () => {
       "src/words.ts typescript(no-unsafe-type-assertion)",
     ]);
   });
+  test("finds a file in `plain` also after the folder that it is in", () => {
+    using product = copy();
+    const hook = 'export const hook = async () => JSON.parse("1") as number;\n';
+    product.write("src/hooks/all.ts", hook);
+    product.write("src/hooks/start.ts", hook);
+    const why = "starts at every prompt, and Effect takes too long to load";
+    const lines = [
+      { path: "src/hooks/", kind: "client", holds: "what hooks use" },
+      { path: "src/hooks/start.ts", kind: "start", holds: "runs at every prompt" },
+    ];
+    const paths = lines.map(({ path }) => path);
+    const { map, ...rest } = JSON.parse(
+      readFileSync(join(product.folder, "standard.json"), "utf8"),
+    );
+    const now = { ...rest, map: [...map, ...lines] };
+    product.write("standard.json", json({ ...now, old: paths }));
+    product.merge();
+    const inOrder = (order: readonly string[]) => {
+      const plain = Object.fromEntries(order.map((path) => [path, why]));
+      product.write("standard.json", json({ ...now, plain }));
+      product.standard("--write");
+      return product.lint();
+    };
+    const expected = [
+      "src/hooks/all.ts typescript(no-unsafe-type-assertion)",
+      "src/hooks/start.ts typescript(no-unsafe-type-assertion)",
+    ];
+    assert.deepEqual(inOrder(paths).toSorted(), expected);
+    assert.deepEqual(inOrder(paths.toReversed()).toSorted(), expected);
+  });
+  /** `now` in standard.json, and then the settings that follow from it. */
+  const settle = ({ edit, standard }: Copy, now: Readonly<Record<string, unknown>>) => {
+    edit("standard.json", (text) => json({ ...JSON.parse(text), ...now }));
+    standard("--write");
+  };
+  test("a product may have a width, semicolons and quotes of its own, if it says why", () => {
+    using product = copy();
+    const style = (more: object = {}) =>
+      product.write(
+        ".oxfmtrc.json",
+        json({ printWidth: 120, semi: false, singleQuote: true, ...more }),
+      );
+    style();
+    assert.match(product.standard(), /\.oxfmtrc\.json\n\s+Remove it/);
+    settle(product, { ownStyle: " " });
+    assert.match(product.standard(), /Say in `ownStyle` why/);
+    settle(product, { ownStyle: "its measurements name the lines of its code" });
+    assert.equal(product.standard(), "");
+    style({ ignorePatterns: ["src/**"] });
+    assert.match(product.standard(), /Remove `ignorePatterns`\. Only the width/);
+    style();
+    product.edit("package.json", (text) => text.replace("oxfmt --check && ", ""));
+    assert.match(product.standard(), /Let `check` run `oxfmt --check`/);
+  });
+  test("a product may run the linter in parts, if it says why and they cover all its code", () => {
+    using product = copy();
+    const parts = [["src", "public"], ["tests"]];
+    settle(product, { lintParts: { parts: [...parts, ["scripts"]] } });
+    product.edit("package.json", (text) =>
+      text.replace(`"${LINT}"`, '"node ../../scripts/lint/parts.ts"'),
+    );
+    assert.match(product.standard(), /Say in `lintParts` why/);
+    const reason = "one run needs more memory than the computer has";
+    settle(product, { lintParts: { reason, parts } });
+    assert.match(product.standard(), /scripts\/say\.ts\n.*No part of `lint` looks at it/);
+    settle(product, { lintParts: { reason, parts: [...parts, ["--quiet", "scripts"]] } });
+    assert.match(product.standard(), /Remove "--quiet" from `lintParts`/);
+    settle(product, { lintParts: { reason, parts: [...parts, ["scripts/say.ts"]] } });
+    assert.equal(product.standard("--prove"), "");
+    for (const path of ["src/wrong.ts", "scripts/say.ts"])
+      product.write(path, "export const wrong: any = 1;\n");
+    const { status, stdout } = spawnSync("pnpm", ["run", "lint", "--format", "unix"], {
+      ...{ cwd: product.folder, encoding: "utf8" },
+    });
+    assert.notEqual(status, 0);
+    // The first part and the last, so a mistake in one does not hide the next.
+    assert.match(stdout, /src\/wrong\.ts.*no-explicit-any[^]*scripts\/say\.ts.*no-explicit-any/);
+    product.edit("package.json", (text) => text.replace("node ../../scripts/lint/parts.ts", LINT));
+    assert.match(product.standard(), /Let `lint` be `node \.\.\/\.\.\/scripts\/lint\/parts\.ts`/);
+  });
+  test("a product may let the linter read its files of data, if it says why", () => {
+    using product = copy();
+    product.write("src/tables.data.ts", "export const table: any = 1;\n");
+    assert.deepEqual(product.lint(), []);
+    settle(product, { lintsData: "" });
+    assert.match(product.standard(), /Say in `lintsData` why/);
+    settle(product, { lintsData: "people write them" });
+    assert.equal(product.standard(), "");
+    assert.deepEqual(product.lint(), ["src/tables.data.ts typescript(no-explicit-any)"]);
+    product.write(
+      "src/tables.data.ts",
+      `${SILENCE} typescript/no-explicit-any\nexport const table: any = 1;\n`,
+    );
+    assert.match(product.standard(), /tables\.data\.ts:1\n\s+Say behind the rule why/);
+  });
   test("a silenced line where nothing is wrong is refused", () => {
     using product = copy();
     product.edit("src/rules.ts", (text) =>

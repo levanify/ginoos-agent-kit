@@ -124,10 +124,9 @@ const editors: Example["answers"] = [303, 404, 404, 303, 303];
 const owners: Example["answers"] = [303, 404, 404, 404, 303];
 
 /** Answered by the client of Agent Access. `targets/node` tests them with the real one. */
-const BY_AGENT_ACCESS = ["GET /.well-known/oauth-protected-resource/mcp", "/access/*"] as const;
-type Ours = Exclude<keyof typeof catalogue.endpoints, (typeof BY_AGENT_ACCESS)[number]>;
+const BY_AGENT_ACCESS = ["GET /.well-known/oauth-protected-resource/mcp", "/access/*"];
 
-const examples: Record<Ours, Example> = {
+const examples: Record<string, Example> = {
   "GET /healthz": { at: () => `${APP}/healthz`, answers: all(200), shows: /^ok/ },
   "POST /mcp": {
     at: () => `${APP}/mcp`,
@@ -414,6 +413,9 @@ test("no address answers a method that is not in the catalogue", async () => {
 });
 
 test("the catalogue has every address that the code answers", () => {
+  expect([...catalogue.endpoints].sort()).toEqual(
+    [...BY_AGENT_ACCESS, ...Object.keys(examples)].sort(),
+  );
   const code = (path: string) =>
     readFileSync(fileURLToPath(new URL(`../src/${path}`, import.meta.url)), "utf8");
   const routers = ["http/index.ts", "http/site.ts", "http/site-data.ts", "console/index.tsx"];
@@ -433,5 +435,5 @@ test("the catalogue has every address that the code answers", () => {
 
   const buttons = [...code("console/pages/site-actions.ts").matchAll(/case "([\w-]+)"/g)];
   const listed = Object.keys(examples).flatMap((name) => / do=(.*)/.exec(name)?.[1] ?? []);
-  expect(buttons.map(([, action]) => action).sort()).toEqual(listed.sort());
+  expect(buttons.map(([, action = ""]) => action).sort()).toEqual(listed.sort());
 });

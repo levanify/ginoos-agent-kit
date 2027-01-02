@@ -23,7 +23,6 @@ export interface TestServer {
 }
 
 export async function startServer(): Promise<TestServer> {
-  let platform: Platform;
   const seen: string[] = [];
   let losing: string | null = null;
   const http: Server = createServer(async (incoming, outgoing) => {
@@ -53,7 +52,7 @@ export async function startServer(): Promise<TestServer> {
   ports.clock = new Date();
   const config = { ...testConfig, appOrigin: origin, sitesHost: host };
   const { people, ann } = crowd(config);
-  platform = createPlatform(ports, config, people);
+  const platform: Platform = createPlatform(ports, config, people);
   const owner = await actor(people, ann.id);
 
   return {

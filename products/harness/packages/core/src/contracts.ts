@@ -120,6 +120,8 @@ export type ImageRef = Plain<typeof ImageRef.Type>;
 
 /** What a person sends. The model decides which harness runs it. */
 export const Message = Schema.Struct({
+  /** A UUID of your own. Send it again with the same one when you got no answer: it is said once. */
+  id: Schema.optionalKey(Schema.String),
   /** May be empty when there are images. */
   text: Schema.String,
   images: Schema.optionalKey(list(Image)),

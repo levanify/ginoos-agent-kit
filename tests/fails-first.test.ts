@@ -5,7 +5,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { byPart, fixesIn, onOldCode, proves, testsFor, unproven } from "../scripts/fails-first.ts";
+import {
+  byPart,
+  failuresOf,
+  fixesIn,
+  onOldCode,
+  proves,
+  testsFor,
+  unproven,
+} from "../scripts/fails-first.ts";
 
 const commit = (subject: string, body = "", paths: string[] = []) => ({
   id: "1",
@@ -150,6 +158,26 @@ test("a test that passes on the old code, or only misses something new, proves n
   assert.deepEqual(named.map(proves), [false]);
 });
 
+test("a part that has Vitest too runs its tests for Node with Node", () => {
+  const folder = mkdtempSync(join(tmpdir(), "fails-first-test-"));
+  try {
+    writeFileSync(
+      join(folder, "a.test.ts"),
+      `import { test } from "node:test"; test("one", () => { throw Error("not one"); });`,
+    );
+    const failures = failuresOf(folder, ["a.test.ts"], {
+      name: "a",
+      devDependencies: { vitest: "5" },
+    });
+    assert.deepEqual(
+      failures.map(({ name }) => name),
+      ["one"],
+    );
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+  assert(!proves({ name: "a", message: "No test suite found in file a.test.ts" }));
+});
 test("the tests as they came with a fix can run on the code right before it", () => {
   const repo = mkdtempSync(join(tmpdir(), "fails-first-test-"));
   const git = (...words: string[]) =>

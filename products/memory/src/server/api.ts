@@ -4,7 +4,7 @@ import { type Ask, type No, respond, route, type Route, streamed } from "@agent-
 import { dropping } from "@agent-kit/product/effect/schema";
 import { Cause, Context, DateTime, Effect, Exit, Result, Schema, Stream } from "effect";
 import * as connections from "../core/connections.js";
-import { admin } from "../core/db.js";
+import { admin, inSteps, isOfDatabase } from "../core/db.js";
 import type { Memory } from "../core/engine.js";
 import { forPerson, logFailure } from "../core/problem.js";
 import { Memories } from "../core/service.js";
@@ -116,9 +116,11 @@ const consolidate = Effect.gen(function* () {
     });
   const exit = yield* Effect.exit(memories.distil(userId));
   if (Exit.isFailure(exit)) {
+    const why = Cause.squash(exit.cause);
+    if (isOfDatabase(why)) return yield* why;
     // Usually the model or its settings, and the user is the one who can fix those.
     yield* logFailure(`distilling failed for user ${userId}`, exit.cause);
-    return yield* new Conflict({ message: forPerson(Cause.squash(exit.cause)) });
+    return yield* new Conflict({ message: forPerson(why) });
   }
   const r = exit.value;
   if (!r)
@@ -157,7 +159,13 @@ const exported = Effect.fnUntraced(function* (memory: Memory, ask: Ask) {
 
 const imported = Effect.fnUntraced(function* (memory: Memory, ask: Ask) {
   yield* owner;
-  const { events, records, facts, platform, space } = yield* sent(ask, ImportInput);
+  const given = yield* sent(ask, ImportInput);
+  return yield* inSteps(putIn(memory, given));
+});
+const putIn = Effect.fnUntraced(function* (
+  memory: Memory,
+  { events, records, facts, platform, space }: typeof ImportInput.Type,
+) {
   const from = { platform, space };
   const result = events.length
     ? yield* memory.ingest(events, from)

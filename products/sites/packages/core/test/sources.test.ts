@@ -73,7 +73,7 @@ test("rows are picked, keyed safely and updated only where they differ", async (
   const first = await refresh();
   expect(first.message).toContain("3 rows: 3 new or changed, 0 deleted. Skipped 3");
   const stored = await documents();
-  expect(stored.map((d) => d.data.name).sort()).toEqual(["Seven", "Slash", "Space"]);
+  expect(stored.map((d) => String(d.data.name)).sort()).toEqual(["Seven", "Slash", "Space"]);
   expect(stored[0]).toMatchObject({ id: "7", data: { name: "Seven" } });
   for (const { id } of stored) expect(id).toMatch(/^[A-Za-z0-9-]+$/);
 

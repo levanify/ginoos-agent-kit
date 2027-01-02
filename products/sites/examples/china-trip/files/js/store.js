@@ -34,7 +34,10 @@ let changed = () => {};
 /** What the page last drew, so a refresh that brings nothing new does not disturb it. */
 let drawn = "";
 function show() {
-  const now = JSON.stringify({ ...trip, loadedAt: trip.loadedAt && trip.online ? true : trip.loadedAt });
+  const now = JSON.stringify({
+    ...trip,
+    loadedAt: trip.loadedAt && trip.online ? true : trip.loadedAt,
+  });
   if (now === drawn) return;
   drawn = now;
   changed();
@@ -56,7 +59,9 @@ async function load() {
     const person = await me();
     const member = person.role !== null;
     const editor = person.role === "owner" || person.role === "editor";
-    const names = member ? [...NAMES, ...(editor ? ["bookings"] : [])] : ["phrases", "weather", "rates"];
+    const names = member
+      ? [...NAMES, ...(editor ? ["bookings"] : [])]
+      : ["phrases", "weather", "rates"];
     const loaded = await Promise.all(names.map(all));
     if (before !== writes) return void setTimeout(refresh);
     // Start from empty, so bookings leave this device when someone stops being an editor.
@@ -106,22 +111,33 @@ async function change(name, work, apply) {
   try {
     const document = await work(collection(name));
     writes++;
-    trip[name] = apply(trip[name], document && { id: document.id, rev: document.rev, ...document.data });
+    trip[name] = apply(
+      trip[name],
+      document && { id: document.id, rev: document.rev, ...document.data },
+    );
     remember();
     show();
   } catch (error) {
     if (error.code === "conflict") {
       await refresh();
-      throw new Error("Someone else changed this first. You are now looking at their version.");
+      throw new Error("Someone else changed this first. You are now looking at their version.", {
+        cause: error,
+      });
     }
     if (error.code === "offline")
-      throw new Error("No connection, so this was not saved. Try again when you have signal.");
+      throw new Error("No connection, so this was not saved. Try again when you have signal.", {
+        cause: error,
+      });
     throw error;
   }
 }
 
 export const add = (name, data) =>
-  change(name, (c) => c.create(data), (list, made) => [...list, made]);
+  change(
+    name,
+    (c) => c.create(data),
+    (list, made) => [...list, made],
+  );
 
 export const update = (name, item, data) =>
   change(

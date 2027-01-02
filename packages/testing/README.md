@@ -106,6 +106,8 @@ describe("what goes wrong one day", { concurrent: true }, () => {
 - `text` is another one each time. Make the ID of the change from it, so that the same text is the same change.
 - `again` has the codes with which the same change is refused the second time, and `behind` those for a change that came
   after another one. Without them, both have to work.
+- `apart` says why somebody of another organization is not refused when they send our IDs, such as `markRead` of messages,
+  which finds only their own. That nothing of ours changed is tried all the same.
 - An action without MCP has `at: "POST /api/notes/:note"`. A product without MCP says why in `mcp`.
 - `programs` makes the server start `STUBBORN`, a program that ignores the request to end and has a child of its own.
 

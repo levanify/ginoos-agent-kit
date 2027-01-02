@@ -8,7 +8,10 @@ Agent Kanban is now in the repository [ginoos-agent-kit](https://github.com/leva
   server that said nothing.
 - A change without an answer is shown as unsure. Saving it again does it once.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
-  steps. It was a 500 before.
+  steps. It was a 500 before. An agent hears that a change is unconfirmed when nobody knows whether it was saved, and the
+  page shows it as unsure.
+- For programs with Effect: the methods of a `Workspace` can fail with `DatabaseUnavailable` and the other
+  errors of the database, which were defects before. For programs with promises nothing changes.
 
 # v0.5.1 · Empty settings are not set · 1 January 2027
 

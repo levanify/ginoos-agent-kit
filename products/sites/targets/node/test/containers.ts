@@ -76,11 +76,15 @@ try {
   await until(() => fetch(`http://${azurite}`));
   const tests = process.argv.slice(2);
   status =
-    spawnSync("pnpm", ["exec", "vitest", "run", ...(tests.length ? tests : ["targets/node"])], {
-      cwd: new URL("../../..", import.meta.url),
-      env: { ...process.env, ...env },
-      stdio: "inherit",
-    }).status ?? 1;
+    spawnSync(
+      "pnpm",
+      ["exec", "vitest", "run", "--project", "unit", ...(tests.length ? tests : ["targets/node"])],
+      {
+        cwd: new URL("../../..", import.meta.url),
+        env: { ...process.env, ...env },
+        stdio: "inherit",
+      },
+    ).status ?? 1;
 } finally {
   if (started.length) docker("rm", "--force", ...started);
 }

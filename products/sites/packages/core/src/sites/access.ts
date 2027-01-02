@@ -2,8 +2,16 @@
 import type { Principal, Share } from "@agent-access/client";
 import { Context, Effect, Layer } from "effect";
 import { roleIn } from "../actors.ts";
-import type { Actor, Role, Site, SiteWithRole, UserActor, Visibility } from "../contracts.ts";
-import { chunks, run, sql } from "../db/sql.ts";
+import type {
+  Actor,
+  Answer,
+  Role,
+  Site,
+  SiteWithRole,
+  UserActor,
+  Visibility,
+} from "../contracts.ts";
+import { chunks, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { Control, Settings, type SqlResult, type Statement } from "../ports.ts";
 import { storedBy } from "../stored.ts";
@@ -58,14 +66,14 @@ const reads = ({ sql: condition, params }: Statement): Statement[] => [
   },
 ];
 
-function collect(results: SqlResult<unknown>[]): FoundSite[] {
+function collect(results: SqlResult[]): FoundSite[] {
   // A site that two of the conditions find is there once.
   const found = new Map<string, FoundSite>();
   for (const [sites, shares] of chunks(results, 2)) {
-    const rows = (sites as SqlResult<SiteRow>).rows.filter((row) => !found.has(row.id));
+    const rows = rowsOf<SiteRow>(sites).filter((row) => !found.has(row.id));
     for (const row of rows) found.set(row.id, fromRow(row));
     const fresh = new Set(rows.map((row) => row.id));
-    for (const { site_id, principal, role } of (shares as SqlResult<ShareRow>).rows)
+    for (const { site_id, principal, role } of rowsOf<ShareRow>(shares))
       if (fresh.has(site_id)) found.get(site_id)?.shares.push({ principal, role });
   }
   return [...found.values()];
@@ -128,7 +136,7 @@ const make = Effect.gen(function* () {
     );
 
   /** Sites that are shared with an actor in any role, together with `rest`. */
-  const sitesOf = (actor: Actor, rest: Statement): Effect.Effect<FoundSite[]> => {
+  const sitesOf = (actor: Actor, rest: Statement): Answer<FoundSite[]> => {
     const principals: Principal[] = "identity" in actor ? actor.identity.principals : [];
     if (!principals.length) return Effect.succeed([]);
     return findSites(
@@ -160,7 +168,6 @@ const make = Effect.gen(function* () {
 });
 
 export class SiteAccess extends Context.Service<SiteAccess, Effect.Success<typeof make>>()(
-  "@agent-sites/core/SiteAccess",
-) {
-  static readonly layer = Layer.effect(SiteAccess, make);
-}
+  "@agent-sites/core/sites/access/SiteAccess",
+) {}
+export const siteAccessLayer = Layer.effect(SiteAccess, make);

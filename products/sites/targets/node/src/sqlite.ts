@@ -18,7 +18,7 @@ export const openSqlite = (path: string) =>
 
 function sqliteSql(db: DatabaseSync): Sql {
   const totalChanges = db.prepare("SELECT total_changes() AS n");
-  const changesSoFar = () => (totalChanges.get() as { n: number }).n;
+  const changesSoFar = () => Number(totalChanges.get()?.n);
   return {
     dialect: "sqlite",
     // Synchronous from BEGIN to COMMIT, so batches of this process cannot interleave.
@@ -28,6 +28,7 @@ function sqliteSql(db: DatabaseSync): Sql {
           db.exec("BEGIN IMMEDIATE");
           const results = statements.map(({ sql, params = [] }): SqlResult => {
             const before = changesSoFar();
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- our tables have only texts and numbers
             const rows = db.prepare(sql).all(...params) as SqlResult["rows"];
             return { rows, changes: changesSoFar() - before };
           });

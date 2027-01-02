@@ -8,14 +8,7 @@ import {
 } from "@agent-sites/format";
 import { Context, Effect, Layer, Result } from "effect";
 import { attribute, requireScope } from "../actors.ts";
-import type {
-  Actor,
-  FileChange,
-  FileEntry,
-  SitesService,
-  SiteWithRole,
-  Version,
-} from "../contracts.ts";
+import type { Actor, FileChange, FileEntry, SitesService, SiteWithRole } from "../contracts.ts";
 import { all, first, guard, guarded, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { hashBytes, newId } from "../ids.ts";
@@ -116,12 +109,10 @@ const make = Effect.gen(function* () {
     );
     if (!row)
       return yield* refuse("not_found", `This site has no version ${number}. Check its history.`);
-    return {
-      ...summary(row),
-      // Without a prototype, so that looking up a path like "constructor" finds nothing.
-      files: Object.assign(Object.create(null), storedFiles(row.files)),
-      manifest: readStoredManifest(row.manifest),
-    } as Version;
+    const files = { ...storedFiles(row.files) };
+    // Without a prototype, looking up a path like "constructor" finds nothing.
+    Object.setPrototypeOf(files, null);
+    return { ...summary(row), files, manifest: readStoredManifest(row.manifest) };
   });
 
   const readFile = Effect.fnUntraced(function* (siteId: string, entry: FileEntry) {
@@ -227,18 +218,18 @@ const make = Effect.gen(function* () {
       changed.add(path);
 
       const current = base.get(path);
-      if (!("content" in change) && !current)
-        return yield* refuse("invalid", `"${path}" is not in the version you started from.`);
-      if ("delete" in change) {
-        files.delete(path);
-        continue;
+      let content: string | Uint8Array;
+      if ("content" in change) content = change.content;
+      else {
+        if (!current)
+          return yield* refuse("invalid", `"${path}" is not in the version you started from.`);
+        if ("delete" in change) {
+          files.delete(path);
+          continue;
+        }
+        const before = yield* readFile(siteId, current);
+        content = yield* Effect.fromResult(applyEdits(path, before, change.edits, budget));
       }
-      const content =
-        "content" in change
-          ? change.content
-          : yield* Effect.fromResult(
-              applyEdits(path, yield* readFile(siteId, current as FileEntry), change.edits, budget),
-            );
       const bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;
       const hash = yield* hashBytes(bytes);
       files.set(path, { hash, size: bytes.length });
@@ -293,7 +284,9 @@ const make = Effect.gen(function* () {
       const current = new Map(Object.entries(base));
       const { files, added } = yield* apply(site.id, current, changes, replaceAll);
       yield* Effect.fromResult(checkFiles(files));
-      const siteJson = files.get(MANIFEST_PATH) as FileEntry;
+      const siteJson = files.get(MANIFEST_PATH);
+      if (!siteJson)
+        return yield* Effect.die(new Error("checkFiles lets nothing without a site.json through."));
       const bytes = added.get(siteJson.hash) ?? (yield* readFile(site.id, siteJson));
       const manifest = yield* Effect.fromResult(readManifest(new TextDecoder().decode(bytes)));
 
@@ -348,15 +341,14 @@ const make = Effect.gen(function* () {
         );
       const { manifest, files } = yield* version(site.id, number);
       if (managed)
-        for (const [path, entry] of Object.entries(files))
-          if (
-            path.includes(PRIVATE_REFERENCE) ||
-            new TextDecoder().decode(yield* readFile(site.id, entry)).includes(PRIVATE_REFERENCE)
-          )
+        for (const [path, entry] of Object.entries(files)) {
+          const bytes = path.includes(PRIVATE_REFERENCE) ? null : yield* readFile(site.id, entry);
+          if (!bytes || new TextDecoder().decode(bytes).includes(PRIVATE_REFERENCE))
             return yield* refuse(
               "invalid",
               "Remove private Agent Kit references before publishing.",
             );
+        }
       const date = yield* now;
       const at = date.toISOString();
       yield* guarded(
@@ -426,7 +418,6 @@ const make = Effect.gen(function* () {
 
 /** Versions and their files, for the services that make, read and move them. Checks no permission. */
 export class Versions extends Context.Service<Versions, Effect.Success<typeof make>>()(
-  "@agent-sites/core/Versions",
-) {
-  static readonly layer = Layer.effect(Versions, make);
-}
+  "@agent-sites/core/sites/versions",
+) {}
+export const versionsLayer = Layer.effect(Versions, make);

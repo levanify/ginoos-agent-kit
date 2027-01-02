@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from "node:fs/promises";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Blobs, Sql as Driver } from "@agent-sites/core";
@@ -44,6 +45,17 @@ export function needs(name: string, what: string): string | undefined {
   test.skip(message, () => {});
   return undefined;
 }
+
+/** Whether nobody listens there, as after a server has begun to stop. */
+export const isClosed = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const probe = connect(port, "127.0.0.1");
+    probe.once("error", () => resolve(true));
+    probe.once("connect", () => {
+      probe.destroy();
+      resolve(false);
+    });
+  });
 
 /** The account of the container that `containers.ts` starts. */
 export const s3Keys = { accessKeyId: "agent-sites", secretAccessKey: "agent-sites-test" };

@@ -4,9 +4,10 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
+import { asked } from "../src/failures/answer.ts";
 import { failureTests } from "../src/failures/index.ts";
 import { FAILURES, type FailureName } from "../src/failures/product.ts";
-import { atEnd, type Ending } from "../src/index.ts";
+import { atEnd, type Ending, listening } from "../src/index.ts";
 import { tried } from "./fixtures/tried.ts";
 
 const options = {
@@ -86,6 +87,28 @@ test("what is left out has a reason, in the name of the test", () => {
     message: "Say in a sentence why the failure tests leave out crash.",
   });
   assert.throws(() => failureTests({ ...tried, queue: "later" }), { message: /a queue/ });
+});
+test("the code of a refusal is found, however a product says it", async (t) => {
+  const tool = (text: string, more = {}) => ({
+    ...{ jsonrpc: "2.0", id: 1 },
+    result: { isError: true, content: [{ type: "text", text }], ...more },
+  });
+  const said = [
+    tool("Refused (gone): it is not there any more"),
+    tool("It is not there", { _meta: { error: { code: "gone" } } }),
+    tool('{"status":410,"error":"gone","message":"It is not there"}'),
+    tool('{"error":{"code":"gone"}}'),
+    { error: "gone", message: "It is not there" },
+    { error: { code: "gone" } },
+    { code: "gone" },
+    { jsonrpc: "2.0", id: 1, error: { code: -32_000, data: { code: "gone" } } },
+  ];
+  for (const body of said) {
+    const status = "jsonrpc" in body ? 200 : 410;
+    const origin = await listening(t, () => Response.json(body, { status }));
+    const { ok, code } = await asked([origin, {}], {});
+    assert.deepEqual({ ok, code }, { ok: false, code: "gone" }, JSON.stringify(body));
+  }
 });
 test("an action that the list does not know is found", options, async () => {
   const { put: _, ...actions } = tried.actions;

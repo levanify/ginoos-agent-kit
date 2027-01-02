@@ -53,7 +53,7 @@ A failed call throws an error with `message`, which can be shown to people, and 
 - `conflict`: someone else changed it first, or the id is taken
 - `limit`: too large
 - `too_many`: too many changes in a minute; wait and try again
-- `offline`, `internal`: try again later
+- `offline`, `unavailable`, `internal`: try again later. A change may have been saved all the same, so read again first
 
 `watch` keeps trying by itself after an error.
 
