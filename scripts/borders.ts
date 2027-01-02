@@ -35,6 +35,7 @@ export const OFFERED: Record<string, "everyone" | string[]> = {
   "products/harness/packages/server": ["apps/demo"],
 };
 /** What one part must never have, and why. */
+// Until the packages have their new name, both count.
 const NEVER: [part: string, name: string, why: string][] = [
   [
     "products/mail",
