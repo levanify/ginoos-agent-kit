@@ -3,11 +3,12 @@
  * it is hosted. In memory there is one, and requests still come between the reads and writes of others.
  */
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
 import { openDatabase } from "@agent-kit/database";
 import { testDatabase } from "@agent-kit/database/testing";
-import { type Edit, Kanban, KanbanError, type Session } from "../dist/index.js";
-import { MIGRATIONS } from "../dist/schema.js";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
+import { type Edit, Kanban, KanbanError, type Session } from "../src/index.ts";
+import { MIGRATIONS } from "../src/schema.ts";
 import { create, openKanban, project, setup } from "./support.ts";
 
 const [ana, ben, cleo] = ["a", "b", "c"].map((id) => ({ id, name: id })) as [
@@ -41,23 +42,18 @@ async function copies(t: TestContext, prepare = "") {
     await db.close();
   }
   const second = url === "memory:" ? first : await Kanban.open(url);
-  t.after(async () => {
+  atEnd(t, async () => {
     await first.close();
     if (second !== first) await second.close();
     await remove();
   });
   /** The copy that this one of many requests comes to. */
-  return (i: number, actor = ana) =>
-    (i % 2 ? second : first).for(session(actor));
+  return (i: number, actor = ana) => (i % 2 ? second : first).for(session(actor));
 }
 const many = <T>(count: number, work: (i: number) => Promise<T>) =>
   Promise.all(Array.from({ length: count }, (_, i) => work(i)));
 /** Of many attempts, those that were done. The others were refused, and with nothing but this code. */
-async function done<T>(
-  count: number,
-  code: string,
-  work: (i: number) => Promise<T>,
-) {
+async function done<T>(count: number, code: string, work: (i: number) => Promise<T>) {
   const all = await many(count, (i) =>
     work(i).catch((error) => {
       assert(error instanceof KanbanError, String(error));
@@ -89,8 +85,7 @@ test("a request that is sent many times at once is done once", async (t) => {
   const at = await copies(t);
   const change = { project, requestId: "one", edits: [start, task("Once")] };
   const events = await many(10, (i) => at(i).commit(change));
-  for (const event of events)
-    assert.equal(JSON.stringify(event), JSON.stringify(events[0]));
+  for (const event of events) assert.equal(JSON.stringify(event), JSON.stringify(events[0]));
   assert.equal((await at(0).get(project)).tasks.length, 1);
 });
 
@@ -224,11 +219,7 @@ test("whoever gets a task while somebody comments on it hears of the comment", a
     if (given < said) told++;
     await send(b.cookie, update(b.id));
   }
-  const inbox = await (
-    await post("/api/inbox", {}, { cookie: c.cookie })
-  ).json();
-  const comments = inbox.filter(
-    ({ reason }: { reason: string }) => reason === "comment",
-  );
+  const inbox = await (await post("/api/inbox", {}, { cookie: c.cookie })).json();
+  const comments = inbox.filter(({ reason }: { reason: string }) => reason === "comment");
   assert.equal(comments.length, told);
 });

@@ -11,7 +11,6 @@ import {
   CommitUnknown,
   doorShut,
   NotConnected,
-  inTime,
   reporting,
   DatabaseError,
   type DatabaseTrouble,
@@ -318,7 +317,10 @@ export class Database {
             return done
           }).pipe(
             Effect.onError(() =>
-              inTime(client.query('rollback'), secondsToTakeBack, notTakenBack).pipe(
+              Effect.timeoutOrElse(client.query('rollback'), {
+                duration: secondsToTakeBack * 1_000,
+                orElse: () => notTakenBack,
+              }).pipe(
                 Effect.onError(() =>
                   Effect.sync(() => {
                     broken = true

@@ -32,8 +32,7 @@ const pick = <T>(list: readonly T[]): T => {
   return one;
 };
 const some = (most: number) => Math.floor(roll() * (most + 1));
-const text = (count: number) =>
-  Array.from({ length: count }, () => pick(words)).join(" ");
+const text = (count: number) => Array.from({ length: count }, () => pick(words)).join(" ");
 const day = (offset: number) =>
   new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 

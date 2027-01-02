@@ -1,6 +1,0 @@
-pnpm-lock.yaml
-*.md
-test/released
-scripts/standard.mjs
-scripts/bench.mjs
-evals/baselines

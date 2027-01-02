@@ -12,6 +12,9 @@ Agent Sites is now in the repository [ginoos-agent-kit](https://github.com/levan
   five minutes. After a start, the first sources are fetched after a minute, no longer after a second.
 - A connection to S3 that is cut is tried again, twice.
 - `watch` in the code of a page goes on when an answer never comes.
+- While Postgres does not answer or is too busy, a request gets status 503 and the new code `unavailable`, no longer 500
+  and `internal`. An agent hears that nothing is wrong with what it sent, and what to look at before it tries again.
+- A damaged `keys.json` is named when the server does not start because of it.
 - With Postgres there is a new table, `schema_version`, in which nothing is kept yet. An older version does not mind it.
 
 # v0.7.0 · Written with Effect (1 January 2027)

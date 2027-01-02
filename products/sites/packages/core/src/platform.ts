@@ -2,14 +2,15 @@
 import { Effect, Layer } from "effect";
 import { Sources } from "./contracts.ts";
 import { dataLayer } from "./data/index.ts";
+import type { SiteError } from "./errors.ts";
 import { logs } from "./log.ts";
 import { peopleLayer } from "./people.ts";
 import { sessionsLayer } from "./sessions.ts";
-import { SiteAccess } from "./sites/access.ts";
+import { siteAccessLayer } from "./sites/access.ts";
 import { sitesLayer } from "./sites/index.ts";
 import { transferLayer } from "./sites/transfer.ts";
-import { Trash } from "./sites/trash.ts";
-import { Versions } from "./sites/versions.ts";
+import { Trash, trashLayer } from "./sites/trash.ts";
+import { versionsLayer } from "./sites/versions.ts";
 import { sourcesLayer } from "./sources/index.ts";
 
 export { handle } from "./http/index.ts";
@@ -17,9 +18,9 @@ export { handle } from "./http/index.ts";
 /** All services, for `handle` and `tick`. */
 export const platformLayer = Layer.mergeAll(sourcesLayer, transferLayer, sessionsLayer).pipe(
   Layer.provideMerge(Layer.merge(sitesLayer, dataLayer)),
-  Layer.provideMerge(Trash.layer),
-  Layer.provideMerge(Versions.layer),
-  Layer.provideMerge(SiteAccess.layer),
+  Layer.provideMerge(trashLayer),
+  Layer.provideMerge(versionsLayer),
+  Layer.provideMerge(siteAccessLayer),
   Layer.provideMerge(peopleLayer),
   Layer.provideMerge(logs),
 );
@@ -27,7 +28,7 @@ export const platformLayer = Layer.mergeAll(sourcesLayer, transferLayer, session
 /** What a server does by itself, every minute. Each on its own, so that none waits for another that takes long. */
 export const chores: readonly {
   readonly name: string;
-  readonly work: Effect.Effect<unknown, never, Sources | Trash>;
+  readonly work: Effect.Effect<unknown, SiteError, Sources | Trash>;
 }[] = [
   {
     name: "Refreshing the sources that are due",

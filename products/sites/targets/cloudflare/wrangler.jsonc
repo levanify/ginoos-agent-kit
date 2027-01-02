@@ -9,7 +9,7 @@
   //    written by an agent never shares a domain with the console.
   "vars": {
     "APP_ORIGIN": "https://sites.example.com",
-    "SITES_HOST": "example-sites.com"
+    "SITES_HOST": "example-sites.com",
     // For people and organizations, connect Agent Access. AGENT_ACCESS_SECRET is a secret, see 4.
     // "AGENT_ACCESS_URL": "https://access.example.com", "AGENT_ACCESS_ID": "sites"
   },
@@ -17,7 +17,7 @@
   // 2. Send both to this Worker. The wildcard needs a proxied DNS record: AAAA * -> 100::
   "routes": [
     { "pattern": "sites.example.com", "custom_domain": true },
-    { "pattern": "*.example-sites.com/*", "zone_name": "example-sites.com" }
+    { "pattern": "*.example-sites.com/*", "zone_name": "example-sites.com" },
   ],
   "workers_dev": false,
   "preview_urls": false,
@@ -27,8 +27,8 @@
     {
       "binding": "DB",
       "database_name": "agent-sites",
-      "database_id": "00000000-0000-0000-0000-000000000000"
-    }
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
   ],
   // Files. Create with `wrangler r2 bucket create agent-sites`.
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "agent-sites" }],
@@ -46,5 +46,5 @@
 
   // Scheduled sources.
   "triggers": { "crons": ["* * * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
 }

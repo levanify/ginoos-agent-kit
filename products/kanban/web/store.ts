@@ -26,5 +26,4 @@ export const failureOf = (error: unknown) => ({
     "code" in error &&
     typeof error.code === "string" && { code: error.code }),
 });
-export const warn = (error: unknown) =>
-  dispatch({ type: "failed", error: failureOf(error) });
+export const warn = (error: unknown) => dispatch({ type: "failed", error: failureOf(error) });

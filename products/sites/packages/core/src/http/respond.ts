@@ -22,7 +22,7 @@ export function siteOrigin(config: Origins, slug: string, draft: boolean): strin
  */
 export function returnPath(value: string | null): string {
   if (!value || value.length > 2_000) return "/";
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what we refuse
+  // oxlint-disable-next-line eslint/no-control-regex -- control characters are what we refuse
   return /^\/(?![/\\])[^\x00-\x1f\x7f]*$/.test(value) ? value : "/";
 }
 
@@ -65,6 +65,7 @@ const TITLES: Record<number, string> = {
   404: "Not found",
   413: "Too large",
   429: "Too often",
+  503: "Not available right now",
 };
 
 /** What the caller sees of a failure: JSON for programs, a page for people. */
@@ -73,7 +74,8 @@ function refused(refusal: Refusal, api: boolean): Response {
   const details = isSiteError(refusal) ? refusal.details : {};
   if (!api) return page({ status, title: TITLES[status] ?? "That did not work", text: message });
   const wait = details.retryAfterSeconds;
-  const headers: Record<string, string> = wait ? { "retry-after": String(wait) } : {};
+  const headers: Record<string, string> =
+    typeof wait === "number" ? { "retry-after": String(wait) } : {};
   return json({ error: { ...details, code, message } }, status, headers);
 }
 
@@ -141,10 +143,13 @@ export function limitBody(request: Request, maxBytes: number): Result.Result<Req
   return Result.succeed(new Request(request.url, init));
 }
 
-/** Reads a body that `limitBody` may have limited. */
-export const readBody = <A>(read: () => Promise<A>): Effect.Effect<A, SiteError> =>
+/** Reads a body that `limitBody` may have limited. It can also break off, or be no form at all. */
+export const readBody = <A>(
+  read: () => Promise<A>,
+  damaged = "The request arrived damaged. Send it again.",
+): Effect.Effect<A, SiteError> =>
   Effect.catchTag(attempt(read), "LibraryFailed", ({ cause }) =>
-    isSiteError(cause) ? Effect.fail(cause) : Effect.die(cause),
+    Effect.fail(isSiteError(cause) ? cause : refuse("invalid", damaged)),
   );
 
 export const bytesOf = (request: Request) =>

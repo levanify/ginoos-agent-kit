@@ -14,7 +14,10 @@ export function explainConflict(
   { details }: CliError,
 ) {
   const other = `${folder.replace(/\/+$/, "")}-latest`;
-  const now = details.currentVersion ? `version ${details.currentVersion}` : "a newer version";
+  const now =
+    typeof details.currentVersion === "number"
+      ? `version ${details.currentVersion}`
+      : "a newer version";
   return failure(
     "conflict",
     `Someone saved ${now} of ${link.slug} after you took version ${link.version}. Nothing was sent and nothing is lost.

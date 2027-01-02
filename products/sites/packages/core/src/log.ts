@@ -16,12 +16,10 @@ export const contained = <A, B, E, R>(
   work: Effect.Effect<A, E, R>,
   otherwise: B,
 ): Effect.Effect<A | B, never, R> =>
-  Effect.flatMap(
-    Effect.exit(work),
-    (exit): Effect.Effect<A | B> =>
-      Exit.isSuccess(exit)
-        ? Effect.succeed(exit.value)
-        : Effect.as(logDefect(what, exit.cause), otherwise),
+  Effect.flatMap(Effect.exit(work), (exit): Effect.Effect<A | B> =>
+    Exit.isSuccess(exit)
+      ? Effect.succeed(exit.value)
+      : Effect.as(logDefect(what, exit.cause), otherwise),
   );
 
 /** Where it went wrong. Never the error itself: drivers hang the values of a row on theirs. */
@@ -35,8 +33,9 @@ const stacks = (cause: Cause.Cause<unknown>) =>
 /** Plain lines, as whoever runs the server has always read them. */
 export const logs = Logger.layer([
   Logger.withConsoleError(
-    Logger.make(({ message, cause }) =>
-      [...(Array.isArray(message) ? message : [message]), ...stacks(cause)].join(" "),
-    ),
+    Logger.make(({ message, cause }) => {
+      const said: unknown[] = Array.isArray(message) ? message : [message];
+      return [...said, ...stacks(cause)].join(" ");
+    }),
   ),
 ]);

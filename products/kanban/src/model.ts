@@ -6,28 +6,15 @@ type Open<T> = { -readonly [Name in keyof T]: T[Name] };
 
 const text = (least: number, most: number) =>
   trimmed.check(Schema.isMinCodePoints(least), Schema.isMaxCodePoints(most));
-const words = (most: number) =>
-  Schema.String.check(Schema.isMaxCodePoints(most));
-const list = <S extends Schema.Constraint>(item: S) =>
-  Schema.mutable(Schema.Array(item));
+const words = (most: number) => Schema.String.check(Schema.isMaxCodePoints(most));
+const list = <S extends Schema.Constraint>(item: S) => Schema.mutable(Schema.Array(item));
 /** Each only once. */
-const once = Schema.makeFilter(
-  (all: readonly string[]) => new Set(all).size === all.length,
-);
+const once = Schema.makeFilter((all: readonly string[]) => new Set(all).size === all.length);
 
 export const id = text(1, 160);
-export const key = Schema.String.check(
-  Schema.isPattern(/^[A-Z][A-Z0-9]{0,11}$/),
-);
+export const key = Schema.String.check(Schema.isPattern(/^[A-Z][A-Z0-9]{0,11}$/));
 const title = text(1, 240);
-const kinds = Schema.Literals([
-  "task",
-  "bug",
-  "story",
-  "epic",
-  "improvement",
-  "subtask",
-]);
+const kinds = Schema.Literals(["task", "bug", "story", "epic", "improvement", "subtask"]);
 const priorities = Schema.Literals(["none", "low", "medium", "high", "urgent"]);
 const column = Schema.Struct({
   id,
@@ -54,10 +41,7 @@ const fields = Schema.Struct({
   due: Schema.NullOr(isoDate),
   start: Schema.NullOr(isoDate),
   estimate: Schema.NullOr(
-    Schema.Finite.check(
-      Schema.isGreaterThanOrEqualTo(0),
-      Schema.isLessThanOrEqualTo(100000),
-    ),
+    Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(100000)),
   ),
   labels: list(id).check(Schema.isMaxLength(40), once),
   checklist: list(step).check(Schema.isMaxLength(200)),
@@ -65,9 +49,7 @@ const fields = Schema.Struct({
   blockedBy: list(id).check(Schema.isMaxLength(100), once),
   cycle: Schema.NullOr(id),
   references: list(
-    Schema.String.check(
-      Schema.isPattern(/^kitref[.]v1[.][A-Za-z0-9_-]{32,4096}$/),
-    ),
+    Schema.String.check(Schema.isPattern(/^kitref[.]v1[.][A-Za-z0-9_-]{32,4096}$/)),
   ).check(Schema.isMaxLength(20)),
   links: list(link).check(Schema.isMaxLength(40)),
 });
@@ -101,9 +83,7 @@ export const edit = oneOf("type", [
     type: Schema.Literal("configure"),
     name: Schema.optional(title),
     description: Schema.optional(words(4000)),
-    columns: Schema.optional(
-      list(column).check(Schema.isMinLength(1), Schema.isMaxLength(60)),
-    ),
+    columns: Schema.optional(list(column).check(Schema.isMinLength(1), Schema.isMaxLength(60))),
     archived: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({ type: Schema.Literal("saveCycle"), cycle }),
@@ -135,9 +115,7 @@ export const edit = oneOf("type", [
 ]);
 export const change = Schema.Struct({
   project: key,
-  expectedRevision: Schema.optional(
-    int.check(Schema.isGreaterThanOrEqualTo(0)),
-  ),
+  expectedRevision: Schema.optional(int.check(Schema.isGreaterThanOrEqualTo(0))),
   requestId: Schema.optional(id),
   edits: list(edit).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
 });
@@ -168,9 +146,7 @@ export type Session = {
 const author = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
-  agent: Schema.optionalKey(
-    Schema.Struct({ id: Schema.String, name: Schema.String }),
-  ),
+  agent: Schema.optionalKey(Schema.Struct({ id: Schema.String, name: Schema.String })),
 });
 const { references, ...always } = fields.fields;
 export const task = Schema.Struct({
@@ -185,9 +161,7 @@ export const task = Schema.Struct({
   ...always,
   /** Only there if somebody gave some. */
   references: Schema.optional(references),
-  comments: list(
-    Schema.Struct({ author, body: Schema.String, at: Schema.String }),
-  ),
+  comments: list(Schema.Struct({ author, body: Schema.String, at: Schema.String })),
 });
 export type Task = Open<typeof task.Type>;
 export const project = Schema.Struct({
@@ -216,9 +190,7 @@ export const event = Schema.Struct({
   revision: int,
   author,
   at: Schema.String,
-  edits: list(
-    Schema.Struct({ action: edit, task: Schema.optionalKey(Schema.String) }),
-  ),
+  edits: list(Schema.Struct({ action: edit, task: Schema.optionalKey(Schema.String) })),
 });
 export interface Event {
   revision: number;

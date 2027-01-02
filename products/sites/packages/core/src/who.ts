@@ -107,4 +107,6 @@ export interface PeopleService extends Pick<PeopleShape, "kind" | "ask" | "handl
 }
 
 /** Who somebody is, from Agent Access. What they may do here is decided in `actors.ts`. */
-export class People extends Context.Service<People, PeopleService>()("@agent-sites/core/People") {}
+export class People extends Context.Service<People, PeopleService>()(
+  "@agent-sites/core/who/People",
+) {}

@@ -18,7 +18,7 @@ import {
   type Refused,
 } from "@levanify/harness-core/effect";
 import { Effect, Result, Schema, Stream } from "effect";
-import { type Asked, asking, type Needs } from "./asking.ts";
+import { type Asked, asking, type Needs, whatBroke } from "./asking.ts";
 import * as bodies from "./bodies.ts";
 import * as doing from "./endpoints.ts";
 import { ACTIONS, type Endpoint } from "./names.ts";
@@ -39,9 +39,9 @@ const refusals = {
   notJson: new Invalid({ message: "The body must be JSON." }),
   broken: {
     ...{ _tag: "Broken", status: 500, code: "internal" },
-    message: "Something went wrong on the server.",
+    message:
+      "Something went wrong on the server. A change may have been saved, so look before you make it again.",
   },
-  json: ({ code, message }: { code: string; message: string }) => ({ error: { code, message } }),
 };
 
 const parse = <T, E>(shape: Schema.Codec<T, E>, value: unknown) =>
@@ -138,8 +138,7 @@ export function harnessApp(setup: AppSetup) {
       return Effect.catchTag(
         asking(ask.request, about, (asked) => work(asked, ask)),
         "PartFailed",
-        // oxlint-disable-next-line kit/no-or-die -- What broke is for the log, and nothing of it for who asked.
-        ({ cause }) => Effect.die(cause),
+        whatBroke,
       );
     };
     return route(method, path, handler, { maxBytes });

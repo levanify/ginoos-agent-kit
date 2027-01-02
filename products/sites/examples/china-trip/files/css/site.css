@@ -15,8 +15,11 @@
   --shanghai-text: var(--shanghai);
   --city: var(--beijing);
   --city-text: var(--beijing-text);
-  --sans: "Avenir Next", Avenir, "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", sans-serif;
-  --han: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --sans:
+    "Avenir Next", Avenir, "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --han:
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei",
+    sans-serif;
   --gap: 1rem;
 }
 @media (prefers-color-scheme: dark) {

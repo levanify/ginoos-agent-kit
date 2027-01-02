@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { Kanban } from "../dist/index.js";
-import { toolNames } from "../dist/tools.js";
+import { failOnce } from "@agent-kit/database/testing";
+import { atEnd } from "@agent-kit/testing";
+import { test, vi } from "vitest";
+import { Kanban } from "../src/index.ts";
+import { toolNames } from "../src/tools.ts";
 import { create, lastingPlace, origin, project, setup } from "./support.ts";
 
 test("everybody gets the files of the page, and only who is signed in the page", async (t) => {
   const { app, a } = await setup(t);
-  const get = (path: string, headers = {}) =>
-    app.request(origin + path, { headers });
+  const get = (path: string, headers = {}) => app.request(origin + path, { headers });
   for (const [path, type] of [
     ["/app.js", /javascript/],
     ["/style.css", /css/],
@@ -28,17 +29,46 @@ test("everybody gets the files of the page, and only who is signed in the page",
   assert.match(rules, /default-src 'self'.*frame-ancestors 'none'/);
 });
 
+test("when the database is away for a moment, the answer says so, and the same change is saved once", async (t) => {
+  const { post, a, agent, db, org } = await setup(t);
+  const as = { cookie: a.cookie };
+  const change = { ...create(null), expectedRevision: 0, requestId: "one" };
+  const list = async () => (await (await post("/api/projects", {}, as)).json()).projects.length;
+
+  failOnce(t, /INSERT INTO projects/);
+  const before = await post("/api/commit", change, as);
+  assert.equal(before.status, 503);
+  const said = await before.json();
+  assert.deepEqual([said.status, said.error], [503, "unavailable"]);
+  assert.equal(await list(), 0);
+
+  // It is saved, and only the answer is lost. An agent hears that nobody knows. The first COMMIT is of looking whom it concerns.
+  const { call } = agent(["read", "write"]);
+  failOnce(t, /^COMMIT$/, { when: "after", nth: 2 });
+  const { _meta: about } = await call("commit", change);
+  assert.deepEqual(about, { kit: { unconfirmed: true }, error: { code: "unavailable" } });
+  assert.equal(await list(), 1);
+  const { isError } = await call("commit", change);
+  assert.equal(isError, undefined);
+  assert.equal(await list(), 1);
+
+  failOnce(t, /FROM projects/);
+  const member = { id: a.id, name: "Anna" };
+  const session = { organization: org, actor: member, members: [member] };
+  const { _meta: reading } = await call("project", { project });
+  assert.deepEqual(reading, { kit: {}, error: { code: "unavailable" } });
+  failOnce(t, /FROM projects/);
+  const board = db.for({ ...session, admin: true, write: true });
+  await assert.rejects(board.get(project), { code: "unavailable", maybeSaved: false });
+});
+
 test("another spelling of an address leads nowhere", async (t) => {
   const { app, a, agent } = await setup(t);
   const { headers } = agent(["read", "write"]);
   const list = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
   for (const [good, body, others] of [
     ["/mcp", list, ["/MCP", "//mcp", "/%6dcp", "/mcp/", "/x/../MCP"]],
-    [
-      "/api/commit",
-      create(null),
-      ["/API/commit", "/api/COMMIT", "/api//commit", "/%61pi/commit"],
-    ],
+    ["/api/commit", create(null), ["/API/commit", "/api/COMMIT", "/api//commit", "/%61pi/commit"]],
   ] as const)
     for (const who of [{ cookie: a.cookie, origin }, headers]) {
       const send = async (path: string) => {
@@ -53,8 +83,7 @@ test("another spelling of an address leads nowhere", async (t) => {
         });
         return response.status;
       };
-      for (const path of others)
-        assert([401, 403, 404].includes(await send(path)), path);
+      for (const path of others) assert([401, 403, 404].includes(await send(path)), path);
       // The real address is found, but with a cookie nobody comes in where the agents do.
       const isShut = [401, 404].includes(await send(good));
       assert.equal(isShut, good === "/mcp" && who !== headers, good);
@@ -63,8 +92,7 @@ test("another spelling of an address leads nowhere", async (t) => {
 
 test("the page learns who somebody is and how to connect an agent", async (t) => {
   const { org, other, a, c, post, agent } = await setup(t);
-  const me = async (cookie: string) =>
-    (await post("/api/me", {}, { cookie })).json();
+  const me = async (cookie: string) => (await post("/api/me", {}, { cookie })).json();
   const { organizations, connecting } = await me(a.cookie);
   assert.deepEqual(organizations, [
     { id: org, name: "Team" },
@@ -81,8 +109,7 @@ test("the page learns who somebody is and how to connect an agent", async (t) =>
 test("a page of one person does nothing for another who signed in", async (t) => {
   const { a, b, post } = await setup(t);
   const page = (cookie: string) => ({ cookie, "x-member": a.id });
-  const send = (path: string, body: object, cookie: string) =>
-    post(path, body, page(cookie));
+  const send = (path: string, body: object, cookie: string) => post(path, body, page(cookie));
   const me = await post("/api/me", {}, { cookie: a.cookie });
   assert.deepEqual((await me.json()).person, { id: a.id, name: "Anna" });
   const refused = await send("/api/commit", create(null), b.cookie);
@@ -162,14 +189,10 @@ test("whoever watches the server learns whether the database answers", async (t)
 test("the end of the boards waits for the saves that began", async (t) => {
   const place = await lastingPlace(t);
   const first = await Kanban.open(place);
-  t.after(() => first.close());
+  atEnd(t, () => first.close());
   const { post, a } = await setup(t, first);
   const save = (key: string) =>
-    post(
-      "/api/commit",
-      { ...create(null), project: key },
-      { cookie: a.cookie },
-    );
+    post("/api/commit", { ...create(null), project: key }, { cookie: a.cookie });
   const saves = ["ONE", "TWO", "THREE"].map(save);
   const end = first.close();
   // It comes too late, so it starts nothing.
@@ -180,16 +203,12 @@ test("the end of the boards waits for the saves that began", async (t) => {
   await end;
 
   const second = await Kanban.open(place);
-  t.after(() => second.close());
+  atEnd(t, () => second.close());
   const again = await setup(t, second);
   const { projects: kept } = await (
     await again.post("/api/projects", {}, { cookie: again.a.cookie })
   ).json();
-  assert.deepEqual(kept.map(({ key }: { key: string }) => key).sort(), [
-    "ONE",
-    "THREE",
-    "TWO",
-  ]);
+  assert.deepEqual(kept.map(({ key }: { key: string }) => key).sort(), ["ONE", "THREE", "TWO"]);
   await second.close();
 });
 
@@ -200,7 +219,7 @@ test("a request that never ends does not hold up the end for ever, and gets an a
   people.agent = () => new Promise(() => undefined);
   const logged: string[] = [];
   for (const level of ["log", "error"] as const)
-    t.mock.method(console, level, (...said: unknown[]) => {
+    vi.spyOn(console, level).mockImplementation((...said: unknown[]) => {
       logged.push(said.join(" "));
     });
   const page = app.request(origin + "/");

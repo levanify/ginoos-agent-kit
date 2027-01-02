@@ -7,14 +7,7 @@
     "name": "Agent Sites"
   },
   "license": "Apache-2.0",
-  "keywords": [
-    "websites",
-    "hosting",
-    "publishing",
-    "dashboards",
-    "trackers",
-    "mcp"
-  ],
+  "keywords": ["websites", "hosting", "publishing", "dashboards", "trackers", "mcp"],
   "extensions": {
     "com.openai": {
       "interface": {
@@ -23,10 +16,7 @@
         "longDescription": "Build and edit small websites that keep their data and that any of your AI agents can open and change.",
         "developerName": "Agent Sites",
         "category": "Productivity",
-        "capabilities": [
-          "Read",
-          "Write"
-        ],
+        "capabilities": ["Read", "Write"],
         "defaultPrompt": [
           "Make a trip planner I can share with my family.",
           "Update my site with the new dates."

@@ -95,7 +95,8 @@ export function findProblems(files: Files): Finding[] {
     }
     const seen = new Set(hosts);
     for (const match of text.matchAll(OUTSIDE)) {
-      const host = (match[1] as string).toLowerCase();
+      const [, named = ""] = match;
+      const host = named.toLowerCase();
       if (seen.has(host)) continue;
       seen.add(host);
       add(

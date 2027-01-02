@@ -19,7 +19,7 @@ function styles(path: string, files: PreviewFiles, above: string[] = []): string
   if (css === undefined || above.includes(path)) return "";
   const imported = css.replace(
     /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?([^;]*);/g,
-    (whole, address, media) => {
+    (whole, address: string, media: string) => {
       const next = named(address, `/${path}`);
       if (next === null) return whole;
       const inner = styles(next, files, [...above, path]);

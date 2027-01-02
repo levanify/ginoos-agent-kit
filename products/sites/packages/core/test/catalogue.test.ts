@@ -17,16 +17,16 @@ test("the catalogue has every tool, and every panel that a tool opens", async ()
   const { connect } = await setup();
   const { client: agent } = await connect(ann);
   const { tools } = await agent.listTools();
-  expect(Object.keys(catalogue.tools).sort()).toEqual(tools.map(({ name }) => name).sort());
+  expect([...catalogue.tools].sort()).toEqual(tools.map(({ name }) => name).sort());
   const opening = tools.filter(({ _meta }) => {
     const ui = _meta?.ui as { visibility?: string[] } | undefined;
     return ui?.visibility?.includes("model");
   });
-  expect(Object.keys(catalogue.panels)).toEqual(opening.map(({ name }) => name));
+  expect(catalogue.panels).toEqual(opening.map(({ name }) => name));
 });
 
 test("the catalogue has every exported function", () => {
-  expect(Object.keys(catalogue.functions).sort()).toEqual(
+  expect([...catalogue.functions].sort()).toEqual(
     [
       ...functionsOf("@agent-sites/format", format),
       ...functionsOf("@agent-sites/core", core),
@@ -40,7 +40,5 @@ test("the catalogue has every command", () => {
   const table = /const COMMANDS[^=]*= \{\n([\s\S]*?)\n\};/.exec(readFileSync(cli, "utf8"))?.[1];
   const names = [...(table ?? "").matchAll(/^ {2}(\w+): \{/gm)].map(([, name]) => name);
   expect(names.length).toBeGreaterThan(5);
-  expect(Object.keys(catalogue.commands).sort()).toEqual(
-    names.map((name) => `agent-sites ${name}`).sort(),
-  );
+  expect([...catalogue.commands].sort()).toEqual(names.map((name) => `agent-sites ${name}`).sort());
 });

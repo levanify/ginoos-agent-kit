@@ -59,6 +59,10 @@ function reasonsOf({
       typeof example === "object" ? example.keeps : undefined,
     ]),
     ...Object.entries(actions).map(([name, example]): [string, unknown] => [
+      `refusing ${name} to another organization`,
+      typeof example === "object" ? example.apart : undefined,
+    ]),
+    ...Object.entries(actions).map(([name, example]): [string, unknown] => [
       `a fresh server that is asked ${name}`,
       typeof example === "object" && "remembers" in example ? example.remembers : undefined,
     ]),

@@ -121,6 +121,7 @@
       "holds": "how much an agent reads for typical jobs"
     },
     { "path": "examples/", "kind": "script", "holds": "hosts to start from" },
+    { "path": "lint/", "kind": "script", "holds": "the lint rule that only Kanban has" },
     { "path": "scripts/", "kind": "script", "holds": "the shared standard" },
     { "path": "build.mjs", "kind": "script", "holds": "makes `dist`" }
   ]

@@ -41,7 +41,7 @@ export function checkSlug(slug: string): Result.Result<string, SiteError> {
 export function* slugsFor(name: string): Generator<string> {
   const base = name
     .toLowerCase()
-    .replace(/[đðłøßæœ]/g, (letter) => LETTERS[letter] as string)
+    .replace(/[đðłøßæœ]/g, (letter) => LETTERS[letter] ?? letter)
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .replace(/[^a-z0-9]+/g, "-")

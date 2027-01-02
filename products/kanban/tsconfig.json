@@ -1,10 +1,14 @@
 {
-  "extends": "./effect.json",
+  "extends": "../../effect.json",
   "compilerOptions": {
     "target": "ESNext",
     "module": "NodeNext",
-    "outDir": "dist",
-    "rootDir": "src",
+    "types": ["node"],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "checkJs": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -13,10 +17,9 @@
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "skipLibCheck": true,
-    "declaration": true,
-    "emitDeclarationOnly": true,
-    "types": ["node"]
+    "paths": {
+      "agent-kanban-sdk": ["./src/index.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "web", "test", "evals", "examples", "lint", "build.mjs"]
 }

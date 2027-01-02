@@ -49,6 +49,12 @@ export class Upstream extends refusal<Upstream>()("Upstream", {
 }) {
   declare readonly code: "upstream";
 }
+/** The database does not answer, or is too busy. Part of a change may have been saved before. */
+export class Unavailable extends refusal<Unavailable>()("Unavailable", {
+  ...{ status: 503, code: "unavailable", fields },
+}) {
+  declare readonly code: "unavailable";
+}
 
 const KINDS = {
   invalid: Invalid,
@@ -59,6 +65,7 @@ const KINDS = {
   limit: Limit,
   too_many: TooMany,
   upstream: Upstream,
+  unavailable: Unavailable,
 } as const;
 
 export type ErrorCode = keyof typeof KINDS;
@@ -72,7 +79,7 @@ export type SiteError = Kinds[ErrorCode];
 /** For an action: any service may fail with any of them. */
 export const SITE_ERRORS = [
   ...([Invalid, Unauthorized, Forbidden, NotFound] as const),
-  ...([Conflict, Limit, TooMany, Upstream] as const),
+  ...([Conflict, Limit, TooMany, Upstream, Unavailable] as const),
 ] as const;
 
 type Fields = Pick<SiteError, "message" | "details">;
@@ -85,6 +92,7 @@ const MAKE: { [Code in ErrorCode]: (said: Fields) => Kinds[Code] } = {
   limit: (said) => new Limit(said),
   too_many: (said) => new TooMany(said),
   upstream: (said) => new Upstream(said),
+  unavailable: (said) => new Unavailable(said),
 };
 
 /** The error for a code, to fail with: `yield* refuse("not_found", "...")`. */
@@ -97,4 +105,4 @@ export const refuse = <Code extends ErrorCode>(
 export const isErrorCode = (code: string): code is ErrorCode => Object.hasOwn(KINDS, code);
 
 export const isSiteError = (error: unknown): error is SiteError =>
-  Object.values(KINDS).some((Kind) => error instanceof Kind);
+  Object.values(KINDS).some((Kind) => Schema.is(Kind)(error));

@@ -1,36 +1,25 @@
 /** For programs with promises: the same boards, with the names that they have had since 0.1.0. */
-import { Database } from "@agent-kit/database/effect";
-import {
-  bridge,
-  explain,
-  isRefusal,
-  reading,
-  sayRefusal,
-} from "@agent-kit/product/effect";
+import { Database, type DatabaseError } from "@agent-kit/database/effect";
+import { bridge, explain, isRefusal, reading, sayRefusal } from "@agent-kit/product/effect";
 import { DateTime, Effect, Layer, type Redacted, Result, Schema } from "effect";
 import {
   Boards,
+  boardsLayer,
   membership,
   READ_ONLY,
   type Workspace as WorkspaceOfEffects,
 } from "./boards.js";
 import * as model from "./model.js";
-import {
-  Forbidden,
-  type Problem,
-  type Refused,
-  sayProblems,
-} from "./refusals.js";
+import { Forbidden, type Problem, type Refused, sayProblems } from "./refusals.js";
 import { MIGRATIONS, OLD } from "./schema.js";
 import * as rules from "./select.js";
 
 type Code = "invalid" | "missing" | "conflict" | "forbidden";
 export class KanbanError extends Error {
-  constructor(
-    public code: Code,
-    message: string,
-  ) {
+  code: Code;
+  constructor(code: Code, message: string) {
     super(message);
+    this.code = code;
   }
 }
 export function requireThat(
@@ -44,9 +33,7 @@ const isCode = (code: string): code is Code =>
   ["invalid", "missing", "conflict", "forbidden"].includes(code);
 /** What our own code says no with, as the class that hosts know. Anything else comes as it was. */
 const rejects = (error: unknown) =>
-  isRefusal(error) && isCode(error.code)
-    ? new KanbanError(error.code, sayRefusal(error))
-    : error;
+  isRefusal(error) && isCode(error.code) ? new KanbanError(error.code, sayRefusal(error)) : error;
 function now<T>(result: Result.Result<T, Refused>): T {
   if (Result.isFailure(result)) throw rejects(result.failure);
   return result.success;
@@ -66,8 +53,7 @@ function checker<T>(schema: Schema.Codec<T, unknown>): Checker<T> {
   const read = Schema.decodeUnknownResult(schema, reading);
   const safeParse: Checker<T>["safeParse"] = (value) => {
     const result = read(value);
-    if (Result.isSuccess(result))
-      return { success: true, data: result.success };
+    if (Result.isSuccess(result)) return { success: true, data: result.success };
     const problems = explain(result.failure);
     const message = sayProblems(problems).trim();
     return {
@@ -93,16 +79,10 @@ export const change = checker<model.Change>(model.change);
 
 const today = () => DateTime.formatIsoDateUtc(DateTime.nowUnsafe());
 /** `date` is today unless you say another, such as 2026-01-31. */
-export const select = (
-  project: model.Project,
-  filter: model.Filter = {},
-  date = today(),
-) => rules.select(project, filters.parse(filter), date);
-export const report = (
-  project: model.Project,
-  filter: model.Filter = {},
-  date = today(),
-) => rules.report(project, filters.parse(filter), date);
+export const select = (project: model.Project, filter: model.Filter = {}, date = today()) =>
+  rules.select(project, filters.parse(filter), date);
+export const report = (project: model.Project, filter: model.Filter = {}, date = today()) =>
+  rules.report(project, filters.parse(filter), date);
 
 /** Only for boards on a server. */
 export type OpenOptions = {
@@ -112,11 +92,8 @@ export type OpenOptions = {
   sqliteFile?: string | undefined;
 };
 /** Boards in a database: `postgres://...`, a folder, or `memory:`. */
-export const boardsIn = (
-  url: string | Redacted.Redacted,
-  options: OpenOptions = {},
-) =>
-  Boards.layer.pipe(
+export const boardsIn = (url: string | Redacted.Redacted, options: OpenOptions = {}) =>
+  boardsLayer.pipe(
     Layer.provide(
       Database.layer({
         url,
@@ -128,15 +105,12 @@ export const boardsIn = (
     ),
   );
 /** Checks what a host gives before anything else is done. */
-const check = <T>({ safeParse }: Checker<T>, value: unknown) =>
+const check = <T>(schema: Checker<T>, value: unknown) =>
   Effect.suspend(() => {
-    const result = safeParse(value);
-    return result.success
-      ? Effect.succeed(result.data)
-      : Effect.fail(result.error);
+    const result = schema.safeParse(value);
+    return result.success ? Effect.succeed(result.data) : Effect.fail(result.error);
   });
-const openEdge = (url: string, options: OpenOptions) =>
-  bridge(boardsIn(url, options), { rejects });
+const openEdge = (url: string, options: OpenOptions) => bridge(boardsIn(url, options), { rejects });
 
 const closed = Effect.die(new Error("These boards are closed"));
 /** What is asked of boards after their end. */
@@ -145,10 +119,7 @@ const closedBoards = Boards.of({ ping: closed, in: () => closed });
  * For `application`, whose requests are work of the boards that a host has open: `close` waits for them. One that
  * comes later finds closed boards. The package does not export it.
  */
-export let runOn: <A>(
-  db: Kanban,
-  work: Effect.Effect<A, never, Boards>,
-) => Promise<A>;
+export let runOn: <A>(db: Kanban, work: Effect.Effect<A, never, Boards>) => Promise<A>;
 /** Sessions are constructed by the trusted host, never from request bodies. */
 export class Kanban {
   #edge: ReturnType<typeof openEdge>;
@@ -189,14 +160,11 @@ export class Kanban {
     const run = <A>(
       work: (
         workspace: WorkspaceOfEffects,
-      ) => Effect.Effect<A, Refused | KanbanError>,
+      ) => Effect.Effect<A, Refused | KanbanError | DatabaseError>,
     ): Promise<A> =>
-      this.#run(
-        Effect.flatMap(Boards, (boards) => Effect.flatMap(boards.in(s), work)),
-      );
+      this.#run(Effect.flatMap(Boards, (boards) => Effect.flatMap(boards.in(s), work)));
     return {
-      get: (project: string) =>
-        run((w) => Effect.flatMap(check(key, project), w.get)),
+      get: (project: string) => run((w) => Effect.flatMap(check(key, project), w.get)),
       commit: (input: model.Change) =>
         run((w) =>
           s.write
@@ -224,9 +192,7 @@ export class Kanban {
         ),
       history: (project: string, after?: number, limit?: number) =>
         run((w) =>
-          Effect.flatMap(check(key, project), (wanted) =>
-            w.history(wanted, after, limit),
-          ),
+          Effect.flatMap(check(key, project), (wanted) => w.history(wanted, after, limit)),
         ),
     };
   }

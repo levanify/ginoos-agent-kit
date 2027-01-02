@@ -753,15 +753,24 @@ importers:
         specifier: 4.2.3
         version: 4.2.3
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../../../packages/testing
       '@hono/node-server':
         specifier: 2.1.13
         version: 2.1.13(hono@5.0.5)
       '@levanify/harness-client':
         specifier: workspace:*
         version: link:../client
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
       hono:
         specifier: 5.0.5
         version: 5.0.5
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
 
   products/kanban:
     dependencies:
@@ -787,12 +796,9 @@ importers:
       '@agent-kit/product':
         specifier: workspace:*
         version: link:../../packages/product
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1
@@ -808,12 +814,12 @@ importers:
       lucide:
         specifier: ^1.96.0
         version: 1.96.0
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
       typescript:
         specifier: 7.1.2
         version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   products/mail:
     dependencies:
@@ -1353,12 +1359,9 @@ importers:
 
   products/sites:
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

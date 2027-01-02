@@ -8,15 +8,11 @@ import type { Command, Model } from "./model.ts";
 import { dispatch, failureOf, now, warn } from "./store.ts";
 import { page } from "./views.ts";
 
-export const apiIn = (organization: string) =>
-  apiFor({ organization, person: now().me.person.id });
+export const apiIn = (organization: string) => apiFor({ organization, person: now().me.person.id });
 
 /** With those of its people who are not among the first of a large directory. */
 const fetchProject = (api: Api, project: string, isPartial: boolean) =>
-  Promise.all([
-    api("project", { project }),
-    isPartial ? api("people", { project }) : [],
-  ]);
+  Promise.all([api("project", { project }), isPartial ? api("people", { project }) : []]);
 
 async function load(command: Extract<Command, { type: "load" }>) {
   const { run, key, organization, task } = command;
@@ -24,8 +20,7 @@ async function load(command: Extract<Command, { type: "load" }>) {
   const space = await api("workspace", {});
   if (run !== now().run) return;
   const chosen =
-    space.projects.find((p) => p.key === key) ??
-    space.projects.find((p) => !p.archived);
+    space.projects.find((p) => p.key === key) ?? space.projects.find((p) => !p.archived);
   const [project, more] = chosen
     ? await fetchProject(api, chosen.key, space.directoryPartial)
     : [undefined, []];
@@ -38,9 +33,7 @@ async function send(command: Extract<Command, { type: "send" }>) {
     await apiIn(organization)("commit", change);
   } catch (reason) {
     const error = failureOf(reason);
-    return dispatch(
-      error.code ? { type: "refused", job, error } : { type: "lost", job },
-    );
+    return dispatch(error.code ? { type: "refused", job, error } : { type: "lost", job });
   }
   dispatch({ type: "saved", job });
 }
@@ -49,11 +42,7 @@ async function look(command: Extract<Command, { type: "look" }>) {
   const { id, organization, change, work } = job;
   try {
     const api = apiIn(organization);
-    const [project, people] = await fetchProject(
-      api,
-      change.project,
-      isPartial,
-    );
+    const [project, people] = await fetchProject(api, change.project, isPartial);
     dispatch({
       ...{ type: "changed", job: id, project, people },
       now: work.type === "form" ? valuesNow(work.draft, project) : undefined,
@@ -86,8 +75,7 @@ function perform(command: Command) {
     case "signIn":
       return say(
         html`Your session has ended.
-          <a href="/" target="_blank">Sign in again as ${command.name}</a>, then
-          come back and save.`,
+          <a href="/" target="_blank">Sign in again as ${command.name}</a>, then come back and save.`,
         true,
       );
     case "hush":
@@ -111,7 +99,8 @@ const PAGE = [
 export function react(before: Model, commands: readonly Command[]) {
   const model = now();
   if (PAGE.some((name) => model[name] !== before[name])) render(model);
-  for (const command of commands) perform(command);
+  // Nobody waits for it. What a command waits for tells the model itself how it went.
+  for (const command of commands) void perform(command);
   showSaving(now());
 }
 function render(model: Model) {

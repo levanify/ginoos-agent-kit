@@ -1,7 +1,7 @@
 /** What happens to a form when an answer is slow, lost, or comes after the session has ended. */
 import assert from "node:assert/strict";
-import test from "node:test";
 import type { Page, Route } from "@playwright/test";
+import { test } from "vitest";
 import { board, on } from "./board.ts";
 import { chrome } from "./chrome.ts";
 
@@ -13,10 +13,8 @@ const taskOf = async ({ w }: Board, id: string) => {
   assert(found);
   return found;
 };
-const open = (page: Page, id: string) =>
-  page.locator(`#content [data-value="${id}"]`).click();
-const isSaved = (page: Page) =>
-  page.locator("dialog[open]").waitFor({ state: "detached" });
+const open = (page: Page, id: string) => page.locator(`#content [data-value="${id}"]`).click();
+const isSaved = (page: Page) => page.locator("dialog[open]").waitFor({ state: "detached" });
 const toast = (page: Page, text: RegExp) =>
   page.locator("#toast").filter({ hasText: text }).waitFor();
 /** The next request does not end before `go` is called. */
@@ -60,10 +58,7 @@ test("a late answer leaves the form alone that was opened meanwhile", async (t) 
   };
   const isThere = async (text: string) => {
     await page.getByRole("heading", { name: "BETA-2" }).waitFor();
-    assert.equal(
-      await field("Title").inputValue(),
-      (await taskOf(b, "BETA-2")).title,
-    );
+    assert.equal(await field("Title").inputValue(), (await taskOf(b, "BETA-2")).title);
     assert.equal(await input("description").inputValue(), text);
   };
   // It is saved.
@@ -167,12 +162,10 @@ test("who clicks twice saves once, and what was typed stays until then", async (
   // The same with a button that needs no form.
   const { revision } = await b.w.get(project);
   await open(page, "BETA-2");
-  await page
-    .locator("dialog [data-action=hideTask]")
-    .evaluate((el: HTMLElement) => {
-      el.click();
-      el.click();
-    });
+  await page.locator("dialog [data-action=hideTask]").evaluate((el: HTMLElement) => {
+    el.click();
+    el.click();
+  });
   await isSaved(page);
   assert.equal((await b.w.get(project)).revision, revision + 1);
 });

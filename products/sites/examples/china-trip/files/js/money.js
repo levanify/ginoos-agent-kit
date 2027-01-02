@@ -4,9 +4,13 @@ import { groupBy, h, openForm } from "./ui.js";
 
 const CATEGORIES = ["Flights", "Hotels", "Trains", "Food", "Sights", "Getting around", "Other"];
 const whole = new Intl.NumberFormat("en-SG", { maximumFractionDigits: 0 });
-const cents = new Intl.NumberFormat("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const cents = new Intl.NumberFormat("en-SG", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const SIGN = { CNY: "¥", SGD: "S$" };
-const money = (amount, currency) => (amount === null ? "–" : `${SIGN[currency]}${whole.format(amount)}`);
+const money = (amount, currency) =>
+  amount === null ? "–" : `${SIGN[currency]}${whole.format(amount)}`;
 
 /** One yuan in Singapore dollars, or null before the first refresh. */
 const rate = () => trip.rates.find((row) => row.quote === "SGD") ?? null;
@@ -30,8 +34,23 @@ function editCost(cost) {
     values: cost ?? { category: "Food", currency: "CNY", paid: true },
     fields: [
       { name: "title", label: "What", required: true, maxLength: 120 },
-      { name: "amount", label: "Amount", type: "number", required: true, min: 0, step: "any", inputMode: "decimal" },
-      { name: "currency", label: "Currency", options: [["CNY", "Yuan (CNY)"], ["SGD", "Singapore dollars (SGD)"]] },
+      {
+        name: "amount",
+        label: "Amount",
+        type: "number",
+        required: true,
+        min: 0,
+        step: "any",
+        inputMode: "decimal",
+      },
+      {
+        name: "currency",
+        label: "Currency",
+        options: [
+          ["CNY", "Yuan (CNY)"],
+          ["SGD", "Singapore dollars (SGD)"],
+        ],
+      },
       { name: "category", label: "Category", options: CATEGORIES },
       { name: "paid", label: "Already paid", type: "checkbox" },
     ],
@@ -43,7 +62,12 @@ function editCost(cost) {
 let typed = "100";
 function converter() {
   const known = rate();
-  if (!known) return h("p", { class: "hint" }, "The exchange rate comes in after the site is published, then every morning.");
+  if (!known)
+    return h(
+      "p",
+      { class: "hint" },
+      "The exchange rate comes in after the site is published, then every morning.",
+    );
   const result = h("output", { htmlFor: "yuan" });
   const show = () => {
     result.textContent = `S$${cents.format(convert(Number(typed) || 0, "CNY", "SGD"))}`;
@@ -56,17 +80,32 @@ function converter() {
     h(
       "div",
       {},
-      h("span", { class: "converter-in" }, "¥", h("input", {
-        id: "yuan", type: "number", inputMode: "decimal", min: 0, step: "any", value: typed, "data-key": "yuan",
-        oninput: (event) => {
-          typed = event.currentTarget.value;
-          show();
-        },
-      })),
+      h(
+        "span",
+        { class: "converter-in" },
+        "¥",
+        h("input", {
+          id: "yuan",
+          type: "number",
+          inputMode: "decimal",
+          min: 0,
+          step: "any",
+          value: typed,
+          "data-key": "yuan",
+          oninput: (event) => {
+            typed = event.currentTarget.value;
+            show();
+          },
+        }),
+      ),
       h("span", { "aria-hidden": "true" }, "="),
       result,
     ),
-    h("p", { class: "hint" }, `¥1 is S$${known.rate.toFixed(4)}, reference rate for ${shortDate(known.date)}. Cards and apps charge a little more.`),
+    h(
+      "p",
+      { class: "hint" },
+      `¥1 is S$${known.rate.toFixed(4)}, reference rate for ${shortDate(known.date)}. Cards and apps charge a little more.`,
+    ),
   );
 }
 
@@ -87,7 +126,17 @@ export function moneyView() {
           "table",
           { class: "totals" },
           h("caption", {}, "Everything planned, by category"),
-          h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Category"), h("th", { scope: "col" }, "CNY"), h("th", { scope: "col" }, "SGD"))),
+          h(
+            "thead",
+            {},
+            h(
+              "tr",
+              {},
+              h("th", { scope: "col" }, "Category"),
+              h("th", { scope: "col" }, "CNY"),
+              h("th", { scope: "col" }, "SGD"),
+            ),
+          ),
           h(
             "tbody",
             {},
@@ -95,7 +144,12 @@ export function moneyView() {
               h(
                 "tr",
                 {},
-                h("th", { scope: "row" }, category, h("span", { class: "bar", style: `--share:${share(category) / largest}` })),
+                h(
+                  "th",
+                  { scope: "row" },
+                  category,
+                  h("span", { class: "bar", style: `--share:${share(category) / largest}` }),
+                ),
                 h("td", {}, money(total(groups.get(category), "CNY"), "CNY")),
                 h("td", {}, money(total(groups.get(category), "SGD"), "SGD")),
               ),
@@ -104,8 +158,20 @@ export function moneyView() {
           h(
             "tfoot",
             {},
-            h("tr", {}, h("th", { scope: "row" }, "Total"), h("td", {}, money(total(trip.costs, "CNY"), "CNY")), h("td", {}, money(total(trip.costs, "SGD"), "SGD"))),
-            h("tr", { class: "paid" }, h("th", { scope: "row" }, "Paid so far"), h("td", {}, money(total(paid, "CNY"), "CNY")), h("td", {}, money(total(paid, "SGD"), "SGD"))),
+            h(
+              "tr",
+              {},
+              h("th", { scope: "row" }, "Total"),
+              h("td", {}, money(total(trip.costs, "CNY"), "CNY")),
+              h("td", {}, money(total(trip.costs, "SGD"), "SGD")),
+            ),
+            h(
+              "tr",
+              { class: "paid" },
+              h("th", { scope: "row" }, "Paid so far"),
+              h("td", {}, money(total(paid, "CNY"), "CNY")),
+              h("td", {}, money(total(paid, "SGD"), "SGD")),
+            ),
           ),
         ),
     present.map((category) =>
@@ -120,14 +186,34 @@ export function moneyView() {
             h(
               "li",
               { class: "cost" },
-              h("span", { class: "cost-title" }, cost.title, h("small", {}, cost.paid ? "Paid" : "To pay")),
+              h(
+                "span",
+                { class: "cost-title" },
+                cost.title,
+                h("small", {}, cost.paid ? "Paid" : "To pay"),
+              ),
               h("span", { class: "cost-amount" }, money(cost.amount, cost.currency)),
-              canEdit() && h("button", { class: "button quiet", ariaLabel: `Edit ${cost.title}`, "data-key": `edit-${cost.id}`, onclick: () => editCost(cost) }, "Edit"),
+              canEdit() &&
+                h(
+                  "button",
+                  {
+                    class: "button quiet",
+                    ariaLabel: `Edit ${cost.title}`,
+                    "data-key": `edit-${cost.id}`,
+                    onclick: () => editCost(cost),
+                  },
+                  "Edit",
+                ),
             ),
           ),
         ),
       ),
     ),
-    canEdit() && h("button", { class: "button wide", "data-key": "add-cost", onclick: () => editCost() }, "Add a cost"),
+    canEdit() &&
+      h(
+        "button",
+        { class: "button wide", "data-key": "add-cost", onclick: () => editCost() },
+        "Add a cost",
+      ),
   );
 }

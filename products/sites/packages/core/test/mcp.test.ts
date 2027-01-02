@@ -18,7 +18,9 @@ describe.each<Era>(["modern", "legacy"])("%s clients", (era) => {
     const { tools } = await client.listTools();
     const design = await readFile(new URL("../../../docs/design.md", import.meta.url), "utf8");
     const designed = [...design.matchAll(/^\| `(\w+)` +\| (\w+)/gm)];
-    expect(tools.map((tool) => tool.name).sort()).toEqual(designed.map(([, name]) => name).sort());
+    expect(tools.map((tool) => tool.name).sort()).toEqual(
+      designed.map(([, name = ""]) => name).sort(),
+    );
     expect(tools).toHaveLength(15);
 
     const kinds = new Map(designed.map(([, name, kind]) => [name, kind]));

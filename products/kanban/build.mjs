@@ -1,5 +1,5 @@
-import { build } from "esbuild";
 import { copyFile, cp, readdir, readFile, writeFile } from "node:fs/promises";
+import { build } from "esbuild";
 
 const { dependencies } = JSON.parse(await readFile("package.json", "utf8"));
 await build({
@@ -23,11 +23,7 @@ await build({
 });
 
 // Their types come along too, or `Boards` and `People` would be `any` for a host.
-const SHARED = [
-  "@agent-kit/product",
-  "@agent-kit/database",
-  "@agent-access/client",
-];
+const SHARED = ["@agent-kit/product", "@agent-kit/database", "@agent-access/client"];
 const places = new Map();
 for (const name of SHARED) {
   const from = "node_modules/" + name;
@@ -35,22 +31,16 @@ for (const name of SHARED) {
     recursive: true,
     filter: (path) => !/\.\w+$/.test(path) || path.endsWith(".d.ts"),
   });
-  const { exports } = JSON.parse(
-    await readFile(from + "/package.json", "utf8"),
-  );
+  const { exports } = JSON.parse(await readFile(from + "/package.json", "utf8"));
   for (const [entry, { types }] of Object.entries(exports))
-    places.set(
-      name + entry.slice(1),
-      types.replace("./dist/", `./shared/${name}/`),
-    );
+    places.set(name + entry.slice(1), types.replace("./dist/", `./shared/${name}/`));
 }
 for (const file of await readdir("dist")) {
   if (!file.endsWith(".d.ts")) continue;
   const text = await readFile("dist/" + file, "utf8");
   const next = text.replace(
     /(from |import\()"(@agent-[^"]+)"/g,
-    (_, before, name) =>
-      `${before}"${places.get(name).replace(/\.d\.ts$/, ".js")}"`,
+    (_, before, name) => `${before}"${places.get(name).replace(/\.d\.ts$/, ".js")}"`,
   );
   await writeFile("dist/" + file, next);
 }

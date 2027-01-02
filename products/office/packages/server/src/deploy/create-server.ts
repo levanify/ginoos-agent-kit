@@ -1,5 +1,6 @@
 import { oneAfterAnother, toTheEnd } from '../store/db/to-the-end.ts'
-import { inTime, CommitUnknown, NotConnected, reporting, type DatabaseTrouble } from '../store/db/trouble.ts'
+import { inTime } from '../store/db/running.ts'
+import { CommitUnknown, NotConnected, reporting, type DatabaseTrouble } from '../store/db/trouble.ts'
 import { aside } from '../store/together/going.ts'
 import type { Trouble, WorkTrouble } from '../artifacts/trouble.ts'
 import type { Page } from '../http/route.ts'
@@ -273,9 +274,7 @@ export function createServer(options: ServerOptions): Office {
   keepTime()
   listenToOthers()
   const tooLate = (what: string): Effect.Effect<void> =>
-    Effect.sync(() => {
-      report(new Error(`The server was told to stop and had no time to ${what}`))
-    })
+    reporting(report)(Effect.die(new Error(`The server was told to stop and had no time to ${what}`)))
   let closing: Effect.Effect<void> | undefined
   const close = Effect.gen(function* () {
     for (const stop of stops) stop()

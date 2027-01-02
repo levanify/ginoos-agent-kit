@@ -1,11 +1,11 @@
 /** Every button of the page. A new one does not compile until it is tried here. */
 import assert from "node:assert/strict";
-import test from "node:test";
-import type { Page } from "@playwright/test";
-import { type Edit, report } from "../../dist/index.js";
+import type { Browser, Page } from "@playwright/test";
+import { afterAll, beforeAll, describe, test } from "vitest";
+import { type Edit, report } from "../../src/index.ts";
 import type { Action } from "../../web/actions.ts";
 import { board, on } from "./board.ts";
-import { chrome } from "./chrome.ts";
+import { launched } from "./chrome.ts";
 
 type Board = Awaited<ReturnType<typeof board>>;
 const project = "BETA";
@@ -22,8 +22,7 @@ const dialog = (page: Page) => page.locator("dialog[open]");
 const inDialog = (page: Page, name: string) =>
   dialog(page).getByRole("button", { name, exact: true });
 const saved = (page: Page) => dialog(page).waitFor({ state: "detached" });
-const open = (page: Page, task: string) =>
-  page.locator(`.card[data-value="${task}"]`).click();
+const open = (page: Page, task: string) => page.locator(`.card[data-value="${task}"]`).click();
 const taskOf = async ({ w }: Board, id: string) => {
   const task = (await w.get(project)).tasks.find((t) => t.id === id);
   assert(task);
@@ -38,14 +37,9 @@ const buttons: Record<Action, [Try, Before?]> = {
     async (page) => {
       await on(page).button("Activity").click();
       await heading(page, "Product launch · Activity");
-      const [latest, first] = await dialog(page)
-        .locator("article")
-        .allInnerTexts();
+      const [latest, first] = await dialog(page).locator("article").allInnerTexts();
       assert.match(latest ?? "", /Ben Lee[\s\S]*comment BETA-1/);
-      assert.match(
-        first ?? "",
-        /Ana Park[\s\S]*createProject[\s\S]*create BETA-12/,
-      );
+      assert.match(first ?? "", /Ana Park[\s\S]*createProject[\s\S]*create BETA-12/);
     },
     ({ forBen }) =>
       forBen.commit({
@@ -64,10 +58,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       await inDialog(page, "Create task").click();
       await saved(page);
       const { title, column, labels, created } = await taskOf(b, "BETA-13");
-      assert.deepEqual(
-        [title, column, labels],
-        ["Thirteenth", "doing", ["One", "Two"]],
-      );
+      assert.deepEqual([title, column, labels], ["Thirteenth", "doing", ["One", "Two"]]);
       assert(created);
     },
   ],
@@ -218,9 +209,7 @@ const buttons: Record<Action, [Try, Before?]> = {
       assert(await isOut());
       await on(page).button("Toggle navigation").click();
       await page.waitForFunction(
-        () =>
-          (document.querySelector("aside")?.getBoundingClientRect().x ?? -1) >=
-          0,
+        () => (document.querySelector("aside")?.getBoundingClientRect().x ?? -1) >= 0,
       );
       await on(page).button("My tasks").waitFor();
     },
@@ -378,38 +367,28 @@ const buttons: Record<Action, [Try, Before?]> = {
       await dialog(page).getByLabel("Completed").check();
       await inDialog(page, "Save changes").click();
       await saved(page);
-      assert.deepEqual((await taskOf(b, "BETA-2")).checklist, [
-        { title: "Ask Ben", done: true },
-      ]);
+      assert.deepEqual((await taskOf(b, "BETA-2")).checklist, [{ title: "Ask Ben", done: true }]);
     },
   ],
   tab: [
     async (page, { w }) => {
       const p = await w.get(project);
-      const tab = (name: string) =>
-        page.locator("nav").getByRole("button", { name }).click();
+      const tab = (name: string) => page.locator("nav").getByRole("button", { name }).click();
       const shown = () => page.locator("#content strong").allInnerTexts();
       const titles = (tasks: typeof p.tasks) => tasks.map((t) => t.title);
       await tab("List");
       assert.equal((await shown()).length, 12);
       await tab("Backlog");
-      assert.deepEqual(
-        await shown(),
-        titles(p.tasks.filter((t) => t.column === "backlog")),
-      );
+      assert.deepEqual(await shown(), titles(p.tasks.filter((t) => t.column === "backlog")));
       await tab("Schedule");
       const open = p.tasks.filter((t) => !t.completed);
-      const byDay = open.sort((a, b) =>
-        (a.due ?? "").localeCompare(b.due ?? ""),
-      );
+      const byDay = open.sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
       assert.deepEqual(await shown(), titles(byDay));
       await tab("Cycles");
       await page.getByText("3 / 11 complete").waitFor();
       await tab("Insights");
       const { total, done, points, completedPoints } = report(p);
-      const [all, finished, , , scored] = await page
-        .locator(".summary h1")
-        .allInnerTexts();
+      const [all, finished, , , scored] = await page.locator(".summary h1").allInnerTexts();
       assert.deepEqual(
         [all, finished, scored],
         [String(total), String(done), `${completedPoints} / ${points}`],
@@ -427,30 +406,17 @@ const buttons: Record<Action, [Try, Before?]> = {
       assert.equal(await field("Deadline").inputValue(), due);
       await field("Estimate (points)").fill("2.5");
       await input("parent").selectOption("BETA-2");
-      await field("Blocked by (comma-separated task IDs)").fill(
-        "BETA-3, BETA-5",
-      );
-      await field("Attachments (one HTTP or HTTPS link per line)").fill(
-        "https://example.com/a",
-      );
+      await field("Blocked by (comma-separated task IDs)").fill("BETA-3, BETA-5");
+      await field("Attachments (one HTTP or HTTPS link per line)").fill("https://example.com/a");
       await input("column").selectOption("review");
       await inDialog(page, "Save changes").click();
       await saved(page);
       const now = await taskOf(b, "BETA-1");
       assert.deepEqual(
         [now.estimate, now.parent, now.blockedBy, now.links, now.column],
-        [
-          2.5,
-          "BETA-2",
-          ["BETA-3", "BETA-5"],
-          ["https://example.com/a"],
-          "review",
-        ],
+        [2.5, "BETA-2", ["BETA-3", "BETA-5"], ["https://example.com/a"], "review"],
       );
-      assert.deepEqual(
-        [now.title, now.due, now.checklist],
-        [title, due, checklist],
-      );
+      assert.deepEqual([now.title, now.due, now.checklist], [title, due, checklist]);
     },
   ],
   up: [
@@ -478,19 +444,16 @@ const buttons: Record<Action, [Try, Before?]> = {
   ],
 };
 
-test(
-  "every button of the page does its work",
-  { concurrency: 4 },
-  async (t) => {
-    const browser = await chrome(t);
-    await Promise.all(
-      Object.entries(buttons).map(([name, [attempt, before]]) =>
-        t.test(name, async (t) => {
-          const b = await board(t, browser);
-          await before?.(b);
-          await attempt(await b.as(b.ana), b);
-        }),
-      ),
-    );
-  },
-);
+describe("every button of the page does its work", { concurrent: true }, () => {
+  let browser: Browser;
+  beforeAll(async () => {
+    browser = await launched();
+  });
+  afterAll(() => browser.close());
+  for (const [name, [attempt, before]] of Object.entries(buttons))
+    test(name, async (t) => {
+      const b = await board(t, browser);
+      await before?.(b);
+      await attempt(await b.as(b.ana), b);
+    });
+});

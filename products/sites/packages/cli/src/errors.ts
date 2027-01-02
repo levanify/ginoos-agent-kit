@@ -27,4 +27,12 @@ export const failure = (
   details: Record<string, unknown> = {},
 ): CliError => new CliError({ code, message, details });
 export const failed = (message: string) => failure("failed", message);
+/** What a library or the system said. */
+export const reasonOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+/** The name that the system has for it, such as EEXIST. */
+export const codeOf = (error: unknown) =>
+  error instanceof Error && "code" in error && typeof error.code === "string"
+    ? error.code
+    : undefined;
 export const usage = (message: string) => failure("usage", message);

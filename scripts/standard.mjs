@@ -28,7 +28,8 @@ const files = tracked
 
 /**
  * @type {{ catalogue?: string, skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[],
- *   map?: { path: string, kind: string, holds: string }[], old?: string[], plain?: Record<string, string>, wrongImports?: string[], places?: string, ownEdge?: string }}
+ *   map?: { path: string, kind: string, holds: string }[], old?: string[], plain?: Record<string, string>, wrongImports?: string[], places?: string, ownEdge?: string,
+ *   ownStyle?: string, lintsData?: string, lintParts?: { reason: string, parts: string[][] } }}
  */
 const settings = existsSync(at("standard.json")) ? JSON.parse(read("standard.json")) : {};
 const problems = [];
@@ -229,7 +230,11 @@ for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)
 }
 
 // 5. The linter knows about promises, cycles, `any` and unhandled cases.
-const LINT = `effect-tsgo oxlint --type-aware --type-check${isInside ? "" : ` -c ${lintSettings}`}`;
+const hasReason = (value) => typeof value === "string" && value.trim() !== "";
+/** For a product that is too big for one run: what each run looks at. */
+const lintParts = isNew && isInside ? settings.lintParts?.parts : undefined;
+const LINT = lintParts ? "node ../../scripts/lint/parts.ts" : `effect-tsgo oxlint --type-aware --type-check${isInside ? "" : ` -c ${lintSettings}`}`;
+const STYLE = ".oxfmtrc.json";
 const topFile = join(top, OXLINT);
 const topRules = isNew && existsSync(topFile) ? jsonc(readFileSync(topFile, "utf8")) : {};
 if (isNew) {
@@ -238,9 +243,15 @@ if (isNew) {
   if (!/\boxfmt --check\b/.test(everything)) report("lint", "package.json", "Let `check` run `oxfmt --check`. Its settings are at the top.");
   // With versions that do not belong together the linter can leave files out, and say that all is fine.
   for (const [name, version] of Object.entries(TOOLS)) if (house.devDependencies?.[name] !== version) report("toolchain", "package.json", `Use ${name} ${version} at the top of the repository, without a range.`);
-  for (const path of files.filter((path) => /(^|\/)(biome\.jsonc?|\.prettier(rc|ignore)[^/]*|prettier\.config\.[^/]*|\.oxfmtrc\.[^/]*|\.oxlintrc\.[^/]*)$/.test(path) && ![OXLINT, ...(isInside ? [] : [".oxfmtrc.json"])].includes(path))) report("lint", path, "Remove it. The rules and the format stand once, at the top of the repository.");
+  for (const path of files.filter((path) => /(^|\/)(biome\.jsonc?|\.prettier(rc|ignore)[^/]*|prettier\.config\.[^/]*|\.oxfmtrc\.[^/]*|\.oxlintrc\.[^/]*)$/.test(path) && ![OXLINT, ...(isInside && settings.ownStyle === undefined ? [] : [STYLE])].includes(path))) report("lint", path, "Remove it. The rules and the format stand once, at the top of the repository.");
   for (const [path, manifest] of manifests)
     for (const name of ["@biomejs/biome", "prettier", "eslint"]) if ({ ...manifest.dependencies, ...manifest.devDependencies }[name]) report("lint", path, `Remove ${name}. oxlint and oxfmt at the top do its work.`);
+  if (isInside) {
+    for (const [name, reason] of Object.entries({ ownStyle: settings.ownStyle, lintsData: settings.lintsData, lintParts: settings.lintParts && (settings.lintParts.reason ?? "") }))
+      if (reason !== undefined && !hasReason(reason)) report("lint", "standard.json", `Say in \`${name}\` why this product needs it.`);
+    if (settings.ownStyle !== undefined && files.includes(STYLE))
+      for (const key of Object.keys(jsonc(read(STYLE)))) if (!["printWidth", "semi", "singleQuote"].includes(key)) report("lint", STYLE, `Remove \`${key}\`. Only the width, the semicolons and the quotes can be its own.`);
+  }
   const now = jsonc(read(lintSettings));
   for (const key of Object.keys(now)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
   for (const rule of newWay.looseIn(now, topRules)) report("lint", lintSettings, `Do not loosen ${rule}. Write another way, or silence one line with the reason.`);
@@ -304,7 +315,9 @@ else {
 
 // 6. Nothing is silenced without a reason, and no test is switched off.
 const LINES = 2000;
-for (const path of code) {
+/** Files of data have no limit and no kind. Where the linter reads them, a silenced line needs its reason too. */
+const lintedData = isNew && isInside && settings.lintsData !== undefined ? files.filter((path) => /\.data\.[cm]?[jt]sx?$/.test(path)) : [];
+for (const path of [...code, ...lintedData]) {
   const text = read(path);
   text.split("\n").forEach((line, index) => {
     const place = `${path}:${index + 1}`;
@@ -320,6 +333,7 @@ for (const path of code) {
     const options = line.replace(/(?<![.\w])(?!(it|test|describe|suite)\()\w+\(\{[^{}]*\}/g, "");
     if (isTest(path) && (/\b(describe|it|test)\.(only|todo|fixme)\b|\b(describe|it|test)\.skip\(\s*["'`]/.test(line) || /\b(skip|todo): true\b/.test(options))) report("tests", place, "Run every test. Delete one that is wrong, and use a condition for one that needs something.");
   });
+  if (lintedData.includes(path)) continue;
   // A file fits in one read. Longer ones may only shrink.
   const lines = text.split("\n").length - 1;
   const limit = settings.maxLines?.[path];
@@ -749,8 +763,15 @@ const table = () => {
 };
 const flat = (text) => text.replace(/-{3,}/g, "---").replace(/[ \t]+/g, " ").replace(/\n\s*\n/g, "\n").trim();
 /** What the new tools read: the linter, and the compiler for the unstable parts of Effect. Each with what has to be in it. */
-const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), ownEdge, isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))) } : undefined;
+const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), isPlain, skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), ownEdge, lintsData: isInside && hasReason(settings.lintsData), isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))) } : undefined;
 const made = places ? [[lintSettings, newWay.settingsFor(topRules, places, jsonc(read(lintSettings)), !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", newWay.EFFECT]])] : [];
+if (lintParts && made.length) {
+  const isIn = (part, path) => path === part || path.startsWith(`${part.replace(/\/$/, "")}/`);
+  const linted = files.filter((path) => /\.[cm]?[jt]sx?$/i.test(path) && !made[0][1].ignorePatterns.some((pattern) => posix.matchesGlob(path, pattern)));
+  // An option of the linter here would loosen it.
+  for (const part of lintParts.flat()) if (!linted.some((path) => isIn(part, path))) report("lint", "standard.json", `Remove "${part}" from \`lintParts\`. It is no folder or file with code.`);
+  for (const path of linted) if (!lintParts.flat().some((part) => isIn(part, path))) report("lint", path, "Add its folder to `lintParts` in standard.json. No part of `lint` looks at it.");
+}
 if (process.argv.includes("--write") && settings.map && !problems.some(([rule]) => rule === "map")) {
   // A short list stands on one line, as formatters write it.
   const short = (text) => text.replace(/^(.*)\[\n([^[\]{}]*?)\n\s*\](,?)$/gm, (long, start, items, end) => [`${start}[${items.trim().replace(/\n\s*/g, " ")}]${end}`].map((line) => (line.length > 100 ? long : line))[0]);
@@ -927,7 +948,7 @@ if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === 
       let failed = false;
       try {
         for (const { path, code: text } of left) writeFileSync(at(path), text);
-        const { status, stdout, stderr } = spawnSync(manager, ["run", by, ...(isNew ? ["--format", "unix"] : [])], { cwd: root, encoding: "utf8", maxBuffer: 1e9, timeout: 300_000, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
+        const { status, stdout, stderr } = spawnSync(manager, ["run", by, ...(isNew ? ["--format", "unix"] : [])], { cwd: root, encoding: "utf8", maxBuffer: 1e9, timeout: 300_000 * (lintParts?.length ?? 1), env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
         output = stdout + stderr;
         failed = status !== 0;
       } finally {

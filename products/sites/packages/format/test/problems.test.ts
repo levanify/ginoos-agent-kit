@@ -32,7 +32,20 @@ const good = {
   },
   hosts: ["tile.openstreetmap.org"],
 };
-const wrongs = [null, 0, 1.5, true, "", "Not a name", "x".repeat(2_100), [], [1], {}, { a: 1 }, { "Not a name": {} }]; // biome-ignore format: a list
+const wrongs = [
+  null,
+  0,
+  1.5,
+  true,
+  "",
+  "Not a name",
+  "x".repeat(2_100),
+  [],
+  [1],
+  {},
+  { a: 1 },
+  { "Not a name": {} },
+];
 
 type Path = (string | number)[];
 const placesIn = (value: unknown, path: Path = []): Path[] => [

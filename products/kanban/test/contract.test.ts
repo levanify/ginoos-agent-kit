@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
 import { checkContract } from "@agent-kit/product/check";
+import { test } from "vitest";
 import { setup } from "./support.ts";
 
 const file = (path: string) => new URL("../" + path, import.meta.url);

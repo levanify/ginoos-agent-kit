@@ -10,12 +10,23 @@ Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/lev
   failed turn.
 - **The client gives up after 2 minutes** without a whole answer, or 5 for a message with images. The error is a
   `TimeoutError` and says that what was asked for may have been done. In the client for Effect it is `NoAnswer`.
+- **Asking again makes no second conversation.** Give `createConversation` an `id`, a UUID that you make. When you get no
+  answer, ask again with the same one, and you get the conversation that is there.
+- **Sending again starts no second turn.** A message can have an `id` too. When you get no answer, send the same message
+  again: you get the turn that it has, also when that has ended.
 - Commands that Claude Code leaves running end with their session, on Linux. On a Mac they still go on.
 - Old files are removed every hour, also after a round that went wrong. Before, such a round was the last one.
 - When a server answers an error with `null` as its JSON, the client says what the status was. It crashed before.
 - A large file that is saved while old ones are removed always stays. Before, it could be lost in a rare moment.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
   steps. It was a 500 before.
+- **The server stops within ten seconds**, also when the database or an agent does not answer. It took up to 25, and Docker
+  kills a server after ten: then the turns that ran ended only at the next start.
+- **An answer to a request is saved before you hear that it was taken.** When the database fails at that moment, the answer
+  fails, and the chat shows the request as cancelled. Before, it stayed open there, in a turn that had ended.
+- Two changes of a conversation's settings at the same moment are both made, and a message that comes meanwhile waits for
+  them. Before, they were refused with "A turn is running", when none did.
+- When the database breaks off in the middle of a change, the answer says that the change may have been saved.
 
 For programs on Effect there is `harnessLayer`. `Harness.layer` stays until the next big version.
 

@@ -3,9 +3,9 @@
  * here, and the example then runs over MCP and HTTP, for each kind of caller, twice and with bad input.
  */
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
 import { contractOf, itemsOf, type ToolLike } from "@agent-kit/product";
-import type { ToolName } from "../dist/tools.js";
+import { describe, type TestContext, test } from "vitest";
+import type { ToolName } from "../src/tools.ts";
 import { create, project, setup } from "./support.ts";
 
 type Prepared = Awaited<ReturnType<typeof prepare>>;
@@ -148,30 +148,22 @@ const writes: ToolName[] = ["markRead", "commit"];
 function part(value: unknown, like: unknown): unknown {
   if (Array.isArray(value) && Array.isArray(like))
     return value.map((one, i) => (i < like.length ? part(one, like[i]) : one));
-  if (typeof value !== "object" || typeof like !== "object" || !value || !like)
-    return value;
+  if (typeof value !== "object" || typeof like !== "object" || !value || !like) return value;
   const known: Record<string, unknown> = { ...value };
   return Object.fromEntries(
     Object.entries(like).map(([name, one]) => [name, part(known[name], one)]),
   );
 }
 
-test("every tool gives the same over MCP and HTTP, to an agent and to its person", async (t) => {
+describe("every tool gives the same over MCP and HTTP, to an agent and to its person", () => {
   for (const [name, { input, gives }] of each)
-    await t.test(name, async (t) => {
-      const [first, second, third] = [
-        await prepare(t),
-        await prepare(t),
-        await prepare(t),
-      ];
+    test(name, async (t) => {
+      const [first, second, third] = [await prepare(t), await prepare(t), await prepare(t)];
       const result = await first.agent(["read", "write"]).call(name, input);
       const text = JSON.parse(result.content[0].text);
       assert(!result.isError, result.content[0].text);
       const { structuredContent } = result;
-      assert.deepEqual(
-        structuredContent,
-        Array.isArray(text) ? { items: text } : text,
-      );
+      assert.deepEqual(structuredContent, Array.isArray(text) ? { items: text } : text);
       assert.deepEqual(part(text, gives(first)), gives(first));
 
       const { headers } = second.agent(["read", "write"]);
@@ -188,9 +180,9 @@ test("every tool gives the same over MCP and HTTP, to an agent and to its person
     });
 });
 
-test("every tool is refused to whoever may not use it, and nothing changes", async (t) => {
+describe("every tool is refused to whoever may not use it, and nothing changes", () => {
   for (const [name, { input }] of each)
-    await t.test(name, async (t) => {
+    test(name, async (t) => {
       const p = await prepare(t);
       const before = await p.stored();
       const reader = p.agent(["read"]).headers;
@@ -205,31 +197,15 @@ test("every tool is refused to whoever may not use it, and nothing changes", asy
       const callers: [string, Record<string, string>, number][] = [
         ["nobody", {}, 401],
         ["another website", { cookie, origin: "https://other.test" }, 403],
-        [
-          "an agent on another website",
-          { ...writer, origin: "https://other.test" },
-          403,
-        ],
+        ["an agent on another website", { ...writer, origin: "https://other.test" }, 403],
         ["a page without an origin", { cookie, origin: "" }, 403],
         ["somebody of another organization", { cookie: p.c.cookie }, 403],
         ["somebody who left", { cookie: left.cookie }, 403],
-        [
-          "an agent of somebody who left",
-          { authorization: "Bearer " + leaving },
-          401,
-        ],
+        ["an agent of somebody who left", { authorization: "Bearer " + leaving }, 401],
         ["an agent that lost access", { authorization: "Bearer " + gone }, 401],
-        [
-          "an agent in another organization",
-          { ...writer, "x-organization": p.other },
-          403,
-        ],
+        ["an agent in another organization", { ...writer, "x-organization": p.other }, 403],
         ["an agent that may not read", blind, 403],
-        [
-          "an agent that may only read",
-          reader,
-          writes.includes(name) ? 403 : 200,
-        ],
+        ["an agent that may only read", reader, writes.includes(name) ? 403 : 200],
       ];
       for (const [who, headers, status] of callers) {
         const response = await p.post("/api/" + name, input, headers);
@@ -250,10 +226,7 @@ test("no tool or address shows or changes what another organization has", async 
     "x-organization": p.other,
   }));
   for (const who of others)
-    for (const [name, { input }] of [
-      ...each,
-      ["people", { input: { project } }] as const,
-    ]) {
+    for (const [name, { input }] of [...each, ["people", { input: { project } }] as const]) {
       const response = await p.post("/api/" + name, input, who);
       const said = await response.text();
       assert.doesNotMatch(said, /Web|First|Second|Bob|WEB-1"/, name);
@@ -270,9 +243,9 @@ test("no tool or address shows or changes what another organization has", async 
   assert.deepEqual(await p.stored(), before);
 });
 
-test("every tool can be sent twice, and a write is done once", async (t) => {
+describe("every tool can be sent twice, and a write is done once", () => {
   for (const [name, { input }] of each)
-    await t.test(name, async (t) => {
+    test(name, async (t) => {
       const p = await prepare(t);
       const { call } = p.agent(["read", "write"], { delegated: true });
       const before = await p.stored();
@@ -283,8 +256,7 @@ test("every tool can be sent twice, and a write is done once", async (t) => {
       assert.deepEqual(await p.stored(), after);
       if (writes.includes(name)) assert.notDeepEqual(after, before);
       else assert.deepEqual(after, before);
-      if (name === "markRead")
-        assert.deepEqual(second.structuredContent, { updated: 0 });
+      if (name === "markRead") assert.deepEqual(second.structuredContent, { updated: 0 });
       else assert.deepEqual(second, first);
     });
 });
@@ -372,10 +344,7 @@ test("every tool says in its contract what it does", async (t) => {
   const p = await prepare(t);
   const { rpc, call } = p.agent(["read", "write"]);
   const { tools }: { tools: ToolLike[] } = await rpc("tools/list");
-  assert.deepEqual(
-    tools.map(({ name }) => name).sort(),
-    Object.keys(examples).sort(),
-  );
+  assert.deepEqual(tools.map(({ name }) => name).sort(), Object.keys(examples).sort());
   for (const tool of tools) {
     const contract = contractOf(tool);
     assert.equal(contract?.reads, !writes.includes(tool.name as ToolName));
@@ -388,18 +357,15 @@ test("every tool says in its contract what it does", async (t) => {
   const home = await call("projects");
   const [item] = itemsOf(home._meta);
   assert(item);
-  assert.deepEqual(
-    [item.id, item.title, item.type],
-    [project, "Web", "project"],
-  );
+  assert.deepEqual([item.id, item.title, item.type], [project, "Web", "project"]);
   const opened = await call(item.open.tool, item.open.arguments);
   assert.equal(opened.structuredContent.name, "Web");
 });
 
-test("what an agent did is reported once, with IDs and without words", async (t) => {
+describe("what an agent did is reported once, with IDs and without words", () => {
   const trace = "0b0e4d8e-2f0a-4a53-9a53-1f6f5a3b2c1d";
   for (const [name, { input, about }] of each)
-    await t.test(name, async (t) => {
+    test(name, async (t) => {
       const p = await prepare(t);
       const { actions } = p.people;
       assert.equal(actions.length, 0, "Bob is a person");

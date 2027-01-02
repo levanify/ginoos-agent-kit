@@ -122,9 +122,9 @@ const excerptsOf = Effect.fnUntraced(function* (
   [path, entry]: [string, FileEntry],
   search: string | undefined,
 ) {
-  const text = BINARY.test(path)
-    ? null
-    : decode(yield* (yield* Sites).unchecked.readFile(siteId, entry));
+  if (BINARY.test(path)) return null;
+  const bytes = yield* (yield* Sites).unchecked.readFile(siteId, entry);
+  const text = decode(bytes);
   if (text === null) return null;
   const lines = text.split("\n");
   const file: Excerpt = { path, start: 1, lines, total: lines.length };

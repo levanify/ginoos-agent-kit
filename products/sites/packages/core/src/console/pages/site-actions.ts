@@ -15,12 +15,13 @@ export const change = Effect.fnUntraced(function* (visit: Visit, id: string, for
   const here = `/sites/${id}`;
   switch (form.get("do")) {
     case "approve-agent": {
+      const address = form.get("address");
       yield* sites.approvePublication(
         user,
         id,
         Number(form.get("version")),
         Number(form.get("live")) || null,
-        String(form.get("address")),
+        typeof address === "string" ? address : "",
       );
       return done(here, "approved");
     }
@@ -40,14 +41,19 @@ export const change = Effect.fnUntraced(function* (visit: Visit, id: string, for
     case "close":
       yield* sites.unshare(user, id, "everyone");
       return done(here, "closed");
-    case "allow-host":
-      yield* sites.setHostApproval(user, id, yield* field("host", "the host"), true);
+    case "allow-host": {
+      const host = yield* field("host", "the host");
+      yield* sites.setHostApproval(user, id, host, true);
       return done(here, "allowed");
-    case "remove-host":
-      yield* sites.setHostApproval(user, id, yield* field("host", "the host"), false);
+    }
+    case "remove-host": {
+      const host = yield* field("host", "the host");
+      yield* sites.setHostApproval(user, id, host, false);
       return done(here, "blocked");
+    }
     case "refresh": {
-      const status = yield* sources.refresh(user, id, yield* field("source", "the source"));
+      const source = yield* field("source", "the source");
+      const status = yield* sources.refresh(user, id, source);
       return done(here, status.state === "ok" ? "refreshed" : "refresh-failed");
     }
     case "secret":
@@ -57,9 +63,11 @@ export const change = Effect.fnUntraced(function* (visit: Visit, id: string, for
         value: yield* field("value", "the value of the secret"),
       });
       return done(here, "secret");
-    case "delete-secret":
-      yield* sources.deleteSecret(user, id, yield* field("name", "the name of the secret"));
+    case "delete-secret": {
+      const name = yield* field("name", "the name of the secret");
+      yield* sources.deleteSecret(user, id, name);
       return done(here, "secret-deleted");
+    }
     case "rename": {
       const renamed = yield* sites.rename(user, id, {
         name: yield* field("name", "a name"),

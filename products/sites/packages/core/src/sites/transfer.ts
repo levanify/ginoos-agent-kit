@@ -8,7 +8,6 @@ import {
   FORMAT_VERSION,
   LIMITS,
   MANIFEST_PATH,
-  type Manifest,
 } from "@agent-sites/format";
 import { Effect, Exit, Layer, Option, Result, Semaphore, Stream } from "effect";
 import { requireScope } from "../actors.ts";
@@ -139,7 +138,8 @@ const make = Effect.gen(function* () {
     person,
     agent,
   }: Pick<LinkRow, "person"> & { agent: Agent | null }) {
-    const identity = yield* recall(people, person, yield* now);
+    const at = yield* now;
+    const identity = yield* recall(people, person, at);
     if (!identity)
       return yield* refuse(
         "forbidden",
@@ -310,24 +310,28 @@ const make = Effect.gen(function* () {
         Effect.fnUntraced(function* ({ place, bytes: read }) {
           if (place.kind !== "file") return;
           const bytes = yield* read;
-          files.set(place.path, yield* entryOf(bytes));
+          const entry = yield* entryOf(bytes);
+          files.set(place.path, entry);
           if (isManifest(place))
             manifest = yield* Effect.fromResult(readManifest(new TextDecoder().decode(bytes)));
         }),
       );
+      if (!manifest)
+        return yield* Effect.die(new Error("checkFiles lets nothing without a site.json through."));
       const stored = new Set(current.map(([, entry]) => entry.hash));
       const announced = yield* storeFiles(archive, site.id, files, stored);
       return yield* versions.saveVersion(actor, site, {
         baseVersion,
         announced,
         message,
-        manifest: manifest as Manifest, // checkFiles made sure that there is a site.json.
+        manifest,
         files: new Map([...kept, ...files]),
       });
     }),
 
     sendDownload: Effect.fn("Transfer.sendDownload")(function* (token) {
-      const link = yield* findLink("download", yield* hashToken(token), isDownload);
+      const hash = yield* hashToken(token);
+      const link = yield* findLink("download", hash, isDownload);
       const { siteId, input } = link;
       const actor = yield* whoMade(link);
       const { site, version } = yield* downloadable(actor, siteId, input);
@@ -395,7 +399,10 @@ const make = Effect.gen(function* () {
         archive.entries,
         Effect.fnUntraced(function* ({ place, bytes: read }) {
           const bytes = yield* read;
-          if (place.kind === "file") files.set(place.path, yield* entryOf(bytes));
+          if (place.kind === "file") {
+            const entry = yield* entryOf(bytes);
+            files.set(place.path, entry);
+          }
           if (isManifest(place)) texts.manifest = new TextDecoder().decode(bytes);
           if (place.kind === "info") texts.info = new TextDecoder().decode(bytes);
           if (place.kind === "data")
@@ -425,7 +432,8 @@ const make = Effect.gen(function* () {
           Effect.fnUntraced(function* ({ place, bytes }) {
             if (place.kind !== "data" || inParts.includes(place.collection)) return;
             const path = dataPath(place.collection, place.part);
-            yield* data.importAll(ctx, place.collection, readDocuments(path, yield* bytes));
+            const read = yield* bytes;
+            yield* data.importAll(ctx, place.collection, readDocuments(path, read));
           }),
         );
         for (const collection of inParts)

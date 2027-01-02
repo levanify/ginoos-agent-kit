@@ -224,6 +224,59 @@ describe("REST", () => {
     app.logs.length = 0;
   });
 
+  it("asks to try again when the database fails while it distils, and blames no model", async (test) => {
+    const p = await t.person();
+    await (
+      await p.connect("codex")
+    ).memory.ingest([{ session: "s", turn: "1", user: "atlas ships in march", assistant: "ok" }]);
+    failOnce(test, /insert into distilling/);
+    const distil = () =>
+      app.send("/v1/consolidate", { method: "POST", headers: { cookie: p.cookie, origin } });
+    const answer = await distil();
+    expect([answer.status, await answer.json()]).toEqual([
+      503,
+      {
+        error: {
+          code: "unavailable",
+          message: "The database stopped answering. The change may have been saved.",
+        },
+      },
+    ]);
+    expect(app.logs).toEqual([
+      expect.stringContaining("the database failed: DatabaseUnavailable "),
+    ]);
+    app.logs.length = 0;
+    expect((await distil()).status).toBe(200);
+  });
+
+  it("says that an import may be saved when the database fails halfway, and it can be sent again", async (test) => {
+    const p = await t.person();
+    const send = () =>
+      app.send("/v1/import", {
+        method: "POST",
+        headers: { cookie: p.cookie, origin, "content-type": "application/json" },
+        body: JSON.stringify({
+          platform: "chatgpt",
+          facts: [{ text: "Plays the oboe" }, { text: "Lives by the sea" }],
+        }),
+      });
+    failOnce(test, /insert into facts/, { nth: 2 });
+    const answer = await send();
+    expect([answer.status, await answer.json()]).toEqual([
+      503,
+      {
+        error: {
+          code: "unavailable",
+          message: "The database stopped answering. The change may have been saved.",
+        },
+      },
+    ]);
+    app.logs.length = 0;
+    expect((await send()).status).toBe(200);
+    const listed = await app.send("/v1/facts", { headers: { cookie: p.cookie } });
+    expect(await listed.json()).toMatchObject({ total: 2 });
+  });
+
   it("takes whole turns from the holder of a key, and not from an app that signed in", async () => {
     const p = await t.person();
     const chat = sdk((await p.connect("chatgpt", { channel: "mcp" })).token);

@@ -36,14 +36,18 @@
     "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm run lint && pnpm test",
     "dev": "tsx src/cli.ts serve",
     "prepack": "pnpm run build",
+    "test:failures": "vitest run --project failures",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "scripts/image.sh",
     "test:nightly": "RUNS=30 vitest run --project unit tests/random.test.ts",
     "nightly:postgres-16": "pnpm test:postgres",
-    "nightly:reranker": "vitest run --config tests/internet/vitest.config.ts",
+    "nightly:reranker": "vitest run --project internet",
     "format": "oxfmt"
   },
   "ci": {
+    "test:failures": {
+      "shards": 2
+    },
     "nightly:postgres-16": {
       "postgres": "pgvector/pgvector:pg16"
     }

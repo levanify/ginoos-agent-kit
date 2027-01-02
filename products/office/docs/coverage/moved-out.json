@@ -508,6 +508,18 @@
     {
       "file": "packages/checks/src/access/hostile-texts.test.ts",
       "title": "V11 answers the address /v1/people/%00 without an error of ours"
+    },
+    {
+      "file": "packages/checks/src/server/lost-answers.test.ts",
+      "title": "T21 keeps an uploaded file that arrived, when nobody heard that it was saved"
+    },
+    {
+      "file": "packages/checks/src/server/pictures-in-files.test.ts",
+      "title": "D10 puts pictures that were sent into a deck, and takes them back"
+    },
+    {
+      "file": "packages/checks/src/server/pictures-in-files.test.ts",
+      "title": "W09 puts a picture into a document"
     }
   ],
   "failures": [
@@ -1724,7 +1736,7 @@
     {
       "path": "packages/server/src/deploy/create-server.ts",
       "before": "30213c88ce9f72f9029db9f914b067114af3d9cadd88e9a01daba47a29e6559c",
-      "now": "4f51cb409395cfd2dcbde9562385120ef9c2130f1782216e56094ac06413e03a"
+      "now": "fd3508e2944ac9b830e9c0308e60762e27aacab4401fae354a42cc1bc04fbbae"
     },
     {
       "path": "packages/server/src/deploy/file-worker.ts",

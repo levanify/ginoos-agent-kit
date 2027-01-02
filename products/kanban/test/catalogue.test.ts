@@ -1,10 +1,10 @@
-/** catalogue.json names everything that others use, with its tests. This compares it with what there is. */
+/** catalogue.json names everything that others use. This compares it with what there is. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
-import * as effects from "../dist/effect.js";
-import * as sdk from "../dist/index.js";
-import { toolNames } from "../dist/tools.js";
+import { test } from "vitest";
+import * as effects from "../src/effect.ts";
+import * as sdk from "../src/index.ts";
+import { toolNames } from "../src/tools.ts";
 import { actions } from "../web/actions.ts";
 import { openKanban, setup } from "./support.ts";
 
@@ -34,9 +34,7 @@ test("every tool, address, function, command and panel is in the catalogue", asy
       ...["open", "for", "ping", "close"].map((name) => "Kanban." + name),
       ...Object.keys(workspace).map((name) => "workspace." + name),
       ...Object.keys(effects).map((name) => "effect " + name),
-      ...effects.edit.members.map(
-        ({ fields }) => "edit " + fields.type.literal,
-      ),
+      ...effects.edit.members.map(({ fields }) => "edit " + fields.type.literal),
       ...Object.keys(effects.filters.fields).map((name) => "filter " + name),
     ],
     commands: [...Object.keys(json("package.json").bin), "agent-kanban --demo"],
@@ -48,9 +46,5 @@ test("every tool, address, function, command and panel is in the catalogue", asy
   const catalogue = json("catalogue.json");
   assert.deepEqual(Object.keys(catalogue), Object.keys(there));
   for (const [kind, names] of Object.entries(there))
-    assert.deepEqual(
-      Object.keys(catalogue[kind]).sort(),
-      [...names].sort(),
-      kind,
-    );
+    assert.deepEqual(new Set(catalogue[kind]), new Set(names), kind);
 });

@@ -15,8 +15,8 @@ export function toPostgres({ sql, params = [] }: Statement): Query {
   let next = 0;
   const text = sql.replace(/'[^']*'|"[^"]*"|\?/g, (match) => {
     if (match !== "?") return match;
-    if (next >= params.length) throw new Error(`More ? than parameters in: ${sql}`);
-    const value = params[next++] as SqlValue;
+    const value = params[next++];
+    if (value === undefined) throw new Error(`More ? than parameters in: ${sql}`);
     if (value === null) return "NULL";
     values.push(value);
     const type =

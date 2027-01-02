@@ -1,5 +1,5 @@
 import type { Child } from "@agent-kit/product/html/jsx-runtime";
-import { describeAccess, type Manifest } from "@agent-sites/format";
+import { describeAccess } from "@agent-sites/format";
 import { Effect } from "effect";
 import type { SiteWithRole } from "../../contracts.ts";
 import { atLeast } from "../../who.ts";
@@ -159,9 +159,9 @@ function NeedsAttention({ page, visit }: Props) {
         </Act>
       </li>,
     );
-  if (site.draftVersion > (site.liveVersion ?? 0)) {
+  if (draft && site.draftVersion > (site.liveVersion ?? 0)) {
     const last = site.lastChange;
-    const access = describeAccess(draft as Manifest);
+    const access = describeAccess(draft);
     const before = live ? describeAccess(live) : [];
     const changed = access.filter((sentence) => !before.includes(sentence));
     items.push(
