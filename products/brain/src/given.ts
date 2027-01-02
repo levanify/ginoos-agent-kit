@@ -1,6 +1,16 @@
 /** What a program with promises hands in, as the brain works with it. It is used as it is at that moment: a program may replace a model, a limit or a part of its `Db` at any time. */
-import { AccessError, type AgentIdentity, type Billing, type Done } from "@agent-access/client";
-import { AccessRefused, AccessUnreachable } from "@agent-access/client/effect";
+import {
+  AccessError,
+  type AgentIdentity,
+  type Billing,
+  type Check,
+  type Done,
+} from "@agent-access/client";
+import {
+  AccessRefused,
+  AccessUnreachable,
+  type Check as TheirCheck,
+} from "@agent-access/client/effect";
 import { DocParserError, type DocParser } from "@agent-doc-parser/client";
 import { FileUnreadable, ParserRefused, ParserUnavailable } from "@agent-doc-parser/client/effect";
 import {
@@ -9,7 +19,7 @@ import {
   type TransactionOptions,
   type Value,
 } from "@agent-kit/database/effect";
-import { Context, Effect, Exit, Fiber, Schema } from "effect";
+import { Context, Effect, Exit, Fiber, Result, Schema } from "effect";
 import * as store from "./core/files.js";
 import * as model from "./core/models.js";
 import type * as ocr from "./core/ocr.js";
@@ -153,16 +163,25 @@ export const parserOf = (p: DocParser): ocr.Parser =>
       onFailure: () => false,
     }),
   };
+const refusedBy = (cause: unknown) =>
+  cause instanceof AccessError && cause.code !== "upstream"
+    ? new AccessRefused({ code: cause.code, message: cause.message, cause })
+    : null;
 const paid = <A>(work: () => Promise<A>) =>
   Effect.tryPromise({
     try: work,
-    catch: (cause) => {
-      const { message } = said(cause);
-      return cause instanceof AccessError && cause.code !== "upstream"
-        ? new AccessRefused({ code: cause.code, message, cause })
-        : new AccessUnreachable({ message, cause });
-    },
+    catch: (cause) =>
+      refusedBy(cause) ?? new AccessUnreachable({ message: said(cause).message, cause }),
   });
+/** What `answerSharing` hands in throws if the change may not be made any more. */
+export const checkOf =
+  (check: Check): TheirCheck =>
+  (shares) => {
+    const answer = Result.try(() => check(shares));
+    const refused = Result.isFailure(answer) && refusedBy(answer.failure);
+    // Anything else that it throws is a fault of that check, and goes on as it is.
+    return refused ? Result.fail(refused) : Result.succeed(Result.getOrThrow(answer));
+  };
 export const payerOf = ({ credits, ...payer }: Payer) => ({
   ...payer,
   credits: {

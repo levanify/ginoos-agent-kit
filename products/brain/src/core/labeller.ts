@@ -9,7 +9,7 @@ import { isPart, isWhole, mailOf, nameKey, nameKeys } from "../rules/names.js";
 import { asSource, day, oneLine, passages, quotes, words } from "../rules/text.js";
 import type { DatedBy, EntityId, SourceId } from "../types.js";
 import { dropUnsupported } from "./claims.js";
-import { InBrain, inBrain, isOfDatabase } from "./db.js";
+import { InBrain, tending, isOfDatabase } from "./db.js";
 import { merge, resolve, suggestMerge } from "./entities.js";
 import { index, redate } from "./feed.js";
 import { HEAD } from "./labels.js";
@@ -135,16 +135,16 @@ export const label = Effect.fn("labeller.label")(function* <E>(
   const saving = yield* Semaphore.make(1);
   for (;;) {
     yield* unlessEnding;
-    const rows = yield* inBrain(brainId, take());
+    const rows = yield* tending(brainId, take());
     if (!rows.length) break;
-    const terms = yield* inBrain(brainId, vocabulary());
+    const terms = yield* tending(brainId, vocabulary());
     const work: Labelling<E> = { brainId, model, terms, done };
     const one = Effect.fnUntraced(function* (pieces: Piece[]) {
       const found = yield* read(work, pieces);
       for (const [source, own] of Map.groupBy(pieces, (p) => p.source)) {
         const answers = own.flatMap((p) => found.get(p) ?? []);
         const { labels, dropped } = yield* saving.withPermit(
-          inBrain(
+          tending(
             brainId,
             save(source, terms, {
               labels: answers.flatMap((f) => f.labels),
@@ -162,7 +162,7 @@ export const label = Effect.fn("labeller.label")(function* <E>(
     yield* untilOneFails(grouped(rows.map(cut)), one, AT_ONCE).pipe(
       // What is not done is free for the next try at once.
       Effect.ensuring(
-        inBrain(brainId, free(rows.map((r) => r.id))).pipe(
+        tending(brainId, free(rows.map((r) => r.id))).pipe(
           Effect.catchIf(isOfDatabase, (e) =>
             Effect.logWarning(`These stay held for ${HOLD_MINUTES} minutes: ${e.message}`),
           ),
@@ -170,7 +170,7 @@ export const label = Effect.fn("labeller.label")(function* <E>(
       ),
     );
   }
-  if (done.sources) yield* inBrain(brainId, dropUnsupported());
+  if (done.sources) yield* tending(brainId, dropUnsupported());
   return done;
 });
 const free = Effect.fn("labeller.free")(function* (ids: SourceId[]) {
