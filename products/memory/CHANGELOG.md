@@ -11,7 +11,8 @@ Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/leva
 - A model that your program brings has four minutes for an answer. Before, one that never answered stopped the distilling
   of every memory until the next start.
 - A program that answers for a model (`AGENT_MEMORY_LLM=command:…`) ends with the server, or after three minutes, and so does
-  all that it started. Before, what it started went on running, and so did the program itself if it did not listen.
+  all that it started, also when the server is killed or its terminal is closed. Before, what it started went on running, and so
+  did the program itself if it did not listen.
 - A reranker that could not be fetched is tried again in an hour. Before, only the next start did that.
 - The server can be stopped from its first moment on. Before, a stop while it started ended it with nothing closed.
 - The dashboard gives up after a minute, or after ten for a change. Then it says that the change may have been made.

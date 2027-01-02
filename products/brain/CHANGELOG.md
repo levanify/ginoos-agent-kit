@@ -11,7 +11,8 @@ Agent Brain is now in the repository [ginoos-agent-kit](https://github.com/levan
   one brain held up those of all other teams for five minutes, and again for each of its documents. More brains than one can
   now ask your model at once.
 - A program that answers for a model (`AGENT_BRAIN_LLM=command:…` or `claude/…`) ends with the server, and so does all that
-  it started. Before, what it started went on running, and so did the program itself if it did not listen.
+  it started, also when the server is killed or its terminal is closed. Before, what it started went on running, and so did the
+  program itself if it did not listen.
 - One brain has at most two hours in a round of the work in the background. A model that your program brings has ten minutes
   for an answer.
 - The command line waits two minutes, or an hour for `feed`, `tend` and `fetch`. The dashboard waits one minute, or ten for
