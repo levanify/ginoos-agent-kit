@@ -32,6 +32,6 @@ export function openedModel({ title, bytes }: ModelFile): Workbook {
     properties = new TextDecoder().decode(book.keptPart('docProps/core.xml') ?? new Uint8Array()),
     savedAt = /<dcterms:modified[^>]*>([^<]+)/.exec(properties)?.[1]
   if (savedAt !== undefined)
-    book.putCalculation({ ...book.calculation, day: Schema.decodeUnknownSync(UserText)(`${dayIn(savedAt)}T12:00:00`) })
+    book.putCalculation({ ...book.calculation, day: Schema.decodeSync(UserText)(`${dayIn(savedAt)}T12:00:00`) })
   return book
 }

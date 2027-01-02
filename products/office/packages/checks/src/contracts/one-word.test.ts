@@ -18,7 +18,7 @@ const said = (): readonly string[] =>
 
 describe('one word for one thing', () => {
   it('C05 says no only with words that the contract names, in every door', async () => {
-    const { refusals } = Schema.decodeUnknownSync(published)(await contractNow()),
+    const { refusals } = Schema.decodeSync(published)(await contractNow()),
       known = new Set(refusals),
       used = new Set(said())
     expect(used.size).toBeGreaterThan(10)

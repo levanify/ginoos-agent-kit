@@ -17,12 +17,12 @@ import { insertBlocks, setText } from './raw-edits.ts'
 
 let made = 0
 const linked = (artifact: string, address: string): LinkedRange => ({
-  artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-  address: Schema.decodeUnknownSync(Address)(address),
+  artifact: Schema.decodeSync(ArtifactId)(artifact),
+  address: Schema.decodeSync(Address)(address),
   revision: 4,
   mark: 'm1',
   format: '#,##0.0',
-  rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(48.2) }]],
+  rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(48.2) }]],
   shown: [['48.2']],
   old: false,
 })

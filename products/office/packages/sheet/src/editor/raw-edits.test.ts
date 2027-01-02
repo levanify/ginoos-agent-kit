@@ -7,6 +7,6 @@ it('L05 sends the selected watch and removal as registered typed cell edits [cap
     const { edit, ...fields } = setCellWatch('Revenue!B3', watched)
     expect(edit).toBe('setCellWatch')
     const operation = sheet.edits.find((entry) => entry.name === edit)
-    expect(operation && Schema.decodeUnknownSync(operation.input)(fields)).toEqual({ cell: 'Revenue!B3', watched })
+    expect(operation && Schema.decodeSync(operation.input)(fields)).toEqual({ cell: 'Revenue!B3', watched })
   }
 })

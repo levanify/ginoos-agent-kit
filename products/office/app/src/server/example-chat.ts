@@ -78,7 +78,7 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
           const error = itself(Cause.squash(cause))
           report(error)
           if (!response.destroyed)
-            say({ kind: 'error', text: error instanceof ChatFailure ? error.message : otherwise })
+            say({ kind: 'error', text: Schema.is(ChatFailure)(error) ? error.message : otherwise })
           return null
         })
       const local =
@@ -101,7 +101,8 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
         response.end()
         return
       }
-      const agent = new ExampleAgent(yield* people.agentOf(person), say, pause)
+      const door = yield* people.agentOf(person)
+      const agent = new ExampleAgent(door, say, pause)
       const work =
         responses !== undefined && !local && asked.success.mode !== undefined
           ? agent.selected(responses, asked.success, gone)

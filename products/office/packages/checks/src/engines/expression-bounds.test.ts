@@ -10,12 +10,12 @@ function value<T>(result: T | Refusal): T {
 function budget() {
   let next = 0
   const linked: Context['linked'] = (artifact, address) => ({
-    artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-    address: Schema.decodeUnknownSync(Address)(address),
+    artifact: Schema.decodeSync(ArtifactId)(artifact),
+    address: Schema.decodeSync(Address)(address),
     revision: 1,
     mark: 'number',
     old: false,
-    rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(90) }]],
+    rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(90) }]],
     shown: [['90']],
     format: undefined,
   })

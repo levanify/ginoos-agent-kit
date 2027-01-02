@@ -119,7 +119,7 @@ export const players = {
 
 export function historiesNow(): Histories {
   const of = { spreadsheet: trialsOfSheets(), deck: trialsOfDecks(), document: trialsOfDocuments() }
-  return Schema.decodeUnknownSync(JsonSafe)({
+  return Schema.decodeSync(JsonSafe)({
     spreadsheet: make(players.spreadsheet, of.spreadsheet),
     deck: make(players.deck, of.deck),
     document: make(players.document, of.document),

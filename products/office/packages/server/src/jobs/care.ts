@@ -63,7 +63,8 @@ const cleanUp = Effect.fn('cleanUp')(function* (work: Work): Effect.fn.Return<vo
   )
 })
 const removeLostFiles = Effect.fn('removeLostFiles')(function* (work: Work): Effect.fn.Return<void, Trouble> {
-  const yesterday = DateTime.toDateUtc(DateTime.subtract(yield* DateTime.now, { days: 1 }))
+  const time = yield* DateTime.now
+  const yesterday = DateTime.toDateUtc(DateTime.subtract(time, { days: 1 }))
   yield* work.world.files.writtenBefore(work.asking.organisation, yesterday).pipe(
     Stream.grouped(1_000),
     Stream.runForEach((some) => drop(work, some)),

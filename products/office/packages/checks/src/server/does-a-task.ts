@@ -128,7 +128,7 @@ export class TaskRun {
       if (isRefusal(reply) && reply.refused === refused) return {}
       throw new Error(`${name} was to be refused as ${refused}, and it said ${JSON.stringify(reply).slice(0, 300)}`)
     }
-    const its = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown))(good(reply))
+    const its = Schema.decodeSync(Schema.Record(Schema.String, Schema.Unknown))(good(reply))
     if (by === undefined) {
       this.#last.request = idIn(its, 'request')
       this.#last.seen = idIn(its, 'seen')
@@ -136,7 +136,7 @@ export class TaskRun {
     if (its['status'] !== 'waiting_for_approval' || (by === undefined && this.#task.personSays === 'no')) return its
     return {
       ...its,
-      ...Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown))(
+      ...Schema.decodeSync(Schema.Record(Schema.String, Schema.Unknown))(
         good(await this.#firm.people[by ?? 'boss'].approve(its)),
       ),
     }

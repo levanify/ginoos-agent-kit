@@ -35,8 +35,8 @@ export const comparison = taking(Struct.omit(batch.fields, ['chains'])).check(
 export const workerCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(4))
 type Comparison = typeof comparison.Type
 export function modelPartitions(header: Comparison, workers: number): number[][] {
-  const { first, size, models } = Schema.decodeUnknownSync(comparison)(header)
-  const groups = Array.from({ length: Schema.decodeUnknownSync(workerCount)(workers) }, (): number[] => [])
+  const { first, size, models } = Schema.decodeSync(comparison)(header)
+  const groups = Array.from({ length: Schema.decodeSync(workerCount)(workers) }, (): number[] => [])
   for (let n = first; n < first + size; n++) {
     const group = groups[(n % models.length) % workers]
     if (group === undefined) throw Error('N02 missing worker')
@@ -45,7 +45,7 @@ export function modelPartitions(header: Comparison, workers: number): number[][]
   return groups.filter((group) => group.length > 0)
 }
 export function orderedModelBatch(header: Comparison, replies: readonly unknown[]) {
-  const info = Schema.decodeUnknownSync(comparison)(header)
+  const info = Schema.decodeSync(comparison)(header)
   const parts = Schema.decodeUnknownSync(
     Schema.Array(Schema.Array(chain).check(Schema.isMinLength(1))).check(Schema.isMinLength(1)),
   )(replies)
@@ -73,8 +73,8 @@ function checkStep(step: typeof chain.Type, nextSeed: number, models: readonly s
 }
 
 export function modelCounts(build: string, models: readonly string[], batches: readonly unknown[]) {
-  Schema.decodeUnknownSync(commit)(build)
-  const rows = Schema.decodeUnknownSync(inventory)(models).map((model) => ({
+  Schema.decodeSync(commit)(build)
+  const rows = Schema.decodeSync(inventory)(models).map((model) => ({
     model,
     compared: 0,
     accepted: 0,

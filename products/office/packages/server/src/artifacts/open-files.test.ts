@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { NeedsRoom } from './signals.ts'
 import { isRefusal } from '@office/core'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -47,7 +47,7 @@ describe('the memory of the files that are open', () => {
   })
   const opens = (organisation: string, artifact: string, weight: number, at: number): string => {
     const admitted = open.admit({ organisation, artifact, branch: 'main' }, weight)
-    if (admitted instanceof NeedsRoom) return 'no room yet'
+    if (Schema.is(NeedsRoom)(admitted)) return 'no room yet'
     if (isRefusal(admitted)) return admitted.refused
     const held = new HeldFile({ organisation, artifact, branch: 'main' }, type.open(type.empty('T')), 0, weight)
     held.use(at)
@@ -128,7 +128,7 @@ describe('the memory of the files that are open', () => {
   it('T06 says after a minute that the server is too busy for this file, and starts again when it was opened [cap:WORK-H1]', () => {
     const asks = (artifact: string): string => {
       const admitted = open.admit({ organisation: 'o', artifact, branch: 'main' }, 100e6)
-      if (!(admitted instanceof NeedsRoom)) return 'opened'
+      if (!Schema.is(NeedsRoom)(admitted)) return 'opened'
       expect(admitted.refusal.refused).toBe('again')
       return `${admitted.refusal.message.slice(0, 40)} ${admitted.refusal.tryAgainIn}`
     }
@@ -162,7 +162,7 @@ describe('the memory of the files that are open', () => {
   })
   it('T06 counts a file from the moment that it is asked for, and forgets it when that failed [cap:WORK-H1]', () => {
     const first = open.admit({ organisation: 'o', artifact: 'a', branch: 'main' }, 200e6)
-    if (first instanceof NeedsRoom || isRefusal(first)) throw new Error('There was no room for the first file')
+    if (Schema.is(NeedsRoom)(first) || isRefusal(first)) throw new Error('There was no room for the first file')
     expect(opens('o', 'b', 200e6, 1)).toBe('again')
     first.leaves()
     expect(opens('o', 'b', 200e6, 1)).toBe('o/b/main')

@@ -27,7 +27,8 @@ export const writeOutside = Effect.fn('writeOutside')(function* (
   list: OutsideList,
 ): Effect.fn.Return<void, DatabaseTrouble> {
   const { known, taken } = yield* handed(client)
-  yield* keep(client, yield* list.add(taken, known))
+  const added = yield* list.add(taken, known)
+  yield* keep(client, added)
 })
 
 const x =
@@ -82,7 +83,8 @@ export const catchUp = (
         list = outsideListIn(place),
         { entries, last, doubts } = yield* list.since(known)
       const done = entries.length === 0 ? { access: 0, files: 0 } : yield* takeAwayAgain(client, entries)
-      yield* keep(client, yield* list.add(taken, last !== undefined && last.number > known.number ? last : known))
+      const added = yield* list.add(taken, last !== undefined && last.number > known.number ? last : known)
+      yield* keep(client, added)
       return { again: done, doubts: known.number === 0 ? [] : doubts }
     }),
   )

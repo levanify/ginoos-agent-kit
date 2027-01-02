@@ -1,3 +1,4 @@
+import { Schema } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { BrokenXml } from './damage.ts'
 import { readXml } from './read.ts'
@@ -11,7 +12,7 @@ const refuses = (work: () => unknown): boolean => {
     work()
     return false
   } catch (problem) {
-    if (problem instanceof BrokenXml) return true
+    if (Schema.is(BrokenXml)(problem)) return true
     throw problem
   }
 }

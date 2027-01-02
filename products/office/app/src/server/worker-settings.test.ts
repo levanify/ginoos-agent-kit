@@ -23,7 +23,7 @@ it('V01 starts with the required worker isolation declared by Compose and reject
       const loaded = await Effect.runPromise(readSettings(environment, () => Effect.succeed('fixture'), undefined))
       return loaded.port === 4100
     } catch (error) {
-      if (error instanceof CannotStart) return false
+      if (Schema.is(CannotStart)(error)) return false
       throw error
     }
   }

@@ -46,12 +46,12 @@ function reading(stored: number): Uint8Array {
 function refreshed(): Uint8Array {
   let revision = 1
   const context = shelfContext((artifact, address) => ({
-    artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-    address: Schema.decodeUnknownSync(Address)(address),
+    artifact: Schema.decodeSync(ArtifactId)(artifact),
+    address: Schema.decodeSync(Address)(address),
     revision,
     mark: 'v' + revision,
     old: false,
-    rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(revision * 21) }]],
+    rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(revision * 21) }]],
     shown: [[String(revision * 21)]],
     format: undefined,
   }))

@@ -73,7 +73,7 @@ export async function travel(
       const lookOver =
         (by: OfficeActionClient, file = id): Look =>
         async (place) => {
-          const item = Schema.decodeUnknownSync(Reply)(good(await by.act('fetch', { id: file, what: 'object', place })))
+          const item = Schema.decodeSync(Reply)(good(await by.act('fetch', { id: file, what: 'object', place })))
             .objects?.[0]
           if (item === undefined) throw new Error(`Nothing at ${place}`)
           return item

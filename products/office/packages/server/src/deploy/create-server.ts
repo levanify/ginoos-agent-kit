@@ -4,7 +4,7 @@ import { CommitUnknown, NotConnected, reporting, type DatabaseTrouble } from '..
 import { aside } from '../store/together/going.ts'
 import type { Trouble, WorkTrouble } from '../artifacts/trouble.ts'
 import type { Page } from '../http/route.ts'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { randomBytes } from 'node:crypto'
 import type { AccessFailure, PeopleShape } from '@agent-access/client/effect'
 import type { ActionName, Refusal } from '@office/core'
@@ -234,7 +234,7 @@ export function createServer(options: ServerOptions): Office {
     pace,
     addressHeader: options.addressHeader,
     version: options.version ?? '0.6.0',
-    mayTryAgain: (error) => error instanceof CommitUnknown || error instanceof NotConnected,
+    mayTryAgain: (error) => Schema.is(CommitUnknown)(error) || Schema.is(NotConnected)(error),
   }
   const http = httpDoor(doors, [mcpPage(doors), ...(options.morePages ?? [])])
   const listenToOthers = quietly(() => news.listen),

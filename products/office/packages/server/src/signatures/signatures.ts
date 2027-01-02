@@ -224,7 +224,7 @@ const checkOne = (pack: OfficePackage, path: string): Result.Result<Checked, Not
     }
   })
 const isDamaged = (error: unknown): boolean =>
-  error instanceof BrokenXml || error instanceof NotAnOfficeFile || error instanceof URIError || isCoded(error)
+  Schema.is(BrokenXml)(error) || Schema.is(NotAnOfficeFile)(error) || error instanceof URIError || isCoded(error)
 const checkedOr = (pack: OfficePackage, path: string): Effect.Effect<Checked> => {
   const unknown: Checked = { state: 'unknown' }
   return Effect.fromResult(reading(() => checkOne(pack, path))).pipe(
@@ -268,6 +268,6 @@ export const signaturesInWords = (bytes: Uint8Array): Effect.Effect<readonly str
   }).pipe(
     Effect.catchTag('Unreadable', ({ cause }) =>
       // oxlint-disable-next-line kit/no-or-die -- a file of another kind is answered, and any other error is a bug of ours
-      cause instanceof NotAnOfficeFile ? Effect.succeed([]) : Effect.die(cause),
+      Schema.is(NotAnOfficeFile)(cause) ? Effect.succeed([]) : Effect.die(cause),
     ),
   )

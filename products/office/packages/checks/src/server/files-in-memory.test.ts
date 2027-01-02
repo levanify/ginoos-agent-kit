@@ -46,7 +46,7 @@ describe('many large files on a server with little memory', () => {
       1,
       0,
       [
-        Schema.decodeUnknownSync(StoredEdit)({
+        Schema.decodeSync(StoredEdit)({
           edit: 'setCells',
           version: 1,
           recorded: { sheet: 'w_1', writes: [{ row: 1, column: 1, content: { typed: text } }] },

@@ -107,8 +107,8 @@ export const totalOf = (file: NotesReader): number =>
     return c === undefined ? sum : sum + worth(c)
   }, 0)
 export const shownText = (content: Content): string => (content.kind === 'text' ? content.text : String(content.number))
-export const totalPlace = Schema.decodeUnknownSync(Place)('total')
-export const addressFrom = (text: string): Address => Schema.decodeUnknownSync(Address)(text)
+export const totalPlace = Schema.decodeSync(Place)('total')
+export const addressFrom = (text: string): Address => Schema.decodeSync(Address)(text)
 export const bytesOf = (file: NotesReader, remarks: readonly Remark[] = [...file.remarks.values()]): Uint8Array =>
   new TextEncoder().encode(
     JSON.stringify({
@@ -121,4 +121,4 @@ export const bytesOf = (file: NotesReader, remarks: readonly Remark[] = [...file
   )
 export const notesFrom = (bytes: Uint8Array): Notes =>
   new Notes(Schema.decodeUnknownSync(Saved)(JSON.parse(new TextDecoder().decode(bytes))))
-export const revisionOf = (n: number): number => Schema.decodeUnknownSync(Revision)(n)
+export const revisionOf = (n: number): number => Schema.decodeSync(Revision)(n)

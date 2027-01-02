@@ -9,7 +9,7 @@ it('P10 E01 rechecks a pending range edit on reload and refuses replay after rev
   const file = openSheet(calculated())
   const rule = policyGuard(ownerRange.edit)
   done(file.request([ownerRange], contextOf(), atNine, rule))
-  const person = Schema.decodeUnknownSync(PersonId)('u_2')
+  const person = Schema.decodeSync(PersonId)('u_2')
   const snapshot = () => snapshotFor(file.reader, 'editor', undefined, undefined, person)
   const guard: Guard = { principal: { person, role: 'editor', via: 'person', member: (id) => id === person } }
   const copy = new LocalCopy(sheet, snapshot(), 1, () => guard)

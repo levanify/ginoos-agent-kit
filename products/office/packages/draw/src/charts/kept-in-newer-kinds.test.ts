@@ -41,11 +41,7 @@ const prices = {
 }
 function added(kind: string, data: object = goods): ChartShelf {
   const shelf = new ChartShelf('deck'),
-    ready = addChart.prepare(
-      shelf,
-      Schema.decodeUnknownSync(addChart.input)({ on: 'page', kind, data }),
-      shelfContext(),
-    )
+    ready = addChart.prepare(shelf, Schema.decodeSync(addChart.input)({ on: 'page', kind, data }), shelfContext())
   if (isRefusal(ready)) throw new Error(ready.message)
   ready.run(shelf)
   return shelf

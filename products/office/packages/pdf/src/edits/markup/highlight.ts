@@ -8,7 +8,7 @@ import {
   type MarkupState,
 } from '../../model/markup.ts'
 
-export const highlight: Edit<MarkupState, MarkupState, 'highlight', typeof Highlight.Type, MarkUpdate> = defineEdit<
+export const highlight: Edit<MarkupState, MarkupState, 'highlight', Highlight, MarkUpdate> = defineEdit<
   MarkupState,
   MarkupState
 >()({

@@ -43,7 +43,7 @@ async function exercise<R, W extends R>(
     const file = new OpenArtifact(type, trials.starts[start] ?? new Uint8Array())
     expect(file.request(before, context, settle), name).not.toHaveProperty('refusal')
     const original = shows(file.reader)
-    const input = Schema.decodeUnknownSync(actions.edit.input)({
+    const input = Schema.decodeSync(actions.edit.input)({
       id: 'a_1',
       changeId: 'g1-test',
       baseRevision: 1,

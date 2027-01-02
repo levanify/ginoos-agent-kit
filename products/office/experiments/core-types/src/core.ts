@@ -112,7 +112,7 @@ export function neverHappens(value: never): never { throw new Error(`Unhandled c
 /** A place that stays true when rows move. Made from an ID, never from an address. */
 export type Place = string & Brand.Brand<'Place'>
 const Place = Schema.String.pipe(Schema.brand('Place'))
-export const placeOf = (id: string & Id): Place => Schema.decodeUnknownSync(Place)(id)
+export const placeOf = (id: string & Id): Place => Schema.decodeSync(Place)(id)
 /** Between two rows, where something new can go. */
 export type Gap = readonly [Place | 'start', Place | 'end']
 /** `meaning` is what makes 5 mean five million dollars in 2026: the unit, the currency, the scale and the headings. */

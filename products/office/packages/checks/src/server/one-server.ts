@@ -11,7 +11,7 @@ const Wish = Schema.Struct({
   server: Schema.String,
   leaseSeconds: Schema.Finite,
 })
-const [said] = Schema.decodeUnknownSync(Schema.Array(Schema.Unknown))(await once(process, 'message')),
+const [said] = Schema.decodeSync(Schema.Array(Schema.Unknown))(await once(process, 'message')),
   { owner, password, ...wish } = Schema.decodeUnknownSync(Wish)(said)
 const people = somePeople()
 founded(people, 'acme')

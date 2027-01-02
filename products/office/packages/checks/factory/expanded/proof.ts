@@ -118,7 +118,7 @@ export function bindingErrors(
   return errors
 }
 async function artifact(repository: string, path: string, hash: string): Promise<string> {
-  const name = join(repository, Schema.decodeUnknownSync(location)(path))
+  const name = join(repository, Schema.decodeSync(location)(path))
   if (relative(await realpath(repository), await realpath(name)) !== path)
     throw new Error(path + ' is not a local evidence file')
   const content = await readFile(name, 'utf8')

@@ -1,3 +1,4 @@
+import { Schema } from 'effect'
 import { statSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -55,7 +56,7 @@ function savedByExcel(bytes: Uint8Array): boolean {
       OfficePackage.open(bytes).text('docProps/app.xml') ?? '',
     )
   } catch (error) {
-    if (error instanceof NotAnOfficeFile) return false
+    if (Schema.is(NotAnOfficeFile)(error)) return false
     throw error
   }
 }

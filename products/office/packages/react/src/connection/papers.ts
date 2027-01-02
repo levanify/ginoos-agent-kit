@@ -380,7 +380,7 @@ export class Papers {
               }
         }),
         Effect.catchTag('Failure', (failure) =>
-          failure.reason === 'offline' ? Effect.fail(failure) : Effect.succeed(undefined),
+          failure.reason === 'offline' ? Effect.fail(failure) : Effect.undefined,
         ),
       )
 }

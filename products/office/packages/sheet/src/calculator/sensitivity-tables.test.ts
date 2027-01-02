@@ -61,8 +61,8 @@ describe('sensitivity tables', () => {
       {
         calculation: {
           loops: true,
-          loopCount: Schema.decodeUnknownSync(Amount)(200),
-          loopChange: Schema.decodeUnknownSync(Amount)(1e-9),
+          loopCount: Schema.decodeSync(Amount)(200),
+          loopChange: Schema.decodeSync(Amount)(1e-9),
         },
       },
     )

@@ -76,7 +76,8 @@ function Form({ host, revision, page, image }: { readonly image?: Image } & Prop
     if (file === undefined || file.size > 512 * 1024) return report('Choose a baseline JPEG up to 512 KiB.')
     wait(true)
     const sent = Effect.gen(function* () {
-      const bytes = new Uint8Array(yield* asked(() => file.arrayBuffer()))
+      const buffer = yield* asked(() => file.arrayBuffer())
+      const bytes = new Uint8Array(buffer)
       if (jpegSize(bytes) === undefined) return yield* notDone('Choose a complete baseline JPEG up to 512 KiB.')
       return yield* asked(() => host.sendFile({ name: file.name, size: bytes.length, bytes: async () => bytes }))
     })

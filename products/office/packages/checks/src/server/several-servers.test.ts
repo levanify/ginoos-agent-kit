@@ -40,7 +40,7 @@ describe('several servers on one database', () => {
       server,
       leaseSeconds: lease,
     })
-    const [port] = Schema.decodeUnknownSync(Schema.Array(Schema.Finite))((await once(child, 'message')).slice(0, 1))
+    const [port] = Schema.decodeSync(Schema.Array(Schema.Finite))((await once(child, 'message')).slice(0, 1))
     return { origin: `http://127.0.0.1:${port}`, process: child }
   }
   beforeAll(async () => {

@@ -75,7 +75,8 @@ const found = Effect.fn('found')(function* (
     case 'approval':
       return refuse('invalid', 'Name the ID of the approval')
     case 'draft':
-      return here(yield* readDraft(work, call, about, input))
+      const draft = yield* readDraft(work, call, about, input)
+      return here(draft)
     case 'presentation': {
       if (about.draft !== undefined || input.revision !== undefined || about.row.gone)
         return refuse('invalid', 'Choose the current deck')

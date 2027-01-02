@@ -8,7 +8,7 @@ import {
   type MarkupState,
 } from '../../model/markup.ts'
 
-export const underline: Edit<MarkupState, MarkupState, 'underline', typeof LineMark.Type, MarkUpdate> = defineEdit<
+export const underline: Edit<MarkupState, MarkupState, 'underline', LineMark, MarkUpdate> = defineEdit<
   MarkupState,
   MarkupState
 >()({

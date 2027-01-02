@@ -5,7 +5,7 @@ import { mapCells, type CellRange } from './table-cells.ts'
 import { cellSides, type SideName } from './table-look.ts'
 import { ownersOf } from './table-shape.ts'
 
-type Line = typeof LineInput.Type
+type Line = LineInput
 export type Borders = { readonly [side in SideName | 'all']?: Line | undefined }
 const beyond = { left: [0, -1, 'right'], right: [0, 1, 'left'], top: [-1, 0, 'bottom'], bottom: [1, 0, 'top'] } as const
 

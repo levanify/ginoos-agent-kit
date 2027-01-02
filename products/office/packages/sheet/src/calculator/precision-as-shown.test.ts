@@ -11,7 +11,7 @@ function format(made: WorkedWorkbook, range: string, numberFormat: string): void
   const { sheet, box } = found,
     style = made.book.numberOfStyle({
       ...made.book.style(0),
-      numberFormat: Schema.decodeUnknownSync(UserText)(numberFormat),
+      numberFormat: Schema.decodeSync(UserText)(numberFormat),
     })
   for (let r = box.fromRow; r <= box.toRow; r++)
     for (let c = box.fromColumn; c <= box.toColumn; c++) {

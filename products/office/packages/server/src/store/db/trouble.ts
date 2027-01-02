@@ -65,7 +65,7 @@ export const doorShut = (said: string): DoorShut => {
   return new DoorShut({ message: said, reason, names: names.join(':') })
 }
 export const isClash = (error: unknown): boolean =>
-  error instanceof DatabaseError && ['40P01', '40001', '23505'].includes(error.code)
+  Schema.is(DatabaseError)(error) && ['40P01', '40001', '23505'].includes(error.code)
 
 export type Report = (error: unknown) => void
 export const reporting =

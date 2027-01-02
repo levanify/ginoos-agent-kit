@@ -1,3 +1,4 @@
+import { Schema } from 'effect'
 import { copyFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BrokenXml } from '@office/ooxml'
@@ -42,7 +43,7 @@ function read(text: string, files: readonly string[], code: number): Results | u
     }
     return results
   } catch (error) {
-    if (error instanceof InvalidRun || error instanceof BrokenXml) return undefined
+    if (error instanceof InvalidRun || Schema.is(BrokenXml)(error)) return undefined
     throw error
   }
 }

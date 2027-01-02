@@ -34,7 +34,7 @@ function leaks({ reader }: OpenSheet): readonly string[] {
     snapshot: everyTextIn(snapshotFor(reader, 'viewer')),
     clean: office('clean'),
     numbers: office('numbers'),
-    copy: everyTextIn(copyOf(reader, { role: 'viewer', from: Schema.decodeUnknownSync(ArtifactId)('a_copy') })),
+    copy: everyTextIn(copyOf(reader, { role: 'viewer', from: Schema.decodeSync(ArtifactId)('a_copy') })),
     reopened: everyTextIn(openAgain(reader)),
   }
   return Object.entries(all).flatMap(([name, text]) => (/SECRET/.test(text) ? [name] : []))

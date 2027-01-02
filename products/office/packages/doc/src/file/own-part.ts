@@ -71,7 +71,7 @@ export function readOwnPart(doc: Doc): void {
   )
 }
 const jsonIn = (text: string): unknown => {
-  const read = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text)
+  const read = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(text)
   return Result.isSuccess(read) ? read.success : refuse('invalid', 'This is not JSON')
 }
 function around(doc: DocReader, block: BlockId, name: string): BlockId | undefined {

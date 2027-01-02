@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { type DatabaseTrouble, DatabaseError } from '../store/db/trouble.ts'
 import { isRefusal, refuse, type Refusal } from '@office/core'
 import { folder } from '../store/folder.ts'
@@ -94,13 +94,13 @@ const reasons: Readonly<Record<string, readonly [string, string]>> = {
 const sameName = 'There is a folder with this name already. Capital letters and accents make no difference'
 const badName = 'A folder name has 1 to 100 characters, and no slash'
 const whyNotMoved = (error: unknown): Refusal | undefined => {
-  if (error instanceof DoorShut) {
+  if (Schema.is(DoorShut)(error)) {
     const known = reasons[error.reason]
     return known === undefined
       ? undefined
       : refuse(known[0], error.names === '' ? known[1] : `${known[1]}: ${error.names}`)
   }
-  if (!(error instanceof DatabaseError)) return undefined
+  if (!Schema.is(DatabaseError)(error)) return undefined
   if (error.constraint === 'one_name') return refuse('invalid', sameName)
   return error.constraint === 'folder_name_check' ? refuse('invalid', badName) : undefined
 }

@@ -1,4 +1,4 @@
-import { DateTime, Effect } from 'effect'
+import { DateTime, Effect, Schema } from 'effect'
 import { refuse, type Refusal } from '@office/core'
 import { answersFor } from './answers-for.ts'
 import { closedFrom } from './why-closed.ts'
@@ -8,7 +8,7 @@ const day = 86_400_000
 const tomorrow = 'Agents can go on at 00:00 UTC. People can go on working now'
 const untilTomorrow = (now: Date): number => Math.ceil((day - (now.getTime() % day)) / 1_000)
 export function whyShut(error: unknown, now: Date): Refusal | undefined {
-  if (!(error instanceof DoorShut)) return undefined
+  if (!Schema.is(DoorShut)(error)) return undefined
   const { reason, names: most } = error,
     closed = closedFrom(most)
   switch (reason) {

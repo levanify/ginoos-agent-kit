@@ -13,7 +13,7 @@ beforeAll(async () => {
   fonts = await loadFonts((file) => readFile(new URL(`../../../draw/fonts/${file}`, import.meta.url)))
 })
 const scale = (id: string, column: number, rows: number): FormatRule =>
-  Schema.decodeUnknownSync(FormatRule)({
+  Schema.decodeSync(FormatRule)({
     id,
     kind: 'colorScale',
     priority: 1,

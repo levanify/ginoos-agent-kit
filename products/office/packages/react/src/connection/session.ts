@@ -49,7 +49,7 @@ export class Session {
 
   readonly who: Effect.Effect<Me | undefined> = Effect.suspend(() => {
     if (this.me !== undefined) return Effect.succeed(this.me)
-    if (this.#around.isRenewing()) return Effect.succeed(undefined)
+    if (this.#around.isRenewing()) return Effect.undefined
     return this.#asking ?? this.#ask()
   })
   readonly again: Effect.Effect<Me | undefined> = Effect.suspend(() => this.#ask())
@@ -58,7 +58,7 @@ export class Session {
     if (before === undefined || this.#looking) return Effect.void
     this.#looking = true
     return Effect.flatMap(
-      Effect.catchTag(settled(this.#pages.me), 'Failure', () => Effect.succeed(undefined)),
+      Effect.catchTag(settled(this.#pages.me), 'Failure', () => Effect.undefined),
       (now) => {
         this.#looking = false
         return now !== undefined && this.me === before && JSON.stringify(now) !== JSON.stringify(before)

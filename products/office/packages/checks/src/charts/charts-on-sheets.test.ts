@@ -355,14 +355,14 @@ describe('charts on a sheet', () => {
   it('H03 takes numbers from another file with a link, and takes them again with updateLinks and with setChartData', () => {
     let value = 10
     const linked: Context['linked'] = (artifact, address) => ({
-      artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-      address: Schema.decodeUnknownSync(Address)(address),
+      artifact: Schema.decodeSync(ArtifactId)(artifact),
+      address: Schema.decodeSync(Address)(address),
       revision: 1,
       mark: `${address}|1`,
       format: '0',
       rows: [
-        [{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(value) }],
-        [{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(20) }],
+        [{ kind: 'number', number: Schema.decodeSync(Amount)(value) }],
+        [{ kind: 'number', number: Schema.decodeSync(Amount)(20) }],
       ],
       shown: [[String(value)], ['20']],
       old: value === 99,

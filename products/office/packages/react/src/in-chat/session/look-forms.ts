@@ -85,7 +85,7 @@ export const isAsOld = (one: readonly Old[], other: readonly Old[]): boolean =>
   one.every(({ place, state }, i) => place === other[i]?.place && state === other[i].state)
 export function lookFrom(reply: typeof LookReply.Type): Work<Look | undefined> {
   const { view, title, type, revision, seen, mayEdit } = reply
-  if (view === undefined) return Effect.succeed(undefined)
+  if (view === undefined) return Effect.undefined
   const { drawing, ...part } = view
   return Effect.map(
     fromPromise(() => unpackedDrawing(drawing)),

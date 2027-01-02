@@ -335,7 +335,8 @@ export class ExampleAgent {
           }),
         })
       if (answer.status === 409 && exact !== undefined) {
-        if (Result.isSuccess(readAs(changedSince, yield* outside(() => answer.json()))))
+        const answered = yield* outside(() => answer.json())
+        if (Result.isSuccess(readAs(changedSince, answered)))
           return yield* new ChatFailure({ message: exact === 'creation' ? changedDuringCreation : staleSelection })
         return yield* new ChatFailure({
           message: 'Office could not apply the edit. Check the selection and try again.',

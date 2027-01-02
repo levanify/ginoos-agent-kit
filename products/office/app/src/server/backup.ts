@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { resolve } from 'node:path'
 import { CannotBackUp, CannotStart, makeBackup } from '@office/server/effect'
 import { placeHere } from './place-here.ts'
@@ -13,6 +13,6 @@ const backUp = Effect.fn('backUp')(function* ([folder]: readonly string[]) {
   )
 })
 command(backUp(process.argv.slice(2)), (error) => {
-  if (error instanceof CannotBackUp || error instanceof CannotStart) process.stderr.write(`${error.message}\n`)
+  if (Schema.is(CannotBackUp)(error) || Schema.is(CannotStart)(error)) process.stderr.write(`${error.message}\n`)
   else report(error)
 })

@@ -32,7 +32,7 @@ function printed(cells: { readonly [address: string]: WrittenCell }, page: objec
   const book = writtenWorkbook({ sheets: { Plan: cells } }),
     [sheet] = book.sheets
   if (sheet === undefined) throw new Error('No sheet')
-  book.putPart(sheet.id, 'page', Schema.decodeUnknownSync(Page)({ ...sheet.parts.page, ...page }))
+  book.putPart(sheet.id, 'page', Schema.decodeSync(Page)({ ...sheet.parts.page, ...page }))
   return sheetPages(book, { fonts, date: '19/12/2026' })
 }
 interface Word {
@@ -107,8 +107,8 @@ describe('a sheet on paper', () => {
   })
   it('S16 writes header and footer with their codes on every page', () => {
     const pages = printed(block(60, 2), {
-      header: Schema.decodeUnknownSync(UserText)('&L&"Arial,Bold"&14Plan&CConfidential&R&A'),
-      footer: Schema.decodeUnknownSync(UserText)('&CPage &P of &N&RFish && chips &D'),
+      header: Schema.decodeSync(UserText)('&L&"Arial,Bold"&14Plan&CConfidential&R&A'),
+      footer: Schema.decodeSync(UserText)('&CPage &P of &N&RFish && chips &D'),
     })
     const said = (index: number): string =>
       on(pages, index)
@@ -122,7 +122,7 @@ describe('a sheet on paper', () => {
     expect(on(pages, 0).find((w) => w.text === 'Plan')?.x).toBeCloseTo(0.7 * 72, 0)
   })
   it('S16 makes the text smaller by the scale that was set', () => {
-    expect(on(printed(block(2, 2), { scale: Schema.decodeUnknownSync(Amount)(50) }), 0)[0]?.size).toBe(5.5)
+    expect(on(printed(block(2, 2), { scale: Schema.decodeSync(Amount)(50) }), 0)[0]?.size).toBe(5.5)
   })
   it('S16 shows row numbers and column letters when asked', () => {
     const said = on(printed(block(2, 2), { headings: true }), 0)

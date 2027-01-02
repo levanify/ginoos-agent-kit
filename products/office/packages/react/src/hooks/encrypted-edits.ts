@@ -159,7 +159,7 @@ export const encryptedEdits =
         fromPromise(() => policy(scope)),
         (key) =>
           key === undefined
-            ? Effect.succeed(undefined)
+            ? Effect.undefined
             : isPrivate(key)
               ? privateStore(key, new TextEncoder().encode(JSON.stringify(scope)))
               : Effect.fail(lost('Recovery needs a private encryption key')),

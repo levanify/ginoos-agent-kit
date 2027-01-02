@@ -13,7 +13,7 @@ const hash = (letter: string): string => letter.repeat(64),
   title = 'S09 sets a size [cap:CMD-SPREADSHEET-SET-SIZE]'
 const id = 'CMD-SPREADSHEET-SET-SIZE'
 const claim = (change: object = {}) =>
-  Schema.decodeUnknownSync(record)({
+  Schema.decodeSync(record)({
     id,
     stage: 'partial',
     sources: [

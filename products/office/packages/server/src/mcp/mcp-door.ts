@@ -22,7 +22,7 @@ import { instructions } from './tools.data.ts'
 class Connected extends Context.Service<
   Connected,
   { readonly who: Entered; readonly key: string; readonly trace: string | null }
->()('office/Connected') {}
+>()('@office/server/mcp/mcp-door/Connected') {}
 
 const failedWith = (no: Refusal) => ({
   isError: true,

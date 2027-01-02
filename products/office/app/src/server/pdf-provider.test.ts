@@ -1,6 +1,6 @@
 import { CannotStart } from '@office/server'
 import { it, expect } from 'vitest'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { type Environment, readSettings } from './settings.ts'
 
 it('V01 installs PDF pages independently and rejects ambiguous choices before any file access [cap:WORK-H4]', async () => {
@@ -26,7 +26,7 @@ it('V01 installs PDF pages independently and rejects ambiguous choices before an
   const original = await run({})
   expect('pdfPages' in original).toBe(false)
   const result = await run({ OFFICE_PDF_PAGES: 'true' }).catch((error: unknown) => {
-    if (error instanceof CannotStart) return undefined
+    if (Schema.is(CannotStart)(error)) return undefined
     throw error
   })
   expect(result !== undefined).toBe(true)
@@ -36,11 +36,11 @@ it('V01 installs PDF pages independently and rejects ambiguous choices before an
   files.length = 0
   for (const option of ['', 'false ', ' true', '1', 'TRUE', 'private-input']) {
     const failure: unknown = await run({ OFFICE_PDF_PAGES: option }).catch((error: unknown) => {
-      if (error instanceof CannotStart) return error
+      if (Schema.is(CannotStart)(error)) return error
       throw error
     })
     expect(failure).toBeInstanceOf(CannotStart)
-    if (!(failure instanceof CannotStart)) throw Error('Expected startup refusal')
+    if (!Schema.is(CannotStart)(failure)) throw Error('Expected startup refusal')
     expect(failure.message.includes('OFFICE_PDF_PAGES')).toBe(true)
     expect(failure.message.includes('private-input')).toBe(false)
   }

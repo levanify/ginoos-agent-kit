@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import type { Trouble } from '../artifacts/trouble.ts'
 import { actions, isRefusal, refuse, type Refusal } from '@office/core'
 import { changesFiles } from '../access/licence-rule.ts'
@@ -104,7 +104,7 @@ const approve = Effect.fn('approve')(function* (
   })
   return yield* Effect.catchIf(
     carriedOut,
-    (error) => error instanceof NeedsPerson || error instanceof NeedsDraft,
+    (error) => Schema.is(NeedsPerson)(error) || Schema.is(NeedsDraft)(error),
     () =>
       Effect.succeed(
         refuse(

@@ -40,7 +40,8 @@ function drawn(video: HTMLVideoElement, url: string) {
     for (let looks = 0; !isDrawn() && looks < mostLooks; looks++) yield* Effect.sleep(50)
     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return yield* noPoster()
     const image = yield* asked(() => frame.convertToBlob({ type: 'image/png' }))
-    return new Uint8Array(yield* asked(() => image.arrayBuffer()))
+    const bytes = yield* asked(() => image.arrayBuffer())
+    return new Uint8Array(bytes)
   })
 }
 

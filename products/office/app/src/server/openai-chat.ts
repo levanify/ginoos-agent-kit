@@ -194,7 +194,8 @@ export function requestFor({ text, history }: Asked) {
 
 export type Responses = (request: object, signal: AbortSignal) => Effect.Effect<Response, OutsideFailed>
 export const generate = Effect.fn('generate')(function* (respond: Responses, asked: Asked, signal: AbortSignal) {
-  return yield* planFrom(yield* respond(requestFor(asked), signal))
+  const response = yield* respond(requestFor(asked), signal)
+  return yield* planFrom(response)
 })
 export function openAI(key: string): Responses {
   return (request, signal) =>
@@ -233,5 +234,5 @@ export const outputOf = Effect.fn('outputOf')(function* <T>(response: Response, 
     ?.content?.find((part) => part.type === 'output_text')?.text
   if (answer.status !== 'completed' || output === undefined)
     return yield* new ChatFailure({ message: 'OpenAI could not finish this response. Try a smaller request.' })
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(output).pipe(Effect.mapError(unusable))
+  return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(output).pipe(Effect.mapError(unusable))
 })

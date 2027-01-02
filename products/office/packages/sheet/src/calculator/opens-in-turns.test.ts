@@ -18,8 +18,8 @@ function model(): Uint8Array {
   }
   const calculation = {
     loops: true,
-    loopCount: Schema.decodeUnknownSync(Amount)(100),
-    loopChange: Schema.decodeUnknownSync(Amount)(1e-9),
+    loopCount: Schema.decodeSync(Amount)(100),
+    loopChange: Schema.decodeSync(Amount)(1e-9),
   }
   return saveSnapshot(writtenWorkbook({ sheets: { S: cells }, calculation }))
 }

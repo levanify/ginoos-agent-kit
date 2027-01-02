@@ -1,4 +1,4 @@
-import { Cause, Effect } from 'effect'
+import { Cause, Effect, Schema } from 'effect'
 import { readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { CannotStart, type Started } from '@office/server/effect'
@@ -38,7 +38,7 @@ export const begin = (work: Effect.Effect<void>): void => {
   Effect.runFork(work)
 }
 export const notStarted = (error: unknown): void => {
-  report(error instanceof CannotStart ? `The server did not start. ${error.message}` : error)
+  report(Schema.is(CannotStart)(error) ? `The server did not start. ${error.message}` : error)
 }
 export function untilStopped(close: Effect.Effect<unknown, unknown>): void {
   const stop = (): void => {

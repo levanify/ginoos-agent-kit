@@ -29,6 +29,6 @@ export async function readByPerson(
     return 'nothing to read'
   return keepScore(folder, {
     ...kept,
-    tried: kept.tried.map((one) => (one.name === name ? Schema.decodeUnknownSync(Tried)({ ...one, read }) : one)),
+    tried: kept.tried.map((one) => (one.name === name ? Schema.decodeSync(Tried)({ ...one, read }) : one)),
   })
 }

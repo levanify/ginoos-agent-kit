@@ -18,7 +18,7 @@ function made(count: number) {
     [sheet] = book.sheets,
     plain = plainStyle()
   if (sheet === undefined) throw new Error('No sheet')
-  const look = (over: object): number => book.numberOfStyle(Schema.decodeUnknownSync(CellStyle)({ ...plain, ...over })),
+  const look = (over: object): number => book.numberOfStyle(Schema.decodeSync(CellStyle)({ ...plain, ...over })),
     wrapped = look({ alignment: { ...plain.alignment, wrap: true } }),
     big = look({ font: { ...plain.font, size: 30 } })
   const put = (row: number, typed: string | number | undefined, style = 0): void => {
@@ -73,9 +73,9 @@ it('S05 rows keep the right height through every kind of change, as if they were
       'a wider column',
       () => {
         book.putColumnSize(sheet.id, columnKey(2), {
-          size: Schema.decodeUnknownSync(Amount)(60),
+          size: Schema.decodeSync(Amount)(60),
           hidden: false,
-          level: Schema.decodeUnknownSync(Amount)(0),
+          level: Schema.decodeSync(Amount)(0),
           folded: false,
           style: undefined,
         })
@@ -91,9 +91,9 @@ it('S05 rows keep the right height through every kind of change, as if they were
       'a height of its own',
       () => {
         book.putRowSize(sheet.id, rowKey(5), {
-          size: Schema.decodeUnknownSync(Amount)(90),
+          size: Schema.decodeSync(Amount)(90),
           hidden: false,
-          level: Schema.decodeUnknownSync(Amount)(0),
+          level: Schema.decodeSync(Amount)(0),
           folded: false,
           style: undefined,
         })
@@ -105,7 +105,7 @@ it('S05 rows keep the right height through every kind of change, as if they were
         book.putRowSize(sheet.id, rowKey(5), {
           size: undefined,
           hidden: true,
-          level: Schema.decodeUnknownSync(Amount)(0),
+          level: Schema.decodeSync(Amount)(0),
           folded: false,
           style: undefined,
         })

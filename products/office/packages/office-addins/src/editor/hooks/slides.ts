@@ -97,7 +97,8 @@ export function showSlides(office: OfficeRuntime, life: Lifetime) {
         }
         const png = file.files?.[0]
         if (!png || png.size > 3000000 || png.type !== 'image/png') return 'Choose a PNG up to 3 MB.'
-        const bytes = new Uint8Array(yield* asked(() => png.arrayBuffer()))
+        const buffer = yield* asked(() => png.arrayBuffer())
+        const bytes = new Uint8Array(buffer)
         if (!life.open) return ''
         const link = yield* asked(() =>
           pane.refresh({ slide: snapshot.slide, shape: shape.id, binding: id }, base64(bytes)),

@@ -16,12 +16,12 @@ it('S22 L04 refreshes selected workbook links atomically and leaves unconfirmed 
     if (state === 'offline') return undefined
     const amount = revision * (artifact === 'a_other' ? 10 : 2)
     return {
-      artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-      address: Schema.decodeUnknownSync(Address)(address),
+      artifact: Schema.decodeSync(ArtifactId)(artifact),
+      address: Schema.decodeSync(Address)(address),
       revision,
       mark: 'v' + revision,
       old: state === 'old',
-      rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(amount) }]],
+      rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(amount) }]],
       shown: [[String(amount)]],
       format: undefined,
     }

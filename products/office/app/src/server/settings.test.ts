@@ -34,7 +34,7 @@ const complaint = (more: Environment, publicKey?: string): Promise<string | unde
   read(more, publicKey).then(
     () => undefined,
     (error: unknown) => {
-      if (error instanceof CannotStart) return error.message
+      if (Schema.is(CannotStart)(error)) return error.message
       throw error
     },
   )

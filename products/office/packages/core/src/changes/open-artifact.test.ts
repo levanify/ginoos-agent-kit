@@ -64,7 +64,7 @@ const add = defineEdit<Reader, Lines>()({
   example: { line: 'a' },
   resolve: (state, { line }) => {
     if (line === 'breaks') throw new RangeError(`There are ${state.lines.length}`)
-    return { line: Schema.decodeUnknownSync(UserText)(Schema.decodeUnknownSync(Short)(line)) }
+    return { line: Schema.decodeSync(UserText)(Schema.decodeSync(Short)(line)) }
   },
   apply: (state, e) => {
     if (e.line === 'fails') throw new RangeError('Not written')
@@ -153,7 +153,7 @@ describe('a history whose edits were recorded in an older shape', () => {
     refuses: [],
     check: () => undefined,
     touches: (): readonly [Touch] => [{ writes: placeFrom('end'), what: 'content' }],
-    resolve: (_s: Reader, { line }: { readonly line: string }) => ({ line: Schema.decodeUnknownSync(UserText)(line) }),
+    resolve: (_s: Reader, { line }: { readonly line: string }) => ({ line: Schema.decodeSync(UserText)(line) }),
     apply: (state: Lines, e: typeof Stored.Type) => {
       state.add(e.line)
       return undoWith(drop, e)

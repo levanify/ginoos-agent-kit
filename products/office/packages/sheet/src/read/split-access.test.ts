@@ -21,7 +21,7 @@ it('S01 shows in the preview of a split which fields land on cells that the call
       after: undefined,
       split: { delimiter: ',', destination: 'D1' },
       limit: 10,
-      editingAs: Schema.decodeUnknownSync(PersonId)(caller),
+      editingAs: Schema.decodeSync(PersonId)(caller),
     })
     return isRefusal(found)
       ? found.message

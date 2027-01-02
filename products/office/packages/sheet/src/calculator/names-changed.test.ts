@@ -24,7 +24,7 @@ function putName(made: WorkedWorkbook, name: string, means: string | undefined):
   book.putNames(
     formula === undefined
       ? others
-      : [...others, { name: Schema.decodeUnknownSync(UserText)(name), means: storeFormula(formula), hidden: false }],
+      : [...others, { name: Schema.decodeSync(UserText)(name), means: storeFormula(formula), hidden: false }],
   )
 }
 function rename(made: WorkedWorkbook, at: number, name: string): void {

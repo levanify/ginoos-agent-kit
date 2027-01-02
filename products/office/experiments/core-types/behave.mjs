@@ -49,7 +49,7 @@ test('No method of a reader changes the file', changesWhenRead(memory([1, 2]), a
 test('One that does is noticed', changesWhenRead(memory([1, 2]), { ...ask, setCell: ['r_1', 'c_a', number(9)] }).join() === 'setCell')
 { const f = memory([1, 2]), taken = deleteRows.prepare(f, { rows: ['r_1'] }, context).run(f).recorded.removed, all = (x) => typeof x !== 'object' || x === null || Object.isFrozen(x) && Object.values(x).every(all)
   test('What an edit recorded cannot be changed, down to the values of the cells', taken[0].cells[0].value.number === 1 && all(taken)) }
-test('Infinity and "not a number" are not amounts', [Infinity, NaN].every((n) => !Result.isSuccess(Schema.decodeUnknownResult(core.Amount)(n))))
+test('Infinity and "not a number" are not amounts', [Infinity, NaN].every((n) => !Result.isSuccess(Schema.decodeResult(core.Amount)(n))))
 const series = (n) => ({ name: 'x', points: Array(n).fill(1) })
 test('A chart with only secondary axes is refused', makeChart([{ kind: 'bar', axes: 'secondary', series: [series(2)] }]).refused === 'no_primary_axis')
 test('Series of different lengths are refused', makeChart([{ kind: 'bar', axes: 'primary', series: [series(2), series(3)] }]).refused === 'different_lengths')

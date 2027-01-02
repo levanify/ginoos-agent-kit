@@ -129,5 +129,5 @@ export const readBackup = Effect.fn('readBackup')(function* (from: string): Effe
   const text = yield* ifThere(() => readFile(join(from, listFile), 'utf8'))
   if (text === undefined)
     return yield* new CannotBackUp({ reason: 'no_backup', message: `There is no finished backup in ${from}` })
-  return yield* ours(Schema.decodeUnknownEffect(Schema.fromJsonString(Backup))(text))
+  return yield* ours(Schema.decodeEffect(Schema.fromJsonString(Backup))(text))
 })

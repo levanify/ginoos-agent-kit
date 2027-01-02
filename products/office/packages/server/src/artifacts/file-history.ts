@@ -1,5 +1,5 @@
 import { NeedsRoom, Stopped } from './signals.ts'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import type { Trouble } from '../artifacts/trouble.ts'
 import { isRefusal } from '@office/core'
 import { change as changes } from '../store/change.ts'
@@ -43,15 +43,11 @@ export class FileHistory {
           key,
           missing.reduce((sum, change) => sum + change.weight, weight),
         )
-      if (admitted instanceof NeedsRoom) return yield* admitted
+      if (Schema.is(NeedsRoom)(admitted)) return yield* admitted
       if (isRefusal(admitted)) return yield* new Stopped({ refusal: admitted })
       arrives(admitted)
-      const held = new HeldFile(
-        key,
-        yield* inTurns((isOver) => type.opening(bytes, isOver), this.#open.others),
-        from.revision,
-        weight,
-      )
+      const opened = yield* inTurns((isOver) => type.opening(bytes, isOver), this.#open.others)
+      const held = new HeldFile(key, opened, from.revision, weight)
       admitted.holds(held)
       for (const change of missing) held.catchUp(change)
       return held

@@ -14,7 +14,7 @@ const options = [
 ]
 const rewrite = { edit: 'setText', at: at(1), text: 'Different' }
 const guard = (role: 'owner' | 'editor', via: 'person' | 'agent' = 'person'): Guard => ({
-  principal: { person: Schema.decodeUnknownSync(PersonId)('u_1'), role, via, member: () => true },
+  principal: { person: Schema.decodeSync(PersonId)('u_1'), role, via, member: () => true },
 })
 const open = (bytes: Uint8Array, acting: Guard) => new LocalSession(doc, bytes, { ...host, guard: acting })
 type Draft = ReturnType<typeof open>

@@ -89,7 +89,7 @@ export async function runAll(
       parallelism(kind === 'speed', String(workers)),
       showOutput,
     ).catch((error: unknown) => {
-      if (error instanceof InvalidRun || error instanceof BrokenXml || /ENOENT/.test(String(error))) return undefined
+      if (error instanceof InvalidRun || Schema.is(BrokenXml)(error) || /ENOENT/.test(String(error))) return undefined
       throw error
     })
     if (report === undefined || missingCases(expected, report.inventory).length > 0) return 'no result'

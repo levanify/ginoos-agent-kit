@@ -132,7 +132,8 @@ export function renderMovie(
       painter.draw(context, now.clock.frame(now.page).instructions)
       for (const { clip, frames, spot } of now.films) {
         const { x, y, width, height } = spot.position
-        context.drawImage(yield* frames.at(Math.min(clip.startMs + at, clip.endMs)), x, y, width, height)
+        const frame = yield* frames.at(Math.min(clip.startMs + at, clip.endMs))
+        context.drawImage(frame, x, y, width, height)
       }
       context.restore()
       const fade = part.transition === 'fade' || (part.transition === 'morph' && part.morphFrom === undefined)

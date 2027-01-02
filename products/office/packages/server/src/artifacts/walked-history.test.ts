@@ -19,15 +19,15 @@ it('E03 walks the history of a long task once, and leaves the file as it was [ca
       recorded = file.request(edits, shelfContext(undefined), { now: at, fresh: 'no' })
     if ('refusal' in recorded) throw new Error(recorded.refusal.message)
     held.done({
-      id: Schema.decodeUnknownSync(ChangeId)(`h_${n}`.padEnd(26, 'a')),
-      revision: Schema.decodeUnknownSync(Revision)(n),
+      id: Schema.decodeSync(ChangeId)(`h_${n}`.padEnd(26, 'a')),
+      revision: Schema.decodeSync(Revision)(n),
       changeId: crypto.randomUUID(),
       by: 'ann',
       byName: 'Ann',
       via: 'agent',
       session: 's',
       at,
-      requestId: Schema.decodeUnknownSync(RequestId)('q_'.padEnd(26, 'a')),
+      requestId: Schema.decodeSync(RequestId)('q_'.padEnd(26, 'a')),
       undoes: [],
       says: '',
       recorded,

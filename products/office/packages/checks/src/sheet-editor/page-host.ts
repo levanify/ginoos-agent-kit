@@ -183,7 +183,7 @@ export class PageHost<Reader, Writer extends Reader> implements FileHost<Reader>
   }
   #change(recorded: Change['recorded'], changeId: string, says: string, by: string): Change {
     this.#revision++
-    return Schema.decodeUnknownSync(Change)({
+    return Schema.decodeSync(Change)({
       id: `h_${this.#revision}`,
       revision: this.#revision,
       changeId,

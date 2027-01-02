@@ -28,8 +28,8 @@ const spots = [
   sheets = ['one', 'two'] as const
 const name = (sheet: string, at: Spot): string => `${sheet} ${at.row}:${at.column}`
 const keysOf = ({ row, column }: Spot): SpotKeys => ({
-  row: Schema.decodeUnknownSync(RowKey)(row),
-  column: Schema.decodeUnknownSync(ColumnKey)(column),
+  row: Schema.decodeSync(RowKey)(row),
+  column: Schema.decodeSync(ColumnKey)(column),
 })
 const spotOf = ({ row, column }: SpotKeys): Spot => ({ row: row ?? 0, column: column ?? 0 })
 const fieldIn = (m: Meant): Text | undefined => m.texts.find((t) => t.where === 'field')

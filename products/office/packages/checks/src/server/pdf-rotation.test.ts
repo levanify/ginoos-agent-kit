@@ -140,7 +140,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', via: (origin: string) =>
         .images()
         .map((image) => [
           image.id,
-          Schema.decodeUnknownSync(Schema.Struct({ angle: byDefault(Schema.Finite, 0) }))(image).angle,
+          Schema.decodeSync(Schema.Struct({ angle: byDefault(Schema.Finite, 0) }))(image).angle,
         ]),
     )
     await office.close()

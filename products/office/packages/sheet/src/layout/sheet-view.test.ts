@@ -244,8 +244,8 @@ describe('borders, merged cells and panes', () => {
     const book = made({ A1: 'corner', C1: 'top', A40: 'side', C40: 'inside' })
     put(book, 'view', {
       ...book.sheet.parts.view,
-      frozenRows: Schema.decodeUnknownSync(Amount)(1),
-      frozenColumns: Schema.decodeUnknownSync(Amount)(1),
+      frozenRows: Schema.decodeSync(Amount)(1),
+      frozenColumns: Schema.decodeSync(Amount)(1),
     })
     const still = seen(book),
       moved = seen(book, { ...usual, left: 48, top: 400 })
@@ -358,7 +358,7 @@ describe('looks that follow the values', () => {
   it('S14 draws a small chart in its cell', () => {
     const book = made({ A1: 1, B1: 3, C1: -2 })
     put(book, 'sparklines', [
-      Schema.decodeUnknownSync(Sparkline)({
+      Schema.decodeSync(Sparkline)({
         kind: 'column',
         at: book.area('D1'),
         source: book.formula('=A1:C1', 'D1'),
@@ -376,7 +376,7 @@ describe('looks that follow the values', () => {
       { A3: { fill: { pattern: 'solid', colour: { rgb: '#FFFF00' } } } },
     )
     put(book, 'tables', [
-      Schema.decodeUnknownSync(Table)({
+      Schema.decodeSync(Table)({
         id: 'b_1',
         name: 'T',
         area: book.area('A1:A3'),

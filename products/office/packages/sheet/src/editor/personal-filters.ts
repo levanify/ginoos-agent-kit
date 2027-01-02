@@ -63,7 +63,7 @@ export class PersonalFilters {
       if (id !== undefined && !visible.has(r))
         rowSizes.set(
           id,
-          Schema.decodeUnknownSync(LineSize)({
+          Schema.decodeSync(LineSize)({
             level: 0,
             folded: false,
             ...rowSizes.get(id),

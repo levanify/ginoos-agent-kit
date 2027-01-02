@@ -88,9 +88,7 @@ export class PersonPages {
 
   readonly me: Work<Me | undefined> = Effect.suspend(() => this.#get('/v1/me', MeReply)).pipe(
     Effect.catchTag('Failure', (failure) =>
-      failure.reason === 'signed_out' || failure.reason === 'no_session'
-        ? Effect.succeed(undefined)
-        : Effect.fail(failure),
+      failure.reason === 'signed_out' || failure.reason === 'no_session' ? Effect.undefined : Effect.fail(failure),
     ),
   )
   readonly ticket: Work<string> = Effect.suspend(() =>
