@@ -8,12 +8,12 @@ import { Effect, Layer } from "effect";
 import { Site } from "./actions/site.ts";
 import { whiteboardApp } from "./edge/app.ts";
 import { aroundLayer } from "./services/around.ts";
-import { BoardFiles } from "./services/board-files.ts";
+import { boardFilesLayer } from "./services/board-files.ts";
 import { Boards } from "./services/boards.ts";
 import { coreLayer } from "./services/core.ts";
-import { Fonts } from "./services/fonts.ts";
-import { Looks } from "./services/looks.ts";
-import { CheckEvery, Rooms } from "./services/rooms.ts";
+import { fontsLayer } from "./services/fonts.ts";
+import { looksLayer } from "./services/looks.ts";
+import { CheckEvery, roomsLayer } from "./services/rooms.ts";
 import { openStore, type Place } from "./store.ts";
 
 export { whiteboardApp };
@@ -29,7 +29,7 @@ export interface Settings extends Place {
   /** Who comes in, and what they belong to: `readPeople` of `@agent-access/client`, with `peopleOf` of the origin. */
   readonly people: People;
   /** Milliseconds between two looks at whether everybody who has a board open may still have it. */
-  readonly checkEvery?: number;
+  readonly checkEvery?: number | undefined;
 }
 
 /** What was uploaded to the bucket, and then not saved or not needed any more, is removed every hour. */
@@ -39,28 +39,19 @@ const settling = Layer.effectDiscard(
   Effect.flatMap(Boards, ({ settled }) => Effect.addFinalizer(() => settled)),
 );
 
-/**
- * The services that `whiteboardApp` works with. At the end the lines and the drawing stop first. Then what was begun is
- * saved, then the database closes, and at last Agent Access hears what agents did until now.
- */
-export const whiteboardLayer = ({ origin, people, checkEvery, bucket, ...place }: Settings) => {
-  const database = Layer.unwrap(
-    Effect.map(
-      Effect.acquireRelease(
-        Effect.promise(() => openStore(place)),
-        (db) => Effect.promise(() => db.close()),
-      ),
-      (db) => Database.layerFrom(db),
-    ),
-  );
+/** The services on a database that is open already, which stays open at the end. */
+export const servicesOn = <E>(
+  database: Layer.Layer<Database, E>,
+  { origin, people, checkEvery, bucket }: Omit<Settings, keyof Place>,
+) => {
   const lines =
     checkEvery === undefined
-      ? Rooms.layer
-      : Rooms.layer.pipe(Layer.provide(Layer.succeed(CheckEvery, checkEvery)));
+      ? roomsLayer
+      : roomsLayer.pipe(Layer.provide(Layer.succeed(CheckEvery, checkEvery)));
   return Layer.mergeAll(
     lines,
-    Fonts.layer,
-    BoardFiles.layer.pipe(Layer.provideMerge(Looks.layer)),
+    fontsLayer,
+    boardFilesLayer.pipe(Layer.provideMerge(looksLayer)),
     sweeping,
   ).pipe(
     Layer.provideMerge(settling),
@@ -78,3 +69,21 @@ export const whiteboardLayer = ({ origin, people, checkEvery, bucket, ...place }
     ),
   );
 };
+
+/**
+ * The services that `whiteboardApp` works with. At the end the lines and the drawing stop first. Then what was begun is
+ * saved, then the database closes, and at last Agent Access hears what agents did until now.
+ */
+export const whiteboardLayer = ({ origin, people, checkEvery, bucket, ...place }: Settings) =>
+  servicesOn(
+    Layer.unwrap(
+      Effect.map(
+        Effect.acquireRelease(
+          Effect.promise(() => openStore(place)),
+          (db) => Effect.promise(() => db.close()),
+        ),
+        (db) => Database.layerFrom(db),
+      ),
+    ),
+    { origin, people, checkEvery, bucket },
+  );

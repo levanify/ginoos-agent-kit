@@ -70,7 +70,8 @@ export const templateActions = [
         newId = yield* NewId;
       yield* boards.access(actor, board, "editor");
       const known = ready.find(({ id }) => id === template),
-        today = DateTime.toDate(yield* DateTime.now);
+        now = yield* DateTime.now,
+        today = DateTime.toDate(now);
       const content =
         known === undefined
           ? yield* (yield* SavedTemplates).content(actor, template)

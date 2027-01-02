@@ -1,6 +1,5 @@
 import {
   type BoardReader,
-  type Frame,
   ifReads,
   loosely,
   type Member,
@@ -14,6 +13,7 @@ import {
   type StoredEdit,
 } from "@agent-whiteboard/engine";
 import { Result, Schema } from "effect";
+import { frameOf } from "./frame-of.ts";
 
 const written = loosely({ by: Schema.String, byName: Schema.String });
 const part = loosely({ comment: Schema.String, part: Schema.String });
@@ -46,7 +46,7 @@ function framesNaming(recorded: unknown): readonly Record<string, unknown>[] {
     rest = [recorded];
   for (let one = rest.pop(); one !== undefined; one = rest.pop()) {
     if (typeof one !== "object" || one === null) continue;
-    if (Result.isSuccess(readAs(signature, one))) found.push(one as Record<string, unknown>);
+    if (Result.isSuccess(readAs(signature, one))) found.push({ ...one });
     for (const [name, value] of Object.entries(one))
       if (name !== "gone" && value !== undefined) rest.push(value);
   }
@@ -55,7 +55,7 @@ function framesNaming(recorded: unknown): readonly Record<string, unknown>[] {
 /** A frame can keep the names it has on the board already. Any new one has to be of the person who sends it. */
 function namesAnother(board: BoardReader, frame: Record<string, unknown>, me: Me): boolean {
   const { id, noteOwner = me.id, reactions = [] } = frame,
-    now = board.frames.get(id as Frame["id"]);
+    now = typeof id === "string" ? frameOf(board, id) : undefined;
   if (noteOwner !== me.id && noteOwner !== now?.noteOwner) return true;
   return mustBe(orElse(Schema.Array(reaction), []), reactions).some(
     ({ emoji, by, byName }) =>

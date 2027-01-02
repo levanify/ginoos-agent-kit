@@ -22,13 +22,17 @@ export interface WhiteboardApp {
   readonly request: (path: string | Request, init?: RequestInit) => Promise<Response>;
 }
 
-/** One process at a time has to do all the work on a database: open boards are held in its memory. */
+/**
+ * One process at a time has to do all the work on a database: open boards are held in its memory. Only a test gives
+ * other `services` than those of the settings.
+ */
 export function createWhiteboard(
   settings: Settings,
+  services = whiteboardLayer,
 ): Promise<{ readonly app: WhiteboardApp; readonly close: () => Promise<void> }> {
   const { run, close } = bridge(
     Layer.provideMerge(
-      Layer.suspend(() => whiteboardLayer(settings)),
+      Layer.suspend(() => services(settings)),
       toErrors,
     ),
   );

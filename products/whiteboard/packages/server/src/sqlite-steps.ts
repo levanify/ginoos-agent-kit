@@ -98,6 +98,7 @@ export const earlierVersions: SqliteSource = {
     ],
   ],
   convert: {
+    // oxlint-disable-next-line typescript/no-unsafe-argument -- it moves as it stands, also if an early version wrote it in another way
     changes: ({ content, ...row }) => ({ ...row, ...inParts(JSON.parse(String(content))) }),
   },
 };

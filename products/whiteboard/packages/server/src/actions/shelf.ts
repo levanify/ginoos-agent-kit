@@ -109,7 +109,8 @@ export const shelfActions = [
       ...more,
     }),
     run: Effect.fnUntraced(function* ({ after }, actor) {
-      const { shown, more } = page(yield* (yield* Boards).deleted(actor), after);
+      const all = yield* (yield* Boards).deleted(actor),
+        { shown, more } = page(all, after);
       return { boards: shown, ...more };
     }),
   }),

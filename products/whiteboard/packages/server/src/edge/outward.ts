@@ -47,6 +47,7 @@ export const outward = <A, E extends { readonly _tag: string }, R>(
     if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
     const error = Option.getOrUndefined(Cause.findErrorOption(cause));
     if (error === undefined) return logged(Cause.squash(cause), broken);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript does not narrow an `E` by what it is not
     if (!isOutage(error)) return Effect.fail(error as Exclude<E, Outage>);
     if (error._tag === "AccessRefused" || error._tag === "AccessUnreachable")
       return inTheirWords(error);

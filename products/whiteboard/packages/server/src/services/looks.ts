@@ -75,173 +75,173 @@ export class Looks extends Context.Service<
       job: { readonly office: Uint8Array; readonly wish: OfficeWish },
     ) => Effect.Effect<OfficeRead, Fails>;
   }
->()("whiteboard/Looks") {
-  static readonly layer = Layer.effect(
-    Looks,
-    Effect.gen(function* () {
-      const patience = yield* Patience,
-        scope = yield* Effect.scope,
-        context = yield* Effect.context<never>(),
-        process = yield* RcRef.make({ acquire: drawingProcess, idleTimeToLive: restsAfter });
-      /** Each waiting job does itself, and tells whoever waits for it. */
-      let line: FairLine<Effect.Effect<void>> = emptyLine,
-        count = 0,
-        isStopping = false;
-      /** Each tells somebody who waits that there will be no answer. */
-      const unanswered = new Set<Effect.Effect<unknown>>(),
-        stopping = refused("unsupported", "The server is stopping");
+>()("@agent-whiteboard/server/services/looks") {}
+export const looksLayer = Layer.effect(
+  Looks,
+  Effect.gen(function* () {
+    const patience = yield* Patience,
+      scope = yield* Effect.scope,
+      context = yield* Effect.context<never>(),
+      process = yield* RcRef.make({ acquire: drawingProcess, idleTimeToLive: restsAfter });
+    /** Each waiting job does itself, and tells whoever waits for it. */
+    let line: FairLine<Effect.Effect<void>> = emptyLine,
+      count = 0,
+      isStopping = false;
+    /** Each tells somebody who waits that there will be no answer. */
+    const unanswered = new Set<Effect.Effect<unknown>>(),
+      stopping = refused("unsupported", "The server is stopping");
 
-      const wentWrong = (kind: Kind) =>
-        refused("unsupported", `This went wrong on the server. ${advice[kind]}`);
-      const tooMuch = (kind: Kind, why: string) =>
-        refused("too_large", `${why}, so it was stopped. ${advice[kind]}`);
+    const wentWrong = (kind: Kind) =>
+      refused("unsupported", `This went wrong on the server. ${advice[kind]}`);
+    const tooMuch = (kind: Kind, why: string) =>
+      refused("too_large", `${why}, so it was stopped. ${advice[kind]}`);
 
-      /** The process that is there, or a new one if that has ended. */
-      const aProcess = Effect.gen(function* () {
-        const before = yield* RcRef.get(process);
-        if (before.isWell()) return before;
-        yield* RcRef.invalidate(process);
-        return yield* RcRef.get(process);
-      });
-      /** What the process makes of a job. One that did not answer properly is ended, and the next job gets a new one. */
-      const work = <S extends Schema.ConstraintDecoder<unknown>>(job: Job, shape: S) =>
-        Effect.gen(function* () {
-          const number = ++count,
-            { ask } = yield* aProcess,
-            said = ifReads(Said, yield* ask({ number, job }));
-          if (said?.number !== number) return yield* new Nonsense();
-          if ("refused" in said) return refuse(said.refused, said.message);
-          const value: S["Type"] | undefined = ifReads(shape, said.value);
-          return value === undefined ? yield* new Nonsense() : value;
-        }).pipe(
-          Effect.timeout(patience),
-          Effect.onError(() => RcRef.invalidate(process)),
-          Effect.scoped,
-          Effect.catchTags({
-            TimeoutError: () =>
-              tooMuch(job.kind, `This took longer than ${Duration.toSeconds(patience)} seconds`),
-            Broken: ({ hasNoMemory }) =>
-              hasNoMemory
-                ? tooMuch(job.kind, "This needs more memory than there is for one job")
-                : wentWrong(job.kind),
-            Nonsense: () =>
-              Effect.andThen(
-                Effect.logError("A job got an answer that cannot be read"),
-                wentWrong(job.kind),
-              ),
-          }),
-          Effect.flatMap((given) => orRefuse(given)),
-        );
-
-      /** Others wait behind this job, so one whose board cannot be read is refused, whatever broke, and the log says what. */
-      const openedFor =
-        (kind: Kind) =>
-        (ready: Effect.Effect<Job, Fails>): Effect.Effect<Job, Fails> =>
-          Effect.flatMap(
-            Effect.exit(
-              Effect.timeoutOrElse(ready, {
-                duration: longestOpening,
-                orElse: () => Effect.die(new Error("It took too long")),
-              }),
+    /** The process that is there, or a new one if that has ended. */
+    const aProcess = Effect.gen(function* () {
+      const before = yield* RcRef.get(process);
+      if (before.isWell()) return before;
+      yield* RcRef.invalidate(process);
+      return yield* RcRef.get(process);
+    });
+    /** What the process makes of a job. One that did not answer properly is ended, and the next job gets a new one. */
+    const work = <S extends Schema.ConstraintDecoder<unknown>>(job: Job, shape: S) =>
+      Effect.gen(function* () {
+        const number = ++count,
+          { ask } = yield* aProcess,
+          answer = yield* ask({ number, job }),
+          said = ifReads(Said, answer);
+        if (said?.number !== number) return yield* new Nonsense();
+        if ("refused" in said) return refuse(said.refused, said.message);
+        const value: S["Type"] | undefined = ifReads(shape, said.value);
+        return value === undefined ? yield* new Nonsense() : value;
+      }).pipe(
+        Effect.timeout(patience),
+        Effect.onError(() => RcRef.invalidate(process)),
+        Effect.scoped,
+        Effect.catchTags({
+          TimeoutError: () =>
+            tooMuch(job.kind, `This took longer than ${Duration.toSeconds(patience)} seconds`),
+          Broken: ({ hasNoMemory }) =>
+            hasNoMemory
+              ? tooMuch(job.kind, "This needs more memory than there is for one job")
+              : wentWrong(job.kind),
+          Nonsense: () =>
+            Effect.andThen(
+              Effect.logError("A job got an answer that cannot be read"),
+              wentWrong(job.kind),
             ),
-            (exit) =>
-              Exit.isSuccess(exit) ||
-              isRefused(Cause.squash(exit.cause)) ||
-              Cause.hasInterruptsOnly(exit.cause)
-                ? exit
-                : Effect.andThen(
-                    Effect.logError("Could not open a board for a job:", exit.cause),
-                    wentWrong(kind),
-                  ),
-          );
+        }),
+        Effect.flatMap((given) => orRefuse(given)),
+      );
 
-      /** The next job. It counts as being done from this moment. */
-      const next = (): Effect.Effect<void> | undefined => {
-        const [job, later] = nextInLine(line);
-        line = later;
-        return job;
-      };
-      const serve = Effect.fnUntraced(function* (first: Effect.Effect<void> | undefined) {
-        for (let job = first; job !== undefined; job = next()) yield* job;
-      });
-      const ask = Effect.fnUntraced(function* <S extends Schema.ConstraintDecoder<unknown>>(
-        person: string,
-        kind: Kind,
-        shape: S,
-        ready: Effect.Effect<Job, Fails>,
-      ): Effect.fn.Return<S["Type"], Fails> {
-        if (isStopping) return yield* stopping;
-        const done = yield* Deferred.make<S["Type"], Fails>(),
-          giveUp = Deferred.complete(done, stopping),
-          around = yield* Effect.context<never>();
-        const job = ready.pipe(
-          Effect.provideContext(around),
-          openedFor(kind),
-          Effect.flatMap((job) => work(job, shape)),
-          // However this one ends, the others get their turn.
-          Effect.exit,
-          Effect.flatMap((exit) => Deferred.done(done, exit)),
-          Effect.asVoid,
-        );
-        const joined = joinLine(line, person, job);
-        if (isRefusal(joined)) return yield* orRefuse(joined);
-        line = joined;
-        // It does not end with whoever came first, and has nothing of theirs.
-        if (line.serving === undefined)
-          yield* Effect.forkIn(
-            Effect.updateContext(serve(next()), (_: Context.Context<never>) => context),
-            scope,
-            { startImmediately: true },
-          );
-        unanswered.add(giveUp);
-        return yield* Deferred.await(done).pipe(
-          Effect.ensuring(Effect.sync(() => unanswered.delete(giveUp))),
-          // One that has begun goes on to its end.
-          Effect.onInterrupt(() =>
-            Effect.sync(() => {
-              line = leaveLine(line, person, job);
+    /** Others wait behind this job, so one whose board cannot be read is refused, whatever broke, and the log says what. */
+    const openedFor =
+      (kind: Kind) =>
+      (ready: Effect.Effect<Job, Fails>): Effect.Effect<Job, Fails> =>
+        Effect.flatMap(
+          Effect.exit(
+            Effect.timeoutOrElse(ready, {
+              duration: longestOpening,
+              orElse: () => Effect.die(new Error("It took too long")),
             }),
           ),
+          (exit) =>
+            Exit.isSuccess(exit) ||
+            isRefused(Cause.squash(exit.cause)) ||
+            Cause.hasInterruptsOnly(exit.cause)
+              ? exit
+              : Effect.andThen(
+                  Effect.logError("Could not open a board for a job:", exit.cause),
+                  wentWrong(kind),
+                ),
         );
-      });
-      // Before the process ends, so that nobody hears that their job was too much.
-      yield* Effect.addFinalizer(() => {
-        isStopping = true;
-        return Effect.all([...unanswered], { discard: true, concurrency: 1 });
-      });
 
-      return Looks.of({
-        picture: (person, { board, ...job }) =>
-          ask(
-            person,
-            "picture",
-            answers.picture,
-            Effect.map(board, (board) => ({ ...job, board, kind: "picture" })),
-          ),
-        check: (person, { board, ...job }) =>
-          ask(
-            person,
-            "check",
-            answers.check,
-            Effect.map(board, (board) => ({ ...job, board, kind: "check" })),
-          ),
-        cut: (person, { board, ...job }) =>
-          ask(
-            person,
-            "cut",
-            answers.cut,
-            Effect.map(board, (board) => ({ ...job, board, kind: "cut" })),
-          ),
-        file: (person, { board, ...job }) =>
-          ask(
-            person,
-            "file",
-            answers.file,
-            Effect.map(board, (board) => ({ ...job, board, kind: "file" })),
-          ).pipe(Effect.map((made) => ({ ...made, ...fileKind(job.title, job.format) }))),
-        office: (person, job) =>
-          ask(person, "office", answers.office, Effect.succeed({ ...job, kind: "office" })),
-      });
-    }),
-  );
-}
+    /** The next job. It counts as being done from this moment. */
+    const next = (): Effect.Effect<void> | undefined => {
+      const [job, later] = nextInLine(line);
+      line = later;
+      return job;
+    };
+    const serve = Effect.fnUntraced(function* (first: Effect.Effect<void> | undefined) {
+      for (let job = first; job !== undefined; job = next()) yield* job;
+    });
+    const ask = Effect.fnUntraced(function* <S extends Schema.ConstraintDecoder<unknown>>(
+      person: string,
+      kind: Kind,
+      shape: S,
+      ready: Effect.Effect<Job, Fails>,
+    ): Effect.fn.Return<S["Type"], Fails> {
+      if (isStopping) return yield* stopping;
+      const done = yield* Deferred.make<S["Type"], Fails>(),
+        giveUp = Deferred.complete(done, stopping),
+        around = yield* Effect.context<never>();
+      const job = ready.pipe(
+        Effect.provideContext(around),
+        openedFor(kind),
+        Effect.flatMap((job) => work(job, shape)),
+        // However this one ends, the others get their turn.
+        Effect.exit,
+        Effect.flatMap((exit) => Deferred.done(done, exit)),
+        Effect.asVoid,
+      );
+      const joined = joinLine(line, person, job);
+      if (isRefusal(joined)) return yield* orRefuse(joined);
+      line = joined;
+      // It does not end with whoever came first, and has nothing of theirs.
+      if (line.serving === undefined)
+        yield* Effect.forkIn(
+          Effect.updateContext(serve(next()), (_: Context.Context<never>) => context),
+          scope,
+          { startImmediately: true },
+        );
+      unanswered.add(giveUp);
+      return yield* Deferred.await(done).pipe(
+        Effect.ensuring(Effect.sync(() => unanswered.delete(giveUp))),
+        // One that has begun goes on to its end.
+        Effect.onInterrupt(() =>
+          Effect.sync(() => {
+            line = leaveLine(line, person, job);
+          }),
+        ),
+      );
+    });
+    // Before the process ends, so that nobody hears that their job was too much.
+    yield* Effect.addFinalizer(() => {
+      isStopping = true;
+      return Effect.all([...unanswered], { discard: true, concurrency: 1 });
+    });
+
+    return Looks.of({
+      picture: (person, { board, ...job }) =>
+        ask(
+          person,
+          "picture",
+          answers.picture,
+          Effect.map(board, (board) => ({ ...job, board, kind: "picture" })),
+        ),
+      check: (person, { board, ...job }) =>
+        ask(
+          person,
+          "check",
+          answers.check,
+          Effect.map(board, (board) => ({ ...job, board, kind: "check" })),
+        ),
+      cut: (person, { board, ...job }) =>
+        ask(
+          person,
+          "cut",
+          answers.cut,
+          Effect.map(board, (board) => ({ ...job, board, kind: "cut" })),
+        ),
+      file: (person, { board, ...job }) =>
+        ask(
+          person,
+          "file",
+          answers.file,
+          Effect.map(board, (board) => ({ ...job, board, kind: "file" })),
+        ).pipe(Effect.map((made) => ({ ...made, ...fileKind(job.title, job.format) }))),
+      office: (person, job) =>
+        ask(person, "office", answers.office, Effect.succeed({ ...job, kind: "office" })),
+    });
+  }),
+);

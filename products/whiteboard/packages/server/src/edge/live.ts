@@ -55,7 +55,8 @@ export const liveRoute = on(
       ),
     };
     const after = yield* revisionIn(header("Last-Event-ID") ?? query["after"] ?? 0),
-      heard = line(who, yield* Person, part(ask, "id"), after);
+      person = yield* Person,
+      heard = line(who, person, part(ask, "id"), after);
     const encoder = new TextEncoder();
     const said = heard.pipe(
       Stream.map(written),

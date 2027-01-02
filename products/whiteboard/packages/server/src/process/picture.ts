@@ -4,7 +4,7 @@ import { orRefuse } from "../data/refusals.ts";
 import type { Jobs } from "../rules/looks.ts";
 import { areaOf, near } from "./area.ts";
 import { drawnAt, encoded, imageOf } from "./canvas.ts";
-import { made } from "./fault.ts";
+import { Fault, made } from "./fault.ts";
 import { Fonts } from "./fonts.ts";
 import { withSmallerPictures } from "./smaller-pictures.ts";
 import { today } from "./today.ts";
@@ -40,14 +40,17 @@ export const pictureOf = Effect.fnUntraced(
           paint.right > x && paint.left < x + width && paint.bottom > y && paint.top < y + height,
         scale,
       ),
-      drawn = yield* orRefuse(vectorOn(small.reader, area, fonts, yield* today));
+      day = yield* today,
+      drawn = yield* orRefuse(vectorOn(small.reader, area, fonts, day));
     for (;;) {
       const dots = {
           width: Math.max(1, Math.round(width * scale)),
           height: Math.max(1, Math.round(height * scale)),
         },
         { svg, missing } = yield* made(() => outlined(drawn.bytes, fonts, dots)),
-        png = yield* encoded(yield* drawnAt(yield* imageOf(svg), dots, "#ffffff"));
+        image = yield* imageOf(svg),
+        canvas = yield* drawnAt(image, dots, "#ffffff"),
+        png = yield* encoded(canvas);
       if (png.length <= mostBytes || Math.max(dots.width, dots.height) < 400)
         return {
           png: new Uint8Array(png),
@@ -56,5 +59,5 @@ export const pictureOf = Effect.fnUntraced(
       scale *= 0.7;
     }
   },
-  Effect.catchTag("CannotDraw", Effect.die),
+  Effect.catchTag("CannotDraw", ({ cause }) => Effect.fail(new Fault({ cause }))),
 );

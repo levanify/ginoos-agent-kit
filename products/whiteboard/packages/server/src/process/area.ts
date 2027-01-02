@@ -3,7 +3,6 @@ import {
   type BoardReader,
   branchBox,
   type Connector,
-  type Frame,
   isRefusal,
   labelRoom,
   labelsOf,
@@ -14,6 +13,7 @@ import {
   routeEach,
   scene,
 } from "@agent-whiteboard/engine";
+import { frameOf } from "../rules/frame-of.ts";
 
 const margin = 24;
 
@@ -42,7 +42,7 @@ function reaches(
 export function areaOf(reader: BoardReader, ids: readonly string[] | undefined): Area | Refusal {
   const placed = scene(reader),
     asked = ids === undefined ? undefined : new Set(ids);
-  const missing = ids?.find((id) => !reader.frames.has(id as Frame["id"]));
+  const missing = ids?.find((id) => frameOf(reader, id) === undefined);
   if (missing !== undefined)
     return refuse("not_there", `There is no frame ${missing} on this board`);
   const framed = placed.flatMap((frame): Edges[] => {

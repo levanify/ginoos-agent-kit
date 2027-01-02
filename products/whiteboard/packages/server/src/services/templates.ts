@@ -32,77 +32,73 @@ export class SavedTemplates extends Context.Service<
     ) => Effect.Effect<string, Fails>;
     readonly delete: (actor: Actor, id: string) => Effect.Effect<void, Fails>;
   }
->()("whiteboard/SavedTemplates") {
-  static readonly layer = Layer.effect(
-    SavedTemplates,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        boards = yield* Boards,
-        newId = yield* NewId;
-      return SavedTemplates.of({
-        list: ({ person }) =>
-          db.all<Kept>(
-            "SELECT id, title, created FROM templates WHERE person = $1 ORDER BY created DESC, id",
-            [person.id],
-          ),
-        content: Effect.fn("SavedTemplates.content")(function* ({ person }, id) {
-          const row = yield* db.one<{ content: string }>(
-            "SELECT content FROM templates WHERE id = $1 AND person = $2",
-            [id, person.id],
+>()("@agent-whiteboard/server/services/templates/SavedTemplates") {}
+export const savedTemplatesLayer = Layer.effect(
+  SavedTemplates,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      boards = yield* Boards,
+      newId = yield* NewId;
+    return SavedTemplates.of({
+      list: ({ person }) =>
+        db.all<Kept>(
+          "SELECT id, title, created FROM templates WHERE person = $1 ORDER BY created DESC, id",
+          [person.id],
+        ),
+      content: Effect.fn("SavedTemplates.content")(function* ({ person }, id) {
+        const row = yield* db.one<{ content: string }>(
+          "SELECT content FROM templates WHERE id = $1 AND person = $2",
+          [id, person.id],
+        );
+        return row === undefined ? yield* notThere : saved(frameGroup, row.content);
+      }),
+      save: Effect.fn("SavedTemplates.save")(function* (actor, board, frames, title) {
+        yield* boards.access(actor, board);
+        if (!actor.mayEdit) return yield* refused("not_allowed", mayOnlyRead);
+        const group = groupOf((yield* boards.read(board)).reader, frames);
+        if (group === undefined)
+          return yield* refused("deleted", "Choose frames that are on the board");
+        if (group.frames.length + group.connectors.length === 0)
+          return yield* refused("invalid", "Choose the frame that the line is attached to as well");
+        const kept = yield* orRefuse(freshIds(group, () => newId(""))),
+          content = JSON.stringify(kept);
+        if (
+          kept.frames.length > 1_000 ||
+          kept.connectors.length > 2_000 ||
+          content.length > mostLetters
+        )
+          return yield* refused(
+            "too_large",
+            "Keep less in one template: at most 1000 frames and 4 MB",
           );
-          return row === undefined ? yield* notThere : saved(frameGroup, row.content);
-        }),
-        save: Effect.fn("SavedTemplates.save")(function* (actor, board, frames, title) {
-          yield* boards.access(actor, board);
-          if (!actor.mayEdit) return yield* refused("not_allowed", mayOnlyRead);
-          const group = groupOf((yield* boards.read(board)).reader, frames);
-          if (group === undefined)
-            return yield* refused("deleted", "Choose frames that are on the board");
-          if (group.frames.length + group.connectors.length === 0)
-            return yield* refused(
-              "invalid",
-              "Choose the frame that the line is attached to as well",
+        const { id: person } = actor.person,
+          id = newId("t_"),
+          add = Effect.gen(function* () {
+            const has = yield* db.one<{ count: number }>(
+              "SELECT count(*) FROM templates WHERE person = $1",
+              [person],
             );
-          const kept = yield* orRefuse(freshIds(group, () => newId(""))),
-            content = JSON.stringify(kept);
-          if (
-            kept.frames.length > 1_000 ||
-            kept.connectors.length > 2_000 ||
-            content.length > mostLetters
-          )
-            return yield* refused(
-              "too_large",
-              "Keep less in one template: at most 1000 frames and 4 MB",
+            if ((has?.count ?? 0) >= mostTemplates)
+              return yield* refused(
+                "invalid",
+                `You can keep ${mostTemplates} templates. Delete one first`,
+              );
+            yield* db.run(
+              "INSERT INTO templates (id, person, title, content, created) VALUES ($1, $2, $3, $4, $5)",
+              [id, person, title, content, yield* now],
             );
-          const { id: person } = actor.person,
-            id = newId("t_"),
-            add = Effect.gen(function* () {
-              const has = yield* db.one<{ count: number }>(
-                "SELECT count(*) FROM templates WHERE person = $1",
-                [person],
-              );
-              if ((has?.count ?? 0) >= mostTemplates)
-                return yield* refused(
-                  "invalid",
-                  `You can keep ${mostTemplates} templates. Delete one first`,
-                );
-              yield* db.run(
-                "INSERT INTO templates (id, person, title, content, created) VALUES ($1, $2, $3, $4, $5)",
-                [id, person, title, content, yield* now],
-              );
-            });
-          yield* db.transaction(add, { lock: `templates:${person}` });
-          return id;
-        }),
-        delete: Effect.fn("SavedTemplates.delete")(function* (actor, id) {
-          if (!actor.mayEdit) return yield* refused("not_allowed", mayOnlyRead);
-          const gone = yield* db.run("DELETE FROM templates WHERE id = $1 AND person = $2", [
-            id,
-            actor.person.id,
-          ]);
-          if (gone === 0) return yield* notThere;
-        }),
-      });
-    }),
-  );
-}
+          });
+        yield* db.transaction(add, { lock: `templates:${person}` });
+        return id;
+      }),
+      delete: Effect.fn("SavedTemplates.delete")(function* (actor, id) {
+        if (!actor.mayEdit) return yield* refused("not_allowed", mayOnlyRead);
+        const gone = yield* db.run("DELETE FROM templates WHERE id = $1 AND person = $2", [
+          id,
+          actor.person.id,
+        ]);
+        if (gone === 0) return yield* notThere;
+      }),
+    });
+  }),
+);

@@ -9,7 +9,7 @@ import { whiteboard } from "./programs.ts";
 
 const message = Schema.Struct({
   jsonrpc: Schema.Literal("2.0"),
-  id: Schema.Union([Schema.String, Schema.Number]),
+  id: Schema.Union([Schema.String, Schema.Finite]),
   method: Schema.Literals(["tools/call", "resources/read"]),
   params: Schema.optional(Schema.Unknown),
 });
@@ -38,12 +38,15 @@ const unfit = (what: string, unread: Unread): Wrong => {
   return { message: `${what}: ${JSON.stringify(problems, null, 2)}` };
 };
 /** What is wrong with the params of a method, in the words that clients know from the releases before. */
-const wrongIn = ({ method, params }: typeof message.Type): Wrong | undefined =>
+const wrongIn = (
+  { method, params }: typeof message.Type,
+  tools: typeof whiteboard.tools,
+): Wrong | undefined =>
   method === "tools/call"
     ? Result.match(readAs(called, params), {
         onFailure: (unread) => unfit("Invalid tools/call request", unread),
         onSuccess: ({ name }) =>
-          whiteboard.tools.some(({ tool }) => tool.name === name)
+          tools.some(({ tool }) => tool.name === name)
             ? undefined
             : { message: `Tool ${name} not found`, isUnknown: true },
       })
@@ -55,22 +58,28 @@ const wrongIn = ({ method, params }: typeof message.Type): Wrong | undefined =>
             : { message: `Resource not found: ${uri}`, data: { uri }, isUnknown: true },
       });
 
-const { handler, ...route } = mcpRoute(whiteboard, { path: "/mcp", by: () => Entrance });
-export const mcp: Route<Effect.Services<ReturnType<typeof handler>> | Sent> = {
-  ...route,
-  handler: Effect.fnUntraced(function* (ask) {
-    const { text } = yield* Sent,
-      asked = read(text),
-      wrong = Result.isSuccess(asked) ? wrongIn(asked.success) : undefined;
-    if (wrong === undefined || Result.isFailure(asked))
-      return yield* handler({ ...ask, text: Effect.succeed(text) });
-    // Without what it asks for it is refused too. Something about the request can be wrong before that.
-    const { isUnknown = false, ...said } = wrong,
-      params = Option.getOrElse(metaOf(asked.success.params), () => ({})),
-      without = isUnknown ? text : JSON.stringify({ ...asked.success, params }),
-      refused = yield* handler({ ...ask, text: Effect.succeed(without) });
-    return refused.status === 200
-      ? Response.json({ jsonrpc: "2.0", id: asked.success.id, error: { code: -32602, ...said } })
-      : refused;
-  }),
+const routeOf = (offered: typeof whiteboard) =>
+  mcpRoute(offered, { path: "/mcp", by: () => Entrance });
+type Needs = Effect.Services<ReturnType<ReturnType<typeof routeOf>["handler"]>> | Sent;
+export const mcpFor = (offered: typeof whiteboard): Route<Needs> => {
+  const { handler, ...route } = routeOf(offered);
+  return {
+    ...route,
+    handler: Effect.fnUntraced(function* (ask) {
+      const { text } = yield* Sent,
+        asked = read(text),
+        wrong = Result.isSuccess(asked) ? wrongIn(asked.success, offered.tools) : undefined;
+      if (wrong === undefined || Result.isFailure(asked))
+        return yield* handler({ ...ask, text: Effect.succeed(text) });
+      // Without what it asks for it is refused too. Something about the request can be wrong before that.
+      const { isUnknown = false, ...said } = wrong,
+        params = Option.getOrElse(metaOf(asked.success.params), () => ({})),
+        without = isUnknown ? text : JSON.stringify({ ...asked.success, params }),
+        refused = yield* handler({ ...ask, text: Effect.succeed(without) });
+      return refused.status === 200
+        ? Response.json({ jsonrpc: "2.0", id: asked.success.id, error: { code: -32602, ...said } })
+        : refused;
+    }),
+  };
 };
+export const mcp = mcpFor(whiteboard);

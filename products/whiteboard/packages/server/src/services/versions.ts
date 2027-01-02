@@ -40,52 +40,51 @@ export class Versions extends Context.Service<
       to: number,
     ) => Effect.Effect<readonly Difference[], Fails>;
   }
->()("whiteboard/Versions") {
-  static readonly layer = Layer.effect(
-    Versions,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        boards = yield* Boards;
-      return Versions.of({
-        list: (board) =>
-          db.all<Version>(
-            'SELECT revision, name, by_name AS "byName", at FROM versions WHERE board = $1 ORDER BY revision DESC',
-            [board],
-          ),
-        authors: (board) =>
-          db.all<Author>(
-            `SELECT by, by_name AS "byName", via = 'agent' AS "isAgent", count(*) AS changes
-             FROM changes WHERE board = $1 GROUP BY by, by_name, via ORDER BY changes DESC, by, by_name, via`,
-            [board],
-          ),
-        name: (actor, board, revision, name) =>
-          boards.alone(
-            actor,
-            board,
-            "editor",
-            Effect.fnUntraced(function* ({ about }) {
-              if (revision > about.revision)
-                return yield* refused("deleted", "This board has no such version");
-              if (name === "")
-                yield* db.run("DELETE FROM versions WHERE board = $1 AND revision = $2", [
-                  board,
-                  revision,
-                ]);
-              else
-                yield* db.run(
-                  `INSERT INTO versions (board, revision, name, by_name, at) VALUES ($1, $2, $3, $4, $5)
-                   ON CONFLICT (board, revision) DO UPDATE SET
-                     name = excluded.name, by_name = excluded.by_name, at = excluded.at`,
-                  [board, revision, name, actor.shownAs, yield* now],
-                );
-            }),
-          ),
-        differences: Effect.fn("Versions.differences")(function* (board, from, to) {
-          const before = yield* boards.at(board, from),
-            after = yield* boards.at(board, to);
-          return differences(before.reader, after.reader);
-        }),
-      });
-    }),
-  );
-}
+>()("@agent-whiteboard/server/services/versions") {}
+export const versionsLayer = Layer.effect(
+  Versions,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      boards = yield* Boards;
+    return Versions.of({
+      list: (board) =>
+        db.all<Version>(
+          'SELECT revision, name, by_name AS "byName", at FROM versions WHERE board = $1 ORDER BY revision DESC',
+          [board],
+        ),
+      authors: (board) =>
+        db.all<Author>(
+          `SELECT by, by_name AS "byName", via = 'agent' AS "isAgent", count(*) AS changes
+           FROM changes WHERE board = $1 GROUP BY by, by_name, via ORDER BY changes DESC, by, by_name, via`,
+          [board],
+        ),
+      name: (actor, board, revision, name) =>
+        boards.alone(
+          actor,
+          board,
+          "editor",
+          Effect.fnUntraced(function* ({ about }) {
+            if (revision > about.revision)
+              return yield* refused("deleted", "This board has no such version");
+            if (name === "")
+              yield* db.run("DELETE FROM versions WHERE board = $1 AND revision = $2", [
+                board,
+                revision,
+              ]);
+            else
+              yield* db.run(
+                `INSERT INTO versions (board, revision, name, by_name, at) VALUES ($1, $2, $3, $4, $5)
+                 ON CONFLICT (board, revision) DO UPDATE SET
+                   name = excluded.name, by_name = excluded.by_name, at = excluded.at`,
+                [board, revision, name, actor.shownAs, yield* now],
+              );
+          }),
+        ),
+      differences: Effect.fn("Versions.differences")(function* (board, from, to) {
+        const before = yield* boards.at(board, from),
+          after = yield* boards.at(board, to);
+        return differences(before.reader, after.reader);
+      }),
+    });
+  }),
+);

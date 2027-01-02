@@ -24,8 +24,10 @@ const reduced = Effect.fnUntraced(
     const width = Math.max(1, Math.round(across * share)),
       height = Math.max(1, Math.round(down * share)),
       isPhoto = type === "image/jpeg",
-      bytes = yield* encoded(yield* drawnAt(whole, { width, height }), isPhoto ? 90 : undefined);
+      canvas = yield* drawnAt(whole, { width, height }),
+      bytes = yield* encoded(canvas, isPhoto ? 90 : undefined);
     const [x, y] = [width / across, height / down];
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it is only drawn, and never kept on a board
     return {
       ...picture,
       ...(crop && {
@@ -34,10 +36,10 @@ const reduced = Effect.fnUntraced(
       type: isPhoto ? "image/jpeg" : "image/png",
       across: width,
       down: height,
-      data: bytes.toString("base64") as Bitmap["data"],
+      data: bytes.toString("base64"),
     } as Bitmap;
   },
-  Effect.catchTag("CannotDraw", () => Effect.succeed(undefined)),
+  Effect.catchTag("CannotDraw", () => Effect.undefined),
 );
 
 /** A picture as a board can hold it, of at most so many bytes, or nothing if the drawing library cannot read it. */
@@ -59,12 +61,13 @@ export const smallPicture = Effect.fnUntraced(
           width: Math.max(1, whole.width * scale),
           height: Math.max(1, whole.height * scale),
         },
-        made = yield* encoded(yield* drawnAt(whole, fits), quality);
+        canvas = yield* drawnAt(whole, fits),
+        made = yield* encoded(canvas, quality);
       if (made.length <= limit) return new Uint8Array(made);
     }
     return undefined;
   },
-  Effect.catchTag("CannotDraw", () => Effect.succeed(undefined)),
+  Effect.catchTag("CannotDraw", () => Effect.undefined),
 );
 
 /**

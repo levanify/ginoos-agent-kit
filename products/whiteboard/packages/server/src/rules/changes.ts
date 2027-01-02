@@ -4,7 +4,8 @@ import { Schema, Struct } from "effect";
 import { saved } from "./saved.ts";
 
 const recorded = Change.fields.recorded;
-const anything = Schema.Record(Schema.String, Schema.Unknown);
+/** An object of which nothing is known. */
+export const anything = Schema.Record(Schema.String, Schema.Unknown);
 /** What plays a change again, and what takes it back. */
 export const forward = Schema.Struct(Struct.pick(recorded.fields, ["edits", "results"])),
   backward = Schema.Struct(Struct.pick(recorded.fields, ["undo", "resultsBefore"]));

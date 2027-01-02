@@ -135,235 +135,234 @@ export class Changes extends Context.Service<
       part?: HistoryPart,
     ) => Effect.Effect<readonly Said[], DatabaseError>;
   }
->()("whiteboard/Changes") {
-  static readonly layer = Layer.effect(
-    Changes,
-    Effect.gen(function* () {
-      const boards = yield* Boards,
-        crowd = yield* Crowd,
-        log = yield* ChangeLog,
-        open = yield* OpenBoards,
-        uploads = yield* UploadShelf,
-        newId = yield* NewId,
-        most = yield* MostWeight;
-      type Prepare = (turn: OpenTurn, at: string) => Effect.Effect<Make, Fails>;
+>()("@agent-whiteboard/server/services/changes") {}
+export const changesLayer = Layer.effect(
+  Changes,
+  Effect.gen(function* () {
+    const boards = yield* Boards,
+      crowd = yield* Crowd,
+      log = yield* ChangeLog,
+      open = yield* OpenBoards,
+      uploads = yield* UploadShelf,
+      newId = yield* NewId,
+      most = yield* MostWeight;
+    type Prepare = (turn: OpenTurn, at: string) => Effect.Effect<Make, Fails>;
 
-      const tooMuch = (reader: BoardReader, before: Weight): Refusal | undefined =>
-        reader.frames.size > mostFrames
-          ? refuse("too_large", `A board holds at most ${mostFrames} frames`)
-          : tooHeavy(weightOf(reader), most, before);
-      /** What was changed after that revision. Whoever works on the board as it is needs no look at the database. */
-      const sinceThen = (board: string, { revision }: Held, base: number) =>
-        base >= revision ? Effect.succeed<readonly Past[]>([]) : log.since(board, base);
-      const settle = (at: string) => ({ now: at, fresh: "no" as const });
+    const tooMuch = (reader: BoardReader, before: Weight): Refusal | undefined =>
+      reader.frames.size > mostFrames
+        ? refuse("too_large", `A board holds at most ${mostFrames} frames`)
+        : tooHeavy(weightOf(reader), most, before);
+    /** What was changed after that revision. Whoever works on the board as it is needs no look at the database. */
+    const sinceThen = (board: string, { revision }: Held, base: number) =>
+      base >= revision ? Effect.succeed<readonly Past[]>([]) : log.since(board, base);
+    const settle = (at: string) => ({ now: at, fresh: "no" as const });
 
-      const earlier = Effect.fnUntraced(function* (
-        actor: Actor,
-        board: string,
-        { changeId, says, undoes = [], asked }: Omit<Sent, "connection">,
-      ) {
-        const before = yield* log.sentAs(board, actor.person.id, changeId);
-        if (before === undefined) return undefined;
-        const { change, agent, asked: then = asked } = before;
-        if (agent !== null && agent !== connectionOf(actor))
-          return yield* refused("invalid", "Use a new changeId for this connection");
-        return change.says === says && change.undoes.join() === undoes.join() && then === asked
-          ? change
-          : yield* refused(
-              "invalid",
-              "This changeId was used for something else. Give each change an ID of its own",
-            );
+    const earlier = Effect.fnUntraced(function* (
+      actor: Actor,
+      board: string,
+      { changeId, says, undoes = [], asked }: Omit<Sent, "connection">,
+    ) {
+      const before = yield* log.sentAs(board, actor.person.id, changeId);
+      if (before === undefined) return undefined;
+      const { change, agent, asked: then = asked } = before;
+      if (agent !== null && agent !== connectionOf(actor))
+        return yield* refused("invalid", "Use a new changeId for this connection");
+      return change.says === says && change.undoes.join() === undoes.join() && then === asked
+        ? change
+        : yield* refused(
+            "invalid",
+            "This changeId was used for something else. Give each change an ID of its own",
+          );
+    });
+    const writeIn = Effect.fn("Changes.write")(function* (
+      turn: OpenTurn,
+      sent: Sent,
+      prepare: Prepare,
+    ) {
+      const { actor, board, held, after } = turn,
+        { changeId, connection, says, undoes = [], asked } = sent,
+        before = yield* earlier(actor, board, sent);
+      if (before !== undefined) return before;
+      const at = yield* now,
+        make = yield* prepare(turn, at),
+        recorded = yield* orRefuse(attempt(held, make, (reader) => tooMuch(reader, held.weight))),
+        revision = held.revision + 1;
+      const change = mustBe(Change, {
+        ...{
+          id: newId("h_"),
+          revision,
+          changeId,
+          by: actor.person.id,
+          byName: actor.shownAs,
+          via: actor.via,
+        },
+        ...{ session: connection, at, undoes, says, recorded },
       });
-      const writeIn = Effect.fn("Changes.write")(function* (
-        turn: OpenTurn,
-        sent: Sent,
-        prepare: Prepare,
-      ) {
-        const { actor, board, held, after } = turn,
-          { changeId, connection, says, undoes = [], asked } = sent,
-          before = yield* earlier(actor, board, sent);
-        if (before !== undefined) return before;
-        const at = yield* now,
-          make = yield* prepare(turn, at),
-          recorded = yield* orRefuse(attempt(held, make, (reader) => tooMuch(reader, held.weight))),
-          revision = held.revision + 1;
-        const change = mustBe(Change, {
-          ...{
-            id: newId("h_"),
-            revision,
-            changeId,
-            by: actor.person.id,
-            byName: actor.shownAs,
-            via: actor.via,
-          },
-          ...{ session: connection, at, undoes, says, recorded },
-        });
-        const trace = actor.via === "agent" ? actor.trace : null;
-        yield* log.add(board, change, { connection: connectionOf(actor), trace, asked });
-        yield* boards.advance(board, revision, at);
-        yield* after(() => {
-          const taken = Result.try(() => open.take(board, held, change));
-          // It is saved, so people hear of it. The next one reads the board again.
-          if (Result.isFailure(taken)) open.drop(board);
-          boards.tell(board, { kind: "changed", change });
-          return Result.isFailure(taken) ? Effect.die(taken.failure) : Effect.void;
-        });
-        return change;
+      const trace = actor.via === "agent" ? actor.trace : null;
+      yield* log.add(board, change, { connection: connectionOf(actor), trace, asked });
+      yield* boards.advance(board, revision, at);
+      yield* after(() => {
+        const taken = Result.try(() => open.take(board, held, change));
+        // It is saved, so people hear of it. The next one reads the board again.
+        if (Result.isFailure(taken)) open.drop(board);
+        boards.tell(board, { kind: "changed", change });
+        return Result.isFailure(taken) ? Effect.die(taken.failure) : Effect.void;
       });
-      const write = (actor: Actor, board: string, sent: Sent, prepare: Prepare) =>
-        boards.open(actor, board, "commenter", (turn) => writeIn(turn, sent, prepare));
+      return change;
+    });
+    const write = (actor: Actor, board: string, sent: Sent, prepare: Prepare) =>
+      boards.open(actor, board, "commenter", (turn) => writeIn(turn, sent, prepare));
 
-      return Changes.of({
-        change: (actor, board, sent) =>
-          write(
-            actor,
-            board,
-            sent,
-            Effect.fnUntraced(function* ({ held, may, about }, at) {
-              const since = yield* sinceThen(board, held, sent.baseRevision),
-                members = crowd.known(board, about.shares),
-                isOwn = (by: Past) => by.by === actor.person.id && by.session === sent.connection;
-              return (file) => {
-                const me = { id: actor.person.id, name: actor.shownAs },
-                  no =
-                    signedByAnother(file.reader, sent.edits, me, may, members) ??
-                    roleFor(sent.edits, may);
-                if (no !== undefined) return no;
-                const done = file.accept(sent.edits, settle(at), guard(file, since, isOwn));
-                return "refusal" in done ? inTheMeantime(done.refusal, since, isOwn) : done;
-              };
-            }),
-          ),
-        edit: (actor, board, { changeId, says, edits, baseRevision, asked = edits }) =>
-          write(
-            actor,
-            board,
-            { changeId, says, connection: "agent", asked: digest(asked) },
-            Effect.fnUntraced(function* ({ held, may, about }, at) {
-              yield* orRefuse(roleFor(edits, may));
-              const { revision, weight } = held;
-              if (baseRevision > revision)
-                return yield* refused(
-                  "invalid",
-                  `This board is at revision ${revision}. Use the revision that read_board gives for it`,
-                );
-              const since = yield* sinceThen(board, held, baseRevision),
-                members = crowd.known(board, about.shares);
-              return (file) => {
-                let placed = 0,
-                  count = file.reader.frames.size;
-                const context: EditContext = {
-                  ids: { next: () => newId("") },
-                  author: actor.person.id,
-                  authorName: actor.shownAs,
-                  isOwner: may === "owner",
-                  members,
-                  now: at,
-                  upload: (id) => {
-                    const picture = uploads.get(actor.person.id, id);
-                    placed += picture?.length ?? 0;
-                    return picture;
-                  },
-                };
-                const { allow } = guard(file, since, () => false);
-                /** During the change and not only at its end: a few words can place a picture or copy a thousand frames. */
-                const tooMuchSoFar = () => {
-                  if (placed > mostPlaced)
-                    return refuse(
-                      "too_large",
-                      "Place fewer pictures in one change, at most 40 MB together",
-                    );
-                  const { size } = file.reader.frames;
-                  if (size === count) return undefined;
-                  count = size;
-                  return tooMuch(file.reader, weight);
-                };
-                const done = file.request(edits, context, settle(at), {
-                  allow: (touches, edit, index) => allow?.(touches, edit, index) ?? tooMuchSoFar(),
-                });
-                return "refusal" in done
-                  ? inBatch(done.refusal, done.index, edits, file.reader)
-                  : done;
-              };
-            }),
-          ),
-        put: (turn, { changeId, says, edits }) =>
-          writeIn(turn, { changeId, says, connection: "server" }, ({ may }, at) =>
-            Effect.as(orRefuse(roleFor(edits, may)), (file) =>
-              file.accept(edits, settle(at), {}, "undo"),
-            ),
-          ),
-        undo: (actor, board, sent) =>
-          write(
-            actor,
-            board,
-            { ...sent, says: "Undo", undoes: [sent.undoes] },
-            Effect.fnUntraced(function* ({ held, may }, at) {
-              const change = yield* log.read(board, sent.undoes);
-              if (change === undefined)
-                return yield* refused(
-                  "deleted",
-                  "There is no such change. board_history has the IDs of all of them",
-                );
-              if (change.by !== actor.person.id)
-                return yield* refused(
-                  "not_allowed",
-                  `${change.byName} made this change. You can undo your own`,
-                );
-              const later = yield* sinceThen(board, held, change.revision);
-              if (later.some((one) => one.undoes.includes(change.id)))
-                return yield* refused("changed_since", "This change is undone already");
-              yield* orRefuse(roleFor(change.recorded.edits, may));
-              return (file) => {
-                const own = guard(file, later, (by) => by.by === actor.person.id),
-                  undone = file.accept(change.recorded.undo, settle(at), own, "undo");
-                return "refusal" in undone && undone.refusal.refused === "changed_since"
-                  ? refuse(
-                      "changed_since",
-                      "You or somebody else changed this afterwards, so it can no longer be undone",
-                    )
-                  : undone;
-              };
-            }),
-          ),
-        restore: Effect.fn("Changes.restore")(function* (
+    return Changes.of({
+      change: (actor, board, sent) =>
+        write(
           actor,
           board,
-          { revision, changeId, latest },
-        ) {
-          yield* boards.access(actor, board, "commenter");
-          // It can take a while, and what was once saved stays the same.
-          const old = yield* Effect.result(boards.at(board, revision)),
-            said = { changeId, connection: "restore", says: `Restore version ${revision}` };
-          return yield* write(
-            actor,
-            board,
-            said,
-            Effect.fnUntraced(function* ({ held, may }, at) {
-              if (!atLeast(may, "editor"))
-                return yield* refused("not_allowed", "Only editors can restore an earlier version");
-              if (latest !== undefined && latest !== held.revision)
-                return yield* refused(
-                  "changed_since",
-                  "The board has changed in the meantime. Look at it again first",
-                );
-              const { reader } = yield* Effect.fromResult(old);
-              return (file) => {
-                const step = boardSwap(file.reader, reader);
-                return step === undefined
-                  ? refuse("invalid", "The board is at this version already")
-                  : file.accept([step], settle(at), {}, "undo");
+          sent,
+          Effect.fnUntraced(function* ({ held, may, about }, at) {
+            const since = yield* sinceThen(board, held, sent.baseRevision),
+              members = crowd.known(board, about.shares),
+              isOwn = (by: Past) => by.by === actor.person.id && by.session === sent.connection;
+            return (file) => {
+              const me = { id: actor.person.id, name: actor.shownAs },
+                no =
+                  signedByAnother(file.reader, sent.edits, me, may, members) ??
+                  roleFor(sent.edits, may);
+              if (no !== undefined) return no;
+              const done = file.accept(sent.edits, settle(at), guard(file, since, isOwn));
+              return "refusal" in done ? inTheMeantime(done.refusal, since, isOwn) : done;
+            };
+          }),
+        ),
+      edit: (actor, board, { changeId, says, edits, baseRevision, asked = edits }) =>
+        write(
+          actor,
+          board,
+          { changeId, says, connection: "agent", asked: digest(asked) },
+          Effect.fnUntraced(function* ({ held, may, about }, at) {
+            yield* orRefuse(roleFor(edits, may));
+            const { revision, weight } = held;
+            if (baseRevision > revision)
+              return yield* refused(
+                "invalid",
+                `This board is at revision ${revision}. Use the revision that read_board gives for it`,
+              );
+            const since = yield* sinceThen(board, held, baseRevision),
+              members = crowd.known(board, about.shares);
+            return (file) => {
+              let placed = 0,
+                count = file.reader.frames.size;
+              const context: EditContext = {
+                ids: { next: () => newId("") },
+                author: actor.person.id,
+                authorName: actor.shownAs,
+                isOwner: may === "owner",
+                members,
+                now: at,
+                upload: (id) => {
+                  const picture = uploads.get(actor.person.id, id);
+                  placed += picture?.length ?? 0;
+                  return picture;
+                },
               };
-            }),
-          );
-        }),
-        sentBefore: Effect.fnUntraced(function* (actor, board, { changeId, says, asked }) {
-          yield* boards.access(actor, board, "commenter");
-          return yield* earlier(actor, board, { changeId, says, asked: digest(asked) });
-        }),
-        after: log.after,
-        history: log.history,
-      });
-    }),
-  );
-}
+              const { allow } = guard(file, since, () => false);
+              /** During the change and not only at its end: a few words can place a picture or copy a thousand frames. */
+              const tooMuchSoFar = () => {
+                if (placed > mostPlaced)
+                  return refuse(
+                    "too_large",
+                    "Place fewer pictures in one change, at most 40 MB together",
+                  );
+                const { size } = file.reader.frames;
+                if (size === count) return undefined;
+                count = size;
+                return tooMuch(file.reader, weight);
+              };
+              const done = file.request(edits, context, settle(at), {
+                allow: (touches, edit, index) => allow?.(touches, edit, index) ?? tooMuchSoFar(),
+              });
+              return "refusal" in done
+                ? inBatch(done.refusal, done.index, edits, file.reader)
+                : done;
+            };
+          }),
+        ),
+      put: (turn, { changeId, says, edits }) =>
+        writeIn(turn, { changeId, says, connection: "server" }, ({ may }, at) =>
+          Effect.as(orRefuse(roleFor(edits, may)), (file) =>
+            file.accept(edits, settle(at), {}, "undo"),
+          ),
+        ),
+      undo: (actor, board, sent) =>
+        write(
+          actor,
+          board,
+          { ...sent, says: "Undo", undoes: [sent.undoes] },
+          Effect.fnUntraced(function* ({ held, may }, at) {
+            const change = yield* log.read(board, sent.undoes);
+            if (change === undefined)
+              return yield* refused(
+                "deleted",
+                "There is no such change. board_history has the IDs of all of them",
+              );
+            if (change.by !== actor.person.id)
+              return yield* refused(
+                "not_allowed",
+                `${change.byName} made this change. You can undo your own`,
+              );
+            const later = yield* sinceThen(board, held, change.revision);
+            if (later.some((one) => one.undoes.includes(change.id)))
+              return yield* refused("changed_since", "This change is undone already");
+            yield* orRefuse(roleFor(change.recorded.edits, may));
+            return (file) => {
+              const own = guard(file, later, (by) => by.by === actor.person.id),
+                undone = file.accept(change.recorded.undo, settle(at), own, "undo");
+              return "refusal" in undone && undone.refusal.refused === "changed_since"
+                ? refuse(
+                    "changed_since",
+                    "You or somebody else changed this afterwards, so it can no longer be undone",
+                  )
+                : undone;
+            };
+          }),
+        ),
+      restore: Effect.fn("Changes.restore")(function* (
+        actor,
+        board,
+        { revision, changeId, latest },
+      ) {
+        yield* boards.access(actor, board, "commenter");
+        // It can take a while, and what was once saved stays the same.
+        const old = yield* Effect.result(boards.at(board, revision)),
+          said = { changeId, connection: "restore", says: `Restore version ${revision}` };
+        return yield* write(
+          actor,
+          board,
+          said,
+          Effect.fnUntraced(function* ({ held, may }, at) {
+            if (!atLeast(may, "editor"))
+              return yield* refused("not_allowed", "Only editors can restore an earlier version");
+            if (latest !== undefined && latest !== held.revision)
+              return yield* refused(
+                "changed_since",
+                "The board has changed in the meantime. Look at it again first",
+              );
+            const { reader } = yield* Effect.fromResult(old);
+            return (file) => {
+              const step = boardSwap(file.reader, reader);
+              return step === undefined
+                ? refuse("invalid", "The board is at this version already")
+                : file.accept([step], settle(at), {}, "undo");
+            };
+          }),
+        );
+      }),
+      sentBefore: Effect.fnUntraced(function* (actor, board, { changeId, says, asked }) {
+        yield* boards.access(actor, board, "commenter");
+        return yield* earlier(actor, board, { changeId, says, asked: digest(asked) });
+      }),
+      after: log.after,
+      history: log.history,
+    });
+  }),
+);

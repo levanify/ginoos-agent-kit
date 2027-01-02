@@ -84,116 +84,115 @@ export class ChangeLog extends Context.Service<
       step: (one: Step) => void,
     ) => Effect.Effect<void, DatabaseError>;
   }
->()("whiteboard/ChangeLog") {
-  static readonly layer = Layer.effect(
-    ChangeLog,
-    Effect.gen(function* () {
-      const db = yield* Database;
-      return ChangeLog.of({
-        add: Effect.fnUntraced(function* (board, change, { connection, trace, asked }) {
-          const { revision, id, changeId, by, via, at } = change,
-            saved = inParts({ ...change, asked });
-          yield* db.run(
-            `INSERT INTO changes (board, revision, id, change_id, by, by_name, via, about, forward, backward)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-            [
-              board,
-              revision,
-              id,
-              changeId,
-              by,
-              saved.by_name,
-              saved.via,
-              saved.about,
-              saved.forward,
-              saved.backward,
-            ],
+>()("@agent-whiteboard/server/services/change-log/ChangeLog") {}
+export const changeLogLayer = Layer.effect(
+  ChangeLog,
+  Effect.gen(function* () {
+    const db = yield* Database;
+    return ChangeLog.of({
+      add: Effect.fnUntraced(function* (board, change, { connection, trace, asked }) {
+        const { revision, id, changeId, by, via, at } = change,
+          saved = inParts({ ...change, asked });
+        yield* db.run(
+          `INSERT INTO changes (board, revision, id, change_id, by, by_name, via, about, forward, backward)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            board,
+            revision,
+            id,
+            changeId,
+            by,
+            saved.by_name,
+            saved.via,
+            saved.about,
+            saved.forward,
+            saved.backward,
+          ],
+        );
+        yield* db.run(
+          "INSERT INTO board_outcomes (board, revision, connection, trace, via, at) VALUES ($1, $2, $3, $4, $5, $6)",
+          [board, revision, connection, trace, via, at],
+        );
+      }),
+      after: Effect.fnUntraced(function* (board, revision) {
+        const row = yield* db.one<Whole>(
+          `SELECT ${whole} FROM changes c WHERE board = $1 AND revision > $2 ORDER BY revision LIMIT 1`,
+          [board, revision],
+        );
+        return row && changeIn(row);
+      }),
+      read: Effect.fnUntraced(function* (board, id) {
+        const row = yield* db.one<Whole>(
+          `SELECT ${whole} FROM changes c WHERE board = $1 AND id = $2`,
+          [board, id],
+        );
+        return row && changeIn(row);
+      }),
+      sentAs: Effect.fnUntraced(function* (board, person, changeId) {
+        const row = yield* db.one<Whole & { connection: string | null }>(
+          `SELECT ${whole}, o.connection FROM changes c
+           LEFT JOIN board_outcomes o ON o.board = c.board AND o.revision = c.revision
+           WHERE c.board = $1 AND c.by = $2 AND c.change_id = $3`,
+          [board, person, changeId],
+        );
+        if (row === undefined) return undefined;
+        const { asked } = saved(asking, row.about);
+        return { change: changeIn(row), agent: row.connection, asked };
+      }),
+      since: Effect.fnUntraced(function* (board, revision) {
+        const rows = yield* db.all<Pick<Whole, "about">>(
+          "SELECT about FROM changes WHERE board = $1 AND revision > $2 ORDER BY revision",
+          [board, revision],
+        );
+        return savedInEach(
+          pasts,
+          rows.map(({ about }) => about),
+        );
+      }),
+      history: Effect.fnUntraced(function* (
+        board,
+        { before = Number.MAX_SAFE_INTEGER, limit = 50, author }: HistoryPart = {},
+      ) {
+        const rows = yield* db.all<Pick<Whole, "about">>(
+          `SELECT about FROM changes
+           WHERE board = $1 AND revision < $2 AND ($3::text IS NULL OR (by = $3 AND by_name = $4))
+           ORDER BY revision DESC LIMIT $5`,
+          [board, before, author?.by ?? null, author?.byName ?? null, limit],
+        );
+        return savedInEach(
+          saids,
+          rows.map(({ about }) => about),
+        );
+      }),
+      play: Effect.fnUntraced(function* (board, from, to, step) {
+        const isForward = to >= from,
+          [what, order, next] = isForward
+            ? (["forward", "ASC", "revision > $2 AND revision <= $3"] as const)
+            : (["backward", "DESC", "revision <= $2 AND revision > $3"] as const);
+        for (let at = from; at !== to;) {
+          const rows = yield* db.all<{ revision: number; step: string }>(
+            `SELECT revision, step FROM (
+               SELECT revision, step,
+                 sum(octet_length(step)) OVER (ORDER BY revision ${order}) - octet_length(step) AS before
+               FROM (SELECT revision, ${what} AS step FROM changes WHERE board = $1 AND ${next}
+                     ORDER BY revision ${order} LIMIT ${atOnce.rows}) AS next
+             ) AS part WHERE before < ${atOnce.bytes} ORDER BY revision ${order}`,
+            [board, at, to],
           );
-          yield* db.run(
-            "INSERT INTO board_outcomes (board, revision, connection, trace, via, at) VALUES ($1, $2, $3, $4, $5, $6)",
-            [board, revision, connection, trace, via, at],
-          );
-        }),
-        after: Effect.fnUntraced(function* (board, revision) {
-          const row = yield* db.one<Whole>(
-            `SELECT ${whole} FROM changes c WHERE board = $1 AND revision > $2 ORDER BY revision LIMIT 1`,
-            [board, revision],
-          );
-          return row && changeIn(row);
-        }),
-        read: Effect.fnUntraced(function* (board, id) {
-          const row = yield* db.one<Whole>(
-            `SELECT ${whole} FROM changes c WHERE board = $1 AND id = $2`,
-            [board, id],
-          );
-          return row && changeIn(row);
-        }),
-        sentAs: Effect.fnUntraced(function* (board, person, changeId) {
-          const row = yield* db.one<Whole & { connection: string | null }>(
-            `SELECT ${whole}, o.connection FROM changes c
-             LEFT JOIN board_outcomes o ON o.board = c.board AND o.revision = c.revision
-             WHERE c.board = $1 AND c.by = $2 AND c.change_id = $3`,
-            [board, person, changeId],
-          );
-          if (row === undefined) return undefined;
-          const { asked } = saved(asking, row.about);
-          return { change: changeIn(row), agent: row.connection, asked };
-        }),
-        since: Effect.fnUntraced(function* (board, revision) {
-          const rows = yield* db.all<Pick<Whole, "about">>(
-            "SELECT about FROM changes WHERE board = $1 AND revision > $2 ORDER BY revision",
-            [board, revision],
-          );
-          return savedInEach(
-            pasts,
-            rows.map(({ about }) => about),
-          );
-        }),
-        history: Effect.fnUntraced(function* (
-          board,
-          { before = Number.MAX_SAFE_INTEGER, limit = 50, author }: HistoryPart = {},
-        ) {
-          const rows = yield* db.all<Pick<Whole, "about">>(
-            `SELECT about FROM changes
-             WHERE board = $1 AND revision < $2 AND ($3::text IS NULL OR (by = $3 AND by_name = $4))
-             ORDER BY revision DESC LIMIT $5`,
-            [board, before, author?.by ?? null, author?.byName ?? null, limit],
-          );
-          return savedInEach(
-            saids,
-            rows.map(({ about }) => about),
-          );
-        }),
-        play: Effect.fnUntraced(function* (board, from, to, step) {
-          const isForward = to >= from,
-            [what, order, next] = isForward
-              ? (["forward", "ASC", "revision > $2 AND revision <= $3"] as const)
-              : (["backward", "DESC", "revision <= $2 AND revision > $3"] as const);
-          for (let at = from; at !== to;) {
-            const rows = yield* db.all<{ revision: number; step: string }>(
-              `SELECT revision, step FROM (
-                 SELECT revision, step,
-                   sum(octet_length(step)) OVER (ORDER BY revision ${order}) - octet_length(step) AS before
-                 FROM (SELECT revision, ${what} AS step FROM changes WHERE board = $1 AND ${next}
-                       ORDER BY revision ${order} LIMIT ${atOnce.rows}) AS next
-               ) AS part WHERE before < ${atOnce.bytes} ORDER BY revision ${order}`,
-              [board, at, to],
+          if (rows.length === 0)
+            return yield* Effect.die(
+              new Error(`Board ${board} has no changes between revisions ${at} and ${to}`),
             );
-            if (rows.length === 0)
-              return yield* Effect.die(
-                new Error(`Board ${board} has no changes between revisions ${at} and ${to}`),
-              );
-            for (const { revision, step: text } of rows) {
-              at = isForward ? revision : revision - 1;
-              step(
-                isForward
-                  ? { at, forward: saved(forward, text) }
-                  : { at, backward: saved(backward, text) },
-              );
-            }
+          for (const { revision, step: text } of rows) {
+            at = isForward ? revision : revision - 1;
+            step(
+              isForward
+                ? { at, forward: saved(forward, text) }
+                : { at, backward: saved(backward, text) },
+            );
           }
-        }),
-      });
-    }),
-  );
-}
+        }
+      }),
+    });
+  }),
+);

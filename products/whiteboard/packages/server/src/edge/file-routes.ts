@@ -9,11 +9,9 @@ export const takeRoute = on(
   "POST",
   "/api/boards/:id/file",
   Effect.fnUntraced(function* (ask) {
-    const { bytes, type, name, leftOut } = yield* files.take(
-      yield* Person,
-      part(ask, "id"),
-      yield* body(files.wanted),
-    );
+    const person = yield* Person,
+      wanted = yield* body(files.wanted),
+      { bytes, type, name, leftOut } = yield* files.take(person, part(ask, "id"), wanted);
     return new Response(new Uint8Array(bytes), {
       headers: {
         ...drawn(type),
@@ -27,7 +25,10 @@ export const openRoute = on(
   "POST",
   "/api/board-files",
   Effect.fnUntraced(function* ({ query: { beside, organization } }) {
-    return json(yield* files.open(yield* Person, (yield* Sent).text, { beside, organization }));
+    const person = yield* Person,
+      { text } = yield* Sent,
+      made = yield* files.open(person, text, { beside, organization });
+    return json(made);
   }),
 );
 export const nothingHere = () =>

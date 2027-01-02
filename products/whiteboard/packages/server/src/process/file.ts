@@ -19,7 +19,7 @@ import { Effect } from "effect";
 import { orRefuse, refused } from "../data/refusals.ts";
 import type { Contents, Jobs } from "../rules/looks.ts";
 import { drawnAt, encoded, imageOf } from "./canvas.ts";
-import { made } from "./fault.ts";
+import { Fault, made } from "./fault.ts";
 import { Fonts } from "./fonts.ts";
 import { withFonts } from "./svg-fonts.ts";
 import { today } from "./today.ts";
@@ -61,13 +61,14 @@ const jpegOf = Effect.fnUntraced(
   function* (svg: Uint8Array, area: Area) {
     const fonts = yield* (yield* Fonts).all,
       scale = Math.min(2, longestSide / Math.max(area.width, area.height)),
-      [width, height] = [area.width, area.height].map((side) =>
-        Math.max(1, Math.round(side * scale)),
-      ) as [number, number];
+      width = Math.max(1, Math.round(area.width * scale)),
+      height = Math.max(1, Math.round(area.height * scale));
     const { svg: drawn, missing } = yield* made(() => outlined(svg, fonts, { width, height })),
-      canvas = yield* drawnAt(yield* imageOf(drawn), { width, height }, "#ffffff");
+      image = yield* imageOf(drawn),
+      canvas = yield* drawnAt(image, { width, height }, "#ffffff"),
+      jpeg = yield* encoded(canvas, 92);
     return {
-      bytes: new Uint8Array(yield* encoded(canvas, 92)),
+      bytes: new Uint8Array(jpeg),
       smaller: [
         ...(missing.length === 0 ? [] : [lackingSays(missing)]),
         ...(scale < 1
@@ -76,7 +77,7 @@ const jpegOf = Effect.fnUntraced(
       ],
     };
   },
-  Effect.catchTag("CannotDraw", Effect.die),
+  Effect.catchTag("CannotDraw", ({ cause }) => Effect.fail(new Fault({ cause }))),
 );
 
 export const fileOf = Effect.fnUntraced(function* (reader: BoardReader, job: Jobs["file"]) {
@@ -109,9 +110,8 @@ export const fileOf = Effect.fnUntraced(function* (reader: BoardReader, job: Job
   if (first === undefined) return yield* refused("invalid", "Choose something to export");
   const pen = { fonts: yield* (yield* Fonts).all, today: yield* today };
   if (!isOne) {
-    const file = yield* orRefuse(
-      yield* made(() => (format === "pdf" ? pdfOn : pptxOn)(sheets, title, pen)),
-    );
+    const drawn = yield* made(() => (format === "pdf" ? pdfOn : pptxOn)(sheets, title, pen)),
+      file = yield* orRefuse(drawn);
     return { bytes: file.bytes, leftOut: [...leftOut, ...file.leftOut] };
   }
   const picture = yield* orRefuse(

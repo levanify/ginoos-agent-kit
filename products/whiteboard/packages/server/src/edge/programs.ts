@@ -39,7 +39,11 @@ const aboutTheRequest = new Set(["invalid", "too_large", "no_change", "changed_s
 function refusedTool(refusal: Refusal, isForKit: boolean): ToolResult {
   const { code, message } = refusal;
   // None is a word of this product: what Agent Access says, and that something broke.
-  if (refusal instanceof Elsewhere || refusal instanceof Broken || refusal instanceof Unavailable)
+  if (
+    Schema.is(Elsewhere)(refusal) ||
+    Schema.is(Broken)(refusal) ||
+    Schema.is(Unavailable)(refusal)
+  )
     return { isError: true, content: [{ type: "text", text: message }] };
   return {
     isError: true,
@@ -78,20 +82,28 @@ const capabilities = { tools: { listChanged: true }, resources: { listChanged: t
 
 type NeedOf<One> = One extends Action<infer R> ? R : never;
 type Needs = NeedOf<(typeof actions)[number]>;
-export const whiteboard = product({
-  ...{ name: "agent-whiteboard", title: "Agent Whiteboard", version },
-  ...{ instructions, panel, capabilities, actions: actions.map((one: Action<Needs>) => told(one)) },
-  // An agent that may only read finds everything, and hears why it cannot change something.
-  ...{ allows: () => true, offers: () => true },
-  item: boardIn,
-  tool: dressed,
-  refusals: {
-    ...{ tooLarge, notJson, broken, json: bodyOf },
-    invalid: (problems) => new Invalid({ message: problemText(problems) }),
-    scope: () => new NotAllowed({ message: mayOnlyRead }),
-    tool: (refusal, action) => refusedTool(refusal, action !== undefined && action.kit !== false),
-  },
-});
+/** What agents can do here, and what a test adds to it. */
+export const productWith = (more: readonly Action<Needs>[]) =>
+  product({
+    ...{ name: "agent-whiteboard", title: "Agent Whiteboard", version },
+    ...{
+      instructions,
+      panel,
+      capabilities,
+      actions: [...actions, ...more].map((one: Action<Needs>) => told(one)),
+    },
+    // An agent that may only read finds everything, and hears why it cannot change something.
+    ...{ allows: () => true, offers: () => true },
+    item: boardIn,
+    tool: dressed,
+    refusals: {
+      ...{ tooLarge, notJson, broken, json: bodyOf },
+      invalid: (problems) => new Invalid({ message: problemText(problems) }),
+      scope: () => new NotAllowed({ message: mayOnlyRead }),
+      tool: (refusal, action) => refusedTool(refusal, action !== undefined && action.kit !== false),
+    },
+  });
+export const whiteboard = productWith([]);
 
 /** Text stays text. Anything else in a query is JSON, such as region={"x":0,"y":0,"width":800,"height":600}. */
 const valueIn = (text: string): unknown =>
@@ -152,7 +164,9 @@ const picture = {
   content: { "image/png": { schema: { type: "string", format: "binary" } } },
 };
 function operation({ name, description, method, path = "/", inputSchema }: Action<unknown>) {
-  const fields = Object.entries(inputSchema.properties ?? {}),
+  const fields: readonly (readonly [string, unknown])[] = Object.entries(
+      inputSchema.properties ?? {},
+    ),
     needed: readonly unknown[] = Array.isArray(inputSchema.required) ? inputSchema.required : [],
     inPath = (field: string) => path.split("/").includes(`:${field}`);
   const parameters = fields

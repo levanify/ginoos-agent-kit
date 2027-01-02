@@ -38,78 +38,77 @@ export class BoardFiles extends Context.Service<
     /** Puts a drawing, a table or an Office file on a board as one change. */
     readonly into: (actor: Actor, board: string, asked: Source) => Effect.Effect<BroughtIn, Fails>;
   }
->()("whiteboard/BoardFiles") {
-  static readonly layer = Layer.effect(
-    BoardFiles,
-    Effect.gen(function* () {
-      const boards = yield* Boards,
-        changes = yield* Changes,
-        looks = yield* Looks,
-        meetings = yield* Meetings,
-        newId = yield* NewId,
-        next = () => newId("");
+>()("@agent-whiteboard/server/services/board-files/BoardFiles") {}
+export const boardFilesLayer = Layer.effect(
+  BoardFiles,
+  Effect.gen(function* () {
+    const boards = yield* Boards,
+      changes = yield* Changes,
+      looks = yield* Looks,
+      meetings = yield* Meetings,
+      newId = yield* NewId,
+      next = () => newId("");
 
-      const officeIn = Effect.fnUntraced(function* (actor: Actor, board: string, asked: Source) {
-        const office = yield* orRefuse(officeBytes(asked.source)),
-          { slides, sheet, range } = asked,
-          { reader } = yield* boards.read(board);
-        // Not in this process, because a file can be made to take long.
-        return yield* looks.office(actor.person.id, {
-          office,
-          wish: { slides, sheet, range, from: nextSlide(reader) },
+    const officeIn = Effect.fnUntraced(function* (actor: Actor, board: string, asked: Source) {
+      const office = yield* orRefuse(officeBytes(asked.source)),
+        { slides, sheet, range } = asked,
+        { reader } = yield* boards.read(board);
+      // Not in this process, because a file can be made to take long.
+      return yield* looks.office(actor.person.id, {
+        office,
+        wish: { slides, sheet, range, from: nextSlide(reader) },
+      });
+    });
+    return BoardFiles.of({
+      take: Effect.fn("BoardFiles.take")(function* (actor, board, asked) {
+        const about = yield* boards.about(board);
+        yield* orRefuse(boards.roleIn(about, actor, board));
+        const isAll = asked.ids === undefined && asked.format !== "csv",
+          hasPrivate =
+            isAll && ((yield* meetings.readForAll(board))().round?.notes.length ?? 0) > 0,
+          people = asked.format === "texts" ? yield* boards.members(board) : undefined,
+          turn = yield* Effect.provideService(atItsTurn(actor, board), Boards, boards);
+        const file = yield* looks.file(actor.person.id, {
+          ...asked,
+          board: turn.board,
+          title: about?.title ?? "",
+          ...(people && { people: people.map(({ id, name }) => ({ id, name })) }),
         });
-      });
-      return BoardFiles.of({
-        take: Effect.fn("BoardFiles.take")(function* (actor, board, asked) {
-          const about = yield* boards.about(board);
-          yield* orRefuse(boards.roleIn(about, actor, board));
-          const isAll = asked.ids === undefined && asked.format !== "csv",
-            hasPrivate =
-              isAll && ((yield* meetings.readForAll(board))().round?.notes.length ?? 0) > 0,
-            people = asked.format === "texts" ? yield* boards.members(board) : undefined,
-            turn = yield* Effect.provideService(atItsTurn(actor, board), Boards, boards);
-          const file = yield* looks.file(actor.person.id, {
-            ...asked,
-            board: turn.board,
-            title: about?.title ?? "",
-            ...(people && { people: people.map(({ id, name }) => ({ id, name })) }),
-          });
-          return hasPrivate
-            ? {
-                ...file,
-                leftOut: [
-                  "Private notes. They are in a file once they are revealed",
-                  ...file.leftOut,
-                ],
-              }
-            : file;
-        }),
-        open: Effect.fn("BoardFiles.open")(function* (actor, text, { title, ...place } = {}) {
-          if (!actor.mayEdit) return yield* refused("not_allowed", mayOnlyRead);
-          const { name, snapshot } = yield* orRefuse(boardFrom(text, title, mostFrames, next));
-          return yield* boards.create(actor, name, { ...place, snapshot });
-        }),
-        into: Effect.fn("BoardFiles.into")(function* (actor, board, asked) {
-          yield* boards.access(actor, board, "editor");
-          const office = asked.kind === "office" ? yield* officeIn(actor, board, asked) : undefined,
-            read = yield* orRefuse(readSource(asked, office, next)),
-            { reader, revision } = yield* boards.read(board),
-            beside = besideAll(reader);
-          const change = yield* changes.edit(actor, board, {
-            changeId: asked.changeId ?? next(),
-            says: saysFor(asked.kind, office),
-            edits: inserting(read, asked.x ?? beside.x, asked.y ?? beside.y),
-            baseRevision: revision,
-            asked,
-          });
-          return {
-            revision: change.revision,
-            change: change.id,
-            made: madeBy(change, reader),
-            leftOut: read.leftOut,
-          };
-        }),
-      });
-    }),
-  );
-}
+        return hasPrivate
+          ? {
+              ...file,
+              leftOut: [
+                "Private notes. They are in a file once they are revealed",
+                ...file.leftOut,
+              ],
+            }
+          : file;
+      }),
+      open: Effect.fn("BoardFiles.open")(function* (actor, text, { title, ...place } = {}) {
+        if (!actor.mayEdit) return yield* refused("not_allowed", mayOnlyRead);
+        const { name, snapshot } = yield* orRefuse(boardFrom(text, title, mostFrames, next));
+        return yield* boards.create(actor, name, { ...place, snapshot });
+      }),
+      into: Effect.fn("BoardFiles.into")(function* (actor, board, asked) {
+        yield* boards.access(actor, board, "editor");
+        const office = asked.kind === "office" ? yield* officeIn(actor, board, asked) : undefined,
+          read = yield* orRefuse(readSource(asked, office, next)),
+          { reader, revision } = yield* boards.read(board),
+          beside = besideAll(reader);
+        const change = yield* changes.edit(actor, board, {
+          changeId: asked.changeId ?? next(),
+          says: saysFor(asked.kind, office),
+          edits: inserting(read, asked.x ?? beside.x, asked.y ?? beside.y),
+          baseRevision: revision,
+          asked,
+        });
+        return {
+          revision: change.revision,
+          change: change.id,
+          made: madeBy(change, reader),
+          leftOut: read.leftOut,
+        };
+      }),
+    });
+  }),
+);

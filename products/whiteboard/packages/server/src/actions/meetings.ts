@@ -229,7 +229,8 @@ export const meetingActions = [
     answer: Schema.Struct({ revision: count }),
     run: Effect.fnUntraced(function* ({ board }, actor) {
       const notes = yield* PrivateNotes;
-      yield* notes.reveal(actor, board, yield* notes.idOf(actor, board));
+      const round = yield* notes.idOf(actor, board);
+      yield* notes.reveal(actor, board, round);
       return { revision: (yield* (yield* Boards).read(board)).revision };
     }),
   }),

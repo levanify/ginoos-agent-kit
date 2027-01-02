@@ -272,7 +272,8 @@ export const fileActions = [
     },
     answer: newBoard,
     run: Effect.fnUntraced(function* ({ file, title }, actor) {
-      return yield* made(yield* (yield* BoardFiles).open(actor, file, { title }));
+      const id = yield* (yield* BoardFiles).open(actor, file, { title });
+      return yield* made(id);
     }),
   }),
   act({

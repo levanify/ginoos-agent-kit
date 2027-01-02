@@ -35,7 +35,7 @@ export class Upstream extends refusal<Upstream>()("Upstream", { status: 502, cod
 export class Elsewhere extends Schema.TaggedError<Elsewhere, { readonly brand: unique symbol }>()(
   "Elsewhere",
   {
-    status: Schema.Number,
+    status: Schema.Finite,
     code: Schema.String,
     message: Schema.String,
   },
@@ -78,12 +78,14 @@ export const refused = <const R extends Reason>(
   reason: R,
   message: string,
 ): Effect.Effect<never, InstanceType<(typeof byReason)[R]>> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript makes one type of all in `byReason` here
   Effect.fail(new byReason[reason]({ message }) as InstanceType<(typeof byReason)[R]>);
 /** Whether it is one of ours, and not that something else could not be reached. */
 export const isRefused = (error: unknown): error is Refused =>
-  refusals.some((one) => error instanceof one);
+  refusals.some((one) => Schema.is(one)(error));
 /** What a rule of the engine gave, or its refusal as an error. */
 export const orRefuse = <T>(given: T | Refusal): Effect.Effect<Exclude<T, Refusal>, Refused> => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript does not narrow a `T` by what it is not
   if (!isRefusal(given)) return Effect.succeed(given as Exclude<T, Refusal>);
   const { refused: code, message } = given;
   return isReason(code)

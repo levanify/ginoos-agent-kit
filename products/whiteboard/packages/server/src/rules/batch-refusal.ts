@@ -7,8 +7,10 @@ import {
   type Refusal,
   readAs,
   refuse,
+  mustBe,
 } from "@agent-whiteboard/engine";
 import { Result } from "effect";
+import { anything } from "./changes.ts";
 
 const listed = (name: string) => boardType.edits.find((edit) => edit.name === name);
 /** What is wrong with the input of an edit, or undefined if nothing is or there is no such edit. */
@@ -86,7 +88,7 @@ function rightWay(name: string, input: object): string {
   if (edit === undefined || problems === undefined) return "";
   if (problems.some(({ kind, path }) => kind === "unknown" && path.length === 0))
     return `. It takes ${fieldNames(edit.input).join(", ")}`;
-  const example = JSON.stringify({ edit: name, ...(edit.example as object) });
+  const example = JSON.stringify({ edit: name, ...mustBe(anything, edit.example) });
   return problems.some(({ kind }) => kind === "type" || kind === "none") && example.length <= 400
     ? `. For example ${example}`
     : "";

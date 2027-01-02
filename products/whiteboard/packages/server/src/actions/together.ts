@@ -42,7 +42,8 @@ export const togetherActions = [
       const boards = yield* Boards;
       yield* boards.access(actor, board);
       const here = yield* (yield* Rooms).peopleOn(board),
-        { shown, more } = page(yield* boards.members(board), after);
+        members = yield* boards.members(board),
+        { shown, more } = page(members, after);
       return {
         people: shown.map(({ id, name, role }) => ({ id, name, role, isHere: here.has(id) })),
         ...more,

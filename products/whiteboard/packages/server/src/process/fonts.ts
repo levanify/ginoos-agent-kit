@@ -67,32 +67,31 @@ export class Fonts extends Context.Service<
       letters: ReadonlySet<number>,
     ) => Effect.Effect<Uint8Array, Fault>;
   }
->()("whiteboard/Fonts") {
-  static readonly layer = Layer.effect(
-    Fonts,
-    Effect.gen(function* () {
-      const all = yield* Effect.cached(made(() => loadFonts((file) => readFile(fontAt(file))))),
-        cutter = yield* Effect.cached(
-          Effect.gen(function* () {
-            const file = fileURLToPath(import.meta.resolve("harfbuzzjs/dist/harfbuzz-subset.wasm")),
-              bytes = yield* made(() => readFile(file)),
-              { instance } = yield* made(() => WebAssembly.instantiate(bytes)),
-              hb = mustBe(harfbuzz, instance.exports);
-            hb._initialize();
-            return hb;
-          }),
-        );
-      return Fonts.of({
-        all,
-        cutDown: Effect.fnUntraced(function* (file, letters) {
-          const hb = yield* cutter,
-            font = yield* made(() => readFile(fontAt(file)));
-          return (
-            cutDown(hb, font, letters) ??
-            (yield* Effect.die(new Error("The font could not be cut down")))
-          );
+>()("@agent-whiteboard/server/process/fonts") {}
+export const fontsLayer = Layer.effect(
+  Fonts,
+  Effect.gen(function* () {
+    const all = yield* Effect.cached(made(() => loadFonts((file) => readFile(fontAt(file))))),
+      cutter = yield* Effect.cached(
+        Effect.gen(function* () {
+          const file = fileURLToPath(import.meta.resolve("harfbuzzjs/dist/harfbuzz-subset.wasm")),
+            bytes = yield* made(() => readFile(file)),
+            { instance } = yield* made(() => WebAssembly.instantiate(bytes)),
+            hb = mustBe(harfbuzz, instance.exports);
+          hb._initialize();
+          return hb;
         }),
-      });
-    }),
-  );
-}
+      );
+    return Fonts.of({
+      all,
+      cutDown: Effect.fnUntraced(function* (file, letters) {
+        const hb = yield* cutter,
+          font = yield* made(() => readFile(fontAt(file)));
+        return (
+          cutDown(hb, font, letters) ??
+          (yield* Effect.die(new Error("The font could not be cut down")))
+        );
+      }),
+    });
+  }),
+);

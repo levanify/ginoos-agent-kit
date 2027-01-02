@@ -106,10 +106,9 @@ const finished = <R>(one: Route<R>): Route<R> => ({
 const mcpDoor = (ask: Question) =>
   outward(doors.agent(ask)).pipe(
     Effect.provideService(Asked, `${ask.request.method} ${ask.url.pathname}`),
-    Effect.catch((error) =>
-      error._tag === "Respond"
-        ? Effect.fail(error)
-        : respond(Response.json(bodyOf(error), { status: error.status })),
+    Effect.catchIf(
+      (error) => error._tag !== "Respond",
+      (error) => respond(Response.json(bodyOf(error), { status: error.status })),
     ),
   );
 

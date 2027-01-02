@@ -32,7 +32,9 @@ const asks = <R>(
     method,
     path,
     Effect.fnUntraced(function* (ask) {
-      return told(yield* run(yield* from(ask)));
+      const asked = yield* from(ask),
+        answer = yield* run(asked);
+      return told(answer);
     }),
   );
 const sends = <S extends Schema.ConstraintDecoder<unknown>, R>(
@@ -45,8 +47,10 @@ const sends = <S extends Schema.ConstraintDecoder<unknown>, R>(
     path,
     Effect.fnUntraced(function* (ask) {
       if ((yield* Sent).text.length > most) return yield* tooLarge;
-      const sent = yield* body(sends);
-      return told(yield* run(yield* from(ask), sent));
+      const sent = yield* body(sends),
+        asked = yield* from(ask),
+        answer = yield* run(asked, sent);
+      return told(answer);
     }),
   );
 
@@ -90,7 +94,9 @@ const previewRoute = on(
   "GET",
   "/api/boards/:id/preview.svg",
   Effect.fnUntraced(function* (ask) {
-    return new Response(yield* board.preview(yield* from(ask)), {
+    const asked = yield* from(ask),
+      picture = yield* board.preview(asked);
+    return new Response(picture, {
       headers: drawn("image/svg+xml"),
     });
   }),
@@ -106,7 +112,10 @@ const sharingRoute = on(
         Effect.catch((error) => Effect.succeed(sorry(error))),
       );
     if (item instanceof Response) return item;
-    return yield* answerSharing(yield* People, again(ask, yield* Sent), asked.actor.identity, item);
+    const people = yield* People,
+      sent = yield* Sent,
+      request = again(ask, sent);
+    return yield* answerSharing(people, request, asked.actor.identity, item);
   }),
 );
 export const boardRoutes = [

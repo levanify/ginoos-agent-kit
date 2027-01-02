@@ -1,7 +1,6 @@
 import {
   type BoardReader,
   board as boardType,
-  type Frame,
   formulasOf,
   OpenArtifact,
   readOfficeBy,
@@ -9,6 +8,7 @@ import {
 } from "@agent-whiteboard/engine";
 import { Effect, FiberSet } from "effect";
 import { orRefuse, type Refused, refused } from "../data/refusals.ts";
+import { frameOf } from "../rules/frame-of.ts";
 import type { Answers, Job, Jobs, Kind } from "../rules/looks.ts";
 import { newId } from "../rules/tokens.ts";
 import { clock } from "../services/time.ts";
@@ -21,7 +21,7 @@ import { smallPicture } from "./smaller-pictures.ts";
 
 const byHand = "Crop a copy in another program and put it in its place with replacePicture";
 const cutOf = Effect.fnUntraced(function* (reader: BoardReader, id: string) {
-  const frame = reader.frames.get(id as Frame["id"]),
+  const frame = frameOf(reader, id),
     picture = frame?.artwork;
   if (frame === undefined)
     return yield* refused("not_there", `There is no frame ${id} on this board`);
@@ -39,9 +39,10 @@ const officeOf = Effect.fnUntraced(function* ({ office, wish }: Jobs["office"]) 
     now = yield* clock,
     run = yield* FiberSet.makeRuntimePromise(),
     picture = (bytes: Uint8Array, most: number) => run(smallPicture(bytes, most));
-  return yield* orRefuse(
-    yield* made(() => readOfficeBy(office, wish, { fonts, picture, next: () => newId(""), now })),
+  const read = yield* made(() =>
+    readOfficeBy(office, wish, { fonts, picture, next: () => newId(""), now }),
   );
+  return yield* orRefuse(read);
 }, Effect.scoped);
 
 export const done = Effect.fnUntraced(function* (

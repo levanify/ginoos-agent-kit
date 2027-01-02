@@ -1,9 +1,9 @@
-import { Cause, Effect, Layer, Queue } from "effect";
+import { Cause, Effect, Layer, Queue, Schema } from "effect";
 import { isRefused } from "../data/refusals.ts";
 import { toErrors } from "../logs.ts";
 import type { SentJob } from "../rules/looks.ts";
 import { Fault } from "./fault.ts";
-import { Fonts } from "./fonts.ts";
+import { fontsLayer } from "./fonts.ts";
 import { done } from "./job.ts";
 
 /**
@@ -28,11 +28,11 @@ const program = Effect.gen(function* () {
     const fault = Cause.squash(cause);
     return Effect.logError(
       "Could not look at a board:",
-      fault instanceof Fault ? fault.cause : fault,
+      Schema.is(Fault)(fault) ? fault.cause : fault,
     );
   }),
   Effect.andThen(Effect.sync(() => process.exit(1))),
-  Effect.provide(Layer.merge(Fonts.layer, toErrors)),
+  Effect.provide(Layer.merge(fontsLayer, toErrors)),
 );
 process.on("disconnect", () => process.exit());
 Effect.runFork(program);

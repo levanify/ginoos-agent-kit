@@ -30,8 +30,7 @@ export function makeLine<E>(
 
   /** Changes and all else take turns, so that neither waits for the end of the other. */
   const change = Effect.suspend(() => {
-    if (!isBehind || isClosed || (!isChangesTurn && queue.length > 0))
-      return Effect.succeed(undefined);
+    if (!isBehind || isClosed || (!isChangesTurn && queue.length > 0)) return Effect.undefined;
     isChangesTurn = false;
     // Before the change is read, because one that comes meanwhile sets it again.
     isBehind = false;

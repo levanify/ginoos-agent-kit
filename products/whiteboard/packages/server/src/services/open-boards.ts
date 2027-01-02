@@ -79,111 +79,108 @@ export class OpenBoards extends Context.Service<
     /** Ends when all that was begun is saved. */
     readonly settled: Effect.Effect<void>;
   }
->()("whiteboard/OpenBoards") {
-  static readonly layer = Layer.effect(
-    OpenBoards,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        log = yield* ChangeLog,
-        snapshots = yield* Snapshots,
-        turns = yield* Turns,
-        open = new Map<string, Held>(),
-        // Boards whose snapshot waits. One is made at a time, however slow the storage is.
-        waiting = new Set<string>(),
-        oneAtATime = Semaphore.makeUnsafe(1),
-        saving = yield* FiberSet.make<void>(),
-        begin = yield* FiberSet.runtime(saving)();
+>()("@agent-whiteboard/server/services/open-boards/OpenBoards") {}
+export const openBoardsLayer = Layer.effect(
+  OpenBoards,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      log = yield* ChangeLog,
+      snapshots = yield* Snapshots,
+      turns = yield* Turns,
+      open = new Map<string, Held>(),
+      // Boards whose snapshot waits. One is made at a time, however slow the storage is.
+      waiting = new Set<string>(),
+      oneAtATime = Semaphore.makeUnsafe(1),
+      saving = yield* FiberSet.make<void>(),
+      begin = yield* FiberSet.runtime(saving)();
 
-      const known = (board: string): Held | undefined => {
-        const held = open.get(board);
-        if (held === undefined) return undefined;
-        open.delete(board);
-        open.set(board, held);
-        return held;
-      };
-      const read = Effect.fnUntraced(function* (board: string, asked?: number) {
-        const saved = yield* snapshots.read(board);
-        if (saved === undefined) return yield* notThere;
-        const { latest, bytes, revision: savedAt } = saved,
-          revision = asked ?? latest;
-        if (revision > latest) return yield* refused("deleted", "This board has no such version");
-        const file: File = new OpenArtifact(boardType, bytes);
-        yield* log.play(board, savedAt, revision, (step) => {
-          if ("forward" in step) file.replay(step.forward);
-          else file.takeBack(step.backward);
-        });
-        return { file, revision, savedAt };
+    const known = (board: string): Held | undefined => {
+      const held = open.get(board);
+      if (held === undefined) return undefined;
+      open.delete(board);
+      open.set(board, held);
+      return held;
+    };
+    const read = Effect.fnUntraced(function* (board: string, asked?: number) {
+      const saved = yield* snapshots.read(board);
+      if (saved === undefined) return yield* notThere;
+      const { latest, bytes, revision: savedAt } = saved,
+        revision = asked ?? latest;
+      if (revision > latest) return yield* refused("deleted", "This board has no such version");
+      const file: File = new OpenArtifact(boardType, bytes);
+      yield* log.play(board, savedAt, revision, (step) => {
+        if ("forward" in step) file.replay(step.forward);
+        else file.takeBack(step.backward);
       });
-      const load = Effect.fn("OpenBoards.load")(function* (board: string) {
-        const before = known(board);
-        if (before !== undefined) return before;
-        // What is read without a revision has one.
-        const { file, revision, savedAt } = yield* Effect.catchTag(
-            read(board),
-            "Deleted",
-            Effect.die,
-          ),
-          held: Held = { file, revision, savedAt, weight: weightOf(file.reader) };
-        open.set(board, held);
-        let weight = [...open.values()].reduce((sum, one) => sum + one.weight.letters, 0);
-        for (const [oldest, one] of open) {
-          if (one === held || (open.size <= openAtOnce && weight <= openWeight)) break;
-          open.delete(oldest);
-          weight -= one.weight.letters;
-        }
-        return held;
-      });
-      /** Nobody waits for it. It is of the board as it is when its turn comes. */
-      const saveSnapshot = Effect.fnUntraced(function* (board: string) {
-        waiting.delete(board);
-        const held = open.get(board);
-        if (held === undefined) return;
-        const { revision } = held,
-          snapshot = yield* snapshots.upload(held.file.save());
-        yield* db.transaction(snapshot.save(board, revision));
-        held.savedAt = revision;
-      });
-      const settled = Effect.andThen(turns.over, FiberSet.awaitEmpty(saving));
-      // Before the database closes, which this one needs.
-      yield* Effect.addFinalizer(() => settled);
-      return OpenBoards.of({
-        has: (board) => open.has(board),
-        drop: (board) => void open.delete(board),
-        get: (board) =>
-          Effect.suspend(() => {
-            const held = known(board);
-            return held === undefined ? turns.take(board, load(board)) : Effect.succeed(held);
-          }),
-        load,
-        at: (board, revision) => Effect.map(read(board, revision), ({ file }) => file),
-        catchUp: Effect.fnUntraced(function* (board, held, revision) {
-          if (held.revision === revision) return;
-          if (revision < held.revision)
-            return yield* Effect.die(new Error(`Board ${board} is behind its copy in memory`));
-          yield* log.play(board, held.revision, revision, (step) => {
-            if ("forward" in step) held.file.replay(step.forward);
-            held.revision = step.at;
-          });
-          held.weight = weightOf(held.file.reader);
+      return { file, revision, savedAt };
+    });
+    const load = Effect.fn("OpenBoards.load")(function* (board: string) {
+      const before = known(board);
+      if (before !== undefined) return before;
+      const { file, revision, savedAt } = yield* read(board).pipe(
+          // oxlint-disable-next-line kit/no-or-die -- only an earlier revision can be deleted, and this asks for none
+          Effect.catchTag("Deleted", Effect.die),
+        ),
+        held: Held = { file, revision, savedAt, weight: weightOf(file.reader) };
+      open.set(board, held);
+      let weight = [...open.values()].reduce((sum, one) => sum + one.weight.letters, 0);
+      for (const [oldest, one] of open) {
+        if (one === held || (open.size <= openAtOnce && weight <= openWeight)) break;
+        open.delete(oldest);
+        weight -= one.weight.letters;
+      }
+      return held;
+    });
+    /** Nobody waits for it. It is of the board as it is when its turn comes. */
+    const saveSnapshot = Effect.fnUntraced(function* (board: string) {
+      waiting.delete(board);
+      const held = open.get(board);
+      if (held === undefined) return;
+      const { revision } = held,
+        snapshot = yield* snapshots.upload(held.file.save());
+      yield* db.transaction(snapshot.save(board, revision));
+      held.savedAt = revision;
+    });
+    const settled = Effect.andThen(turns.over, FiberSet.awaitEmpty(saving));
+    // Before the database closes, which this one needs.
+    yield* Effect.addFinalizer(() => settled);
+    return OpenBoards.of({
+      has: (board) => open.has(board),
+      drop: (board) => void open.delete(board),
+      get: (board) =>
+        Effect.suspend(() => {
+          const held = known(board);
+          return held === undefined ? turns.take(board, load(board)) : Effect.succeed(held);
         }),
-        take: (board, held, { recorded, revision }) => {
-          held.file.replay(recorded);
-          held.revision = revision;
-          held.weight = weightOf(held.file.reader);
-          if (revision - held.savedAt < snapshotEvery || waiting.has(board)) return;
-          waiting.add(board);
-          begin(
-            oneAtATime.withPermit(saveSnapshot(board)).pipe(
-              // Nothing is lost: all changes are in the database, and the next one tries again.
-              Effect.ignoreCause({
-                log: "Error",
-                message: `Saving a snapshot of board ${board} failed:`,
-              }),
-            ),
-          );
-        },
-        settled,
-      });
-    }),
-  );
-}
+      load,
+      at: (board, revision) => Effect.map(read(board, revision), ({ file }) => file),
+      catchUp: Effect.fnUntraced(function* (board, held, revision) {
+        if (held.revision === revision) return;
+        if (revision < held.revision)
+          return yield* Effect.die(new Error(`Board ${board} is behind its copy in memory`));
+        yield* log.play(board, held.revision, revision, (step) => {
+          if ("forward" in step) held.file.replay(step.forward);
+          held.revision = step.at;
+        });
+        held.weight = weightOf(held.file.reader);
+      }),
+      take: (board, held, { recorded, revision }) => {
+        held.file.replay(recorded);
+        held.revision = revision;
+        held.weight = weightOf(held.file.reader);
+        if (revision - held.savedAt < snapshotEvery || waiting.has(board)) return;
+        waiting.add(board);
+        begin(
+          oneAtATime.withPermit(saveSnapshot(board)).pipe(
+            // Nothing is lost: all changes are in the database, and the next one tries again.
+            Effect.ignoreCause({
+              log: "Error",
+              message: `Saving a snapshot of board ${board} failed:`,
+            }),
+          ),
+        );
+      },
+      settled,
+    });
+  }),
+);

@@ -114,7 +114,8 @@ export const versionActions = [
     run: Effect.fnUntraced(function* ({ board, version, revision, changeId }, actor) {
       const newId = yield* NewId,
         asked = { revision: version, latest: revision, changeId: changeId ?? newId("") };
-      return change(yield* (yield* Changes).restore(actor, board, asked));
+      const restored = yield* (yield* Changes).restore(actor, board, asked);
+      return change(restored);
     }),
   }),
 ] as const;

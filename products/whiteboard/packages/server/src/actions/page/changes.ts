@@ -46,7 +46,8 @@ export const versions = Effect.fnUntraced(function* ({ actor, id }: From) {
 export const version = Effect.fnUntraced(function* ({ actor, id, part }: From) {
   const boards = yield* Boards;
   yield* boards.access(actor, id);
-  const old = yield* boards.at(id, yield* revisionIn(part("revision")));
+  const revision = yield* revisionIn(part("revision")),
+    old = yield* boards.at(id, revision);
   return { snapshot: letters.decode(old.save()) };
 });
 export const nameVersion = sending(

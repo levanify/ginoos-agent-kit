@@ -24,46 +24,45 @@ export class Turns extends Context.Service<
     /** Ends when nobody has a turn or waits for one. */
     readonly over: Effect.Effect<void>;
   }
->()("whiteboard/Turns") {
-  static readonly layer = Layer.effect(
-    Turns,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        lanes = makeLanes<string>(),
-        quiet = Latch.makeUnsafe(true);
-      let count = 0;
-      const begin = Effect.sync(() => {
-          count++;
-          quiet.closeUnsafe();
-        }),
-        end = Effect.sync(() => {
-          if (--count === 0) quiet.openUnsafe();
-        });
-      const take = <A, E, R>(board: string, work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-        Effect.flatMap(Inside, (outer) => {
-          if (outer?.isOver === false)
-            return Effect.die(new Error("A turn inside of a turn would wait for itself"));
-          const mine = { isOver: false },
-            leave = Effect.sync(() => {
-              mine.isOver = true;
-            }),
-            turn = work.pipe(
-              Effect.provideService(Inside, mine),
-              Effect.ensuring(leave),
-              Effect.uninterruptible,
-            );
-          return Effect.acquireUseRelease(
-            begin,
-            () => lanes.in(board, turn),
-            () => end,
+>()("@agent-whiteboard/server/services/turns") {}
+export const turnsLayer = Layer.effect(
+  Turns,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      lanes = makeLanes<string>(),
+      quiet = Latch.makeUnsafe(true);
+    let count = 0;
+    const begin = Effect.sync(() => {
+        count++;
+        quiet.closeUnsafe();
+      }),
+      end = Effect.sync(() => {
+        if (--count === 0) quiet.openUnsafe();
+      });
+    const take = <A, E, R>(board: string, work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+      Effect.flatMap(Inside, (outer) => {
+        if (outer?.isOver === false)
+          return Effect.die(new Error("A turn inside of a turn would wait for itself"));
+        const mine = { isOver: false },
+          leave = Effect.sync(() => {
+            mine.isOver = true;
+          }),
+          turn = work.pipe(
+            Effect.provideService(Inside, mine),
+            Effect.ensuring(leave),
+            Effect.uninterruptible,
           );
-        });
-      const over: Effect.Effect<void> = Effect.suspend(() =>
-        count === 0 ? Effect.void : Effect.andThen(quiet.await, over),
-      );
-      const save = <A, E, R>(board: string, work: Effect.Effect<A, E, R>) =>
-        db.transaction(work, { lock: `board:${board}` }) as Effect.Effect<A, E | DatabaseError, R>;
-      return Turns.of({ take, save, over });
-    }),
-  );
-}
+        return Effect.acquireUseRelease(
+          begin,
+          () => lanes.in(board, turn),
+          () => end,
+        );
+      });
+    const over: Effect.Effect<void> = Effect.suspend(() =>
+      count === 0 ? Effect.void : Effect.andThen(quiet.await, over),
+    );
+    const save = <A, E, R>(board: string, work: Effect.Effect<A, E, R>) =>
+      db.transaction(work, { lock: `board:${board}` }) as Effect.Effect<A, E | DatabaseError, R>;
+    return Turns.of({ take, save, over });
+  }),
+);

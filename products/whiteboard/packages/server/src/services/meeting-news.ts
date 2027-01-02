@@ -5,14 +5,13 @@ type Listener = (board: string, only?: string) => void;
 export class MeetingNews extends Context.Service<
   MeetingNews,
   { readonly listen: (listener: Listener) => void; readonly tell: Listener }
->()("whiteboard/MeetingNews") {
-  static readonly layer = Layer.sync(MeetingNews, () => {
-    const listeners = new Set<Listener>();
-    return MeetingNews.of({
-      listen: (listener) => void listeners.add(listener),
-      tell: (board, only) => {
-        for (const listener of listeners) listener(board, only);
-      },
-    });
+>()("@agent-whiteboard/server/services/meeting-news/MeetingNews") {}
+export const meetingNewsLayer = Layer.sync(MeetingNews, () => {
+  const listeners = new Set<Listener>();
+  return MeetingNews.of({
+    listen: (listener) => void listeners.add(listener),
+    tell: (board, only) => {
+      for (const listener of listeners) listener(board, only);
+    },
   });
-}
+});

@@ -1,5 +1,7 @@
 import type { BoardReader, Change } from "@agent-whiteboard/engine";
+import { Schema } from "effect";
 
+const hasId = Schema.is(Schema.Struct({ id: Schema.String }));
 const commenting = new Set(["addComment", "replyToComment"]);
 /**
  * The frames, connectors, comments and replies that a change put on the board and that are still there, also when
@@ -15,7 +17,7 @@ export function madeBy(
     ),
   );
   for (const { edit, recorded: stored } of recorded.edits)
-    if (commenting.has(edit)) begun.add((stored as { readonly id: string }).id);
+    if (commenting.has(edit) && hasId(stored)) begun.add(stored.id);
   const said = margin.comments.flatMap(({ id, replies }) => [
     id,
     ...replies.map((reply) => reply.id),

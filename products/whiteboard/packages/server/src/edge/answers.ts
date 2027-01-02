@@ -12,7 +12,7 @@ export type Question = Omit<Ask, "text" | "bytes" | "json" | "form">;
 export class Sent extends Context.Service<
   Sent,
   { readonly bytes: Uint8Array<ArrayBuffer>; readonly text: string }
->()("whiteboard/Sent") {}
+>()("@agent-whiteboard/server/edge/answers/Sent") {}
 export const nothingSent: Sent["Service"] = { bytes: new Uint8Array(), text: "" };
 
 export const json = (

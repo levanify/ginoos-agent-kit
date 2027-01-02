@@ -40,59 +40,57 @@ export class Snapshots extends Context.Service<
       board: string,
     ) => Effect.Effect<Snapshot | undefined, DatabaseError | StorageUnavailable>;
   }
->()("whiteboard/Snapshots") {
-  static readonly layer = Layer.effect(
-    Snapshots,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        files = yield* Files;
-      return Snapshots.of({
-        upload: Effect.fn("Snapshots.upload")(function* (bytes) {
-          const packed = yield* packing(zstdCompress, bytes),
-            parts = yield* Effect.forEach(cut(packed), (part) => files.upload(part), {
-              concurrency: 1,
-            });
-          const save = Effect.fnUntraced(function* (board: string, revision: number) {
-            for (const [at, part] of parts.entries())
-              yield* part.save(`${board}/${revision}/${at}`);
-            const before = yield* db.one<{ revision: number }>(
-              "SELECT revision FROM snapshots WHERE board = $1 FOR UPDATE",
-              [board],
-            );
-            if (before !== undefined && before.revision >= revision)
-              return yield* Effect.die(new Error(`Board ${board} has a newer snapshot`));
-            yield* db.run(
-              `INSERT INTO snapshots (board, revision, parts) VALUES ($1, $2, $3)
-               ON CONFLICT (board) DO UPDATE SET revision = excluded.revision, parts = excluded.parts`,
-              [board, revision, parts.length],
-            );
-            if (before !== undefined) yield* files.remove(`${board}/${before.revision}`);
+>()("@agent-whiteboard/server/services/snapshots") {}
+export const snapshotsLayer = Layer.effect(
+  Snapshots,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      files = yield* Files;
+    return Snapshots.of({
+      upload: Effect.fn("Snapshots.upload")(function* (bytes) {
+        const packed = yield* packing(zstdCompress, bytes),
+          parts = yield* Effect.forEach(cut(packed), (part) => files.upload(part), {
+            concurrency: 1,
           });
-          return { save };
-        }),
-        remove: files.remove,
-        read: Effect.fn("Snapshots.read")(function* (board) {
-          for (let tries = 0; tries < 10; tries++) {
-            const at = yield* db.one<{ latest: number; revision: number; parts: number }>(
-              `SELECT b.revision AS latest, s.revision, s.parts
-               FROM boards b JOIN snapshots s ON s.board = b.id WHERE b.id = $1`,
-              [board],
-            );
-            if (at === undefined) return undefined;
-            const parts: Uint8Array[] = [];
-            for (let part = 0; part < at.parts; part++) {
-              const bytes = yield* files.read(`${board}/${at.revision}/${part}`);
-              if (bytes !== undefined) parts.push(bytes);
-            }
-            // Otherwise a newer one took its place while this one was read.
-            if (parts.length === at.parts) {
-              const bytes = yield* packing(zstdDecompress, Buffer.concat(parts));
-              return { latest: at.latest, revision: at.revision, bytes: new Uint8Array(bytes) };
-            }
+        const save = Effect.fnUntraced(function* (board: string, revision: number) {
+          for (const [at, part] of parts.entries()) yield* part.save(`${board}/${revision}/${at}`);
+          const before = yield* db.one<{ revision: number }>(
+            "SELECT revision FROM snapshots WHERE board = $1 FOR UPDATE",
+            [board],
+          );
+          if (before !== undefined && before.revision >= revision)
+            return yield* Effect.die(new Error(`Board ${board} has a newer snapshot`));
+          yield* db.run(
+            `INSERT INTO snapshots (board, revision, parts) VALUES ($1, $2, $3)
+             ON CONFLICT (board) DO UPDATE SET revision = excluded.revision, parts = excluded.parts`,
+            [board, revision, parts.length],
+          );
+          if (before !== undefined) yield* files.remove(`${board}/${before.revision}`);
+        });
+        return { save };
+      }),
+      remove: files.remove,
+      read: Effect.fn("Snapshots.read")(function* (board) {
+        for (let tries = 0; tries < 10; tries++) {
+          const at = yield* db.one<{ latest: number; revision: number; parts: number }>(
+            `SELECT b.revision AS latest, s.revision, s.parts
+             FROM boards b JOIN snapshots s ON s.board = b.id WHERE b.id = $1`,
+            [board],
+          );
+          if (at === undefined) return undefined;
+          const parts: Uint8Array[] = [];
+          for (let part = 0; part < at.parts; part++) {
+            const bytes = yield* files.read(`${board}/${at.revision}/${part}`);
+            if (bytes !== undefined) parts.push(bytes);
           }
-          return yield* Effect.die(new Error(`Board ${board} has no complete snapshot`));
-        }),
-      });
-    }),
-  );
-}
+          // Otherwise a newer one took its place while this one was read.
+          if (parts.length === at.parts) {
+            const bytes = yield* packing(zstdDecompress, Buffer.concat(parts));
+            return { latest: at.latest, revision: at.revision, bytes: new Uint8Array(bytes) };
+          }
+        }
+        return yield* Effect.die(new Error(`Board ${board} has no complete snapshot`));
+      }),
+    });
+  }),
+);

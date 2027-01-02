@@ -9,7 +9,9 @@ import { Crowd } from "../services/crowd.ts";
 import { Rooms } from "../services/rooms.ts";
 
 /** Who calls. Only the doors for agents and programs give one. */
-export class Agent extends Context.Service<Agent, AgentShape>()("whiteboard/Agent") {}
+export class Agent extends Context.Service<Agent, AgentShape>()(
+  "@agent-whiteboard/server/actions/action/Agent",
+) {}
 
 type Fields = Readonly<Record<string, Schema.Codec<unknown, unknown>>>;
 interface Definition<
@@ -96,7 +98,7 @@ export function act<
           Effect.catchTags({
             AccessRefused: inTheirWords,
             AccessUnreachable: inTheirWords,
-            // Only pictures and files are stored, and each has a smaller limit of its own.
+            // oxlint-disable-next-line kit/no-or-die -- only pictures and files are stored, and each has a smaller limit of its own
             FileTooLarge: (error) => Effect.die(error),
           }),
         ),

@@ -7,7 +7,6 @@ import {
   commentedPlace,
   describeBoard,
   discussionsOn,
-  type Frame,
   formulaHint,
   framesOf,
   isUpTo,
@@ -16,10 +15,12 @@ import {
   mermaidLeftOut,
   trimmed,
   withoutResult,
+  mustBe,
 } from "@agent-whiteboard/engine";
 import { Effect, Schema } from "effect";
 import { orRefuse, refused } from "../data/refusals.ts";
-import { said } from "../rules/changes.ts";
+import { anything, said } from "../rules/changes.ts";
+import { frameOf } from "../rules/frame-of.ts";
 import { madeBy, touchedBy } from "../rules/made.ts";
 import { Boards } from "../services/boards.ts";
 import { Changes } from "../services/changes.ts";
@@ -126,7 +127,8 @@ export const boardActions = [
     input: { title },
     answer: newBoard,
     run: Effect.fnUntraced(function* ({ title }, actor) {
-      return yield* made(yield* (yield* Boards).create(actor, title));
+      const id = yield* (yield* Boards).create(actor, title);
+      return yield* made(id);
     }),
   }),
   act({
@@ -293,7 +295,7 @@ export const boardActions = [
           .map((edit) => ({
             edit: edit.name,
             says: edit.says,
-            example: { edit: edit.name, ...(edit.example as object) },
+            example: { edit: edit.name, ...mustBe(anything, edit.example) },
             ...(names === undefined ? {} : { input: { ...jsonSchema(edit.input, "input") } }),
           })),
         ...(unknown.length === 0 ? {} : { unknown }),
@@ -337,9 +339,7 @@ export const boardActions = [
         baseRevision: revision,
       });
       const { reader } = yield* boards.read(board),
-        noResult = withoutResult(
-          [...touchedBy(change)].flatMap((id) => reader.frames.get(id as Frame["id"]) ?? []),
-        ),
+        noResult = withoutResult([...touchedBy(change)].flatMap((id) => frameOf(reader, id) ?? [])),
         leftOut = edits.flatMap(({ edit, source }) =>
           (edit === "importDiagram" || edit === "importFlow") && typeof source === "string"
             ? (mermaidLeftOut(source) ?? [])
@@ -370,7 +370,8 @@ export const boardActions = [
     run: Effect.fnUntraced(function* ({ board, change, changeId }, actor) {
       const newId = yield* NewId,
         sent = { undoes: change, connection: "agent", changeId: changeId ?? newId("") };
-      return asChange(yield* (yield* Changes).undo(actor, board, sent));
+      const undone = yield* (yield* Changes).undo(actor, board, sent);
+      return asChange(undone);
     }),
   }),
   act({
@@ -432,7 +433,8 @@ export const boardActions = [
     },
     answer: newBoard,
     run: Effect.fnUntraced(function* ({ board, title, version }, actor) {
-      return yield* made(yield* (yield* Boards).duplicate(actor, board, title, version));
+      const id = yield* (yield* Boards).duplicate(actor, board, title, version);
+      return yield* made(id);
     }),
   }),
 ] as const;

@@ -14,9 +14,13 @@ import { type Actor, agentOf, personOf } from "../rules/people.ts";
 import { held, no, nothingSent, part, type Question, Sent } from "./answers.ts";
 
 /** Somebody who is signed in, at a page. */
-export class Person extends Context.Service<Person, Actor>()("whiteboard/Person") {}
+export class Person extends Context.Service<Person, Actor>()(
+  "@agent-whiteboard/server/edge/doors/Person",
+) {}
 /** An agent, with what its calls work with and who hears of them. */
-export class Entrance extends Context.Service<Entrance, Entered<Agent>>()("whiteboard/Entrance") {}
+export class Entrance extends Context.Service<Entrance, Entered<Agent>>()(
+  "@agent-whiteboard/server/edge/doors/Entrance",
+) {}
 export class SignedOut extends refusal<SignedOut>()("SignedOut", {
   status: 401,
   code: "signed_out",

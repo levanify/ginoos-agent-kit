@@ -14,19 +14,18 @@ const known: ReadonlySet<string> = new Set(
 export class Fonts extends Context.Service<
   Fonts,
   { readonly read: (file: string) => Effect.Effect<Uint8Array<ArrayBuffer> | undefined> }
->()("whiteboard/Fonts") {
-  static readonly layer = Layer.succeed(
-    Fonts,
-    Fonts.of({
-      read: Effect.fnUntraced(function* (file) {
-        if (!known.has(file)) return undefined;
-        const bytes = yield* Effect.tryPromise({
-          try: () => readFile(fontAt(file)),
-          catch: (cause) => new NotRead({ cause }),
-          // It came with this program, so nobody can do anything about it but us.
-        }).pipe(Effect.catchTag("NotRead", ({ cause }) => Effect.die(cause)));
-        return new Uint8Array(bytes);
-      }),
+>()("@agent-whiteboard/server/services/fonts") {}
+export const fontsLayer = Layer.succeed(
+  Fonts,
+  Fonts.of({
+    read: Effect.fnUntraced(function* (file) {
+      if (!known.has(file)) return undefined;
+      const bytes = yield* Effect.tryPromise({
+        try: () => readFile(fontAt(file)),
+        catch: (cause) => new NotRead({ cause }),
+        // oxlint-disable-next-line kit/no-or-die -- it came with this program, so nobody can do anything about it but us
+      }).pipe(Effect.catchTag("NotRead", ({ cause }) => Effect.die(cause)));
+      return new Uint8Array(bytes);
     }),
-  );
-}
+  }),
+);
