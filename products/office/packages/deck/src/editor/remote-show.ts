@@ -1,6 +1,6 @@
 import { readAs, isRefusal, presentationControl, type actions } from '@office/core'
 import { Lifetime, type Stop } from '@office/draw/editor'
-import { asked, begin, type Asked } from '@office/draw/editor/effect'
+import { asked, begin, notDone, type Asked } from '@office/draw/editor/effect'
 import { Effect, Result } from 'effect'
 import type { PresentationSession, ShowState } from './presentation-session.ts'
 
@@ -74,12 +74,14 @@ export function followShow(
         channel.write({ action: 'report', session, sequence: page.sequence, screen: screenOf(now), rejected }),
       )
     })
+  const round = (session: string) =>
+    Effect.catchDefect(poll(session), (defect) => notDone('The shared presentation broke', defect))
   const start = Effect.map(
     asked(() => channel.write({ action: 'start', allowControl: true, screen: screenOf(initial) })),
     ({ session }) => {
       shared = session
       if (polling.open)
-        begin(orReport(Effect.forever(Effect.delay(poll(session), between), { disableYield: true }), close), polling)
+        begin(orReport(Effect.forever(Effect.delay(round(session), between), { disableYield: true }), close), polling)
       else close()
     },
   )
