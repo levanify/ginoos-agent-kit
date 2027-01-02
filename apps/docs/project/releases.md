@@ -45,6 +45,8 @@ Agent Kit is now called Miso Agent Stack. Settings, addresses, tools, and your d
 
 If you build a product of your own, `@agent-kit/product` and `@agent-kit/database` are now `@miso-agent-stack/product` and `@miso-agent-stack/database`. Change the name in your `package.json` and your imports. Nothing else in them is different.
 
+If your own program uses the packages of Harness, make the same change in the `overrides` of its `package.json`, as its [README](https://github.com/levanify/miso-agent-stack/tree/main/products/harness#put-it-in-your-app) shows.
+
 ### Upgrading to Office 0.6
 
 Office runs on Node 26 now, in place of Bun. Files, databases, settings, and addresses stay as they were. If you run our container, take the new `compose.yaml` and update as always. If your own program uses the packages, install them with npm and start it with `node`: they no longer run on Bun.

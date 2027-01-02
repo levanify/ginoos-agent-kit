@@ -4,11 +4,11 @@
     "repository": "miso-agent-stack"
   },
   "access": {
-    "version": "0.6.0",
+    "version": "0.6.1",
     "repository": "miso-agent-stack"
   },
   "harness": {
-    "version": "0.7.0",
+    "version": "0.8.0",
     "repository": "miso-agent-stack"
   },
   "brain": {
@@ -16,7 +16,7 @@
     "repository": "miso-agent-stack"
   },
   "memory": {
-    "version": "0.12.0",
+    "version": "0.12.1",
     "repository": "miso-agent-stack"
   },
   "tables": {
@@ -32,7 +32,7 @@
     "repository": "miso-agent-stack"
   },
   "sites": {
-    "version": "0.8.0",
+    "version": "0.8.1",
     "repository": "miso-agent-stack"
   },
   "kanban": {

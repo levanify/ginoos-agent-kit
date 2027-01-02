@@ -5,8 +5,8 @@ What changed for people who use the setup program or the demo. Earlier notes are
 
 ## 0.9.0 (3 January 2027)
 
-Agent Kit is now called **Miso Agent Stack**. This version installs Kit 0.4.0, the first one with the new name, and the same
-releases of the products as 0.8.0.
+Agent Kit is now called **Miso Agent Stack**. This version installs the first releases with the new name: Kit 0.4.0,
+Access 0.6.1, Sites 0.8.1, Harness 0.8.0 and Memory 0.12.1. The other products stay as they were in 0.8.0.
 
 - **Setup program:** it says Miso Agent Stack, and the addresses at the end stand in straight columns beside the longer name.
   In your Agent Access, the gateway gets the new name too. Your folder `.agent-kit/`, the file `agent-kit.json`, and the
