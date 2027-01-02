@@ -9,6 +9,7 @@ pnpm test:browser  # Studio and the panel in Chromium: run it after a change in 
 pnpm test:nightly  # many more random cases, and the films of the examples: after a change of renders or cuts
 pnpm test tests/store.test.ts   # one file
 TEST_DATABASE_URL=postgres://… pnpm test   # the same tests on a server: run it after a change in the store
+pnpm test:failures # what goes wrong with every server one day. Needs TEST_DATABASE_URL=postgres://… of an empty Postgres
 pnpm test:package  # packs the last commit, installs the package as people do and starts it
 pnpm test:image    # builds the image, starts it and renders a film in it. Needs Docker
 ```
@@ -33,7 +34,7 @@ Studio, and agents use the same actions over MCP and HTTP. Keep it simple.
 | edge | `src/product.ts`, `src/files.ts`, `src/openapi.ts`, `src/browser.ts` and 1 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | client | `src/calls.ts` | what other programs import to call the product | client, rules, data |
 | pages | `public/` | what runs in a browser | pages, client, rules, data |
-| start, runtime | `src/promises.ts`, `src/live.ts`, `src/server.ts`, `src/main.ts` | starts the program and puts all services together | everything |
+| start, runtime | `src/promises.ts`, `src/live.ts`, `src/server.ts`, `src/listening.ts` and 1 more | starts the program and puts all services together | everything |
 
 What each file holds stands in `map` of `standard.json`.
 
@@ -95,6 +96,7 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 | Another organization sees and changes nothing, at any address and with any tool | `tests/actions.test.ts`, which fails for a new address until it is tried |
 | A released schema step never changes. Databases in use have run it | `tests/schema.test.ts` |
 | A write that is sent twice happens once | `tests/actions.test.ts` |
+| A server that is killed, stopped or cut off, or runs eight times at once, loses nothing and does nothing twice | `tests/failures/failures.test.ts` |
 | Each file imports only what its kind may, by the table above. Rules are pure, and the client takes nothing of the server | `../../scripts/standard.mjs`, lint |
 | An expected refusal is an error of `src/errors.ts` in the type, and nothing is thrown for what a caller can cause | types, `../../scripts/standard.mjs` |
 | Browser code imports only types from `src`. The server sends it without types, and there is no build | `tests/http.test.ts` |

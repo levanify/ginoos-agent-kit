@@ -16,7 +16,13 @@ import { actor, cutOf, database, folder, openStore, sameFile } from "./services.
  */
 const RELEASED = {
   sqlite: ["2213101acc6db0a6"],
-  postgres: ["b51d0c0416be9206", "edfb100eed0e28c3", "6b7fdf5cb149626a", "2fe914b19b93d8e9"],
+  postgres: [
+    "b51d0c0416be9206",
+    "edfb100eed0e28c3",
+    "6b7fdf5cb149626a",
+    "2fe914b19b93d8e9",
+    "679ce4e5b3172c72",
+  ],
 };
 const fingerprint = (content: string | Uint8Array) =>
   createHash("sha256").update(content).digest("hex");

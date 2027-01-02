@@ -25,7 +25,6 @@ const pipe = Effect.fn("ocr.pipe")(function* (command: Command, args: string[], 
     input: bytes,
     milliseconds: 25_000,
     most: command === "tesseract" ? 4_000_000 : 32_000_000,
-    kill: true,
   }).pipe(
     Effect.catchTag("NotStarted", () =>
       Effect.fail(new ParserUnavailable({ message: "Cannot start " + command })),

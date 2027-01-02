@@ -12,6 +12,13 @@
     "**/*.data.*"
   ],
   "jsPlugins": ["./lint/plugin.ts"],
+  "settings": {
+    "jsx-a11y": {
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
   "rules": {
     "eslint/no-restricted-imports": [
       "error",
@@ -199,7 +206,7 @@
       }
     },
     {
-      "files": ["src/live.ts", "src/main.ts", "src/server.ts"],
+      "files": ["src/listening.ts", "src/live.ts", "src/main.ts", "src/server.ts"],
       "rules": {
         "effecttsgo/schema-sync": "off",
         "effecttsgo/strict-effect-provide": "off",

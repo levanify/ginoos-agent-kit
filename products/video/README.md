@@ -130,6 +130,7 @@ The page **Agent actions** of Agent Access lists what agents did in Video, with 
 pnpm check          # Repository standard, lint, format, types and tests, with a real encoding
 pnpm test:browser   # Studio and the compact panel in Chromium, from import to export
 pnpm test:nightly   # Many more random cases, and the films of the examples. Runs every night on GitHub
+pnpm test:failures  # What goes wrong with every server one day, such as a crash after each save. Needs a real Postgres in TEST_DATABASE_URL
 pnpm build          # JavaScript and declarations in dist
 pnpm verify         # All of the above
 pnpm test:codex     # The installed Codex as a client, no model turn

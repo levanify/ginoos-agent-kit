@@ -1,4 +1,4 @@
-// What Gmail and Graph share: a signed request that stays inside one account of the provider.
+// What a mailbox can do, and what Gmail and Graph share: a signed request that stays inside one account.
 import { Clock, Context, Effect, Layer, Redacted, Ref, Result, type Schema } from "effect";
 import {
   accessEnded,
@@ -12,6 +12,7 @@ import {
 import type { Action, Draft, DraftId, MessageId } from "./inputs.ts";
 import { Authorization } from "./oauth.ts";
 import { type Answer, Outside, shaped } from "./outside.ts";
+import type { Setup } from "./setup.ts";
 import { type DatabaseError, Store } from "./store.ts";
 import type { Detail, Local, Summary } from "./stored.ts";
 
@@ -25,7 +26,10 @@ type Call = {
   readonly body?: unknown;
   readonly headers?: Readonly<Record<string, string>>;
 };
-/** What we need of a mailbox, whichever provider has it. One of these serves one piece of work. */
+/**
+ * What we need of a mailbox, whichever provider has it: Gmail, Outlook, or nobody for sample mail. One of these serves
+ * one piece of work.
+ */
 export interface Mailbox {
   readonly remote: Remote;
   /** One message as the provider has it now. */
@@ -39,6 +43,9 @@ export interface Mailbox {
   readonly update: (m: Summary, x: Action) => Effect.Effect<Summary, Trouble>;
   /** Brings the list, the folders and the senders up to date, and moves the checkpoints of the account on. */
   readonly sync: Effect.Effect<void, Trouble>;
+  /** Has the provider tell us of new mail from now on. If it cannot, the account says so. */
+  readonly watch: Effect.Effect<void, never, Setup>;
+  /** What it gives is stored by then, and so is what `thread` gives. */
   readonly find: (term: string) => Effect.Effect<{ items: Summary[]; partial: boolean }, Trouble>;
   readonly thread: (id: string) => Effect.Effect<Summary[], Trouble>;
 }
@@ -126,6 +133,8 @@ export class Remotes extends Context.Service<Remotes>()("agent-mail-sdk/remote/R
         Effect.flatMap(request(path, call), shaped(schema));
       return {
         ...{ a, store, request, read, ask: outside.ask },
+        keep: (found: readonly Summary[]) =>
+          Effect.forEach(found, (m) => store.put(a, m), { concurrency: 1, discard: true }),
         /**
          * True once a write may have changed something at the provider. One that it refused, or that never
          * reached it, does not count. An unclear answer does.

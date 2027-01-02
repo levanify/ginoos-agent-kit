@@ -348,21 +348,18 @@ const ALLOWED = [
  * `effect.json` at the top. The linter has the rules about Effect, so the compiler does not repeat them.
  * Only the list of unstable parts is still read from here, because the linter has no place for it.
  */
-const effectWith = (folders: readonly string[]) => ({
+export const EFFECT = {
   compilerOptions: {
     plugins: [
       {
         name: "@effect/language-service",
         diagnostics: false,
         allowedUnstableApis: ALLOWED,
-        overrides: folders.map((folder) => ({
+        overrides: Object.entries(UNSTABLE).map(([folder, parts]) => ({
           include: [`${folder}**/*`],
-          options: { allowedUnstableApis: [...new Set([...(UNSTABLE[folder] ?? []), ...ALLOWED])] },
+          options: { allowedUnstableApis: [...new Set([...parts, ...ALLOWED])] },
         })),
       },
     ],
   },
-});
-export const EFFECT = effectWith(Object.keys(UNSTABLE));
-/** As the file is until its new form is on `main`. Until then both are right. */
-export const OLD_EFFECT = effectWith(SHARED);
+};

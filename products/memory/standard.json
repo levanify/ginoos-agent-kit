@@ -197,11 +197,11 @@
     }
   ],
   "plain": {
-    "src/adapters/hook.ts": "runs in the hook of every prompt, where loading Effect takes too long",
-    "src/cli.ts": "runs at every start of the command line, where loading Effect takes too long",
-    "src/cli/local.ts": "runs at every start of the command line, where loading Effect takes too long",
     "src/client/": "runs in the hook of every prompt, where loading Effect takes too long",
     "src/adapters/": "runs in the hook of every prompt, where loading Effect takes too long",
-    "src/cli/": "runs at every start of the command line, where loading Effect takes too long"
+    "src/adapters/hook.ts": "runs in the hook of every prompt, where loading Effect takes too long",
+    "src/cli.ts": "runs at every start of the command line, where loading Effect takes too long",
+    "src/cli/": "runs at every start of the command line, where loading Effect takes too long",
+    "src/cli/local.ts": "runs at every start of the command line, where loading Effect takes too long"
   }
 }

@@ -19,6 +19,8 @@ Agent Whiteboard is now in the repository [ginoos-agent-kit](https://github.com/
 
 - Something that never answers no longer stops the rest. Before, a bucket without an answer ended the clearing up for good,
   and a board that could not be read held up every picture after it. Now each round and each job has a limit.
+- A request that breaks off while it is sent is answered with "The request ended too early", and no longer stands in the
+  log as a fault of the server.
 - The look at who is on a board goes on also while Agent Access does not answer for one person, or while
   the database does not answer for one board.
 - A page whose connection went silent asks again: after a minute when it reads, and after five when it sends a change. A

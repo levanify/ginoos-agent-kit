@@ -2,7 +2,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { openComposition } from "@hyperframes/sdk";
-import { Context, Effect, Layer } from "effect";
+import { Context, type Duration, Effect, Layer } from "effect";
 import { strToU8 } from "fflate";
 import { mediaPath, pageOf, sourceOf } from "./composition.ts";
 import type { Media, Video } from "./cut.ts";
@@ -68,13 +68,21 @@ export const projectFiles = Effect.fn("projectFiles")(function* <E>(
 /** For Chromium and FFmpeg to end. Without it, one that hangs would keep every later film waiting. */
 const longestEnd = "1 minute";
 /**
- * HyperFrames with Chromium and FFmpeg. It films a folder, hears when nobody wants the film any more, and gives what
- * went wrong, or null.
+ * A film that does not go on for as long has failed, because every other film waits for the encoder. HyperFrames says
+ * that it goes on with each step and each frame, at most four times a second.
+ */
+export const LongestSilence = Context.Reference<Duration.Input>(
+  "@agent-video/sdk/film/LongestSilence",
+  { defaultValue: () => "10 minutes" },
+);
+/**
+ * HyperFrames with Chromium and FFmpeg. It films a folder, hears when nobody wants the film any more, says each time that
+ * it goes on, and gives what went wrong, or null.
  */
 export const HyperFrames = Context.Reference<
-  (project: string, out: string, stop: AbortSignal) => Promise<string | null>
+  (project: string, out: string, stop: AbortSignal, goesOn: () => void) => Promise<string | null>
 >("@agent-video/sdk/film/HyperFrames", {
-  defaultValue: () => (project, out, stop) =>
+  defaultValue: () => (project, out, stop, goesOn) =>
     // Loaded only when somebody wants a film.
     import("@hyperframes/producer").then(
       ({ createConsoleLogger, createRenderJob, executeRenderJob }) => {
@@ -82,7 +90,7 @@ export const HyperFrames = Context.Reference<
           ...{ fps: 24, quality: "standard", format: "mp4", workers: 1 },
           logger: createConsoleLogger("warn"),
         });
-        return executeRenderJob(job, project, out, undefined, stop).then(() =>
+        return executeRenderJob(job, project, out, goesOn, stop).then(() =>
           job.status === "complete" ? null : (job.error ?? "Incomplete render"),
         );
       },
@@ -94,10 +102,15 @@ export const HyperFrames = Context.Reference<
  */
 const produce = Effect.fnUntraced(function* (project: string, out: string) {
   const film = yield* HyperFrames;
-  yield* Effect.callback<void, ToolFailed>((resume) => {
+  const longestSilence = yield* LongestSilence;
+  const failed = (cause: unknown) => Effect.fail(new ToolFailed({ tool: "HyperFrames", cause }));
+  let went = false;
+  const filming = Effect.callback<void, ToolFailed>((resume) => {
     const stop = new AbortController();
-    const failed = (cause: unknown) => Effect.fail(new ToolFailed({ tool: "HyperFrames", cause }));
-    const ended = film(project, out, stop.signal).then(
+    const goesOn = () => {
+      went = true;
+    };
+    const ended = film(project, out, stop.signal, goesOn).then(
       (wrong) => resume(wrong === null ? Effect.void : failed(wrong)),
       (cause: unknown) => resume(failed(cause)),
     );
@@ -111,6 +124,14 @@ const produce = Effect.fnUntraced(function* (project: string, out: string) {
         Effect.logWarning("HyperFrames goes on, although nobody wants the film any more"),
     });
   });
+  const silent = Effect.gen(function* () {
+    do {
+      went = false;
+      yield* Effect.sleep(longestSilence);
+    } while (went);
+    return yield* failed("It did not go on any more");
+  });
+  yield* Effect.raceFirst(filming, silent);
 });
 
 export const renderVideo = Effect.fn("renderVideo")(function* <E>(

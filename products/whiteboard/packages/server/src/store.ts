@@ -1,5 +1,5 @@
-import { type Database, FILES_STEP, openDatabase } from '@agent-kit/database'
-import { earlierVersions } from './sqlite-steps.ts'
+import { type Database, FILES_STEP, openDatabase } from "@agent-kit/database";
+import { earlierVersions } from "./sqlite-steps.ts";
 
 /**
  * Each step runs once, in order. Add a step at the end; never change one that has been released.
@@ -53,21 +53,21 @@ export const steps = [
    CREATE TABLE seen_comments (person text NOT NULL, board text COLLATE "C" NOT NULL REFERENCES boards ON DELETE CASCADE,
      ids text NOT NULL, PRIMARY KEY (person, board));
    CREATE INDEX seen_comments_board ON seen_comments (board);`,
-]
+];
 
 export interface Place {
   /**
    * A server (`postgres://…`), a folder for the database that is built in, or `memory:`. The SQLite file of version 0.7
    * or earlier also works: its data moves once into `<file>.postgres`, and that is used from then on.
    */
-  readonly database: string
+  readonly database: string;
   /** The most connections to a server at once. */
-  readonly pool?: number | undefined
+  readonly pool?: number | undefined;
   /** The SQLite file of version 0.7 or earlier, to fill a new database on a server from. */
-  readonly sqliteFile?: string | undefined
+  readonly sqliteFile?: string | undefined;
 }
 export const openStore = ({ database, pool, sqliteFile }: Place): Promise<Database> =>
   openDatabase({
-    ...{ url: database, name: 'whiteboard', migrations: steps, pool },
+    ...{ url: database, name: "whiteboard", migrations: steps, pool },
     sqlite: { ...earlierVersions, file: sqliteFile },
-  })
+  });

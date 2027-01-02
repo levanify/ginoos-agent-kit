@@ -1,109 +1,122 @@
-import { type Brand, Schema } from 'effect'
-import { exactly } from './exactly.ts'
-import { isUpTo } from './formats.ts'
+import { type Brand, Schema } from "effect";
+import { exactly } from "./exactly.ts";
+import { isUpTo } from "./formats.ts";
 
-const lasting: unique symbol = Symbol('lasting')
-const permanent: unique symbol = Symbol('permanent')
-export type Lasting = { readonly [lasting]: true }
-export type Permanent = Lasting & { readonly [permanent]: true }
+const lasting: unique symbol = Symbol("lasting");
+const permanent: unique symbol = Symbol("permanent");
+export type Lasting = { readonly [lasting]: true };
+export type Permanent = Lasting & { readonly [permanent]: true };
 type Letter =
-  | 'a'
-  | 'b'
-  | 'c'
-  | 'd'
-  | 'e'
-  | 'f'
-  | 'g'
-  | 'h'
-  | 'i'
-  | 'j'
-  | 'k'
-  | 'l'
-  | 'm'
-  | 'n'
-  | 'o'
-  | 'p'
-  | 'q'
-  | 'r'
-  | 's'
-  | 't'
-  | 'u'
-  | 'v'
-  | 'w'
-  | 'x'
-  | 'y'
-  | 'z'
+  | "a"
+  | "b"
+  | "c"
+  | "d"
+  | "e"
+  | "f"
+  | "g"
+  | "h"
+  | "i"
+  | "j"
+  | "k"
+  | "l"
+  | "m"
+  | "n"
+  | "o"
+  | "p"
+  | "q"
+  | "r"
+  | "s"
+  | "t"
+  | "u"
+  | "v"
+  | "w"
+  | "x"
+  | "y"
+  | "z";
 
 export type LastingIdOf<Name extends string, Prefix extends string> = `${Prefix}${string}` &
   Permanent &
-  Brand.Brand<Name>
-export interface LastingIdSchema<Name extends string, Prefix extends string>
-  extends Schema.Codec<LastingIdOf<Name, Prefix>, string> {}
-export type LastingTextOf<Name extends string> = string & Lasting & Brand.Brand<Name>
-export interface LastingTextSchema<Name extends string> extends Schema.Codec<LastingTextOf<Name>, string> {}
-export type LastingNumberOf<Name extends string> = number & Lasting & Brand.Brand<Name>
-export interface LastingNumberSchema<Name extends string> extends Schema.Codec<LastingNumberOf<Name>, number> {}
+  Brand.Brand<Name>;
+export type LastingIdSchema<Name extends string, Prefix extends string> = Schema.Codec<
+  LastingIdOf<Name, Prefix>,
+  string
+>;
+export type LastingTextOf<Name extends string> = string & Lasting & Brand.Brand<Name>;
+export type LastingTextSchema<Name extends string> = Schema.Codec<LastingTextOf<Name>, string>;
+export type LastingNumberOf<Name extends string> = number & Lasting & Brand.Brand<Name>;
+export type LastingNumberSchema<Name extends string> = Schema.Codec<LastingNumberOf<Name>, number>;
 
 export function lastingId<const Name extends string, const Prefix extends `${Letter}_`>(
   name: Name,
   prefix: Prefix,
-): LastingIdSchema<Name, Prefix>
+): LastingIdSchema<Name, Prefix>;
 export function lastingId(name: string, prefix: string): Schema.Codec<string, string> {
-  return Schema.String.check(Schema.isPattern(new RegExp(`^${prefix}[0-9A-Za-z]+$`), { message: `Not a ${name}` }))
+  return Schema.String.check(
+    Schema.isPattern(new RegExp(`^${prefix}[0-9A-Za-z]+$`), { message: `Not a ${name}` }),
+  );
 }
 export function lastingText<const Name extends string>(
   name: Name,
   most?: number,
   shape?: RegExp,
-): LastingTextSchema<Name>
-export function lastingText(name: string, most = 10_000_000, shape?: RegExp): Schema.Codec<string, string> {
-  const text = Schema.String.check(isUpTo(most))
-  return shape === undefined ? text : text.check(Schema.isPattern(shape, { message: `Not a ${name}` }))
+): LastingTextSchema<Name>;
+export function lastingText(
+  name: string,
+  most = 10_000_000,
+  shape?: RegExp,
+): Schema.Codec<string, string> {
+  const text = Schema.String.check(isUpTo(most));
+  return shape === undefined
+    ? text
+    : text.check(Schema.isPattern(shape, { message: `Not a ${name}` }));
 }
-export function lastingNumber<const Name extends string>(name: Name): LastingNumberSchema<Name>
+export function lastingNumber<const Name extends string>(name: Name): LastingNumberSchema<Name>;
 export function lastingNumber(_name: string): Schema.Codec<number, number> {
-  return Schema.Finite
+  return Schema.Finite;
 }
 
-export const UserText: LastingTextSchema<'UserText'> = lastingText('UserText')
-export type UserText = typeof UserText.Type
-export const Amount: LastingNumberSchema<'Amount'> = lastingNumber('Amount')
-export type Amount = typeof Amount.Type
+export const UserText: LastingTextSchema<"UserText"> = lastingText("UserText");
+export type UserText = typeof UserText.Type;
+export const Amount: LastingNumberSchema<"Amount"> = lastingNumber("Amount");
+export type Amount = typeof Amount.Type;
 
-export const ArtifactId: LastingIdSchema<'ArtifactId', 'a_'> = lastingId('ArtifactId', 'a_')
-export type ArtifactId = typeof ArtifactId.Type
-export const ChangeId: LastingIdSchema<'ChangeId', 'h_'> = lastingId('ChangeId', 'h_')
-export type ChangeId = typeof ChangeId.Type
-export const RequestId: LastingIdSchema<'RequestId', 'q_'> = lastingId('RequestId', 'q_')
-export type RequestId = typeof RequestId.Type
-export const KeptXml: LastingTextSchema<'KeptXml'> = lastingText('KeptXml', 70_000_000)
-export type KeptXml = typeof KeptXml.Type
-export const Moment: LastingTextSchema<'Moment'> = lastingText('Moment', 40)
-export type Moment = typeof Moment.Type
+export const ArtifactId: LastingIdSchema<"ArtifactId", "a_"> = lastingId("ArtifactId", "a_");
+export type ArtifactId = typeof ArtifactId.Type;
+export const ChangeId: LastingIdSchema<"ChangeId", "h_"> = lastingId("ChangeId", "h_");
+export type ChangeId = typeof ChangeId.Type;
+export const RequestId: LastingIdSchema<"RequestId", "q_"> = lastingId("RequestId", "q_");
+export type RequestId = typeof RequestId.Type;
+export const KeptXml: LastingTextSchema<"KeptXml"> = lastingText("KeptXml", 70_000_000);
+export type KeptXml = typeof KeptXml.Type;
+export const Moment: LastingTextSchema<"Moment"> = lastingText("Moment", 40);
+export type Moment = typeof Moment.Type;
 /** Whoever says who people are makes these, so the shape is theirs. */
-export const PersonId: LastingTextSchema<'PersonId'> = lastingText('PersonId', 100, /^[\w-]+$/)
-export type PersonId = typeof PersonId.Type
-export const CommentId: LastingIdSchema<'CommentId', 'm_'> = lastingId('CommentId', 'm_')
-export type CommentId = typeof CommentId.Type
+export const PersonId: LastingTextSchema<"PersonId"> = lastingText("PersonId", 100, /^[\w-]+$/);
+export type PersonId = typeof PersonId.Type;
+export const CommentId: LastingIdSchema<"CommentId", "m_"> = lastingId("CommentId", "m_");
+export type CommentId = typeof CommentId.Type;
 
-export const Revision = Schema.Natural.pipe(Schema.brand('Revision'))
-export type Revision = typeof Revision.Type
-export const Address = Schema.String.check(Schema.isMinCodePoints(1), isUpTo(2_000)).pipe(Schema.brand('Address'))
-export type Address = typeof Address.Type
-export const Position = Schema.Int.check(Schema.isGreaterThan(0)).pipe(Schema.brand('Position'))
-export type Position = typeof Position.Type
+export const Revision = Schema.Natural.pipe(Schema.brand("Revision"));
+export type Revision = typeof Revision.Type;
+export const Address = Schema.String.check(Schema.isMinCodePoints(1), isUpTo(2_000)).pipe(
+  Schema.brand("Address"),
+);
+export type Address = typeof Address.Type;
+export const Position = Schema.Int.check(Schema.isGreaterThan(0)).pipe(Schema.brand("Position"));
+export type Position = typeof Position.Type;
 
-export const Place = Schema.String.pipe(Schema.brand('Place'))
-export type Place = typeof Place.Type
+export const Place = Schema.String.pipe(Schema.brand("Place"));
+export type Place = typeof Place.Type;
 
 export const record = <const Shape extends Schema.Struct.Fields>(shape: Shape) =>
-  exactly(shape).annotate({ readOnly: true })
+  exactly(shape).annotate({ readOnly: true });
 export const told = <const Shape extends Schema.Struct.Fields>(shape: Shape) =>
-  Schema.Struct(shape).annotate({ readOnly: true })
-export const listOf = <T extends Schema.Constraint>(item: T) => Schema.Array(item).annotate({ readOnly: true })
+  Schema.Struct(shape).annotate({ readOnly: true });
+export const listOf = <T extends Schema.Constraint>(item: T) =>
+  Schema.Array(item).annotate({ readOnly: true });
 
-export type NonEmpty<T> = readonly [T, ...T[]]
+export type NonEmpty<T> = readonly [T, ...T[]];
 export function some<T>(list: readonly T[]): NonEmpty<T> | undefined {
-  const [first, ...rest] = list
-  return first === undefined ? undefined : [first, ...rest]
+  const [first, ...rest] = list;
+  return first === undefined ? undefined : [first, ...rest];
 }

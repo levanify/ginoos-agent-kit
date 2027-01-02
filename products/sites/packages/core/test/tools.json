@@ -433,6 +433,12 @@
           "description": "\"blank\": one empty page. \"tracker\": a working shared list to adapt. Default \"blank\" when there are no files.",
           "type": "string",
           "enum": ["blank", "tracker"]
+        },
+        "change_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Choose one for each new site. If the answer gets lost, send the same call with the same one again: it gives the site that was made, and no second one."
         }
       },
       "required": ["name"],
@@ -522,7 +528,10 @@
     "_meta": {
       "kit": {
         "v": 1,
-        "scope": "write"
+        "scope": "write",
+        "actionVersion": 2,
+        "retry": "key",
+        "requires": ["change_id"]
       }
     }
   },

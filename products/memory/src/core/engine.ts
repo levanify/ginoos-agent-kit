@@ -6,7 +6,7 @@
 
 import { Database } from "@agent-kit/database/effect";
 import { Clock, DateTime, Effect, Schema, Stream } from "effect";
-import { Conflict, Forbidden, Invalid, NotFound } from "../errors.js";
+import { Conflict, Forbidden, NotFound } from "../errors.js";
 import { read } from "../input.js";
 import {
   BriefQuery,
@@ -33,7 +33,7 @@ import {
 import { visible, wordPrefix, type View } from "./access.js";
 import type { Principal } from "./connections.js";
 import { asUser, type InOneMemory, oneWriter, query } from "./db.js";
-import { closeFacts, factVector, insertFact, newId } from "./facts.js";
+import { archiveFact, eraseFacts, insertFact, newId, reviseFact } from "./facts.js";
 import { SAME_WORDS, factIsGone, mark, markFacts, markSession, turnIsGone } from "./gone.js";
 import { embedRows } from "./meaning.js";
 import { mutedIn } from "./muting.js";
@@ -355,21 +355,9 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
               "The user saved or confirmed this one in person, so only they can remove it, in the dashboard.",
           });
         }
-        const { count } = yield* query(
-          `update facts f set status = 'archived', until = coalesce(until, now()) where user_id = $1 and id = $2 and status <> 'archived'
-           and ${visible("f", 3, 4)} and ($5 or f.space = $6)`,
-          [who.userId, id, view.spaces, view.muted, isOwner, who.writeSpace],
-        );
-        if (!count) return yield* new NotFound({ message: "No such fact here." });
-        yield* query("update facts set disputes = null where user_id = $1 and disputes = $2", [
-          who.userId,
-          id,
-        ]);
-        // As in `closeFacts`: what was there beside it stays, also when whoever had replaced it is heard again.
-        yield* query(
-          `update facts set replaced_by = null, closed_by = null where user_id = $1 and replaced_by = $2 and status = 'active'`,
-          [who.userId, id],
-        );
+        const from = { view, isOwner, space: who.writeSpace };
+        if (!(yield* archiveFact(who.userId, id, from)))
+          return yield* new NotFound({ message: "No such fact here." });
         yield* audit("archive", [id]);
         return yield* factById(id);
       }),
@@ -385,66 +373,9 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
     return yield* write(
       Effect.gen(function* () {
         const old = yield* factRow(id);
-        const text = change.text === undefined ? old.text : factText(change.text);
-        if (!text) return yield* new Invalid({ message: "A fact needs some text." });
-        const kind = change.kind ?? old.kind;
-        const project = change.project === undefined ? old.project : change.project;
-        // The user has chosen: neither the fact it contradicted nor a rejected wording stays open.
-        const settle = Effect.fnUntraced(function* (winner: string) {
-          const now = yield* DateTime.nowAsDate;
-          if (old.disputes)
-            yield* closeFacts(
-              who.userId,
-              [old.disputes].filter((x) => x !== winner),
-              winner,
-              now,
-              who.clientId,
-            );
-          yield* query(
-            `update facts set status = 'superseded', until = greatest(since, now()), replaced_by = $3, disputes = null where user_id = $1 and id = $2 and id <> $3 and status = 'disputed'`,
-            [who.userId, id, winner],
-          );
-        });
-        const hash = hashText(text);
-        if (hash !== hashText(old.text)) {
-          // The sources come along, so that erasing a conversation also reaches facts edited since.
-          const sources = (yield* query<{ event_id: string }>(
-            "select event_id from fact_sources where user_id = $1 and fact_id = $2",
-            [who.userId, id],
-          )).rows.map((r) => r.event_id);
-          const next = yield* insertFact({
-            userId: who.userId,
-            clientId: who.clientId,
-            platform: who.platform,
-            space: old.space,
-            project,
-            text,
-            kind,
-            trust: TRUST.confirmed,
-            since: yield* DateTime.nowAsDate,
-            replaces: [id],
-            sources,
-            distilledBy: null,
-            muted: view.muted,
-          });
-          yield* settle(next);
-          yield* audit("revise", [id, next]);
-          return yield* factById(next);
-        }
-        const twin = yield* query<{ id: string }>(
-          `select id from facts where user_id = $1 and space = $2 and coalesce(project, '') = coalesce($3, '') and text_hash = $4 and status = 'active' and id <> $5`,
-          [who.userId, old.space, project, hash, id],
-        );
-        if (twin.count) return yield* new Conflict({ message: "The same fact is already there." });
-        const { vector, length } = factVector(who.userId, text, project);
-        yield* query(
-          `update facts set status = 'active', trust = $3, kind = $4, project = $5, text = $6, terms = $7::tsvector, length = $8, embedding = null, embedding_model = null,
-           until = null, replaced_by = null, disputes = null where user_id = $1 and id = $2`,
-          [who.userId, id, TRUST.confirmed, kind, project, text, vector, length],
-        );
-        yield* settle(id);
-        yield* audit("confirm", [id]);
-        return yield* factById(id);
+        const winner = yield* reviseFact({ ...who, muted: view.muted }, old, change);
+        yield* winner === id ? audit("confirm", [id]) : audit("revise", [id, winner]);
+        return yield* factById(winner);
       }),
     );
   });
@@ -783,18 +714,7 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
          and id in (select event_id from fact_sources where user_id = $1 and fact_id = any($3::text[]))`,
       [user, events, derived],
     );
-    yield* query(
-      "update facts set replaced_by = null where user_id = $1 and replaced_by = any($2::text[])",
-      [user, goneFacts],
-    );
-    yield* query(
-      "update facts set disputes = null where user_id = $1 and disputes = any($2::text[])",
-      [user, goneFacts],
-    );
-    const f = yield* query<{ id: string; text_hash: string; status: string; until: Date | null }>(
-      "delete from facts where user_id = $1 and id = any($2::text[]) returning id, text_hash, status, until",
-      [user, goneFacts],
-    );
+    const f = yield* eraseFacts(user, goneFacts);
     const e = yield* query<{ key: string; hash: string; at: Date }>(
       "delete from events where user_id = $1 and id = any($2::text[]) returning source_key as key, text_hash as hash, at",
       [user, events],

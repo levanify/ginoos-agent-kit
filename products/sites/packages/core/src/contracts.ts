@@ -97,6 +97,8 @@ export interface NewSite {
   name: string;
   /** Null for one that belongs to its maker alone. */
   organization?: string | null | undefined;
+  /** From the caller. The same one again, for the same name, gives the site that it has made. */
+  changeId?: string | undefined;
 }
 
 export interface SitesService {

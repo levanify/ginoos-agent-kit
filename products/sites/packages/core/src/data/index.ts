@@ -4,7 +4,8 @@ import { attribute, requireScope } from "../actors.ts";
 import { type Answer, Data, type DataContext, type DataService } from "../contracts.ts";
 import { all, first, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
-import { SiteData, type Sql } from "../ports.ts";
+import { Control, SiteData, type Sql } from "../ports.ts";
+import { stillShared } from "../sites/access.ts";
 import { storedBy } from "../stored.ts";
 import { canAccess, denied, isDeclared, isEditor, rulesOf, undeclared } from "./access.ts";
 import { type DocumentRow, parsedData, toDocument } from "./documents.ts";
@@ -19,7 +20,13 @@ const EXPORT_PAGE = 50;
 
 const make = Effect.gen(function* () {
   const siteData = yield* SiteData;
+  const control = yield* Control;
   const dbOf = (ctx: DataContext) => siteData.of(ctx.siteId);
+  /** For the batch of a write, where one database has the shares too. A visitor needs none. */
+  const stillMember = ({ actor, membership, siteId }: DataContext) =>
+    membership !== null && "identity" in actor && siteData.of(siteId) === control
+      ? stillShared(siteId, actor.identity.principals, membership)
+      : null;
 
   const service: DataService = {
     get: Effect.fn("Data.get")(function* (ctx, collection, id) {
@@ -57,7 +64,7 @@ const make = Effect.gen(function* () {
     }),
 
     write: Effect.fn("Data.write")(function* (ctx, writes) {
-      return yield* writeDocuments(dbOf(ctx), ctx, writes);
+      return yield* writeDocuments(dbOf(ctx), ctx, writes, stillMember(ctx));
     }),
 
     revision: Effect.fn("Data.revision")(function* (ctx, collection) {
