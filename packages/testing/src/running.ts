@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { atEnd, type Ending } from "./ending.ts";
-import { freePort } from "./ports.ts";
+import { freePort, isFree } from "./ports.ts";
 import type { Ready } from "./program.ts";
 
 /** Every process that a program starts has it in its environment, also one that leaves its group. */
@@ -73,7 +73,10 @@ export async function started(t: Ending, starting: Starting): Promise<Running> {
     try {
       return await startedOnce(t, starting);
     } catch (error) {
-      const isTaken = error instanceof NotStarted && error.output.includes("EADDRINUSE");
+      // Whoever took it may be gone already, and a product may say it in its own words.
+      const isTaken =
+        error instanceof NotStarted &&
+        (error.output.includes("EADDRINUSE") || !(await isFree(error.port)));
       if (!isTaken || tries === TRIES) throw error;
     }
 }
@@ -114,7 +117,7 @@ async function startedOnce(t: Ending, starting: Starting): Promise<Running> {
     });
     ended.then((how) => {
       clearTimeout(late);
-      fail(new NotStarted(how, output));
+      fail(new NotStarted(how, output, port));
     }, fail);
   });
   return {
@@ -139,8 +142,10 @@ async function startedOnce(t: Ending, starting: Starting): Promise<Running> {
 /** It ended before it was ready. */
 export class NotStarted extends Error {
   readonly output: string;
-  constructor(how: number | string, output: string) {
+  readonly port: number;
+  constructor(how: number | string, output: string, port: number) {
     super(`The test program ended with ${how} before it called \`ready\`.\n${output}`);
     this.output = output;
+    this.port = port;
   }
 }
