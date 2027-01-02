@@ -318,9 +318,12 @@ export const syncsLayer = Layer.effect(
     });
     /**
      * Brings one table up to its source, and notes how that went. It counts as running from this call on, so that
-     * nothing comes between looking whether it runs and starting it.
+     * nothing comes between looking whether it runs and starting it. Gives how it ended, for who asked for it.
      */
-    const begin = (one: Row, keeps?: boolean): Effect.Effect<Refused | undefined, Outage> => {
+    const begin = (
+      one: Row,
+      keeps?: boolean,
+    ): Effect.Effect<Exit.Exit<Refused | undefined, Outage>, Outage> => {
       const key = keyOf(one),
         trail = trails.get(key) ?? [],
         started = performance.now();
@@ -328,16 +331,16 @@ export const syncsLayer = Layer.effect(
       trails.delete(key);
       return Effect.gen(function* () {
         const done = yield* Effect.exit(update(one, trail, keeps));
-        if (Exit.isSuccess(done)) return done.value;
-        if (isClosed) return undefined;
+        if (Exit.isSuccess(done) || isClosed) return done;
         yield* Effect.logError(
           `The table ${one.in_table} of base ${one.base} could not be brought up to date:`,
           done.cause,
         );
-        return yield* note(
+        yield* note(
           one,
           new Invalid({ message: "Something went wrong here. It is tried again later" }),
         );
+        return done;
       }).pipe(
         Effect.ensuring(
           Effect.map(time.now, (now) => {
@@ -409,13 +412,15 @@ export const syncsLayer = Layer.effect(
         now = yield* time.now;
       if (!asks.take(now, base, mostAsks))
         return yield* refuse("too_many", "Too many updates at once. Wait a minute");
-      const problem = yield* Effect.suspend((): Effect.Effect<Refused | undefined, Fails> => {
-        if (running.has(key)) return refuse("too_many", "It is being updated right now");
-        trails.delete(key);
-        return begin(one, keeps);
-      });
+      const done = yield* Effect.suspend(
+        (): Effect.Effect<Effect.Success<ReturnType<typeof begin>>, Fails> => {
+          if (running.has(key)) return refuse("too_many", "It is being updated right now");
+          trails.delete(key);
+          return begin(one, keeps);
+        },
+      );
       yield* alarm.wait;
-      yield* unlessNo(problem);
+      yield* Effect.flatMap(done, unlessNo);
       const ended = yield* time.now;
       return { updated: momentOf(ended) };
     });

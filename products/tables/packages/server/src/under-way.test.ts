@@ -1,4 +1,4 @@
-/** What can happen while a request is under way: whoever asked loses their right. */
+/** What can happen while a request is under way: whoever asked loses their right, or the answer of the database is lost. */
 import { testDatabase } from "@agent-kit/database/testing";
 import { expect, test } from "vitest";
 import { crew } from "./crew.ts";
@@ -58,7 +58,10 @@ async function setUp() {
     },
   ]);
   return {
-    ...{ ask, base },
+    ...{ ask, base, made },
+    during: (next: typeof around) => {
+      around = next;
+    },
     /** Takes everything from everybody, as soon as the next transaction is about to begin. */
     loseNext: () => {
       around = async (save) => {
@@ -88,5 +91,21 @@ test.for([
   expect(await ask(method, base + path.replace(":link", link.said.id), body)).toMatchObject({
     status: 404,
     said: { refused: "not_there" },
+  });
+});
+
+test("who updates a synced table hears that the database broke off, and not that they asked for something wrong", async () => {
+  const { ask, base, made, during } = await setUp(),
+    shelf = await made([]),
+    { views } = (await ask("GET", base)).said.base.tables.t_1,
+    view = { base: base.slice(1), table: "t_1", view: Object.keys(views)[0] },
+    { table } = (await ask("POST", `${shelf}/syncs`, { name: "Filled", view })).said;
+  during(async (save) => {
+    await save();
+    throw Object.assign(new Error("connect"), { code: "ECONNRESET" });
+  });
+  expect(await ask("POST", `${shelf}/syncs/${table}/update`, {})).toMatchObject({
+    status: 503,
+    said: { refused: "unavailable" },
   });
 });
