@@ -33,7 +33,7 @@ import { momentOf } from "../rules/moments.ts";
 import type { Actor } from "../rules/people.ts";
 import { isQuiet } from "../rules/quiet.ts";
 import { notAllowed } from "../rules/sending.ts";
-import { newId } from "../rules/tokens.ts";
+import { madeId, newId } from "../rules/tokens.ts";
 import type { ConnectionInput, HookInput } from "../rules/work.ts";
 import { type Alarm, makeAlarm } from "./alarm.ts";
 import { Bases, notAll, type OpenBase } from "./bases.ts";
@@ -45,7 +45,7 @@ import { Going } from "./going.ts";
 import { Mailer } from "./mail.ts";
 import { Post } from "./post.ts";
 import { longestRun, Runner } from "./runner.ts";
-import { type Listed, Runs } from "./runs.ts";
+import { isLost, type Listed, Runs } from "./runs.ts";
 import { planOf, Schedules } from "./schedules.ts";
 import { answersFrom, Scripts } from "./scripts.ts";
 import { Sends } from "./sends.ts";
@@ -102,6 +102,8 @@ export class Automation extends Context.Service<
       base: string,
       key: string,
       records: readonly string[],
+      /** Their own ID for this. The same once more gives the run that there was. */
+      changeId?: string,
     ) => Effect.Effect<Partial<Listed>, Fails>;
     /** What a workflow would do for one record, or with this JSON from a webhook. Nothing is saved or sent. */
     readonly tryOut: (
@@ -166,7 +168,7 @@ export class Automation extends Context.Service<
     readonly addChangeHook: (
       actor: Actor,
       base: string,
-      asked: HookInput,
+      asked: HookInput & { readonly changeId?: string | undefined },
     ) => Effect.Effect<{ readonly hook: string; readonly secret: string }, Fails>;
     readonly changeHooks: (
       actor: Actor,
@@ -216,8 +218,14 @@ export const automationLayer = Layer.effect(
     /** What was sent, or a run with scripts, can be followed by something that is due. */
     const settled: Effect.Effect<void> = Effect.suspend(() => alarm.start);
     /** Runs it now. Whoever asked may leave: once it is saved, what it sends is on its way. */
-    const runNow = (base: string, one: Due) =>
-      Effect.uninterruptible(Effect.tap(runner.run(base, one, { settled }), () => settled));
+    const runNow = (
+      base: string,
+      one: Due,
+      more: Pick<Parameters<Runner["Service"]["run"]>[2], "id"> = {},
+    ) =>
+      Effect.uninterruptible(
+        Effect.tap(runner.run(base, one, { settled, ...more }), () => settled),
+      );
     const runSchedule = Effect.fnUntraced(function* (
       base: string,
       id: string,
@@ -368,41 +376,55 @@ export const automationLayer = Layer.effect(
               now.base.workflows[run.workflow] === undefined ? [] : [withoutSteps(run)],
             );
       }),
-      press: Effect.fn("Automation.press")(function* (actor, base, key, records): Effect.fn.Return<
-        Partial<Listed>,
-        Fails
-      > {
-        const open = yield* bases.open(actor, base, "editor"),
-          now = open.base,
-          workflow = yield* orRefuse(find("workflow", now.workflows, key));
-        if (workflow.when !== "pressed")
-          return yield* refuse("invalid", `${workflow.name} runs by itself, not by hand`);
-        if (!workflow.on)
-          return yield* refuse("invalid", `${workflow.name} is off. Turn it on first`);
-        const table = now.tables[workflow.table],
-          chosen = [...new Set(records)];
-        if (chosen.length === 0 && needsRecord(workflow))
-          return yield* refuse("invalid", "Choose at least one record");
-        if (chosen.length > mostPressed)
-          return yield* refuse("too_large", `Choose at most ${mostPressed} records`);
-        for (const id of chosen) {
-          const row = Result.isSuccess(strictly(recordId)(id)) ? table?.records[id] : undefined;
-          if (table === undefined || row === undefined)
-            return yield* refuse(
-              "not_there",
-              `There is no record ${id} in ${table?.name ?? "the table of this workflow"}`,
-            );
-          if (!passesAll(now, table, row, workflow.filter))
-            return yield* refuse(
-              "invalid",
-              `The record ${id} does not pass the rules of ${workflow.name}`,
-            );
-        }
-        const run = yield* runNow(base, { workflow, records: chosen });
-        yield* run.finished;
-        const did = (yield* runs.list(base)).find(({ id }) => id === run.id);
-        return did === undefined ? {} : open.limited ? withoutSteps(did) : did;
-      }),
+      press: Effect.fn("Automation.press")(
+        function* (actor, base, key, records, changeId): Effect.fn.Return<Partial<Listed>, Fails> {
+          const open = yield* bases.open(actor, base, "editor"),
+            now = open.base,
+            workflow = yield* orRefuse(find("workflow", now.workflows, key));
+          if (workflow.when !== "pressed")
+            return yield* refuse("invalid", `${workflow.name} runs by itself, not by hand`);
+          if (!workflow.on)
+            return yield* refuse("invalid", `${workflow.name} is off. Turn it on first`);
+          const id = madeId("n_", actor.person.id, changeId);
+          const found = Effect.map(runs.list(base), (all) => all.find((run) => run.id === id)),
+            shown = (did: Listed) => (open.limited ? withoutSteps(did) : did);
+          const before = changeId === undefined ? undefined : yield* found;
+          // What it did then can keep its records from passing the rules once more.
+          if (before !== undefined && !isLost(before)) return shown(before);
+          const table = now.tables[workflow.table],
+            chosen = [...new Set(records)];
+          if (chosen.length === 0 && needsRecord(workflow))
+            return yield* refuse("invalid", "Choose at least one record");
+          if (chosen.length > mostPressed)
+            return yield* refuse("too_large", `Choose at most ${mostPressed} records`);
+          for (const id of chosen) {
+            const row = Result.isSuccess(strictly(recordId)(id)) ? table?.records[id] : undefined;
+            if (table === undefined || row === undefined)
+              return yield* refuse(
+                "not_there",
+                `There is no record ${id} in ${table?.name ?? "the table of this workflow"}`,
+              );
+            if (!passesAll(now, table, row, workflow.filter))
+              return yield* refuse(
+                "invalid",
+                `The record ${id} does not pass the rules of ${workflow.name}`,
+              );
+          }
+          const run = yield* runNow(
+            base,
+            { workflow, records: chosen },
+            {
+              id,
+            },
+          );
+          yield* run.finished;
+          const did = yield* found;
+          // Who has an ID for it can ask again, and then it runs.
+          if (did !== undefined && changeId !== undefined && isLost(did))
+            return yield* Effect.die(new Error(`Workflow ${workflow.id} did not run`));
+          return did === undefined ? {} : shown(did);
+        },
+      ),
       tryOut: Effect.fn("Automation.tryOut")(
         function* (actor, base, key, record, data): Effect.fn.Return<Tried, Fails> {
           const open = yield* bases.open(actor, base),

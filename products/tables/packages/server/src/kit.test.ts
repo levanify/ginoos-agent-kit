@@ -119,7 +119,7 @@ test("Agent Kit can work with every tool, and a released one stays as it is or g
       "record_comments(base, table, record)",
       "add_comment_file(base, table, record, comment?, text?, replyTo?, name, content, changeId?)",
       "try_workflow(base, workflow, record?, data?)",
-      "run_workflow(base, workflow, records?)",
+      "run_workflow(base, workflow, records?, changeId?)",
       "workflow_runs(base, workflow?)",
       "make_webhook(base, workflow)",
       "set_secret_header(base, host, name, value)",

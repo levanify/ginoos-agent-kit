@@ -10,7 +10,7 @@ import { Bases } from "./bases.ts";
 import { Changes } from "./changes.ts";
 import { Counts } from "./counts.ts";
 import { Going } from "./going.ts";
-import { Runs } from "./runs.ts";
+import { brokeOff, Runs } from "./runs.ts";
 import { type Answers, answersFrom, Scripts } from "./scripts.ts";
 import { Sends } from "./sends.ts";
 import { Time } from "./time.ts";
@@ -55,7 +55,7 @@ export class Runner extends Context.Service<
      * Runs a workflow and saves what it did, what it still has to send and that it ran in one step, so a restart in
      * between neither loses nor repeats any of it. One with scripts goes on after this: `finished` waits for it. The
      * claim is made in the transaction that notes what it did, also of one that is left out. One that `note` knows is
-     * claimed by its ID.
+     * claimed by its ID. With `id`, which somebody made for it, it runs unless there is one with that already.
      */
     readonly run: (
       base: string,
@@ -64,6 +64,7 @@ export class Runner extends Context.Service<
         readonly settled: Effect.Effect<void>;
         readonly claim?: Claim;
         readonly noted?: string;
+        readonly id?: string;
       },
     ) => Effect.Effect<Begun, Fails>;
   }
@@ -97,6 +98,15 @@ export const runnerLayer = Layer.effect(
     /** Takes a run that waits in the database. Only one can, also of several servers. */
     const taken = (id: string): Claim =>
       Effect.map(db.run("DELETE FROM script_runs WHERE id = $1", [id]), (count) => count > 0);
+    const isNew = (id: string): Claim =>
+      Effect.map(
+        db.one(
+          `SELECT 1 FROM runs WHERE id = $1 AND NOT (problem IS NOT DISTINCT FROM $2 AND steps = '[]')
+           UNION ALL SELECT 1 FROM script_runs WHERE id = $1`,
+          [id, brokeOff],
+        ),
+        (row) => row === undefined,
+      );
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         isClosed = true;
@@ -169,11 +179,7 @@ export const runnerLayer = Layer.effect(
       const noted = changes.alone(base, () =>
         Effect.gen(function* () {
           if (yield* claim)
-            yield* runs.add(
-              base,
-              { ...about, problem: "Something went wrong on the server", steps: [] },
-              started,
-            );
+            yield* runs.add(base, { ...about, problem: brokeOff, steps: [] }, started);
         }),
       );
       return Effect.gen(function* () {
@@ -264,17 +270,30 @@ export const runnerLayer = Layer.effect(
       run: Effect.fn("Runner.run")(function* (
         base,
         one,
-        { settled, noted, claim = noted === undefined ? Effect.succeed(true) : taken(noted) },
+        {
+          settled,
+          noted,
+          id: wanted,
+          claim = noted === undefined
+            ? wanted === undefined
+              ? Effect.succeed(true)
+              : isNew(wanted)
+            : taken(noted),
+        },
       ): Effect.fn.Return<Begun, Fails> {
         const { workflow, records } = one,
           started = yield* time.now,
-          id = noted ?? newId("n_");
+          id = noted ?? wanted ?? newId("n_");
         /** Gives the problem as a value: as a failure it would take back the claim and the note with it. */
         const leaveOut = Effect.fnUntraced(function* (problem: string, isNoted: boolean) {
           if ((yield* claim) && isNoted)
             yield* runs.add(
               base,
-              { id, workflow: workflow.id, records: records.length, problem, steps: [] },
+              // It has not run, so who asks again with the same ID is not told that it has.
+              {
+                ...{ id: noted ?? newId("n_"), workflow: workflow.id, records: records.length },
+                ...{ problem, steps: [] },
+              },
               started,
             );
           return problem;

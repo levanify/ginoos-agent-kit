@@ -110,11 +110,12 @@ export const workflowActions = [
       records: list(Schema.String, 1_000)
         .pipe(withDefault([]))
         .annotate({ description: "IDs of records, r_..." }),
+      changeId,
     },
     // Nothing, if as many others ran meanwhile as are kept.
     answer: Schema.Union([run, Schema.Struct({})]),
-    run: Effect.fnUntraced(function* ({ base, workflow, records }, actor) {
-      return yield* (yield* Automation).press(actor, base, workflow, records);
+    run: Effect.fnUntraced(function* ({ base, workflow, records, changeId }, actor) {
+      return yield* (yield* Automation).press(actor, base, workflow, records, changeId);
     }),
   }),
   act({

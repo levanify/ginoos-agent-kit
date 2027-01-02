@@ -1861,7 +1861,8 @@
         "type": "object",
         "properties": {
          "workflow": "as in the tool",
-         "records": "as in the tool"
+         "records": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "workflow"

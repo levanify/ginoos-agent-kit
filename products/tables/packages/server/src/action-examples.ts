@@ -369,10 +369,9 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   run_workflow: {
     least: "editor",
-    input: ({ base }) => ({ base, workflow: "Sold out", records: ["r_sencha"] }),
+    input: ({ base }) => ({ base, workflow: "Sold out", records: ["r_sencha"], changeId: "run-1" }),
     gives: () => ({ workflow: "w_sold", records: 1, problem: null }),
     after: (s) => sencha(s, { Left: 0 }),
-    repeats: "It runs again, as with a button that is pressed twice. workflow_runs shows both.",
   },
   workflow_runs: {
     least: "viewer",
