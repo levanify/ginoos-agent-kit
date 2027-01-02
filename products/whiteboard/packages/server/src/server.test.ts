@@ -337,9 +337,9 @@ test("what each person has seen of the comments is kept for them alone", async (
   expect((await bob.send("PUT", path, { ids: [first, "m_nowhere"] })).body).toEqual({
     ids: [first],
   });
-  expect((await bob.send("PUT", path, { ids: [second] })).body.ids.toSorted()).toEqual(
-    [first, second].toSorted(),
-  );
+  const { ids } = (await bob.send("PUT", path, { ids: [second] })).body;
+  expect(new Set(ids)).toEqual(new Set([first, second]));
+  expect(ids).toHaveLength(2);
   expect((await bob.send("GET", path)).body.ids).toHaveLength(2);
   expect((await ann.send("GET", path)).body).toEqual({ ids: [] });
   await mine.edit({ edit: "deleteComment", comment: first });

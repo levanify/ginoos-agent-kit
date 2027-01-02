@@ -208,4 +208,4 @@ test("PowerPoint gets every shape as its own, and gives it back", async () => {
     return found.get(preset)?.preset !== preset;
   });
   expect(lost).toEqual([]);
-}, 60_000);
+});

@@ -3,19 +3,21 @@ import { TestClock } from "effect/testing";
 import { expect, test } from "vitest";
 import { NotThere } from "../data/refusals.ts";
 import { DrawingProgram } from "./drawing-process.ts";
-import { Looks } from "./looks.ts";
+import { Looks, looksLayer } from "./looks.ts";
 
 const misbehaving = new URL("../process/misbehaving.testing.ts", import.meta.url);
 /** The service with a process that does what a job says, on a clock that the test moves. `stop` ends the server. */
 const opened = Effect.gen(function* () {
   const logged: string[] = [],
     // The clock of the test says that it stands still.
-    heard = (said: string) => void (said.startsWith("A test is using time") || logged.push(said)),
+    heard = (said: string): void => {
+      if (!said.startsWith("A test is using time")) logged.push(said);
+    },
     logs = Logger.layer([Logger.make(({ message }) => heard(String(message)))]),
     scope = yield* Effect.acquireRelease(Scope.make(), (one) => Scope.close(one, Exit.void)),
     given = Layer.mergeAll(Layer.succeed(DrawingProgram, misbehaving), logs),
     looks = Context.get(
-      yield* Layer.buildWithScope(Layer.provide(Looks.layer, given), scope),
+      yield* Layer.buildWithScope(Layer.provide(looksLayer, given), scope),
       Looks,
     ),
     fetched: string[] = [];
@@ -78,27 +80,23 @@ test("a process that hangs is ended after 20 seconds, and the next job gets anot
     }),
   ));
 
-test(
-  "whoever asks too much of the memory hears so, and the others get their pictures",
-  { timeout: 60_000 },
-  () =>
-    run(
-      Effect.gen(function* () {
-        const { cut, about } = yield* opened,
-          full = yield* Effect.forkChild(Effect.flip(cut("u_1", "is full")), {
-            startImmediately: true,
-          }),
-          other = yield* Effect.forkChild(about, { startImmediately: true });
-        expect(yield* Fiber.join(full)).toMatchObject({
-          code: "too_large",
-          message: expect.stringContaining(
-            "This needs more memory than there is for one job, so it was stopped.",
-          ),
-        });
-        expect(yield* Fiber.join(other)).toHaveProperty("pid");
-      }),
-    ),
-);
+test("whoever asks too much of the memory hears so, and the others get their pictures", () =>
+  run(
+    Effect.gen(function* () {
+      const { cut, about } = yield* opened,
+        full = yield* Effect.forkChild(Effect.flip(cut("u_1", "is full")), {
+          startImmediately: true,
+        }),
+        other = yield* Effect.forkChild(about, { startImmediately: true });
+      expect(yield* Fiber.join(full)).toMatchObject({
+        code: "too_large",
+        message: expect.stringContaining(
+          "This needs more memory than there is for one job, so it was stopped.",
+        ),
+      });
+      expect(yield* Fiber.join(other)).toHaveProperty("pid");
+    }),
+  ));
 
 test("nothing that the process says is believed unless it fits what was asked", () =>
   run(

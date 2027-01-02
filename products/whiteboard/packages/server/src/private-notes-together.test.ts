@@ -14,7 +14,6 @@ import {
   labelsOn,
   noteOf,
   origin,
-  pause,
   room,
   roundIn,
   staff,
@@ -51,8 +50,10 @@ test("what somebody writes privately reaches nobody else before the reveal, and 
   const told = vics.all("meeting").length;
   await ben.send("POST", `${path}/private-note`, noteOf(round, "b_ben", "PLUM TREE"));
   await bens.until((line) => JSON.stringify(line.meeting).includes("PLUM TREE"));
-  await pause(60);
-  expect(vics.all("meeting")).toHaveLength(told);
+  // So the next that they hear of is something else.
+  await ann.send("POST", `${path}/timer`, { do: "start", seconds: 60 });
+  await vics.until((line) => line.meeting.timer);
+  expect(vics.all("meeting")).toHaveLength(told + 1);
   expect(await allThat(ann, anns, path)).not.toContain("PLUM");
   expect(await allThat(vic, vics, path)).not.toMatch(/PLUM|PEAR/);
   // Not even the agent of the writer reads them.
@@ -95,7 +96,7 @@ test("a second reveal and a note that comes too late are refused, and nothing is
   const both = await Promise.all(
     [ann, ben].map((who) => who.send("POST", `${path}/round/${round}/reveal`)),
   );
-  expect(both.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+  expect(both.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([200, 409]);
   const late = await ben.send("POST", `${path}/private-note`, noteOf(round, "b_ben", "Plum tree"));
   expect([late.status, late.body.message]).toEqual([
     409,

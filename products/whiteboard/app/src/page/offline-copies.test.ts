@@ -107,7 +107,7 @@ test("a board that was open before opens without a connection, with the time of 
   expect(says(last)).toEqual([]);
   expect(await waitsIn(kept)).toEqual([]);
   expect(await saysOf(id)).toEqual(["Write", "Add three", "Add four", "Add two", "Add one"]);
-}, 30_000);
+});
 
 test("a board that this browser never opened says that it has no copy", async () => {
   const { id } = await send("POST", "/api/boards", { title: "Plan" });
@@ -129,7 +129,7 @@ test("a change that was saved while its answer was lost is there once, also when
   // It arrived, and another window of the same person has the newer board.
   await send("POST", `/api/boards/${id}/changes`, row.sent);
   const other = disk();
-  await (await visit(id, other)).view();
+  (await visit(id, other)).view();
   await written();
   await other.put(row as never);
 
@@ -142,7 +142,7 @@ test("a change that was saved while its answer was lost is there once, also when
   // It is not stuck behind it.
   later.edit([box("two", 300)], "Add two");
   await settled(later);
-}, 20_000);
+});
 
 test("somebody whose access was taken away loses the copy as soon as there is a connection", async () => {
   const { id, ann, bob, bobId } = await shared(),
@@ -182,7 +182,7 @@ test("somebody whose access was taken away loses the copy as soon as there is a 
   await myBoards(kept);
   expect((await boardCopies(kept)).map(({ title }) => title)).toEqual(["Of Bob"]);
   expect(JSON.stringify(await allOf(kept))).not.toContain(id);
-}, 30_000);
+});
 
 test("after signing out, in this window or in another, nothing of the boards is left in the browser", async () => {
   const { id } = await send("POST", "/api/boards", { title: "Plan" }),
@@ -243,7 +243,7 @@ test("a private note written without a connection survives a reload and stays pr
   await written();
   expect(await waitsIn(kept)).toEqual([]);
   expect([labels(later), notesOf(later)]).toEqual([[], ["Plum tree"]]);
-}, 30_000);
+});
 
 test("words written without a connection come to the board if all was revealed before their writer is back", async () => {
   const { id, ann, bob } = await shared(),
@@ -265,7 +265,7 @@ test("words written without a connection come to the board if all was revealed b
   await vi.waitFor(() => expect(labels(later)).toEqual(["Plum"]), 10_000);
   await settled(later);
   expect(await waitsIn(kept)).toEqual([]);
-}, 30_000);
+});
 
 test("signing out also removes what an older release kept and this one cannot read, but nothing of others", async () => {
   const kept = disk(),

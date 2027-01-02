@@ -192,7 +192,7 @@ test("the comments say where they are, what is new to this person and what peopl
     renderToStaticMarkup(
       createElement(CommentsPanel, {
         ...{
-          host: { ...host, edit: host.edit, markSeen: nothing } as never,
+          host: Object.assign({}, host, { edit: host.edit, markSeen: nothing }) as never,
           pins,
           visit: nothing,
           issue: nothing,

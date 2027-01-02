@@ -141,7 +141,7 @@ test("two pages that are open at once save it once, and both show it", async () 
   }
   expect(await saysOf(id)).toEqual(["Write", "Add two", "Add one"]);
   await vi.waitFor(async () => expect(await waitsIn(kept)).toEqual([]));
-}, 20_000);
+});
 
 test.each([
   ["while it is offline", true],

@@ -341,52 +341,46 @@ test("one change stops as soon as the board is too large, and does not first mak
   expect([...(await boards.read(id)).reader.frames.keys()]).toEqual([first]);
 });
 
-test(
-  "one change does not put one picture after another in the same frame until it is too large to save",
-  {
-    timeout: 60_000,
-  },
-  async () => {
-    const picture = Buffer.concat([
-      Buffer.from("89504e470d0a1a0a0000000d494844520000006400000064080200000000000000", "hex"),
-      Buffer.alloc(1_900_000, 7),
-    ]);
-    let placed = 0;
-    const { boards, id, ann } = await pair(undefined, () => {
-      placed++;
-      return picture;
+test("one change does not put one picture after another in the same frame until it is too large to save", async () => {
+  const picture = Buffer.concat([
+    Buffer.from("89504e470d0a1a0a0000000d494844520000006400000064080200000000000000", "hex"),
+    Buffer.alloc(1_900_000, 7),
+  ]);
+  let placed = 0;
+  const { boards, id, ann } = await pair(undefined, () => {
+    placed++;
+    return picture;
+  });
+  const send = async (changeId: string, ...edits: RawEdit[]) =>
+    boards.edit(ann, id, {
+      changeId,
+      says: "Try",
+      edits,
+      baseRevision: (await boards.read(id)).revision,
     });
-    const send = async (changeId: string, ...edits: RawEdit[]) =>
-      boards.edit(ann, id, {
-        changeId,
-        says: "Try",
-        edits,
-        baseRevision: (await boards.read(id)).revision,
-      });
-    const insert = {
-      edit: "insertPicture",
-      id: "b_p",
-      upload: "p_1",
-      x: 0,
-      y: 0,
-      width: 100,
-      label: "Photo",
-    };
-    expect(await send("one", insert)).toHaveProperty("revision", 1);
-    const again = Array.from({ length: 300 }, () => ({
-      edit: "replacePicture",
-      id: "b_p",
-      upload: "p_1",
-    }));
-    expect(await send("some", ...again.slice(0, 19))).toHaveProperty("revision", 2);
-    placed = 0;
-    expect(await send("many", ...again)).toMatchObject({
-      refused: "too_large",
-      message: expect.stringContaining("pictures"),
-    });
-    expect(placed).toBeLessThan(30);
-  },
-);
+  const insert = {
+    edit: "insertPicture",
+    id: "b_p",
+    upload: "p_1",
+    x: 0,
+    y: 0,
+    width: 100,
+    label: "Photo",
+  };
+  expect(await send("one", insert)).toHaveProperty("revision", 1);
+  const again = Array.from({ length: 300 }, () => ({
+    edit: "replacePicture",
+    id: "b_p",
+    upload: "p_1",
+  }));
+  expect(await send("some", ...again.slice(0, 19))).toHaveProperty("revision", 2);
+  placed = 0;
+  expect(await send("many", ...again)).toMatchObject({
+    refused: "too_large",
+    message: expect.stringContaining("pictures"),
+  });
+  expect(placed).toBeLessThan(30);
+});
 
 test("formulas on one board can only be so much work, however many tables they are in", async () => {
   const { boards, id, ann } = await pair();

@@ -50,12 +50,13 @@ const box = {
 } satisfies BoardEdit;
 const look = (preset: "rect" | "note" | "ellipse" | "text" | "code", more = {}) => ({
   ...{ preset, fill: "#ffffff", colour: "#192738", size: 14, bold: false, italic: false },
-  ...({
+  ...{
+    rect: {},
     note: { fill: "#ffe27a", size: 16 },
     ellipse: { fill: "#e3eef7" },
     text: { fill: "none", size: 18 },
-  }[preset as string] ?? {}),
-  ...(preset === "code" ? { fill: "#f5f7fa", size: 13 } : {}),
+    code: { fill: "#f5f7fa", size: 13 },
+  }[preset],
   ...more,
 });
 const styleOf = (session: Session, id: string) =>

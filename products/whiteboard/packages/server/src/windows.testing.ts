@@ -1,3 +1,4 @@
+import { until } from "@agent-kit/testing";
 import {
   board as boardType,
   LiveEvent,
@@ -26,8 +27,6 @@ export async function start(database?: string, checkEvery = 50) {
 }
 export type App = Awaited<ReturnType<typeof start>>;
 export type Of<Kind extends LiveEvent["kind"]> = Extract<LiveEvent, { kind: Kind }>;
-export const pause = (milliseconds: number) =>
-  new Promise((done) => setTimeout(done, milliseconds));
 
 /** One open window. It keeps all it was told, as a page would. */
 export class Line {
@@ -60,13 +59,8 @@ export class Line {
   all<Kind extends LiveEvent["kind"]>(kind: Kind): readonly Of<Kind>[] {
     return this.heard.filter((event): event is Of<Kind> => event.kind === kind);
   }
-  async until<T>(look: (line: this) => T | undefined | false): Promise<T> {
-    for (let tries = 0; tries < 200; tries++) {
-      const found = look(this);
-      if (found !== undefined && found !== false) return found;
-      await pause(10);
-    }
-    throw new Error(`Never heard. Last: ${JSON.stringify(this.heard.at(-1))}`);
+  until<T>(look: (line: this) => T) {
+    return until(() => look(this), { what: `The line hears of it: ${String(look)}` });
   }
   get me(): string {
     return this.all("joined")[0]?.connection ?? "";

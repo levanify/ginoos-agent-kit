@@ -118,7 +118,7 @@ test("an agent puts a board in the trash and brings it back, and can never delet
 });
 
 test("a long list of boards comes in parts, with how many there are", async () => {
-  const agent = await person(await start(), "ann").agent();
+  const agent = person(await start(), "ann").agent();
   for (let at = 0; at < 203; at++) await agent("POST", "/boards", { title: `Board ${at}` });
   const { boards, count, next } = (await agent("GET", "/boards")).body;
   expect([boards.length, count, next]).toEqual([200, 203, 200]);
@@ -168,7 +168,7 @@ test("an agent reads and sees a board as it was, and asks for the changes of one
 });
 
 test("an agent imports a table with its formulas only when it asks for them", async () => {
-  const agent = await person(await start(), "ann").agent();
+  const agent = person(await start(), "ann").agent();
   const { board } = (await agent("POST", "/boards", { title: "Plan" })).body;
   const send = (more: object) =>
     agent("POST", `/boards/${board}/imports`, {

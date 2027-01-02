@@ -57,8 +57,12 @@ test("an agent puts a template on a board beside what is there, and one undo tak
     (one: Said) => one.card?.due ?? [],
   );
   // The dates in the examples are of this week, not of the day the template was written.
-  for (const due of dues)
-    expect(Math.abs(Date.parse(due) - Date.now())).toBeLessThan(15 * 86_400_000);
+  const near = 15 * 86_400_000,
+    today = Date.now();
+  for (const due of dues) {
+    expect(Date.parse(due)).toBeGreaterThan(today - near);
+    expect(Date.parse(due)).toBeLessThan(today + near);
+  }
   expect(dues.length).toBeGreaterThan(0);
   await agent("POST", `/boards/${board}/templates`, { revision: 1, template: "mind-map" });
   const { frames } = (await agent("GET", `/boards/${board}`)).body;
@@ -133,7 +137,7 @@ test("people keep frames to use again, on any of their boards, and nobody else s
 });
 
 test("lines that are on no frame can be kept too, and a line between frames only with them", async () => {
-  const agent = await person(await start(), "ann").agent();
+  const agent = person(await start(), "ann").agent();
   const { board } = (await agent("POST", "/boards", { title: "Plan" })).body;
   const edits = [
     {

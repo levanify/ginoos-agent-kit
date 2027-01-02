@@ -18,7 +18,10 @@ async function open() {
     snapshot = new TextDecoder().decode(file.save()),
     changes: { id: string; recorded: { undo: never } }[] = [];
   let held = Promise.resolve(),
-    line: Line | undefined;
+    arrives = (): void => undefined;
+  const undoArrives = new Promise<void>((resolve) => {
+    arrives = resolve;
+  });
   const lines: Line[] = [];
   const answers: Record<string, (body: never) => unknown> = {
     me: () => ({ person: { id: "u_me", name: "Me" } }),
@@ -26,6 +29,7 @@ async function open() {
     changes: ({ edits, ...sent }: { edits: never; changeId: string; says: string }) =>
       save(sent, edits, "person"),
     undo: async ({ changeId, undoes }: { changeId: string; undoes: string }) => {
+      arrives();
       await held;
       const was = changes.find((one) => one.id === undoes);
       return save(
@@ -53,7 +57,6 @@ async function open() {
       onmessage: Line["onmessage"];
       onerror: Line["onerror"];
       constructor() {
-        line = this;
         lines.push(this);
       }
       readonly close = () => undefined;
@@ -105,11 +108,12 @@ async function open() {
       recorded: made,
     };
     changes.push(change as never);
-    line?.onmessage?.({ data: JSON.stringify({ kind: "changed", change }) });
+    lines.at(-1)?.onmessage?.({ data: JSON.stringify({ kind: "changed", change }) });
   };
   return {
     elsewhere,
     answers,
+    undoArrives,
     lines,
     live,
     add,
@@ -141,13 +145,13 @@ test("An undo that is on its way can be redone at once, however slow the server 
 });
 
 test("What is done while an undo is on its way can still be undone, and leaves nothing to redo", async () => {
-  const { live, add, labels, hold } = await open();
+  const { live, add, labels, hold, undoArrives } = await open();
   add("One");
   add("Two");
   await isSaved(live);
   const answer = hold(),
     undone = live.undo();
-  await new Promise((done) => setTimeout(done, 20));
+  await undoArrives;
   add("Three");
   await isSaved(live);
   answer();
@@ -162,12 +166,12 @@ test("What is done while an undo is on its way can still be undone, and leaves n
 });
 
 test("An undo takes back what was there when it was pressed, not what is made while it waits", async () => {
-  const { live, add, labels, hold } = await open();
+  const { live, add, labels, hold, undoArrives } = await open();
   for (const label of ["One", "Two", "Three"]) add(label);
   await isSaved(live);
   const answer = hold(),
     undone = [live.undo(), live.undo()];
-  await new Promise((done) => setTimeout(done, 20));
+  await undoArrives;
   add("Four");
   await isSaved(live);
   answer();
@@ -205,7 +209,7 @@ test("A change can be taken back by its name after newer ones", async () => {
 });
 
 test("What this person has seen comes from the server, and what they see now is sent and stays when it fails", async () => {
-  const { live, answers } = await open();
+  const { live, add, answers } = await open();
   answers["seen-comments"] = () => ({ ids: ["m_1"] });
   const before = live.view().seen;
   expect(before?.has("m_2") ?? false).toBe(false);
@@ -214,7 +218,9 @@ test("What this person has seen comes from the server, and what they see now is 
   await vi.waitFor(() => expect([...(live.view().seen ?? [])].toSorted()).toEqual(["m_1", "m_2"]));
   answers["seen-comments"] = () => ({ message: "Down" });
   live.markSeen(["m_3"]);
-  await new Promise((done) => setTimeout(done, 20));
+  // What is sent after it has its answer, so it has its own too.
+  add("One");
+  await isSaved(live);
   expect(live.view().seen?.has("m_3")).toBe(true);
   live.close();
 });

@@ -1,4 +1,5 @@
 import { showPanel, type ToolCall } from "@agent-kit/product/testing";
+import { until } from "@agent-kit/testing";
 import { type Browser as Chromium, chromium, type FrameLocator } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { box, shared } from "./bench.testing.ts";
@@ -12,8 +13,8 @@ beforeAll(async () => {
   chromiumHere = await chromium.launch(
     CHROMIUM === undefined ? { channel: "chrome" } : { executablePath: CHROMIUM },
   );
-}, 60_000);
-afterAll(() => chromiumHere.close(), 60_000);
+});
+afterAll(() => chromiumHere.close());
 
 type Answer = (call: ToolCall) => unknown;
 async function show(args: Record<string, unknown>, callTool: Answer): Promise<FrameLocator> {
@@ -308,7 +309,7 @@ test("a drag that the browser breaks off leaves the frame where it is", async ()
 });
 
 test("a drag goes on when somebody else changes the board meanwhile", async () => {
-  const { frame, start, label, change, lookNow } = await withTwo(),
+  const { frame, start, label, change, lookNow, asked } = await withTwo(),
     { mouse } = start.page();
   const from = await start.boundingBox();
   if (from === null) throw new Error("No frame");
@@ -316,9 +317,11 @@ test("a drag goes on when somebody else changes the board meanwhile", async () =
   await mouse.down();
   await mouse.move(from.x + 45, from.y + 5);
   await change({ edit: "renameFrame", id: "b_2", label: "Theirs" });
+  const before = asked.length;
   await lookNow();
-  // Long enough for the panel to hear of it and to draw.
-  await new Promise((done) => setTimeout(done, 500));
+  await until(() => asked.length > before + 1, {
+    what: "The panel asks what is new, and draws it",
+  });
   await mouse.move(from.x + 105, from.y + 5, { steps: 3 });
   await mouse.up();
   await frame.getByRole("button", { name: "Frame Theirs" }).waitFor();

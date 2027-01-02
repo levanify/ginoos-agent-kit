@@ -16,6 +16,7 @@ test("moves over what a person sees, and leaves the rest", () => {
   expect(moved("const a = () => <p>Slide {at} of {slides.length}</p>")).toBe(
     `const a = () => <p>{phrase('Slide {at} of {slides}', { at, slides: slides.length })}</p>`,
   );
+  // oxlint-disable-next-line no-template-curly-in-string -- this is code that the test reads
   expect(moved("const a = () => tell(`Show ${frame.label} earlier`)")).toBe(
     `const a = () => tell(phrase('Show {label} earlier', { label: frame.label }))`,
   );

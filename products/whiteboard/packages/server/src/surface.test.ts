@@ -98,7 +98,7 @@ const paths = [...new Set(routes.map((route) => route.slice(route.indexOf(" ") +
     "/mcp",
     "/none",
   ];
-test("every address answers every method as it did", { timeout: 60_000 }, async () => {
+test("every address answers every method as it did", async () => {
   const lines: string[] = [];
   for (const path of [...paths, ...elsewhere]) {
     const at = path.replaceAll(/:\w+/g, "none"),
@@ -212,7 +212,7 @@ const bodies: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   [`POST ${board}/restore`]: { revision: 0, changeId: "restore-1" },
 };
 const plainly = (text: string) => text.replaceAll(made.id, "BOARD");
-test("a page hears of a wrong body what it heard before", { timeout: 60_000 }, async () => {
+test("a page hears of a wrong body what it heard before", async () => {
   const lines: string[] = [];
   for (const [route, right] of Object.entries(bodies)) {
     const [method = "", path = ""] = route.split(" "),
@@ -235,127 +235,114 @@ test("a page hears of a wrong body what it heard before", { timeout: 60_000 }, a
   await expect(lines.join("\n")).toMatchFileSnapshot(file("bodies"));
 });
 
-test(
-  "odd addresses, large requests and wrong messages get the answers that they got",
-  {
-    timeout: 60_000,
-  },
-  async () => {
-    const lines: string[] = [],
-      numbers = ["0", "1", "-1", "1.5", "1e0", "0x0", "%200", "x", "null", "true", ""];
-    for (const path of [`${board}/versions/`, `${board}/history?before=`]) {
-      const asked: (readonly [string, string])[] = [];
-      for (const one of numbers)
-        asked.push([one || "nothing", plainly(await told(await send("GET", path + one, page)))]);
-      lines.push(plainly(path), grouped(asked), "");
-    }
-    const asked: (readonly [string, string])[] = [],
-      about = async (what: string, reply: Response) =>
-        asked.push([what, plainly(await told(reply))]);
-    for (const path of [
-      "/api/boards/%E0%A4%A",
-      "/api/boards/%2F",
-      "/api/boards/a%20b",
-      "/api//boards",
-      "/API/boards",
-    ])
-      await about(path, await send("GET", path, page));
-    const mine = `/v1/boards/${made.id}`;
-    for (const query of [
-      '?ids=["b_1"]',
-      "?ids=b_1",
-      "?ids=[",
-      "?text=5",
-      "?text=",
-      "?version=0",
-      "?version=x",
-      "?more=1",
-      '?ids=["b_1"]&ids=["b_2"]',
-    ])
-      await about(`GET ${plainly(mine)}${query}`, await send("GET", mine + query, agent));
-    for (const body of ["", " ", "{", "[]", "null", "5"])
-      await about(
-        `POST /v1/boards with ${body || "nothing"}`,
-        await send("POST", "/v1/boards", { ...agent, ...json }, body),
-      );
+test("odd addresses, large requests and wrong messages get the answers that they got", async () => {
+  const lines: string[] = [],
+    numbers = ["0", "1", "-1", "1.5", "1e0", "0x0", "%200", "x", "null", "true", ""];
+  for (const path of [`${board}/versions/`, `${board}/history?before=`]) {
+    const asked: (readonly [string, string])[] = [];
+    for (const one of numbers)
+      asked.push([one || "nothing", plainly(await told(await send("GET", path + one, page)))]);
+    lines.push(plainly(path), grouped(asked), "");
+  }
+  const asked: (readonly [string, string])[] = [],
+    about = async (what: string, reply: Response) => asked.push([what, plainly(await told(reply))]);
+  for (const path of [
+    "/api/boards/%E0%A4%A",
+    "/api/boards/%2F",
+    "/api/boards/a%20b",
+    "/api//boards",
+    "/API/boards",
+  ])
+    await about(path, await send("GET", path, page));
+  const mine = `/v1/boards/${made.id}`;
+  for (const query of [
+    '?ids=["b_1"]',
+    "?ids=b_1",
+    "?ids=[",
+    "?text=5",
+    "?text=",
+    "?version=0",
+    "?version=x",
+    "?more=1",
+    '?ids=["b_1"]&ids=["b_2"]',
+  ])
+    await about(`GET ${plainly(mine)}${query}`, await send("GET", mine + query, agent));
+  for (const body of ["", " ", "{", "[]", "null", "5"])
     await about(
-      "POST /v1/boards as text",
-      await send("POST", "/v1/boards", { ...agent, "Content-Type": "text/plain" }, '{"title":"A"}'),
+      `POST /v1/boards with ${body || "nothing"}`,
+      await send("POST", "/v1/boards", { ...agent, ...json }, body),
     );
-    const large = JSON.stringify({ title: letters(12 * 1024 * 1024) });
-    await about(
-      "a large body of a page",
-      await send("POST", "/api/boards", { ...page, ...json }, large),
-    );
-    await about(
-      "a large body of an agent",
-      await send("POST", "/v1/boards", { ...agent, ...json }, large),
-    );
-    await about(
-      "a large body of nobody",
-      await send("POST", "/api/boards", { Origin: origin, ...json }, large),
-    );
-    await about(
-      "from another site",
-      await send("POST", "/api/boards", { ...page, ...json, Origin: "http://other" }, "{}"),
-    );
-    await about("for somebody else", await send("GET", "/api/boards?as=u_none", page));
-    lines.push("Requests", grouped(asked), "");
+  await about(
+    "POST /v1/boards as text",
+    await send("POST", "/v1/boards", { ...agent, "Content-Type": "text/plain" }, '{"title":"A"}'),
+  );
+  const large = JSON.stringify({ title: letters(12 * 1024 * 1024) });
+  await about(
+    "a large body of a page",
+    await send("POST", "/api/boards", { ...page, ...json }, large),
+  );
+  await about(
+    "a large body of an agent",
+    await send("POST", "/v1/boards", { ...agent, ...json }, large),
+  );
+  await about(
+    "a large body of nobody",
+    await send("POST", "/api/boards", { Origin: origin, ...json }, large),
+  );
+  await about(
+    "from another site",
+    await send("POST", "/api/boards", { ...page, ...json, Origin: "http://other" }, "{}"),
+  );
+  await about("for somebody else", await send("GET", "/api/boards?as=u_none", page));
+  lines.push("Requests", grouped(asked), "");
 
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const messages: readonly (readonly [what: string, body: string, headers?: Headers])[] = [
-      ["no JSON", "{"],
-      ["no message", "{}"],
-      ["an empty list", "[]"],
-      ["a list of messages", `[${rpc("ping")},${rpc("ping")}]`],
-      ["ping", rpc("ping")],
-      ["a notification", JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })],
-      ["an unknown method", rpc("none")],
-      ["an unknown tool", rpc("tools/call", { name: "none", arguments: {} })],
-      ["no tool", rpc("tools/call")],
-      ["a tool without input", rpc("tools/call", { name: "list_trash" })],
-      [
-        "a wrong input",
-        rpc("tools/call", { name: "read_board", arguments: { board: 5, more: 1 } }),
-      ],
-      ["no such board", rpc("tools/call", { name: "read_board", arguments: { board: "a_none" } })],
-      ["an unknown resource", rpc("resources/read", { uri: "ui://none" })],
-      ["an old protocol", rpc("initialize", { ...hello, protocolVersion: "2024-11-05" })],
-      ["an unknown protocol", rpc("initialize", { ...hello, protocolVersion: "1999-01-01" })],
-      ["an unknown protocol in a header", rpc("ping"), { "MCP-Protocol-Version": "1999-01-01" }],
-      ["accepts only JSON", rpc("ping"), { Accept: "application/json" }],
-      ["accepts anything", rpc("ping"), { Accept: "*/*" }],
-      ["sent as text", rpc("ping"), { "Content-Type": "text/plain" }],
-      ["a wrong key", rpc("ping"), { Authorization: "Bearer none" }],
-      ["another site", rpc("ping"), { Origin: "http://other" }],
-    ];
-    for (const [what, body, headers] of messages) {
-      const reply = await mcp(body, headers);
-      lines.push(
-        `MCP, ${what}`,
-        `  ${reply.status} ${plainly((await reply.text()).replaceAll(version, "VERSION")).slice(0, 700)}`,
-      );
-    }
-    const heard = [
-      ["GET /healthz", await send("GET", "/healthz", {})],
-      ["GET /api/me", await send("GET", "/api/me", page)],
-      ["GET /api/boards", await send("GET", "/api/boards", {})],
-      ["GET /v1/boards", await send("GET", "/v1/boards", {})],
-      ["GET /v1/boards with a key", await send("GET", "/v1/boards", agent)],
-      ["POST /mcp", await send("POST", "/mcp", json, "{}")],
-      ["POST /mcp with a key", await mcp(rpc("ping"))],
-      ["GET preview.svg", await send("GET", `${board}/preview.svg`, page)],
-      [
-        "POST file",
-        await send("POST", `${board}/file`, { ...page, ...json }, '{"format":"board"}'),
-      ],
-    ] as const;
-    for (const [what, reply] of heard)
-      lines.push(
-        "",
-        `Headers of ${what}`,
-        ...Array.from(reply.headers, ([name, value]) => `  ${name}: ${plainly(value)}`).toSorted(),
-      );
-    await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot(file("requests"));
-  },
-);
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const messages: readonly (readonly [what: string, body: string, headers?: Headers])[] = [
+    ["no JSON", "{"],
+    ["no message", "{}"],
+    ["an empty list", "[]"],
+    ["a list of messages", `[${rpc("ping")},${rpc("ping")}]`],
+    ["ping", rpc("ping")],
+    ["a notification", JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })],
+    ["an unknown method", rpc("none")],
+    ["an unknown tool", rpc("tools/call", { name: "none", arguments: {} })],
+    ["no tool", rpc("tools/call")],
+    ["a tool without input", rpc("tools/call", { name: "list_trash" })],
+    ["a wrong input", rpc("tools/call", { name: "read_board", arguments: { board: 5, more: 1 } })],
+    ["no such board", rpc("tools/call", { name: "read_board", arguments: { board: "a_none" } })],
+    ["an unknown resource", rpc("resources/read", { uri: "ui://none" })],
+    ["an old protocol", rpc("initialize", { ...hello, protocolVersion: "2024-11-05" })],
+    ["an unknown protocol", rpc("initialize", { ...hello, protocolVersion: "1999-01-01" })],
+    ["an unknown protocol in a header", rpc("ping"), { "MCP-Protocol-Version": "1999-01-01" }],
+    ["accepts only JSON", rpc("ping"), { Accept: "application/json" }],
+    ["accepts anything", rpc("ping"), { Accept: "*/*" }],
+    ["sent as text", rpc("ping"), { "Content-Type": "text/plain" }],
+    ["a wrong key", rpc("ping"), { Authorization: "Bearer none" }],
+    ["another site", rpc("ping"), { Origin: "http://other" }],
+  ];
+  for (const [what, body, headers] of messages) {
+    const reply = await mcp(body, headers);
+    lines.push(
+      `MCP, ${what}`,
+      `  ${reply.status} ${plainly((await reply.text()).replaceAll(version, "VERSION")).slice(0, 700)}`,
+    );
+  }
+  const heard = [
+    ["GET /healthz", await send("GET", "/healthz", {})],
+    ["GET /api/me", await send("GET", "/api/me", page)],
+    ["GET /api/boards", await send("GET", "/api/boards", {})],
+    ["GET /v1/boards", await send("GET", "/v1/boards", {})],
+    ["GET /v1/boards with a key", await send("GET", "/v1/boards", agent)],
+    ["POST /mcp", await send("POST", "/mcp", json, "{}")],
+    ["POST /mcp with a key", await mcp(rpc("ping"))],
+    ["GET preview.svg", await send("GET", `${board}/preview.svg`, page)],
+    ["POST file", await send("POST", `${board}/file`, { ...page, ...json }, '{"format":"board"}')],
+  ] as const;
+  for (const [what, reply] of heard)
+    lines.push(
+      "",
+      `Headers of ${what}`,
+      ...Array.from(reply.headers, ([name, value]) => `  ${name}: ${plainly(value)}`).toSorted(),
+    );
+  await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot(file("requests"));
+});

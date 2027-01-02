@@ -9,10 +9,10 @@ import type { FileAsked } from "../rules/looks.ts";
 import { type Actor, personOf } from "../rules/people.ts";
 import { openStore } from "../store.ts";
 import { aroundLayer } from "./around.ts";
-import { BoardFiles } from "./board-files.ts";
+import { BoardFiles, boardFilesLayer } from "./board-files.ts";
 import { Boards } from "./boards.ts";
 import { coreLayer } from "./core.ts";
-import { Looks } from "./looks.ts";
+import { looksLayer } from "./looks.ts";
 import { PrivateNotes } from "./private-notes.ts";
 
 const staff = crew("http://localhost:4400");
@@ -20,8 +20,8 @@ async function opened() {
   const { url, remove } = await testDatabase(),
     db = await openStore({ database: url }),
     runtime = ManagedRuntime.make(
-      BoardFiles.layer.pipe(
-        Layer.provideMerge(Looks.layer),
+      boardFilesLayer.pipe(
+        Layer.provideMerge(looksLayer),
         Layer.provideMerge(aroundLayer),
         Layer.provideMerge(coreLayer(Files.layer())),
         Layer.provideMerge(
@@ -51,7 +51,7 @@ beforeAll(async () => {
     const known = await staff.people.identity(staff.join(name).id);
     if (known !== null) actors[name] = personOf(known);
   }
-}, 60_000);
+});
 afterAll(() => server.close());
 /** A board of ann that bob may look at. */
 const boardFor = (title: string) =>
@@ -98,39 +98,35 @@ test("a table comes in once, however often the same request is sent, and only fr
     }),
   ));
 
-test(
-  "slides go out and come in again, and what is no file for it changes nothing",
-  { timeout: 60_000 },
-  () =>
-    server.run(
-      Effect.gen(function* () {
-        const files = yield* BoardFiles,
-          boards = yield* Boards,
-          board = yield* boardFor("Slides"),
-          ann = who("ann");
-        yield* files.into(ann, board, table);
-        const slides = yield* files.take(who("bob"), board, { format: "pptx" });
-        expect(slides).toMatchObject({
-          name: "Slides.pptx",
-          type: expect.stringContaining("presentationml"),
-        });
-        const source = Buffer.from(slides.bytes).toString("base64"),
-          bring = (more: object) => files.into(ann, board, { kind: "office", source, ...more });
-        expect(yield* bring({})).toMatchObject({ revision: 2 });
-        const refusedWith = Effect.fnUntraced(function* (more: object) {
-          return (yield* Effect.flip(bring(more))).message;
-        });
-        expect(yield* refusedWith({ slides: [9] })).toBe("This presentation has the slides 1 to 1");
-        expect(yield* refusedWith({ sheet: "Sales" })).toContain("Only a workbook has a sheet");
-        expect(yield* refusedWith({ formulas: true })).toContain("Only a table takes formulas");
-        expect(yield* refusedWith({ kind: "table" })).toContain("Send it with the kind office");
-        expect(
-          yield* refusedWith({ source: Buffer.from("%PDF-1.7").toString("base64") }),
-        ).toContain("upload_picture");
-        expect((yield* boards.read(board)).revision).toBe(2);
-      }),
-    ),
-);
+test("slides go out and come in again, and what is no file for it changes nothing", () =>
+  server.run(
+    Effect.gen(function* () {
+      const files = yield* BoardFiles,
+        boards = yield* Boards,
+        board = yield* boardFor("Slides"),
+        ann = who("ann");
+      yield* files.into(ann, board, table);
+      const slides = yield* files.take(who("bob"), board, { format: "pptx" });
+      expect(slides).toMatchObject({
+        name: "Slides.pptx",
+        type: expect.stringContaining("presentationml"),
+      });
+      const source = Buffer.from(slides.bytes).toString("base64"),
+        bring = (more: object) => files.into(ann, board, { kind: "office", source, ...more });
+      expect(yield* bring({})).toMatchObject({ revision: 2 });
+      const refusedWith = Effect.fnUntraced(function* (more: object) {
+        return (yield* Effect.flip(bring(more))).message;
+      });
+      expect(yield* refusedWith({ slides: [9] })).toBe("This presentation has the slides 1 to 1");
+      expect(yield* refusedWith({ sheet: "Sales" })).toContain("Only a workbook has a sheet");
+      expect(yield* refusedWith({ formulas: true })).toContain("Only a table takes formulas");
+      expect(yield* refusedWith({ kind: "table" })).toContain("Send it with the kind office");
+      expect(yield* refusedWith({ source: Buffer.from("%PDF-1.7").toString("base64") })).toContain(
+        "upload_picture",
+      );
+      expect((yield* boards.read(board)).revision).toBe(2);
+    }),
+  ));
 
 test("a file says what it leaves out, and nothing of it goes to somebody who may not see the board", () =>
   server.run(

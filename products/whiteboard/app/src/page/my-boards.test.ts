@@ -13,10 +13,10 @@ test("a board made while a folder is open is in that folder", async () => {
     { cookie } = people.person("Ada", people.organization("Studio")),
     whiteboard = await opened({ origin, people });
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
-    return whiteboard.app.request(path, {
-      ...init,
-      headers: { ...init.headers, Cookie: cookie, Origin: origin },
-    });
+    const headers = new Headers(init.headers);
+    headers.set("Cookie", cookie);
+    headers.set("Origin", origin);
+    return whiteboard.app.request(path, { ...init, headers });
   });
   await fetch("/api/folders", {
     method: "POST",

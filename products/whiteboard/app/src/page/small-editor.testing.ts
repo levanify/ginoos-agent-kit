@@ -4,6 +4,7 @@ import { type BoardHandle, MemoryBoard } from "@agent-whiteboard/react";
 import { createElement } from "react";
 import { expect } from "vitest";
 import { type SmallElement, smallPage } from "./small-page.ts";
+import { turns } from "./turns.testing.ts";
 
 const folder = new URL("../../../packages/engine/fonts/", import.meta.url),
   fonts = await loadFonts(async (file) => new Uint8Array(await readFile(new URL(file, folder))));
@@ -11,7 +12,8 @@ export const smallBox = (id: string, x: number, more: object = {}): BoardEdit =>
   ...{ edit: "addFrame", id: `b_${id}`, x, y: 0, width: 100, height: 60, label: id },
   ...more,
 });
-export const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 20));
+/** Lets React do what it has put off. */
+export const settle = (): Promise<void> => turns();
 export function textOf(node: SmallElement): string {
   return [...node.childNodes]
     .map((child) => ("data" in child ? String(child.data) : textOf(child as SmallElement)))

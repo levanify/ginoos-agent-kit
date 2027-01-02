@@ -3,7 +3,7 @@ import { AccessError, type Principal, type Share } from "@agent-access/client";
 import { AccessRefused, AccessUnreachable, type People } from "@agent-access/client/effect";
 import type { Database } from "@agent-kit/database/effect";
 import { isRefusal, type Refusal, refuse } from "@agent-whiteboard/engine";
-import { Cause, Context, Effect, Exit, type ManagedRuntime } from "effect";
+import { Cause, Context, Effect, Exit, type ManagedRuntime, Schema } from "effect";
 import { isRefused, type Refused } from "./data/refusals.ts";
 import type { Actor } from "./rules/people.ts";
 import { Boards } from "./services/boards.ts";
@@ -37,7 +37,7 @@ export type Core =
 export function asPromised<A, E>(exit: Exit.Exit<A, E>): A | (Refused extends E ? Refusal : never) {
   if (Exit.isSuccess(exit)) return exit.value;
   const error = Cause.squash(exit.cause);
-  if (error instanceof AccessRefused || error instanceof AccessUnreachable)
+  if (Schema.is(AccessRefused)(error) || Schema.is(AccessUnreachable)(error))
     throw new AccessError(error.code, error.message);
   if (isRefused(error))
     return refuse(error.code, error.message) as Refused extends E ? Refusal : never;

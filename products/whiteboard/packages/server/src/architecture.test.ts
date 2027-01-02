@@ -10,7 +10,7 @@ import { Effect, Layer } from "effect";
 import { afterEach, expect, test } from "vitest";
 import { crew, mcp } from "./crew.ts";
 import { createWhiteboard } from "./index.ts";
-import { Snapshots } from "./services/snapshots.ts";
+import { Snapshots, snapshotsLayer } from "./services/snapshots.ts";
 import { first, steps as sqliteSteps } from "./sqlite-steps.ts";
 import { openStore, steps } from "./store.ts";
 
@@ -72,7 +72,7 @@ test("each table is written by one file", () => {
       .join("\n")
       .replace(FILES_STEP, "")
       .matchAll(/CREATE TABLE (\w+)/g),
-  ].map(([, table]) => table);
+  ].map(([, table = ""]) => table);
   expect(Object.keys(ownerOf).toSorted()).toEqual(made.toSorted());
 });
 
@@ -100,68 +100,58 @@ const oldRows = `INSERT INTO boards VALUES ('a_1', 'o_1', 'Plan', 0, x'7b7d', 0,
   INSERT INTO rounds (board, id, by_name) VALUES ('a_1', 'r_1', 'Ann');
   INSERT INTO drafts (id, board, person, by_name, words, x, y) VALUES
     ('b_2', 'a_1', 'u_1', 'Ann', 'First', 1.5, 0), ('b_1', 'a_1', 'u_1', 'Ann', 'Second', 0, 0);`;
-test(
-  "a file of every earlier step moves to Postgres with all it holds, and stays as it was",
-  {
-    timeout: 60_000,
-  },
-  async () => {
-    for (const done of sqliteSteps.keys()) {
-      const file = fileIn("old.db"),
-        old = new DatabaseSync(file);
-      for (const step of sqliteSteps.slice(0, done + 1)) old.exec(step);
-      old.exec(`${oldRows} PRAGMA user_version = ${first + done}`);
-      old.close();
-      const before = readFileSync(file);
-      const db = await openStore(await placeFor(file)),
-        snapshots = Snapshots.layer.pipe(
-          Layer.provide(Files.layer()),
-          Layer.provide(Database.layerFrom(db)),
-        ),
-        read = Effect.flatMap(Snapshots, (one) => one.read("a_1")).pipe(Effect.provide(snapshots)),
-        { bytes, revision } = (await Effect.runPromise(read)) ?? {};
-      expect([Buffer.from(bytes ?? []).toString(), revision], `after step ${done}`).toEqual([
-        "{}",
-        0,
-      ]);
-      expect(await db.all("SELECT id, organization, title, deleted FROM boards")).toEqual([
-        { id: "a_1", organization: "o_1", title: "Plan", deleted: null },
-      ]);
-      expect(await db.one("SELECT closed FROM votes")).toEqual({ closed: true });
-      expect(await db.one("SELECT is_over FROM rounds")).toEqual({ is_over: false });
-      // Private notes keep their order, and a new one comes last.
-      await db.run(
-        `INSERT INTO drafts (id, board, person, by_name, words, x, y) VALUES ('b_0', 'a_1', 'u', '', '', 0, 0)`,
-      );
-      expect((await db.all("SELECT id FROM drafts ORDER BY number")).map(({ id }) => id)).toEqual([
-        "b_2",
-        "b_1",
-        "b_0",
-      ]);
-      for (const table of ["shares", "timers", "ballots", "templates"])
-        expect(await db.one(`SELECT count(*) AS count FROM ${table}`), table).toEqual({ count: 1 });
-      await db.close();
-      expect(readFileSync(file).equals(before)).toBe(true);
-    }
-  },
-);
-test(
-  "a file that this version cannot know is refused, and stays as it is",
-  { timeout: 60_000 },
-  async () => {
-    for (const version of [first - 1, first + sqliteSteps.length]) {
-      const file = fileIn("other.db"),
-        db = new DatabaseSync(file);
-      db.exec(`CREATE TABLE kept (id TEXT); PRAGMA user_version = ${version}`);
-      db.close();
-      const before = readFileSync(file);
-      await expect(openStore(await placeFor(file))).rejects.toThrow(
-        /from before version 0\.3|by a newer version/,
-      );
-      expect(readFileSync(file).equals(before)).toBe(true);
-    }
-  },
-);
+test("a file of every earlier step moves to Postgres with all it holds, and stays as it was", async () => {
+  for (const done of sqliteSteps.keys()) {
+    const file = fileIn("old.db"),
+      old = new DatabaseSync(file);
+    for (const step of sqliteSteps.slice(0, done + 1)) old.exec(step);
+    old.exec(`${oldRows} PRAGMA user_version = ${first + done}`);
+    old.close();
+    const before = readFileSync(file);
+    const db = await openStore(await placeFor(file)),
+      snapshots = snapshotsLayer.pipe(
+        Layer.provide(Files.layer()),
+        Layer.provide(Database.layerFrom(db)),
+      ),
+      read = Effect.flatMap(Snapshots, (one) => one.read("a_1")).pipe(Effect.provide(snapshots)),
+      { bytes, revision } = (await Effect.runPromise(read)) ?? {};
+    expect([Buffer.from(bytes ?? []).toString(), revision], `after step ${done}`).toEqual([
+      "{}",
+      0,
+    ]);
+    expect(await db.all("SELECT id, organization, title, deleted FROM boards")).toEqual([
+      { id: "a_1", organization: "o_1", title: "Plan", deleted: null },
+    ]);
+    expect(await db.one("SELECT closed FROM votes")).toEqual({ closed: true });
+    expect(await db.one("SELECT is_over FROM rounds")).toEqual({ is_over: false });
+    // Private notes keep their order, and a new one comes last.
+    await db.run(
+      `INSERT INTO drafts (id, board, person, by_name, words, x, y) VALUES ('b_0', 'a_1', 'u', '', '', 0, 0)`,
+    );
+    expect((await db.all("SELECT id FROM drafts ORDER BY number")).map(({ id }) => id)).toEqual([
+      "b_2",
+      "b_1",
+      "b_0",
+    ]);
+    for (const table of ["shares", "timers", "ballots", "templates"])
+      expect(await db.one(`SELECT count(*) AS count FROM ${table}`), table).toEqual({ count: 1 });
+    await db.close();
+    expect(readFileSync(file).equals(before)).toBe(true);
+  }
+});
+test("a file that this version cannot know is refused, and stays as it is", async () => {
+  for (const version of [first - 1, first + sqliteSteps.length]) {
+    const file = fileIn("other.db"),
+      db = new DatabaseSync(file);
+    db.exec(`CREATE TABLE kept (id TEXT); PRAGMA user_version = ${version}`);
+    db.close();
+    const before = readFileSync(file);
+    await expect(openStore(await placeFor(file))).rejects.toThrow(
+      /from before version 0\.3|by a newer version/,
+    );
+    expect(readFileSync(file).equals(before)).toBe(true);
+  }
+});
 
 test("a board that version 0.6.0 saved opens at each revision, and people go on with it", async () => {
   const file = fileIn("boards.db");

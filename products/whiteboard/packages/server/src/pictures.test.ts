@@ -65,18 +65,14 @@ async function blueIn(board: Uint8Array, count: number) {
   return { shown: Array.from({ length: count }, (_, i) => i).filter(isBlue).length, warning };
 }
 
-test(
-  "a picture of a board shows all of its photos, however many there are",
-  { timeout: 60_000 },
-  async () => {
-    expect(await blueIn(await rowOf(24, 2_000, 2_000), 24)).toEqual({
-      shown: 24,
-      warning: undefined,
-    });
-    const cropped = await rowOf(3, 3_000, 2_000, { x: 500, y: 500, width: 1_000, height: 1_000 });
-    expect(await blueIn(cropped, 3)).toEqual({ shown: 3, warning: undefined });
-  },
-);
+test("a picture of a board shows all of its photos, however many there are", async () => {
+  expect(await blueIn(await rowOf(24, 2_000, 2_000), 24)).toEqual({
+    shown: 24,
+    warning: undefined,
+  });
+  const cropped = await rowOf(3, 3_000, 2_000, { x: 500, y: 500, width: 1_000, height: 1_000 });
+  expect(await blueIn(cropped, 3)).toEqual({ shown: 3, warning: undefined });
+});
 
 test("a picture of a board has the background that people see", async () => {
   const session = boards.create("Night", {

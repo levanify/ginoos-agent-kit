@@ -322,7 +322,9 @@ test("pages and slides carry what frames are said to show, a table on the table 
   );
   const { sheets } = value(await sheetsOf(value(session.reader), {}, "one")),
     pages = objectsOf(value(await pdf(sheets, "Shop", fonts)).bytes);
-  const alt = `/Span << /Alt <feff${[..."One city"].map((one) => one.charCodeAt(0).toString(16).padStart(4, "0")).join("")}> >> BDC`;
+  const alt = `/Span << /Alt <feff${Array.from("One city")
+    .map((one) => one.charCodeAt(0).toString(16).padStart(4, "0"))
+    .join("")}> >> BDC`;
   expect(
     pages
       .filter((one) => one.includes("/Filter /FlateDecode"))

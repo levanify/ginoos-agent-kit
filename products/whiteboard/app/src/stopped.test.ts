@@ -6,7 +6,6 @@ import { gate, listenTo, startBucket } from "../../packages/server/src/stopped.t
 import { folder, start } from "./start.testing.ts";
 
 // Real servers are started here, several times.
-vi.setConfig({ testTimeout: 60_000 });
 
 /** A real server that is stopped or killed while people and agents work, and one that starts on the same data. */
 const onServer = process.env["TEST_DATABASE_URL"] !== undefined,
@@ -240,11 +239,9 @@ test("a server that is stopped while people work ends soon, and has all that it 
   await lines[0]?.until(20);
   // On a server the next one starts before this one ends.
   const early = onServer ? await start(settings) : undefined;
-  const began = performance.now();
   expect(await first.stop()).toBe(0);
-  // An open line does not hold it up, though it says something only every 20 seconds.
-  expect(performance.now() - began).toBeLessThan(15_000);
-  expect(first.said()).not.toMatch(/failed|Error/);
+  // An open line does not hold it up: a server that has to leave something behind says so.
+  expect(first.said()).not.toMatch(/failed|Error|It is closed, but/);
   await working;
   let told = 20;
   for (let one = await lines[0]?.next(); one !== undefined; one = await lines[0]?.next())

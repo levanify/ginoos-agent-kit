@@ -56,10 +56,10 @@ async function overBoards(many: number, look: Look): Promise<readonly string[]> 
 test("each board can be looked at and described, and comes back from its own file", async () => {
   const problems = await overBoards(oneOf(3), async (file, wrong) => {
     const sheets = await sheetsOf(file.reader, {}, "one");
-    if (isRefusal(sheets)) return void wrong(sheets.message);
+    if (isRefusal(sheets)) return wrong(sheets.message);
     for (const { state, area } of sheets.sheets) {
       const drawn = vector(state, area, fonts);
-      if (isRefusal(drawn)) return void wrong(drawn.message);
+      if (isRefusal(drawn)) return wrong(drawn.message);
       const looked = await outlined(drawn.bytes, fonts, { width: 400, height: 300 });
       if ([drawn.bytes, looked.svg].some((svg) => broken.test(textOf(svg))))
         wrong("The drawing has no number somewhere");
@@ -80,7 +80,7 @@ test("each board becomes a PDF and slides", async () => {
         if (!isRefusal(sheets)) wrong("There are pages of an empty board");
         continue;
       }
-      if (isRefusal(sheets)) return void wrong(sheets.message);
+      if (isRefusal(sheets)) return wrong(sheets.message);
       for (const made of [
         await pdf(sheets.sheets, "Board", fonts),
         await pptx(sheets.sheets, "Board", fonts),
@@ -96,7 +96,7 @@ test("what check_board offers to put right can be done, and after a few times no
       const fixes = checkBoard(file.reader, fonts).flatMap(({ fix = [] }) => fix);
       if (fixes.length === 0) return;
       const done = ask(file, fixes);
-      if (isRefusal(done)) return void wrong(`${done.message} ${JSON.stringify(fixes)}`);
+      if (isRefusal(done)) return wrong(`${done.message} ${JSON.stringify(fixes)}`);
     }
     wrong(`The same again: ${JSON.stringify(checkBoard(file.reader, fonts))}`);
   });

@@ -7,6 +7,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { changes, type SmallElement, smallPage } from "./small-page.ts";
+import { turns } from "./turns.testing.ts";
 
 const across = 20,
   down = 15;
@@ -126,7 +127,7 @@ beforeAll(async () => {
   await settle();
 }, 300_000);
 afterAll(() => server?.close());
-const settle = () => new Promise((done) => setTimeout(done, 20));
+const settle = () => turns();
 
 const elementOf = (id: string): SmallElement => {
   const found = root.all("[data-frame]").find((one) => one.getAttribute("data-frame") === id);

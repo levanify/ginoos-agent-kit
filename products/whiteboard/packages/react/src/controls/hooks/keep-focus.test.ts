@@ -61,7 +61,7 @@ test("a press in another field gets the focus there, although the field that is 
     };
   }
   vi.stubGlobal("HTMLElement", Thing);
-  vi.stubGlobal("SVGElement", class {});
+  vi.stubGlobal("SVGElement", class extends EventTarget {});
   vi.stubGlobal(
     "MutationObserver",
     class {
@@ -124,7 +124,7 @@ test("a field that is drawn anew with what was written in it keeps the focus, an
     };
   }
   vi.stubGlobal("HTMLElement", Thing);
-  vi.stubGlobal("SVGElement", class {});
+  vi.stubGlobal("SVGElement", class extends EventTarget {});
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal(
     "MutationObserver",

@@ -145,7 +145,7 @@ test("whoever hangs up in the middle of a change can send it again, and nobody e
       signal,
     });
   };
-  const line = await listenTo(await fetch(`${origin}/api/boards/${id}/live`, { headers }));
+  const line = listenTo(await fetch(`${origin}/api/boards/${id}/live`, { headers }));
   /** Hangs up after another time each time: before the change is begun, in the middle of it, and after it. */
   const hangUp = async (at: number) => {
     const cut = new AbortController(),

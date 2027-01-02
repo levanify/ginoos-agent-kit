@@ -38,52 +38,46 @@ function board(size: number) {
   return { frames, edges };
 }
 
-test(
-  "lines kept from before are the same as lines drawn anew, whatever moves, comes or goes",
-  {
-    timeout: 120_000,
-  },
-  () => {
-    for (let round = 0; round < 12; round++) {
-      let { frames, edges } = board(60);
-      const router = new Router();
-      router.route(edges, frames);
-      for (let turn = 0; turn < 40; turn++) {
-        const at = random(frames.length),
-          act = random(11);
-        if (act === 0) frames = frames.toSpliced(at, 1);
-        else if (act === 1)
-          frames = [
-            ...frames,
-            { ...(frames[at] as Placed), id: `b_new${turn}` as FrameId, x: random(2600) - 300 },
-          ];
-        else if (act === 2)
-          edges = edges.toSpliced(random(edges.length), 1, board(60).edges[at % 60] as Connector);
-        else if (act === 3)
-          frames = frames.with(at, { ...(frames[at] as Placed), width: 20 + random(900) });
-        else if (act === 10)
-          frames = frames.with(at, {
-            ...(frames[at] as Placed),
-            style: { preset: pick(["rect", "diamond", "ellipse"]) },
-          });
-        else if (act === 4) frames = frames.with(at, { ...(frames[at] as Placed), parent: null });
-        else {
-          const far = act > 8 ? 3000 : 120,
-            x = random(far) - far / 2,
-            y = random(far) - far / 2;
-          const { id } = frames[at] as Placed;
-          frames = frames.map((one) =>
-            one.id === id || one.parent === id ? { ...one, x: one.x + x, y: one.y + y } : one,
-          );
-        }
-        edges = [...new Map(edges.map((edge) => [edge.id, edge])).values()];
-        expect(router.route(edges, frames)).toMatchObject(
-          routeEach(edges, frames).map(({ edge, path }) => ({ edge, path })),
+test("lines kept from before are the same as lines drawn anew, whatever moves, comes or goes", () => {
+  for (let round = 0; round < 12; round++) {
+    let { frames, edges } = board(60);
+    const router = new Router();
+    router.route(edges, frames);
+    for (let turn = 0; turn < 40; turn++) {
+      const at = random(frames.length),
+        act = random(11);
+      if (act === 0) frames = frames.toSpliced(at, 1);
+      else if (act === 1)
+        frames = [
+          ...frames,
+          { ...(frames[at] as Placed), id: `b_new${turn}` as FrameId, x: random(2600) - 300 },
+        ];
+      else if (act === 2)
+        edges = edges.toSpliced(random(edges.length), 1, board(60).edges[at % 60] as Connector);
+      else if (act === 3)
+        frames = frames.with(at, { ...(frames[at] as Placed), width: 20 + random(900) });
+      else if (act === 10)
+        frames = frames.with(at, {
+          ...(frames[at] as Placed),
+          style: { preset: pick(["rect", "diamond", "ellipse"]) },
+        });
+      else if (act === 4) frames = frames.with(at, { ...(frames[at] as Placed), parent: null });
+      else {
+        const far = act > 8 ? 3000 : 120,
+          x = random(far) - far / 2,
+          y = random(far) - far / 2;
+        const { id } = frames[at] as Placed;
+        frames = frames.map((one) =>
+          one.id === id || one.parent === id ? { ...one, x: one.x + x, y: one.y + y } : one,
         );
       }
+      edges = [...new Map(edges.map((edge) => [edge.id, edge])).values()];
+      expect(router.route(edges, frames)).toMatchObject(
+        routeEach(edges, frames).map(({ edge, path }) => ({ edge, path })),
+      );
     }
-  },
-);
+  }
+});
 
 type At = { readonly x: number; readonly y: number };
 /** The rule for an elbow in its simplest form: of twelve ways, the shortest with the fewest corners over the fewest of all frames. */

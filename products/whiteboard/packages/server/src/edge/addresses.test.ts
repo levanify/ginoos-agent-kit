@@ -2,20 +2,7 @@
 import { inspect } from "node:util";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { crew } from "../crew.ts";
-import { opened } from "../opened.testing.ts";
-
-const kept = vi.hoisted((): { db: { run: (sql: string) => Promise<unknown> } | undefined } => ({
-  db: undefined,
-}));
-vi.mock(import("../store.ts"), async (original) => {
-  const { openStore, ...rest } = await original();
-  const open: typeof openStore = async (place) => {
-    const db = await openStore(place);
-    kept.db = db;
-    return db;
-  };
-  return { ...rest, openStore: open };
-});
+import { opened, openedOnDatabase } from "../opened.testing.ts";
 
 const origin = "http://localhost:4400",
   staff = crew(origin),
@@ -123,8 +110,8 @@ test("a request goes through the same checks behind another server, which hands 
 });
 test("what somebody wrote is neither in the log nor in the answer when the database fails", async () => {
   const said = vi.spyOn(console, "error").mockImplementation(() => undefined),
-    server = await opened({ origin, people: staff.people });
-  await kept.db?.run("ALTER TABLE boards RENAME TO gone");
+    server = await openedOnDatabase({ origin, people: staff.people });
+  await server.db.run("ALTER TABLE boards RENAME TO gone");
   const secret = "very-secret-words",
     body = JSON.stringify({ title: secret });
   const answers = [

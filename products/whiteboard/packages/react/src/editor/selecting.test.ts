@@ -316,7 +316,7 @@ test("a copy goes to another board with its children, connectors and look, under
   expect([...to.view().reader.edges.values()]).toMatchObject([
     { from: { id: frames[1]?.id }, label: "then" },
   ]);
-  expect(list(there.chosen())).toEqual([frames[0]?.id, frames[2]?.id].sort());
+  expect(new Set(there.chosen())).toEqual(new Set([frames[0]?.id, frames[2]?.id]));
   await there.paste({ ...copied, files: [] }, { x: 250, y: 100 });
   expect(scene(to.view().reader)[3]).toMatchObject({ x: 20, y: 20 });
   await to.undo();

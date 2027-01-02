@@ -54,7 +54,9 @@ describe("what an agent reads when its edit has a wrong form", () => {
     );
   });
   it("T20 counts one more problem as one", () => {
-    const Five = exactly(Object.fromEntries([..."abcde"].map((name) => [name, Schema.String])));
+    const Five = exactly(
+      Object.fromEntries(Array.from("abcde").map((name) => [name, Schema.String])),
+    );
     expect(said({}, Five)).toMatch(/, and 1 more problem$/);
   });
 });

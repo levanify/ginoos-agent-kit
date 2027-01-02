@@ -9,7 +9,6 @@ import {
   closing,
   type Line,
   origin,
-  pause,
   prepared,
   room,
   staff,
@@ -255,7 +254,8 @@ test("whoever loses access loses the open board at once, with all that goes with
   expect(line.heard.at(-1)).toEqual({ kind: "closed", why: "no_access" });
   await agent("POST", `/boards/${board}/edits`, batch(1, box("b_2", 300)));
   await ann.send("POST", `${path}/timer`, { do: "start", seconds: 60 });
-  await pause(60);
+  // Whoever is still there has heard of it, so they would have too.
+  await watching.until(({ meeting }) => meeting.timer);
   expect(line.heard.at(-1)).toEqual({ kind: "closed", why: "no_access" });
   await watching.until(({ people }) => !people.some(({ name }) => name.includes("Guest 0")));
   const tries = [
@@ -314,8 +314,14 @@ test("a change that is still arriving when its person signs out is not made", as
   const [bob] = others;
   if (bob === undefined) throw new Error("No guest");
   const change = JSON.stringify(await prepared(bob, board, [], box("b_1")));
-  let finish = (): void => undefined;
+  let finish = (): void => undefined,
+    arrives = (): void => undefined;
+  const isArriving = new Promise<void>((resolve) => {
+    arrives = resolve;
+  });
   const slowly = new ReadableStream({
+    // Asked for more when the server has taken the first part.
+    pull: () => arrives(),
     start: (stream) => {
       const bytes = new TextEncoder().encode(change);
       stream.enqueue(bytes.slice(0, 10));
@@ -332,7 +338,7 @@ test("a change that is still arriving when its person signs out is not made", as
     body: slowly,
     duplex: "half",
   } as RequestInit);
-  await pause(20);
+  await isArriving;
   await bob.app.request("/access/signout", {
     method: "POST",
     headers: { Cookie: bob.cookie, Origin: origin },
@@ -381,6 +387,6 @@ test("one person can open many windows, but not without end", async () => {
   expect(lines.some((line) => line.all("closed").length > 0)).toBe(false);
   expect((await ann.open(board)).heard).toEqual([{ kind: "closed", why: "too_many_windows" }]);
   lines[0]?.stop();
-  await pause(20);
+  await lines[1]?.until(({ people }) => people.length === mostWindows - 1);
   expect((await ann.open(board)).all("joined")).toHaveLength(1);
 });

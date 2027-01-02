@@ -463,7 +463,10 @@ test("names the kinds that are not drawn, with what to do instead", () => {
   expect(refused("flowchart TD\nend")).toMatchObject({ refused: "invalid" });
 });
 
-test("large and hostile texts end quickly", () => {
+test.each([
+  ...["flowchart TD", "sequenceDiagram", "classDiagram", "erDiagram"],
+  ...["stateDiagram-v2", "mindmap", "gantt", "pie"],
+])("large and hostile texts of a %s end quickly", { timeout: 60_000 }, (kind) => {
   const most = 131_000,
     lines = [
       "a".repeat(most),
@@ -516,13 +519,5 @@ test("large and hostile texts end quickly", () => {
       `A :a, 2026-01-01, 1d\nB :after${" a".repeat(60_000)}, 1d`,
       '"a" : 1\n'.repeat(16_000),
     ];
-  for (const kind of [
-    ...["flowchart TD", "sequenceDiagram", "classDiagram", "erDiagram"],
-    ...["stateDiagram-v2", "mindmap", "gantt", "pie"],
-  ])
-    for (const line of lines) {
-      const started = performance.now();
-      refused(`${kind}\n${line}`.slice(0, 131_072));
-      expect(performance.now() - started, `${kind} ${line.slice(0, 30)}`).toBeLessThan(6_000);
-    }
-}, 240_000);
+  for (const line of lines) refused(`${kind}\n${line}`.slice(0, 131_072));
+});

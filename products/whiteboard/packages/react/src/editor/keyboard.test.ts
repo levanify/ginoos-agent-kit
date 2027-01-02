@@ -1,6 +1,6 @@
 import { type BoardEdit, scene } from "@agent-whiteboard/engine";
 import type { KeyboardEvent } from "react";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { MemoryBoard } from "../memory-board.ts";
 import { boardActions, type Doing } from "./board-actions.ts";
 import { type Chosen, picked } from "./chosen.ts";
@@ -36,13 +36,12 @@ class Field extends Thing {
     return this as never;
   }
 }
-beforeAll(() => {
+beforeEach(() => {
   vi.stubGlobal("HTMLInputElement", Field);
   vi.stubGlobal("HTMLElement", Thing);
   vi.stubGlobal("Element", Thing);
-  vi.stubGlobal("SVGElement", class {});
+  vi.stubGlobal("SVGElement", class extends EventTarget {});
 });
-afterAll(() => void vi.unstubAllGlobals());
 
 const box = (id: string, x: number, y: number) =>
   ({

@@ -10,7 +10,7 @@ import type { Actor } from "./rules/people.ts";
 import { aroundLayer } from "./services/around.ts";
 import { Changes } from "./services/changes.ts";
 import { coreLayer } from "./services/core.ts";
-import { CheckEvery, Rooms } from "./services/rooms.ts";
+import { CheckEvery, Rooms, roomsLayer } from "./services/rooms.ts";
 import { type Of, staff } from "./windows.testing.ts";
 
 type Boards = Pick<Awaited<ReturnType<typeof openedBoards>>, "db" | "id">;
@@ -24,7 +24,7 @@ export async function serverOn(
       Layer.provideMerge(Layer.merge(layerFrom(staff.people), toErrors)),
     ),
     runtime = ManagedRuntime.make(
-      Rooms.layer.pipe(
+      roomsLayer.pipe(
         Layer.provideMerge(aroundLayer),
         Layer.provideMerge(coreLayer(Files.layer())),
         Layer.provideMerge(given),

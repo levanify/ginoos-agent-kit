@@ -162,9 +162,8 @@ test("when the browser refuses storage, changes last as long as the page and the
   now.isOnline = false;
   mine.edit([box("one")], "Add one");
   mine.edit([box("two")], "Add two");
-  await new Promise((done) => setTimeout(done, 20));
+  await vi.waitFor(() => expect(keptInBrowser.atRisk()).toBe(2));
   expect(mine.isSafe).toBe(false);
-  expect(keptInBrowser.atRisk()).toBe(2);
   expect(await waitingChanges(ann)).toEqual({ count: 2, boards: [id] });
   // Back to the list of boards, in the same page.
   mine.close();
@@ -194,7 +193,7 @@ test("what a closed window could not send is sent by another window of the board
   await vi.waitFor(() => expect(notesOf(one)).toEqual(["Plum"]), 10_000);
   await settled(one);
   await vi.waitFor(async () => expect(await waitsIn(kept)).toEqual([]));
-}, 20_000);
+});
 
 test("a page that is older than the server says so, and its last changes are saved when it is loaded again", async () => {
   const { id } = await send("POST", "/api/boards", { title: "Plan" }),

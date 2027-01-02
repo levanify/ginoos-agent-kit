@@ -148,9 +148,8 @@ export class SmallElement extends SmallNode {
     });
   }
   closest(selector: string): SmallElement | null {
-    for (let at: SmallNode | null = this; at !== null; at = at.parentNode)
-      if (at instanceof SmallElement && at.matches(selector)) return at;
-    return null;
+    if (this.matches(selector)) return this;
+    return this.parentNode instanceof SmallElement ? this.parentNode.closest(selector) : null;
   }
   all(selector: string): readonly SmallElement[] {
     return this.childNodes.flatMap((child) =>
@@ -224,10 +223,10 @@ export function smallPage(): SmallElement {
     HTMLElement: SmallElement,
     SVGElement: SmallElement,
     Text: SmallText,
-    HTMLInputElement: class {},
-    HTMLTextAreaElement: class {},
+    HTMLInputElement: class extends EventTarget {},
+    HTMLTextAreaElement: class extends EventTarget {},
     getComputedStyle: () => ({ fontWeight: "400", fontStyle: "normal" }),
-    HTMLIFrameElement: class {},
+    HTMLIFrameElement: class extends EventTarget {},
     ResizeObserver: Watcher,
     MutationObserver: Watcher,
     devicePixelRatio: 1,

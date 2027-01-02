@@ -1,4 +1,4 @@
-import { type BoardEdit, contentMarks, scene, shownTable } from "@agent-whiteboard/engine";
+import { contentMarks, scene, shownTable } from "@agent-whiteboard/engine";
 import { expect, test } from "vitest";
 import { MemoryBoard } from "../memory-board.ts";
 import { functionsLike, isNaming } from "./formula-hint.tsx";
@@ -9,7 +9,7 @@ import { Unsaved } from "./unsaved.ts";
 /** A table of three rows and columns, where B2 to C3 are one cell. */
 function table() {
   const board = new MemoryBoard();
-  const edit = (edits: readonly (BoardEdit | Command)[]) => {
+  const edit = (edits: readonly Command[]) => {
     const problem = board.edit([...edits])?.refusal.message;
     if (problem !== undefined) throw new Error(problem);
   };

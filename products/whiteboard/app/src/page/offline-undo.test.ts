@@ -53,7 +53,7 @@ test("undo right after writing a private note takes that back, and not an older 
   // Now the reveal is what was done last.
   await mine.undo();
   expect(labels(mine)).toEqual(["one"]);
-}, 30_000);
+});
 
 test("undo without a connection takes back at once what the server never had, and it never hears of it", async () => {
   const { id } = await send("POST", "/api/boards", { title: "Plan" }),
@@ -151,8 +151,10 @@ test("undo of what the server has says that it waits, and more presses do not ad
   expect(labels(mine)).toEqual(["one", "two"]);
   now.isOnline = true;
   await vi.waitFor(() => expect(labels(mine)).toEqual(["one"]), 5_000);
-  await new Promise((done) => setTimeout(done, 200));
-  expect(await saysOf(id)).toEqual(["Undo", "Add two", "Add one"]);
+  // What still waited would be sent before this.
+  mine.edit([box("four", 900)], "Add four");
+  await settled(mine);
+  expect(await saysOf(id)).toEqual(["Add four", "Undo", "Add two", "Add one"]);
   expect(says(mine)).toEqual(["The undo that waited is done"]);
 });
 

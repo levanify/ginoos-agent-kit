@@ -136,14 +136,14 @@ test("whoever sent a change that the end cuts off hears that it may have been sa
     { id: 7, result: { isError: true, structuredContent: { refused: "stopped", message } } },
   ]);
   // The end gives them ten seconds.
-}, 60_000);
+});
 test("a program that never closes it still ends by itself, also after something was drawn", async () => {
   const program = fileURLToPath(new URL("never-closed.testing.ts", import.meta.url)),
     own = await lastingDatabase();
   onTestFinished(own.remove);
   // The process that draws rests for five minutes before it ends, and nobody waits for that.
   const { stdout } = await promisify(execFile)(process.execPath, [program, own.url], {
-    timeout: 50_000,
+    timeout: 120_000,
   });
   expect(stdout).toBe("200 image/png");
-}, 60_000);
+});

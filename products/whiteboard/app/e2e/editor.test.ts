@@ -10,8 +10,8 @@ beforeAll(async () => {
   browser = await chromium.launch(
     CHROMIUM === undefined ? { channel: "chrome" } : { executablePath: CHROMIUM },
   );
-}, 60_000);
-afterAll(() => browser.close(), 60_000);
+});
+afterAll(() => browser.close());
 const patient = { timeout: 15_000 };
 
 /** A server of its own, with its owner signed in. */

@@ -13,7 +13,7 @@ import type {
   OfficeRead,
   Picture,
 } from "./rules/looks.ts";
-import { Looks as LooksService, Patience } from "./services/looks.ts";
+import { Looks as LooksService, looksLayer, Patience } from "./services/looks.ts";
 
 export type { Cut, Findings, OfficeRead, Picture } from "./rules/looks.ts";
 
@@ -30,7 +30,7 @@ export class Looks {
   readonly #looks: LooksService["Service"];
   constructor(patience = 20_000) {
     const given = Layer.merge(Layer.succeed(Patience, Duration.millis(patience)), toErrors),
-      built = Layer.buildWithScope(LooksService.layer.pipe(Layer.provide(given)), this.#scope);
+      built = Layer.buildWithScope(looksLayer.pipe(Layer.provide(given)), this.#scope);
     this.#looks = Context.get(Effect.runSync(built), LooksService);
   }
   async #ask<A>(

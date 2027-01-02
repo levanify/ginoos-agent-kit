@@ -5,144 +5,138 @@ import { box, Copy, closing, origin, pngSize, withKeys } from "./bench.testing.t
 import { type Said, said } from "./crew.ts";
 import { Looks } from "./looks.testing.ts";
 
-test(
-  "an agent draws a process, looks at it, checks it and puts right what is wrong",
-  { timeout: 60_000 },
-  async () => {
-    const { app, bob, board, keyOf } = await withKeys("editor");
-    const key = await keyOf(bob, true);
-    const client = new Client({ name: "test-agent", version: "1" });
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
-        fetch: async (url, init) => app.request(url.toString(), init),
-        requestInit: { headers: { Authorization: `Bearer ${key}` } },
-      }),
-    );
-    closing.push(() => void client.close());
-    const call = async (name: string, input: Record<string, unknown>): Promise<Said> => {
-      const { content, isError } = (await client.callTool({ name, arguments: input })) as Said;
-      if (isError) throw new Error(content[0].text);
-      const text = content.find((one: Said) => one.type === "text").text;
-      return { ...JSON.parse(text), picture: content.find((one: Said) => one.type === "image") };
-    };
-    const lane = (id: string, y: number) => ({
-      ...box,
-      id,
-      y,
-      width: 1_200,
-      height: 160,
-      label: "",
-    });
-    const step = (id: string, label: string, x: number, y: number, parent: string) => [
-      { ...box, id, label, x, y, width: 150, height: 60 },
-      { edit: "reparentFrame", id, parent },
-    ];
-    const arrow = (from: string, to: string) => ({
-      edit: "connectFrames",
-      from: { id: from, side: "right" },
-      to: { id: to, side: "left" },
-      label: "",
-    });
-    // What Agent Kit goes by: docs/product-contract.md there.
-    const forKit = async (name: string, input: Record<string, unknown>) =>
-      (await client.callTool({ name, arguments: input }))._meta?.["kit"];
-    const { tools } = await client.listTools();
-    expect(tools.find(({ name }) => name === "list_boards")?._meta?.["kit"]).toEqual({
-      v: 1,
-      actionVersion: 1,
-      retry: "read",
-      home: { search: "text" },
-    });
-    expect(tools.find(({ name }) => name === "edit_board")?._meta?.["kit"]).toEqual({
-      v: 1,
-      actionVersion: 1,
-      retry: "key",
-    });
-    expect(tools.find(({ name }) => name === "trash_board")?._meta).toBeUndefined();
-    expect(await forKit("list_boards", {})).toMatchObject({
-      items: [
-        {
-          id: board,
-          type: "board",
-          at: expect.any(String),
-          open: { tool: "read_board", arguments: { board } },
-        },
-      ],
-    });
-    expect(
-      await forKit("edit_board", {
-        board,
-        revision: 0,
-        says: "x",
-        edits: [{ edit: "noSuchEdit" }],
-      }),
-    ).toEqual({
-      refused: "request",
-    });
-    expect(await forKit("read_board", { board: "a_notmine" })).toBeUndefined();
-    const hidden = await client.callTool({
-      name: "read_object",
-      arguments: { board, object: "missing" },
-    });
-    expect(hidden.isError).toBe(true);
-    expect(hidden.structuredContent).toMatchObject({ refused: "not_there" });
-    const { made } = await call("edit_board", {
+test("an agent draws a process, looks at it, checks it and puts right what is wrong", async () => {
+  const { app, bob, board, keyOf } = await withKeys("editor");
+  const key = await keyOf(bob, true);
+  const client = new Client({ name: "test-agent", version: "1" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
+      fetch: async (url, init) => app.request(url.toString(), init),
+      requestInit: { headers: { Authorization: `Bearer ${key}` } },
+    }),
+  );
+  closing.push(() => void client.close());
+  const call = async (name: string, input: Record<string, unknown>): Promise<Said> => {
+    const { content, isError } = (await client.callTool({ name, arguments: input })) as Said;
+    if (isError) throw new Error(content[0].text);
+    const text = content.find((one: Said) => one.type === "text").text;
+    return { ...JSON.parse(text), picture: content.find((one: Said) => one.type === "image") };
+  };
+  const lane = (id: string, y: number) => ({
+    ...box,
+    id,
+    y,
+    width: 1_200,
+    height: 160,
+    label: "",
+  });
+  const step = (id: string, label: string, x: number, y: number, parent: string) => [
+    { ...box, id, label, x, y, width: 150, height: 60 },
+    { edit: "reparentFrame", id, parent },
+  ];
+  const arrow = (from: string, to: string) => ({
+    edit: "connectFrames",
+    from: { id: from, side: "right" },
+    to: { id: to, side: "left" },
+    label: "",
+  });
+  // What Agent Kit goes by: docs/product-contract.md there.
+  const forKit = async (name: string, input: Record<string, unknown>) =>
+    (await client.callTool({ name, arguments: input }))._meta?.["kit"];
+  const { tools } = await client.listTools();
+  expect(tools.find(({ name }) => name === "list_boards")?._meta?.["kit"]).toEqual({
+    v: 1,
+    actionVersion: 1,
+    retry: "read",
+    home: { search: "text" },
+  });
+  expect(tools.find(({ name }) => name === "edit_board")?._meta?.["kit"]).toEqual({
+    v: 1,
+    actionVersion: 1,
+    retry: "key",
+  });
+  expect(tools.find(({ name }) => name === "trash_board")?._meta).toBeUndefined();
+  expect(await forKit("list_boards", {})).toMatchObject({
+    items: [
+      {
+        id: board,
+        type: "board",
+        at: expect.any(String),
+        open: { tool: "read_board", arguments: { board } },
+      },
+    ],
+  });
+  expect(
+    await forKit("edit_board", {
       board,
       revision: 0,
-      says: "Draw the order process",
-      edits: [
-        lane("b_sales", 0),
-        lane("b_store", 160),
-        ...step("b_order", "Take the order", 40, 50, "b_sales"),
-        ...step("b_credit", "Check the credit", 100, 60, "b_sales"),
-        ...step("b_pick", "Pick the goods", 500, 210, "b_store"),
-        arrow("b_order", "b_credit"),
-        arrow("b_credit", "b_pick"),
-      ],
-    });
-    expect(made).toHaveLength(7);
-    const { picture, ...about } = await call("look_at_board", { board, size: 600 });
-    expect(picture.mimeType).toBe("image/png");
-    expect(pngSize(Buffer.from(picture.data, "base64"))).toEqual([600, about.height]);
-    expect(about).toMatchObject({
-      region: { x: -24, y: -24, width: 1_248, height: 368 },
-      revision: 1,
-    });
+      says: "x",
+      edits: [{ edit: "noSuchEdit" }],
+    }),
+  ).toEqual({
+    refused: "request",
+  });
+  expect(await forKit("read_board", { board: "a_notmine" })).toBeUndefined();
+  const hidden = await client.callTool({
+    name: "read_object",
+    arguments: { board, object: "missing" },
+  });
+  expect(hidden.isError).toBe(true);
+  expect(hidden.structuredContent).toMatchObject({ refused: "not_there" });
+  const { made } = await call("edit_board", {
+    board,
+    revision: 0,
+    says: "Draw the order process",
+    edits: [
+      lane("b_sales", 0),
+      lane("b_store", 160),
+      ...step("b_order", "Take the order", 40, 50, "b_sales"),
+      ...step("b_credit", "Check the credit", 100, 60, "b_sales"),
+      ...step("b_pick", "Pick the goods", 500, 210, "b_store"),
+      arrow("b_order", "b_credit"),
+      arrow("b_credit", "b_pick"),
+    ],
+  });
+  expect(made).toHaveLength(7);
+  const { picture, ...about } = await call("look_at_board", { board, size: 600 });
+  expect(picture.mimeType).toBe("image/png");
+  expect(pngSize(Buffer.from(picture.data, "base64"))).toEqual([600, about.height]);
+  expect(about).toMatchObject({
+    region: { x: -24, y: -24, width: 1_248, height: 368 },
+    revision: 1,
+  });
 
-    const { findings, revision } = await call("check_board", { board });
-    expect(findings).toMatchObject([{ fault: "overlap", ids: ["b_credit", "b_order"] }]);
-    await call("edit_board", {
-      board,
-      revision,
-      says: "Fix it",
-      edits: findings.flatMap((one: Said) => one.fix),
-    });
-    expect(
-      (await call("check_board", { board })).findings.filter(
-        (one: Said) => one.fault === "overlap",
-      ),
-    ).toEqual([]);
-    const steps = { edit: "layoutFrames", ids: ["b_order", "b_credit", "b_pick"], layout: "flow" };
-    const { change } = await call("edit_board", {
-      board,
-      revision: 2,
-      says: "Lay it out",
-      edits: [steps],
-    });
-    expect(await call("check_board", { board })).toMatchObject({
-      findings: [],
-      count: 0,
-      revision: 3,
-    });
-    const seen = async () =>
-      (await call("read_board", { board, ids: ["b_order", "b_credit", "b_pick"] })).frames;
-    const after = await seen();
-    expect(await call("undo_change", { board, change, changeId: "S4undo" })).toMatchObject({
-      change: expect.any(String),
-    });
-    expect(await seen()).not.toEqual(after);
-  },
-);
+  const { findings, revision } = await call("check_board", { board });
+  expect(findings).toMatchObject([{ fault: "overlap", ids: ["b_credit", "b_order"] }]);
+  await call("edit_board", {
+    board,
+    revision,
+    says: "Fix it",
+    edits: findings.flatMap((one: Said) => one.fix),
+  });
+  expect(
+    (await call("check_board", { board })).findings.filter((one: Said) => one.fault === "overlap"),
+  ).toEqual([]);
+  const steps = { edit: "layoutFrames", ids: ["b_order", "b_credit", "b_pick"], layout: "flow" };
+  const { change } = await call("edit_board", {
+    board,
+    revision: 2,
+    says: "Lay it out",
+    edits: [steps],
+  });
+  expect(await call("check_board", { board })).toMatchObject({
+    findings: [],
+    count: 0,
+    revision: 3,
+  });
+  const seen = async () =>
+    (await call("read_board", { board, ids: ["b_order", "b_credit", "b_pick"] })).frames;
+  const after = await seen();
+  expect(await call("undo_change", { board, change, changeId: "S4undo" })).toMatchObject({
+    change: expect.any(String),
+  });
+  expect(await seen()).not.toEqual(after);
+});
 
 test("a picture over HTTP shows the region or the frames asked for, and is never larger than allowed", async () => {
   const { ann, board, keyOf, send } = await withKeys("editor");
@@ -264,43 +258,39 @@ test("people take turns, however many pictures one of them asks for", async () =
   }
 });
 
-test(
-  "changes of others do not wait for the picture of a large board",
-  { timeout: 60_000 },
-  async () => {
-    const { ann, bob, board, keyOf, send } = await withKeys("editor");
-    const mine = await Copy.open(ann, board);
-    for (let part = 0; part < 4; part++)
-      await mine.edit(
-        ...Array.from({ length: 1_000 }, (_, i) => ({
-          ...box,
-          id: `b_f${part}x${i}`,
-          x: (i % 50) * 240,
-          y: (part * 20 + Math.floor(i / 50)) * 160,
-        })),
-      );
-    const other = (await bob.send("POST", "/api/boards", { title: "Mine" })).body.id,
-      copy = await Copy.open(bob, other),
-      key = await keyOf(ann, false);
-    let isBusy = true;
-    const pictures = Promise.all(
-      ["picture", "svg", "check"].map(
-        async (what) => (await send(key, "GET", `/boards/${board}/${what}`)).status,
-      ),
-    ).finally(() => {
-      isBusy = false;
-    });
-    let count = 0;
-    while (isBusy) {
-      expect((await copy.edit({ ...box, id: `b_n${count}` })).status).toBe(200);
-      count++;
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    expect(await pictures).toEqual([200, 200, 200]);
-    // If the server drew them itself, one change at most would come between two of them.
-    expect(count).toBeGreaterThan(10);
-  },
-);
+test("changes of others do not wait for the picture of a large board", async () => {
+  const { ann, bob, board, keyOf, send } = await withKeys("editor");
+  const mine = await Copy.open(ann, board);
+  for (let part = 0; part < 4; part++)
+    await mine.edit(
+      ...Array.from({ length: 1_000 }, (_, i) => ({
+        ...box,
+        id: `b_f${part}x${i}`,
+        x: (i % 50) * 240,
+        y: (part * 20 + Math.floor(i / 50)) * 160,
+      })),
+    );
+  const other = (await bob.send("POST", "/api/boards", { title: "Mine" })).body.id,
+    copy = await Copy.open(bob, other),
+    key = await keyOf(ann, false);
+  let isBusy = true;
+  const pictures = Promise.all(
+    ["picture", "svg", "check"].map(
+      async (what) => (await send(key, "GET", `/boards/${board}/${what}`)).status,
+    ),
+  ).finally(() => {
+    isBusy = false;
+  });
+  let count = 0;
+  while (isBusy) {
+    expect((await copy.edit({ ...box, id: `b_n${count}` })).status).toBe(200);
+    count++;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  expect(await pictures).toEqual([200, 200, 200]);
+  // If the server drew them itself, one change at most would come between two of them.
+  expect(count).toBeGreaterThan(10);
+});
 
 test("a picture shows other scripts and emoji, and says for which letters it has boxes", async () => {
   const { ann, board, keyOf, send } = await withKeys("editor");

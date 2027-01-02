@@ -236,7 +236,7 @@ class Changes {
       yield set("with nothing in it", [...value, undefined]);
       yield set("with null in it", [...value, null]);
       yield set("with holes", Object.assign([...value], { length: value.length + 2 }));
-      yield set("an object like a list", { ...value, length: value.length });
+      yield set("an object like a list", Object.assign({}, value, { length: value.length }));
       yield set("the first one alone", value[0]);
     }
     if (items !== undefined) {

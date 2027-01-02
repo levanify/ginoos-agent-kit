@@ -3,6 +3,7 @@ import { Keep, LiveBoard } from "@agent-whiteboard/react";
 import { peopleOf } from "@agent-whiteboard/server";
 import { afterEach, beforeEach, expect, onTestFinished, vi } from "vitest";
 import { lastingDatabase, opened } from "../../../packages/server/src/opened.testing.ts";
+import { turns } from "./turns.testing.ts";
 
 export const origin = "http://localhost:4400";
 export let whiteboard: Awaited<ReturnType<typeof opened>>;
@@ -20,10 +21,10 @@ export const now = {
 
 export const request = async (path: string, init: RequestInit = {}): Promise<Response> => {
   if (!now.isOnline) throw new TypeError("Failed to fetch");
-  const answer = await whiteboard.app.request(path, {
-    ...init,
-    headers: { ...init.headers, Cookie: now.cookie, Origin: origin },
-  });
+  const headers = new Headers(init.headers);
+  headers.set("Cookie", now.cookie);
+  headers.set("Origin", origin);
+  const answer = await whiteboard.app.request(path, { ...init, headers });
   if (now.losesAnswers && init.method === "POST") throw new TypeError("Failed to fetch");
   return answer;
 };
@@ -112,6 +113,8 @@ export class Line {
     this.readyState = Line.CLOSED;
   }
 }
+/** What every disk has been asked to do so far. */
+const asked: Promise<unknown>[] = [];
 /** What the browser would hold on disk: it outlives every page. */
 export function disk(isFull: (kept: ReadonlyMap<string, unknown>) => boolean = () => false): Keep {
   let kept = new Map<string, unknown>(),
@@ -134,6 +137,7 @@ export function disk(isFull: (kept: ReadonlyMap<string, unknown>) => boolean = (
       return result;
     });
     last = mine.catch(() => undefined);
+    asked.push(last);
     return mine;
   });
 }
@@ -200,7 +204,13 @@ export const saysOf = async (id: string) =>
 export const allOf = (kept: Keep) => kept.list("");
 export const says = (live: LiveBoard) => live.view().notices.map(({ message }) => message);
 /** Waits until the browser has written down what it was given. */
-export const written = () => new Promise((done) => setTimeout(done, 30));
+export async function written(): Promise<void> {
+  for (let before = -1; before !== asked.length;) {
+    before = asked.length;
+    await Promise.all(asked);
+    await turns();
+  }
+}
 export async function shared() {
   const { id } = await send("POST", "/api/boards", { title: "Plan" }),
     ann = now.cookie;

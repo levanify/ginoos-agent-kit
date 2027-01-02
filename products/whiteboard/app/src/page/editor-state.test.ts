@@ -116,10 +116,8 @@ test("what was just added is chosen, shown in the panel and written on", async (
 test("with a finger the board comes near enough to read what is written, also from far away", async () => {
   const { matchMedia } = globalThis;
   Object.assign(globalThis, {
-    matchMedia: (asked: string) => ({
-      ...matchMedia(asked),
-      matches: asked === "(pointer: coarse)",
-    }),
+    matchMedia: (asked: string) =>
+      Object.assign(matchMedia(asked), { matches: asked === "(pointer: coarse)" }),
   });
   try {
     const editor = await shownEditor(),

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Layer } from "effect";
 import { afterAll, expect, test, vi } from "vitest";
 import { type ActionName, actions } from "./actions/index.ts";
 import { crew, mcp } from "./crew.ts";
@@ -11,22 +12,20 @@ import {
   examples,
   photo,
 } from "./examples.testing.ts";
-import { opened } from "./opened.testing.ts";
+import { opened, openedOnDatabase } from "./opened.testing.ts";
+import { newId } from "./rules/tokens.ts";
+import { NewId } from "./services/ids.ts";
 
-const breaks = vi.hoisted(() => ({ now: false }));
-vi.mock(import("./rules/tokens.ts"), async (original) => {
-  const { newId } = await original();
-  return {
-    newId: (prefix) => {
-      if (breaks.now) throw new Error("No answer from 10.0.0.7");
-      return newId(prefix);
-    },
-  };
+/** IDs as they always are, until the test breaks what makes them. */
+let hasBroken = false;
+const ids = Layer.succeed(NewId, (prefix) => {
+  if (hasBroken) throw new Error("No answer from 10.0.0.7");
+  return newId(prefix);
 });
 
 const origin = "http://localhost:4400",
   { people, join } = crew(origin),
-  { app, close } = await opened({ origin, people });
+  { app, close } = await openedOnDatabase({ origin, people }, ids);
 afterAll(close);
 const trace = randomUUID(),
   headers = { "X-Kit-Trace": trace };
@@ -171,7 +170,7 @@ test.each([
 );
 test("Agent Access hears of an action that broke, and the agent does not hear what is behind it", async () => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  breaks.now = true;
+  hasBroken = true;
   const key = people.allow(join("eve").id),
     asked = {
       method: "POST",
@@ -193,7 +192,7 @@ test("Agent Access hears of an action that broke, and the agent does not hear wh
   });
   expect(heard).toEqual([failed, failed]);
   expect(JSON.stringify(logged.mock.calls.map(String))).toContain("10.0.0.7");
-  breaks.now = false;
+  hasBroken = false;
   logged.mockRestore();
 });
 test("the server waits until Agent Access knows what agents did, and then has stopped", async () => {
@@ -201,12 +200,23 @@ test("the server waits until Agent Access knows what agents did, and then has st
   const slow = new Promise<void>((resolve) => {
     hears = resolve;
   });
-  const server = await opened({ origin, people: { ...people, recorded: () => slow } });
+  let asks = (): void => undefined;
+  const asked = new Promise<void>((resolve) => {
+    asks = resolve;
+  });
+  const recorded = () => {
+    asks();
+    return slow;
+  };
+  const server = await opened({ origin, people: { ...people, recorded } }),
+    other = await opened({ origin, people });
   let hasStopped = false;
   const stopping = server.close().then(() => {
     hasStopped = true;
   });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await asked;
+  // By then one that has nothing to wait for has stopped.
+  await other.close();
   expect(hasStopped).toBe(false);
   hears();
   await stopping;

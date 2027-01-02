@@ -1,4 +1,5 @@
 import { pretendPeople } from "@agent-access/client/testing";
+import { until } from "@agent-kit/testing";
 import type { RawEdit, Role } from "@agent-whiteboard/engine";
 import { LiveBoard } from "@agent-whiteboard/react";
 import { peopleOf } from "@agent-whiteboard/server";
@@ -8,15 +9,6 @@ import { opened } from "../../../packages/server/src/opened.testing.ts";
 const origin = "http://localhost:4400";
 const people = pretendPeople(peopleOf(origin)),
   studio = people.organization("Studio");
-const pause = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds));
-async function until<T>(look: () => T | undefined | false): Promise<T> {
-  for (let tries = 0; tries < 600; tries++) {
-    const found = look();
-    if (found !== undefined && found !== false) return found;
-    await pause(10);
-  }
-  throw new Error(`Never happened: ${look}`);
-}
 
 let site: Awaited<ReturnType<typeof opened>>;
 const closing: (() => void)[] = [];
@@ -129,9 +121,10 @@ test("two people write on the same note at once: one of them wins, the other is 
   slow.set("ben", new Promise<void>((done) => (go = done)));
   ben.edit([write("b_1", "Of Ben")], "Write");
   ann.edit([write("b_1", "Of Ann")], "Write");
-  await until(() => isStill(ann));
+  // Ben hears of it before the server hears of his, or the server would say why in its own words.
+  await until(() => isStill(ann) && labels(ben)[0] === "Of Ann");
   go();
-  await until(() => isStill(ben) && labels(ben)[0] === "Of Ann");
+  await until(() => isStill(ben));
   expect([labels(ann), says(ann)]).toEqual([["Of Ann"], []]);
   expect(says(ben).join()).toBe(
     "“Write” was taken back, because Ann changed the same thing in the meantime. You wrote: “Of Ben”",
@@ -168,15 +161,15 @@ test("of two people on one mind map nobody loses a word silently, whoever delete
     "Move a branch",
   );
   await until(() => isSame() && branches(ann)?.includes("n_3: Paint"));
-  slow.set(
-    "ann",
-    pause(300).then(() => undefined),
-  );
+  let go = (): void => undefined;
+  slow.set("ann", new Promise<void>((done) => (go = done)));
   ann.edit(
     [{ edit: "renameBranch", id: "b_1", branch: "n_2", label: "Paint the hall green" }],
     "Rename a branch",
   );
   bob.edit([{ edit: "deleteBranch", id: "b_1", branch: "n_3" }], "Delete a branch");
+  await until(() => isStill(bob));
+  go();
   await until(() => isSame() && branches(ann)?.length === 1);
   expect(says(ann).join()).toContain("You wrote: “Paint the hall green”");
   expect(says(bob)).toEqual([]);

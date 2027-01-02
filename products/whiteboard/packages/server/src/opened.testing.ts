@@ -7,7 +7,8 @@ import { Database, Files } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import type { crew } from "./crew.ts";
-import { createWhiteboard, type Settings } from "./index.ts";
+import { type Settings, servicesOn } from "./effect.ts";
+import { createWhiteboard } from "./index.ts";
 import { toErrors } from "./logs.ts";
 import { withPromises } from "./promised.testing.ts";
 import { type Actor, personOf } from "./rules/people.ts";
@@ -15,7 +16,7 @@ import { mostWeight } from "./rules/weight.ts";
 import { aroundLayer } from "./services/around.ts";
 import { MostWeight } from "./services/boards.ts";
 import { coreLayer } from "./services/core.ts";
-import { UploadShelf } from "./services/uploads.ts";
+import { UploadShelf, uploadShelfLayer } from "./services/uploads.ts";
 import { openStore } from "./store.ts";
 
 type Given = Omit<Settings, "database"> & { readonly database?: string | undefined };
@@ -28,6 +29,25 @@ export async function opened({ database, ...settings }: Given) {
     app,
     close: async () => {
       await close();
+      await remove();
+    },
+  };
+}
+/** The same, with the database behind it for the test to look into, and with IDs that the test can choose. */
+export async function openedOnDatabase(
+  settings: Omit<Settings, "database">,
+  ids: Layer.Layer<never> = Layer.empty,
+) {
+  const { url, remove } = await testDatabase(),
+    db = await openStore({ database: url }),
+    { app, close } = await createWhiteboard({ ...settings, database: url }, () =>
+      servicesOn(Database.layerFrom(db), settings).pipe(Layer.provide(ids)),
+    );
+  return {
+    ...{ app, db },
+    close: async () => {
+      await close();
+      await db.close();
       await remove();
     },
   };
@@ -62,11 +82,11 @@ export async function programOn(
     ),
     shelf =
       uploads === undefined
-        ? UploadShelf.layer
+        ? uploadShelfLayer
         : Layer.effect(
             UploadShelf,
             Effect.map(UploadShelf, (one) => ({ ...one, get: uploads })),
-          ).pipe(Layer.provide(UploadShelf.layer)),
+          ).pipe(Layer.provide(uploadShelfLayer)),
     runtime = ManagedRuntime.make(
       aroundLayer.pipe(
         Layer.provideMerge(coreLayer(storage, shelf)),

@@ -209,7 +209,7 @@ test("people can make every edit with all that it takes, or there is a reason wh
   const missing: string[] = [],
     needless: string[] = [];
   for (const { name, input } of boardType.edits) {
-    const makers = [...sources.values()].filter((text) => text.includes(`'${name}'`)),
+    const makers = [...sources.values()].filter((text) => text.includes(`"${name}"`)),
       why = editsWithout[name];
     if (makers.length === 0 && why === undefined)
       missing.push(

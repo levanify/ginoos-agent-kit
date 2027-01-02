@@ -186,32 +186,32 @@ test("who cannot be asked for is out, and the looks at who is here go on after o
   await window.until(() => window.all("people").at(-1)?.people.length === 1);
 });
 
-test(
-  "the look at who is here goes on also while nobody can say who somebody is",
-  { timeout: 30_000 },
-  async () => {
-    const { server, signUp, id, db } = await boardOfAnn(),
-      mine = await server(),
-      [bob, cy] = [await signUp("bob"), await signUp("cy")];
-    for (const { person } of [bob, cy])
-      await mine.boards.share(
-        id,
-        { principal: `person:${person.id}`, role: "viewer" },
-        () => undefined,
-      );
-    let answers: Effect.Effect<Actor | undefined> = Effect.succeed(cy);
-    const window = mine.windowOf(bob),
-      silent = mine.windowOf(cy, { now: Effect.suspend(() => answers) });
-    await window.until(() => window.all("people").at(-1)?.people.length === 2);
-    answers = Effect.never;
-    // A look that began before has heard of cy already.
-    await new Promise((done) => setTimeout(done, 300));
-    await db.run("DELETE FROM shares WHERE principal = $1", [`person:${bob.person.id}`]);
-    await window.until(() => window.all("closed").length === 1, 20_000);
-    // Their page opens the line again by itself.
-    expect(silent.heard.at(-1)).toEqual({ kind: "closed", why: "signed_out" });
-  },
-);
+test("the look at who is here goes on also while nobody can say who somebody is", async () => {
+  const { server, signUp, id, db } = await boardOfAnn(),
+    mine = await server(),
+    [bob, cy] = [await signUp("bob"), await signUp("cy")];
+  for (const { person } of [bob, cy])
+    await mine.boards.share(
+      id,
+      { principal: `person:${person.id}`, role: "viewer" },
+      () => undefined,
+    );
+  let answers: Effect.Effect<Actor | undefined> = Effect.succeed(cy);
+  const window = mine.windowOf(bob),
+    silent = mine.windowOf(cy, { now: Effect.suspend(() => answers) });
+  await window.until(() => window.all("people").at(-1)?.people.length === 2);
+  // A look that began before has heard of cy already, so this waits for one that hears nothing.
+  await new Promise<void>((isAsked) => {
+    answers = Effect.andThen(
+      Effect.sync(() => isAsked()),
+      Effect.never,
+    );
+  });
+  await db.run("DELETE FROM shares WHERE principal = $1", [`person:${bob.person.id}`]);
+  await window.until(() => window.all("closed").length === 1, 20_000);
+  // Their page opens the line again by itself.
+  expect(silent.heard.at(-1)).toEqual({ kind: "closed", why: "signed_out" });
+});
 
 test.each([
   ["an unexpected error", Effect.die(new TypeError("Not expected"))],
@@ -220,35 +220,31 @@ test.each([
     Effect.fail(new DatabaseUnavailable({ maybeSaved: false, reason: "ECONNREFUSED" })),
   ],
   ["a database that never answers", Effect.never],
-])(
-  "the looks at who is here go on after %s in a turn of the board",
-  { timeout: 30_000 },
-  async (_, fault) => {
-    const { server, ann, id } = await boardOfAnn();
-    let isBroken = false;
-    const broken: Effect.Effect<never, DatabaseUnavailable> = Effect.suspend(() => {
-      isBroken = false;
-      return fault;
-    });
-    const mine = await server({
-        database: (db) => ({
-          ...db,
-          all: (text, values) =>
-            Effect.suspend(() =>
-              isBroken && text.includes("FROM boards") ? broken : db.all(text, values),
-            ),
-        }),
+])("the looks at who is here go on after %s in a turn of the board", async (_, fault) => {
+  const { server, ann, id } = await boardOfAnn();
+  let isBroken = false;
+  const broken: Effect.Effect<never, DatabaseUnavailable> = Effect.suspend(() => {
+    isBroken = false;
+    return fault;
+  });
+  const mine = await server({
+      database: (db) => ({
+        ...db,
+        all: (text, values) =>
+          Effect.suspend(() =>
+            isBroken && text.includes("FROM boards") ? broken : db.all(text, values),
+          ),
       }),
-      other = await server({ checkEvery: never }),
-      window = mine.windowOf(ann);
-    await window.until(() => window.all("people").length > 0);
-    isBroken = true;
-    await window.until(() => !isBroken);
-    await add(other, ann, id, "one");
-    await window.until(() => window.revisions().length === 1, 20_000);
-    expect(window.revisions()).toEqual([1]);
-  },
-);
+    }),
+    other = await server({ checkEvery: never }),
+    window = mine.windowOf(ann);
+  await window.until(() => window.all("people").length > 0);
+  isBroken = true;
+  await window.until(() => !isBroken);
+  await add(other, ann, id, "one");
+  await window.until(() => window.revisions().length === 1, 20_000);
+  expect(window.revisions()).toEqual([1]);
+});
 
 test("an agent is shown for a minute after the last thing that it did", async () => {
   const { server, ann, id } = await boardOfAnn(),
@@ -327,41 +323,35 @@ test("whoever is gone without a word is out for the others once they are signed 
   expect(Exit.isSuccess(await window.over())).toBe(true);
 });
 
-test(
-  "500 windows on one board all hear a change, also beside one that does not read",
-  {
-    timeout: 60_000,
-  },
-  async () => {
-    const { server, ann, signUp, id } = await boardOfAnn(),
-      mine = await server({ checkEvery: never }),
-      people = await Promise.all(Array.from({ length: 10 }, (_, at) => signUp(`Guest ${at}`)));
-    await mine.boards.share(
-      id,
-      { principal: `organization:${staff.home}`, role: "viewer" },
-      () => undefined,
-    );
-    const stuck = mine.windowOf(ann, { slowly: () => Effect.never }),
-      windows = people.flatMap((who) => Array.from({ length: 50 }, () => mine.windowOf(who)));
-    closing.push(stuck.stop);
-    const [first] = windows;
-    if (first === undefined) throw new Error("No window");
-    await first.until(() => first.all("people").at(-1)?.people.length === 501, 30_000);
-    await add(mine, ann, id, "one");
-    await add(mine, ann, id, "two");
-    await first.until(() => windows.every((window) => window.revisions().length === 2), 10_000);
-    for (const window of windows) expect(window.revisions()).toEqual([1, 2]);
-    expect(stuck.heard).toHaveLength(1);
-    // Those who come at once are told of together.
-    expect(first.all("people").length).toBeLessThan(400);
+test("500 windows on one board all hear a change, also beside one that does not read", async () => {
+  const { server, ann, signUp, id } = await boardOfAnn(),
+    mine = await server({ checkEvery: never }),
+    people = await Promise.all(Array.from({ length: 10 }, (_, at) => signUp(`Guest ${at}`)));
+  await mine.boards.share(
+    id,
+    { principal: `organization:${staff.home}`, role: "viewer" },
+    () => undefined,
+  );
+  const stuck = mine.windowOf(ann, { slowly: () => Effect.never }),
+    windows = people.flatMap((who) => Array.from({ length: 50 }, () => mine.windowOf(who)));
+  closing.push(stuck.stop);
+  const [first] = windows;
+  if (first === undefined) throw new Error("No window");
+  await first.until(() => first.all("people").at(-1)?.people.length === 501, 30_000);
+  await add(mine, ann, id, "one");
+  await add(mine, ann, id, "two");
+  await first.until(() => windows.every((window) => window.revisions().length === 2), 10_000);
+  for (const window of windows) expect(window.revisions()).toEqual([1, 2]);
+  expect(stuck.heard).toHaveLength(1);
+  // Those who come at once are told of together.
+  expect(first.all("people").length).toBeLessThan(400);
 
-    await Promise.all(windows.slice(1).map((window) => window.stop()));
-    await first.until(() => first.all("people").at(-1)?.people.length === 2, 10_000);
-    expect(await mine.run(mine.rooms.peopleOn(id))).toEqual(
-      new Set([ann.person.id, people[0]?.person.id]),
-    );
-  },
-);
+  await Promise.all(windows.slice(1).map((window) => window.stop()));
+  await first.until(() => first.all("people").at(-1)?.people.length === 2, 10_000);
+  expect(await mine.run(mine.rooms.peopleOn(id))).toEqual(
+    new Set([ann.person.id, people[0]?.person.id]),
+  );
+});
 
 test("a change that is being saved when the server stops is saved, and a window hears of it from the next server", async () => {
   const { server, ann, id } = await boardOfAnn(),

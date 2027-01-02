@@ -19,7 +19,7 @@ const { PAIRS } = process.env,
 const { table, reader } = sheet([[1, 2, null]]),
   at = { row: "r_1", column: "c_C" };
 const sign = fc.constantFrom(
-  ...'+-*/^&=<>(),:.%"$ ',
+  ...Array.from('+-*/^&=<>(),:.%"$ '),
   "A1",
   "B1",
   "C1",

@@ -11,7 +11,7 @@ test("the program of docs/developers.md, as version 0.8.0 had it, shows a board 
   const page = smallPage(),
     folder = new URL("../../../packages/engine/", import.meta.url);
   Object.assign(document, { fonts: { add: () => undefined } });
-  vi.stubGlobal("FontFace", class {});
+  vi.stubGlobal("FontFace", class extends Object {});
   vi.stubGlobal(
     "fetch",
     async (path: string) => new Response(await readFile(new URL(`.${path}`, folder))),
