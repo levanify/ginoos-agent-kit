@@ -12,6 +12,7 @@ explains the contract itself.
 | `./effect` | actions, errors, edges, schemas, lanes, settings, bridge | Node, Bun, Workers |
 | `./effect/schema` | only the schemas below, `explain`, `problemText`, `inputJsonSchema`, for a page or a worker | everywhere |
 | `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile` | Node |
+| `./effect/web-server` | `serveWeb`, `webServer`, `CannotListen` | Node |
 | `./effect/outbound` | `sendPublic`, `publicLookup`, `isPublicAddress`, `AddressRefused`, `NoAnswer` | Node |
 | `./effect/testing` | `contractCases`, `callTool`, `callRoute`, `listTools`, `askMcp` | any test runner |
 
@@ -184,6 +185,25 @@ invitation or a webhook, do not log that error yourself.
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
 `runProduct` `Layer.succeed(Logs, "whole")` among the layers. In a call from Agent Kit every line of the log has its number as `trace`, also your own
 lines, and a job that the call stored has it as `call` (`JOBS_CALL_STEP` in docs/database.md). A start that fails says everything, such as which settings are wrong.
+
+### A product that answers every request itself
+
+```ts
+import { serveWeb } from "@agent-kit/product/effect/web-server";
+const { port } = yield* serveWeb(handle, { port: 8787, scheme: "https:", trustProxy: true });
+```
+
+`handle` takes a `Request` and gives an Effect with the `Response`. Where `serve` is for an `App`, this one has no routes, no limits
+on size and no words of its own, apart from `400` for an address that no browser would send and `500` when `handle` fails, which
+is in the log without the address. It listens on every network, and until the scope closes; `lastAnswers` (5 s) is how long it then waits.
+
+- **The address** is `scheme` and the `Host` header. `x-forwarded-for` holds one address that the server vouches for. With `trustProxy`
+  it believes `X-Forwarded-Proto` and the last `X-Forwarded-For`, so set it only behind a proxy that writes them.
+- **Time.** A request may take 5 minutes to arrive, or `longestRequest`. An idle connection stays open for 250 s, longer than load
+  balancers keep one, or they answer `502` now and then.
+- **Who leaves** ends `request.signal`, and the work goes on. A body that nobody reads is not read on after the answer.
+
+`webServer(handle, options, run)` gives the same as a `Server` of Node that does not listen yet.
 
 ## Pages that the server draws
 

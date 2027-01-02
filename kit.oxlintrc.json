@@ -408,7 +408,8 @@
         "packages/product/src/effect/length.ts",
         "packages/product/src/effect/mcp.ts",
         "packages/product/src/effect/node.ts",
-        "packages/product/src/effect/underway.ts"
+        "packages/product/src/effect/underway.ts",
+        "packages/product/src/effect/web-server.ts"
       ],
       "rules": {
         "kit/imports": [

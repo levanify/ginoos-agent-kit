@@ -38,6 +38,10 @@
       "types": "./dist/effect/outbound.d.ts",
       "default": "./dist/effect/outbound.js"
     },
+    "./effect/web-server": {
+      "types": "./dist/effect/web-server.d.ts",
+      "default": "./dist/effect/web-server.js"
+    },
     "./effect/schema": {
       "types": "./dist/effect/schema.d.ts",
       "default": "./dist/effect/schema.js"
