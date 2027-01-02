@@ -74,7 +74,7 @@ async function commands(): Promise<readonly string[]> {
   const image = await read('packaging/image.mjs'),
     inImage = /programs\(\[([^\]]+)\]/.exec(image)?.[1]?.match(/[a-z-]+/g) ?? [],
     texts = await Promise.all(inImage.map(async (name) => [name, await read(`app/src/server/${name}.ts`)] as const)),
-    runs = texts.filter(([, text]) => /^(?:await \w+|command)\(/m.test(text)).map(([name]) => `server/${name}.js`),
+    runs = texts.filter(([, text]) => /^(?:await \w+|command|run)\(/m.test(text)).map(([name]) => `server/${name}.js`),
     steps = [...(await read('app/src/server/move.ts')).matchAll(/what === '(\w+)'/g)].map(([, step]) => step),
     scripts = (await readdir(`${root}packaging/container`)).filter((name) => name.endsWith('.sh')),
     licence = /\[((?:'\w+'(?:, )?)+)\]\.includes\(what\)/.exec(await read('packaging/licence.mjs'))?.[1]?.match(/\w+/g)

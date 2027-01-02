@@ -179,7 +179,10 @@ function changed(
   { action, items, results }: Extract<Event, { is: "changed" }>,
 ): Model {
   const errors = results.filter((r) => r.error),
-    checked = items.filter((m) => errors.some((e) => e.id === m.id)).map(key),
+    about = items.map(key),
+    failed = items.filter((m) => errors.some((e) => e.id === m.id)).map(key),
+    // What was checked in the meantime is for the next change.
+    checked = [...model.checked.filter((k) => !about.includes(k)), ...failed],
     now: Model = { ...reload(model), checked, dialog: "" };
   if (errors[0]) return { ...now, problem: errors.length + " failed. " + errors[0].error };
   const done = { ...now, problem: "" };

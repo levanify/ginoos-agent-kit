@@ -1,4 +1,4 @@
-import { Cause, Effect, Fiber, Schema } from 'effect'
+import { Cause, Effect, Schema } from 'effect'
 
 export class DatabaseError extends Schema.TaggedError<DatabaseError, { readonly brand: unique symbol }>()(
   'DatabaseError',
@@ -77,18 +77,3 @@ export const reporting =
         return undefined
       },
     })
-export const inTime = <T, E, L>(
-  work: Effect.Effect<T, E>,
-  seconds: number,
-  late: Effect.Effect<T, L>,
-): Effect.Effect<T, E | L> =>
-  Effect.forkDetach(work).pipe(
-    Effect.flatMap((fiber) =>
-      Effect.forkDetach(
-        Effect.interruptible(
-          Effect.timeoutOrElse(Fiber.join(fiber), { duration: seconds * 1_000, orElse: () => late }),
-        ),
-      ),
-    ),
-    Effect.flatMap(Fiber.join),
-  )

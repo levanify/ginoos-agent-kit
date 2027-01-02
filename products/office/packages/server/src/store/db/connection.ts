@@ -11,12 +11,12 @@ import {
   CommitUnknown,
   doorShut,
   NotConnected,
-  inTime,
   reporting,
   DatabaseError,
   type DatabaseTrouble,
   type DoorShut,
 } from './trouble.ts'
+import { inTime } from './running.ts'
 import type { Ask, Query, Tell, Value, Values } from './table.ts'
 
 export interface Addresses {

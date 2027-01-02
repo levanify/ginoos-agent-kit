@@ -12,6 +12,7 @@ Agent Mail is now in the repository [ginoos-agent-kit](https://github.com/levani
 - Whoever opens, saves or sends while the mailbox is busy waits a minute at most. Then the answer is `busy` with status 409, and nothing was done. Before, there was no end to the wait.
 - `createMail` of `agent-mail-sdk` says "The answer is not from Agent Mail." when a proxy in front of Mail answered with an error of its own. The error is a `MailError` with an empty code. Before, it had no message, or was a `TypeError`.
 - A sync ends after 30 minutes, and the next one goes on where it stopped.
+- Messages that you tick on the page while an earlier change is still being saved stay ticked. Before, the ticks went away when that change was done.
 
 The database does not change.
 
