@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import { productIds, type SdkId } from "../kit/src/folders.ts";
 import { foldersOf, isShared, OFFICE_ENGINE, PINS, repositoryOf, SHARED } from "../kit/src/pins.ts";
 import { newest, readTags, releasesOf } from "../scripts/tags.ts";

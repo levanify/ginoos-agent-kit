@@ -15,7 +15,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { TestContext } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import type { TestContext } from "vitest";
 import { sdkFolder } from "../kit/src/pins.ts";
 import { asBefore, DOCKER, follow, programs } from "./pretend-setup.ts";
 
@@ -59,7 +60,7 @@ export function pretendDemo(t: TestContext, port: number) {
     return follow(child);
   }
   const children: ReturnType<typeof start>[] = [];
-  t.after(() => {
+  atEnd(t, () => {
     for (const { child } of children) child.kill("SIGKILL");
     spawnSync("pkill", ["-KILL", "-f", `${home}/`]);
     rmSync(home, { recursive: true, force: true });

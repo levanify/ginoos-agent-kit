@@ -1,6 +1,6 @@
 /** `pnpm test:demo` stops the demo, and starts it again with `--dev` for this. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { Result } from "../../server/story/types.ts";
 import { demo, signInAsMia } from "./running.ts";
 

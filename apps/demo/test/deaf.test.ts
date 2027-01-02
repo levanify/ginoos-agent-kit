@@ -1,6 +1,6 @@
 /** A product that does not listen when it is told to stop. In a file of its own, because it takes a minute. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { isFree } from "./free.ts";
 import { pretendDemo } from "./pretend-demo.ts";
 

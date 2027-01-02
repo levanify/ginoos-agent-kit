@@ -13,7 +13,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { TestContext } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import type { TestContext } from "vitest";
 import type { SdkId } from "../kit/src/folders.ts";
 import { checkoutFolder, PINS, sdkFolder } from "../kit/src/pins.ts";
 import manifest from "../package.json" with { type: "json" };
@@ -122,7 +123,7 @@ export function pretendSetup(t: TestContext) {
     children.push(child);
     return follow(child);
   }
-  t.after(() => {
+  atEnd(t, () => {
     for (const child of children) child.kill("SIGKILL");
     run("--stop");
     spawnSync("pkill", ["-KILL", "-f", `${home}/`]);

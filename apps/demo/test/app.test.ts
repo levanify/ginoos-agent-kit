@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { afterAll, test } from "vitest";
 import catalogue from "../catalogue.json" with { type: "json" };
 import { app } from "../server/app.ts";
 import type { Result, Step } from "../server/story/types.ts";
@@ -17,7 +17,7 @@ const { people, organization, kitResource, ...demo } = await serveDemo({
 const appUrl = `http://localhost:${demo.port}`;
 const kit = await pretendKit(demo.kitPort);
 const closeParser = await pretendParser(demo.parserPort, nordvik);
-after(async () => {
+afterAll(async () => {
   kit.close();
   closeParser();
   await demo.close();
@@ -167,5 +167,5 @@ test("the catalogue has every endpoint of this app", () => {
   const ours = app.routes
     .filter(({ path }) => !theirs.includes(path) && !/^\/api(\/\*)?$/.test(path))
     .flatMap(({ methods, path }) => methods.map((method) => `${method} ${path}`));
-  assert.deepEqual(ours.sort(), Object.keys(catalogue.endpoints).sort());
+  assert.deepEqual(ours.sort(), catalogue.endpoints.toSorted());
 });

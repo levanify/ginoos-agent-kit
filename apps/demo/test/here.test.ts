@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import manifest from "../kit/package.json" with { type: "json" };
 import { pretendSetup } from "./pretend-setup.ts";
 import { sameAsReleased } from "./released.ts";

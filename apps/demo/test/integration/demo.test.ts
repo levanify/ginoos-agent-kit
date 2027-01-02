@@ -1,8 +1,8 @@
 /** `pnpm test:demo` starts the demo for this. Two people use it: Mia, who runs it, and Ben, a colleague. */
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
 import { createHarnessClient, type HarnessClient } from "@levanify/harness-client";
 import { applyEvent, emptyView, type HarnessEvent } from "@levanify/harness-core";
+import { beforeAll, describe, test } from "vitest";
 import type { Me, ProductId } from "../../server/api.ts";
 import type { Prepared } from "../../server/prepare.ts";
 import { sample } from "../../server/story/stage.ts";
@@ -40,7 +40,7 @@ const post = (who: Person, url: string, body?: object) =>
   });
 const signIn = (who: Person, url: string) => who.open(`${url}/access/signin?return=/`);
 
-before(async () => {
+beforeAll(async () => {
   mia = await signInAsMia();
   await signIn(mia, appUrl);
   const { email, password } = prepared.colleague;

@@ -12,15 +12,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { Effect } from "effect";
+import { type TestContext, test, vi } from "vitest";
 import { backUp } from "../kit/src/backup.ts";
 import { Store, storeAt } from "../kit/src/store.ts";
 import { promised } from "./promised.ts";
 
 const newStore = (t: TestContext) => {
   const folder = mkdtempSync(join(tmpdir(), "backup-"));
-  t.after(() => rmSync(folder, { recursive: true }));
+  atEnd(t, () => rmSync(folder, { recursive: true }));
   const store = storeAt(folder);
   const run = <A, E>(work: Effect.Effect<A, E, Store>) =>
     promised(Effect.provideService(work, Store, store));
@@ -53,7 +54,7 @@ test("a new setup has nothing to copy", async (t) => {
 });
 
 test("a second try in the same second makes a copy of its own", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-01T10:00:00Z") });
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T10:00:00Z") });
   const store = newStore(t);
   await store.save("data/tables/tables.db", "before");
   const first = await store.backUp(["data"]);
@@ -87,13 +88,13 @@ function leftBefore() {
 for (const how of ["kill", "full disk"])
   test(`an update that breaks off anywhere (${how}) never costs what was there before`, async (t) => {
     const whole = leftBefore();
-    t.after(() => rmSync(whole.folder, { recursive: true }));
+    atEnd(t, () => rmSync(whole.folder, { recursive: true }));
     const changes = Number(whole.update(how, 0).stdout);
     assert.ok(changes > 8, String(changes));
     const tried = Array.from({ length: changes }, (_, index) => index + 1);
     for (const at of tried) {
       const { folder, update, text, copies } = leftBefore();
-      t.after(() => rmSync(folder, { recursive: true }));
+      atEnd(t, () => rmSync(folder, { recursive: true }));
       const where = `before change ${at} of ${changes}`;
       const broken = update(how, at);
       assert.notEqual(broken.status, 0, where);

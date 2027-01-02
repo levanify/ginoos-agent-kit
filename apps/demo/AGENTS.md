@@ -7,15 +7,16 @@ tour. `kit/` is the setup program, which installs the products that somebody wan
 
 ```sh
 ../../scripts/install.sh apps/demo       # this app, and the packages that it uses
-pnpm check                               # the standard, lint, types and tests
+pnpm check                               # the standard, format, lint with types, and tests
 pnpm format                              # fixes what it can
 pnpm test:installed                      # installs four products and uses them through Kit, 2 minutes. CI runs it too
 pnpm test:nightly                        # the pins, the whole demo, and an upgrade. Needs Docker. Runs every night
 ```
 
-One file: `node --test test/setup.test.ts`. With `--from ../../..`, `pnpm run setup` and `pnpm run kit` take what is
-committed in the checkouts in that folder, the one above this repository. `SDKS_FROM=../../.. pnpm test:installed` does too.
-It takes `ginoos-agent-kit` for a product whose pin names it, and the old checkout of the product for the others.
+One file: `pnpm exec vitest run --project unit test/setup.test.ts`.
+
+With `--from ../../..`, `pnpm run setup` and `pnpm run kit` take what is committed in the checkouts in that folder, the
+one above this repository. `SDKS_FROM=../../.. pnpm test:installed` does too. It takes `ginoos-agent-kit` for a product whose pin names it, and the old checkout of the product for the others.
 
 ## Where things go
 

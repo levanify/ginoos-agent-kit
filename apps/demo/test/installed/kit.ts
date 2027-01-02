@@ -7,6 +7,8 @@ import { outside } from "../outside.ts";
 import { operatorOf } from "../person.ts";
 import { connectAgent } from "./agent.ts";
 
+/** It downloads the products. So it does not get the setting that keeps tests from the internet. */
+const { NODE_OPTIONS: _, ...asPeople } = outside;
 /** This version, as a release has it. */
 export const thisOne = join(import.meta.dirname, "../../kit/dist/main.js");
 
@@ -16,7 +18,7 @@ export function newKit(first = thisOne) {
   const read = (file: string) => readFileSync(join(folder, file), "utf8");
   function run(...options: string[]) {
     const { status, stdout, stderr } = spawnSync(process.execPath, [main, folder, ...options], {
-      ...{ cwd: folder, encoding: "utf8", env: outside, maxBuffer: 1e8 },
+      ...{ cwd: folder, encoding: "utf8", env: asPeople, maxBuffer: 1e8 },
     });
     return { ok: status === 0, says: stdout + stderr };
   }
