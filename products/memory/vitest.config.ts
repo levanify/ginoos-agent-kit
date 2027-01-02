@@ -8,4 +8,10 @@ export default tests({
     globalSetup: "tests/template.ts",
   },
   browser: { include: browser, globalSetup: "tests/template.ts" },
+  internet: {
+    include: ["tests/internet/*.test.ts"],
+    // Where the reranker and its runtime come from. Hugging Face sends whoever asks for a big file on to one of its `cdn`.
+    allow: ["huggingface.co", "us.aws.cdn.hf.co", "us.gcp.cdn.hf.co", "registry.npmjs.org"],
+    minutes: 10,
+  },
 });
