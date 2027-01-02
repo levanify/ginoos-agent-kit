@@ -8,11 +8,10 @@
     "node": ">=26"
   },
   "scripts": {
-    "check": "pnpm standard && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "check": "pnpm standard && oxfmt --check && pnpm lint && pnpm build && pnpm test",
     "standard": "node ../../scripts/standard.mjs",
-    "lint": "biome check --error-on-warnings .",
-    "format": "biome check --write .",
-    "typecheck": "tsc -p .",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
     "test": "node --test \"tests/*.test.ts\"",
     "test:nightly": "node --test \"tests/nightly/*.test.ts\"",
     "dev": "vitepress dev",
@@ -26,7 +25,6 @@
   },
   "devDependencies": {
     "@agent-access/client": "workspace:*",
-    "@biomejs/biome": "2.6.12",
     "@fontsource-variable/geist": "6.0.0",
     "@types/node": "^26.6.12",
     "typescript": "7.1.2",

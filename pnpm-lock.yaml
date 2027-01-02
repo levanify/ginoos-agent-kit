@@ -172,9 +172,6 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../products/access/packages/client
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
       '@fontsource-variable/geist':
         specifier: 6.0.0
         version: 6.0.0

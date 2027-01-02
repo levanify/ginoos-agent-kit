@@ -81,7 +81,8 @@ async function makeTable(products) {
 }
 
 // The client speaks `Request` and `Response`, as Hono, Next.js and Workers do. Node's own server and Express do not.
-createServer(async (req, res) => {
+/** @param {import("node:http").IncomingMessage} req @param {import("node:http").ServerResponse} res */
+async function adapter(req, res) {
   try {
     const { method = "GET", url = "/" } = req;
     const hasBody = method !== "GET" && method !== "HEAD";
@@ -98,4 +99,5 @@ createServer(async (req, res) => {
     console.error(error);
     res.writeHead(500).end("Something went wrong. Try again.");
   }
-}).listen(new URL(origin).port || 3000);
+}
+createServer((req, res) => void adapter(req, res)).listen(new URL(origin).port || 3000);
