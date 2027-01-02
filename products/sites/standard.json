@@ -272,11 +272,6 @@
       "holds": "where files are kept, and as whom"
     },
     {
-      "path": "targets/node/src/http.ts",
-      "kind": "edge",
-      "holds": "takes requests from the network"
-    },
-    {
       "path": "targets/node/src/settings.ts",
       "kind": "settings",
       "holds": "settings of the Node server"

@@ -5,7 +5,7 @@ import { Predicate, Result, Schema } from "effect";
 import { isProduct, KIT, type ProductId, productIds } from "./folders.ts";
 import { Address, type Choice, type Key, type Kit } from "./kit.ts";
 import { labelOf } from "./products.ts";
-import { Stop } from "./stop.ts";
+import { Stop, why } from "./stop.ts";
 
 const isAddress = Schema.is(Address);
 const Text = Schema.String.check(Schema.isNonEmpty());
@@ -30,7 +30,7 @@ const isKit = (written: object): written is Kit =>
 
 /** Reads the text of the file, or says what is wrong with it. What this does not know stays. */
 export function readKit(text: string): Result.Result<Kit, string> {
-  const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text);
+  const json = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(text);
   if (Result.isFailure(json)) return Result.fail("this is not JSON.");
   const file: Readonly<Record<string, unknown>> = Predicate.isObject(json.success)
     ? { ...json.success }
@@ -46,12 +46,13 @@ export function readKit(text: string): Result.Result<Kit, string> {
   if (!Predicate.isObject(kit.products))
     return Result.fail('"products" must name each product with its address.');
   const parts = Predicate.isObject(app) ? { ...app } : undefined;
-  const isWrong = [
+  const addresses: (readonly [string, unknown])[] = [
     ["access", access],
     ...Object.entries(kit.products),
-    ...(docParser === undefined ? [] : [["docParser", docParser]]),
-    ...(parts ? [["app.url", "url" in parts ? parts.url : undefined]] : []),
-  ].find(([, address]) => !isAddress(address));
+    ...(docParser === undefined ? [] : [["docParser", docParser] as const]),
+    ...(parts ? [["app.url", "url" in parts ? parts.url : undefined] as const] : []),
+  ];
+  const isWrong = addresses.find(([, address]) => !isAddress(address));
   if (isWrong)
     return Result.fail(
       `"${isWrong[0]}" must be an address such as http://localhost:4500, without a path.`,
@@ -112,7 +113,7 @@ export function usualAddress(kit: Kit, id: ProductId): string {
 export const readAddress = (text: string): Result.Result<string, Stop> =>
   Result.try({
     try: () => readServer(text),
-    catch: (cause) => new Stop({ reason: "command", message: (cause as Error).message }),
+    catch: (cause) => new Stop({ reason: "command", message: why(cause), cause }),
   });
 const typed = (message: string) => Result.fail(new Stop({ reason: "command", message }));
 const readList = (list: string) =>

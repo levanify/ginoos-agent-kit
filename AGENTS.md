@@ -56,12 +56,12 @@ pnpm pilot       # Office and Sites. Needs Docker
 
 | Kind | Where | What it is | May import |
 | --- | --- | --- | --- |
-| data | `packages/product/src/effect/errors.ts`, `packages/product/src/effect/fields.ts`, `packages/product/src/effect/ids.ts`, `packages/database/src/effect/errors.ts` and 2 more | schemas, IDs and errors | data |
+| data | `packages/product/src/effect/errors.ts`, `packages/product/src/effect/fields.ts`, `packages/product/src/effect/ids.ts`, `packages/database/src/bucket.ts` and 4 more | schemas, IDs and errors | data |
 | rules | `packages/product/src/contract.ts`, `packages/product/src/check.ts`, `packages/product/src/panel.ts`, `packages/product/src/html/` and 3 more | product logic and calculations, as plain functions | rules, data |
 | settings | `packages/product/src/effect/settings.ts`, `packages/database/src/effect/settings.ts`, `src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
 | services | `packages/product/src/effect/lanes.ts`, `packages/product/src/effect/outbound.ts`, `packages/database/src/`, `packages/database/src/effect/` and 5 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `packages/product/src/effect/logs.ts`, `packages/product/src/effect/action.ts`, `packages/product/src/effect/product.ts`, `packages/product/src/effect/openapi.ts` and 1 more | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/closing.ts` and 4 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/closing.ts` and 5 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | pages | `packages/product/assets/` | what runs in a browser | pages, client, rules, data |
 | start, runtime | `packages/product/src/effect/bridge.ts`, `src/main.ts`, `src/live.ts` | starts the program and puts all services together | everything |
 
@@ -72,7 +72,7 @@ What each file holds stands in `map` of `standard.json`.
 | To change | Start in |
 | --- | --- |
 | What a product says about its tools | `packages/product/src/contract.ts`, then `docs/product-contract.md` |
-| What breaks a product's users, as its own CI sees it | `packages/product/src/check.ts` |
+| What breaks a product's users, as its own CI sees it | `packages/product/src/check-files.ts` |
 | What a panel needs to run in any chat | `packages/product/src/panel.ts` |
 | What every product shares on Effect: actions, errors, MCP, HTTP, settings, start and stop | `packages/product/src/effect/`, then `packages/product/README.md` |
 | The database of the products: Postgres, migrations, large files, the move from SQLite | `packages/database/src/`, then `docs/database.md` |

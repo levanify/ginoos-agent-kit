@@ -1,7 +1,7 @@
 /** Every function with a promise, and where the server is put together from what this computer has. */
 
 import { mkdirSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import { join } from "node:path";
 import { AccessUnreachable } from "@agent-access/client/effect";
 import {
@@ -17,13 +17,17 @@ import {
 } from "@agent-access/core";
 import * as core from "@agent-access/core/effect";
 import { DatabaseFailed, SettingsWrong } from "@agent-access/core/effect";
-import { Cause, Console, DateTime, Effect, Exit, FiberSet, Schema, Scope } from "effect";
+import {
+  serveWeb,
+  type WebHandler,
+  type WebServerOptions,
+  webServer,
+} from "@agent-kit/product/effect/web-server";
+import { Cause, Console, DateTime, Effect, Exit, FiberSet, Logger, Schema, Scope } from "effect";
 import { environment } from "./environment.ts";
 import { failed, SystemFailed } from "./errors.ts";
-import { broken, type HttpOptions, IDLE_MS, respond } from "./parts/http.ts";
 import { type MailSettings, mailer } from "./parts/mail.ts";
 import { outbound } from "./parts/outbound.ts";
-import { listening } from "./parts/server.ts";
 import { type Settings, settingsOf } from "./parts/settings.ts";
 import * as sqlite from "./parts/sqlite.ts";
 
@@ -81,20 +85,24 @@ export function openPostgres(
   };
 }
 
+type Handler = (request: Request) => Promise<Response>;
+export type HttpOptions = Pick<WebServerOptions, "scheme" | "trustProxy">;
+const answering =
+  (handler: Handler): WebHandler<SystemFailed> =>
+  (request) =>
+    // Without types, some give the answer itself.
+    Effect.tryPromise({ try: () => Promise.resolve(handler(request)), catch: failed });
+/** One line for what failed, and then the error as it was. */
+const plainLog = Logger.layer([
+  Logger.make(({ message, cause }) =>
+    Effect.runSync(Console.error(String(message), errorOf(Cause.squash(cause)))),
+  ),
+]);
 /** A Node HTTP server in front of a `fetch` handler. Bodies stream in both directions. */
-export function createHttpServer(
-  handler: (request: Request) => Promise<Response>,
-  options: HttpOptions,
-): Server {
-  return createServer({ keepAliveTimeout: IDLE_MS }, (incoming, outgoing) => {
-    const gone = new AbortController();
-    outgoing.on("close", () => gone.abort());
-    Effect.runFork(
-      respond(handler, options, incoming, outgoing, gone.signal).pipe(
-        Effect.catchCause((cause) => broken(errorOf(Cause.squash(cause)), incoming, outgoing)),
-      ),
-    );
-  });
+export function createHttpServer(handler: Handler, options: HttpOptions): Server {
+  return webServer(answering(handler), options, (answer) =>
+    Effect.runFork(Effect.provide(answer, plainLog)),
+  );
 }
 
 export interface RunningServer {
@@ -156,11 +164,14 @@ export const running = Effect.fn("server.running")(function* (settings: Settings
     },
     settings.config,
   );
-  const server = createHttpServer(access, {
+  const { port } = yield* serveWeb(answering(access), {
+    ...{ port: settings.port, trustProxy: settings.trustProxy },
     scheme: settings.config.appOrigin.startsWith("https:") ? "https:" : "http:",
-    trustProxy: settings.trustProxy,
-  });
-  return yield* listening(server, settings.port);
+  }).pipe(
+    Effect.provide(plainLog),
+    Effect.mapError(({ cause }) => failed(cause)),
+  );
+  return port;
 });
 
 export const startServer = (settings: Settings): Promise<RunningServer> =>

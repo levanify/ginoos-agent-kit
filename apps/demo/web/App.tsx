@@ -4,8 +4,8 @@ import { isNarrow } from "./commands.ts";
 import { Icon, Sign } from "./icons.tsx";
 import { Kit } from "./Kit.tsx";
 import { useProgram } from "./program.ts";
-import { Story } from "./Story.tsx";
 import { isUp } from "./state.ts";
+import { Story } from "./Story.tsx";
 import { Workspace } from "./Workspace.tsx";
 
 export function App() {

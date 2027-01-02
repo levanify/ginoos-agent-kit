@@ -124,12 +124,9 @@ importers:
         specifier: ^4.0.1
         version: 4.0.1
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
-      '@effect/tsgo':
-        specifier: 0.81.1
-        version: 0.81.1
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@levanify/harness-adapters':
         specifier: workspace:*
         version: link:../../products/harness/packages/harnesses
@@ -157,6 +154,9 @@ importers:
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   apps/demo/kit:
     devDependencies:
@@ -178,9 +178,9 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../products/access/packages/client
-      '@biomejs/biome':
-        specifier: 2.6.12
-        version: 2.6.12
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@fontsource-variable/geist':
         specifier: 6.0.0
         version: 6.0.0
@@ -193,6 +193,9 @@ importers:
       vitepress:
         specifier: 1.6.4
         version: 1.6.4(@algolia/client-search@5.68.0)(@types/node@26.6.12)(lightningcss@1.33.0)(postcss@8.5.35)(search-insights@2.17.3)(typescript@7.1.2)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       vue:
         specifier: 3.5.48
         version: 3.5.48(typescript@7.1.2)

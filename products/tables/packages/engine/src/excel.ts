@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import { type Cell, cell, lookOf, textOf } from "./cells.ts";
 import type { RawEdit } from "./change.ts";
 import { type Input, mostColumns, tableFromRows } from "./csv.ts";
@@ -81,17 +80,17 @@ const unescaped = (text: string): string =>
     : text;
 
 /** Reads the sheets of an .xlsx file. Of a formula it takes the last result, and never the formula. */
-export const excelIn = Effect.fnUntraced(function* (
+export async function readExcel(
   bytes: Uint8Array<ArrayBuffer>,
-): Effect.fn.Return<readonly Sheet[] | Refusal> {
+): Promise<readonly Sheet[] | Refusal> {
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf)
     return refuse(
       "invalid",
       "This is an old .xls file, or one with a password. Save it as .xlsx without a password first",
     );
-  const files = yield* unzip(bytes, (name) => /^\/?xl\/.*\.(?:xml|rels)$/i.test(name), mostBytes);
+  const files = await unzip(bytes, (name) => /^\/?xl\/.*\.(?:xml|rels)$/i.test(name), mostBytes);
   return isRefusal(files) ? files : sheetsOrWhy(files);
-});
+}
 function sheetsOrWhy(files: ReadonlyMap<string, Uint8Array>): readonly Sheet[] | Refusal {
   try {
     return sheetsIn(files);
@@ -378,10 +377,10 @@ export interface Written {
   readonly name?: string;
 }
 /** An .xlsx file with one sheet for each of these. Text is always written as text, never as a formula. */
-export function excelOf(
+export async function writeExcel(
   base: Base,
   written: readonly Written[],
-): Effect.Effect<Uint8Array<ArrayBuffer>> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const styles = new Styles(),
     names = sheetNames(
       written.length === 0 ? ["Empty"] : written.map(({ table, name }) => name ?? table.name),
@@ -431,8 +430,8 @@ export function excelOf(
   ]);
 }
 /** Every table of a base, whole. */
-export const excelOfBase = (base: Base): Effect.Effect<Uint8Array<ArrayBuffer>> =>
-  excelOf(
+export const writeBaseExcel = (base: Base): Promise<Uint8Array<ArrayBuffer>> =>
+  writeExcel(
     base,
     inOrder(base.tables).map((table) => ({
       table,
@@ -467,16 +466,3 @@ export function tablesFromSheets(
     ? refuse("invalid", "There is nothing in this file")
     : { edits, tables };
 }
-
-/** `excelIn` for code with promises. */
-export const readExcel = (bytes: Uint8Array<ArrayBuffer>): Promise<readonly Sheet[] | Refusal> =>
-  Effect.runPromise(excelIn(bytes));
-/** `excelOf` for code with promises. */
-export const writeExcel = (
-  base: Base,
-  written: readonly Written[],
-): Promise<Uint8Array<ArrayBuffer>> =>
-  Effect.runPromise(Effect.suspend(() => excelOf(base, written)));
-/** `excelOfBase` for code with promises. */
-export const writeBaseExcel = (base: Base): Promise<Uint8Array<ArrayBuffer>> =>
-  Effect.runPromise(excelOfBase(base));

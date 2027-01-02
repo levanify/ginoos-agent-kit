@@ -3,11 +3,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { afterAll, test } from "vitest";
 
 const root = join(import.meta.dirname, "..");
 const folder = mkdtempSync(join(tmpdir(), "scripts-"));
-after(() => rmSync(folder, { recursive: true }));
+afterAll(() => rmSync(folder, { recursive: true }));
 const run = (script: string, args: string[] = [], env: Record<string, string> = {}) =>
   spawnSync(process.execPath, [join(root, "scripts", script), ...args], {
     ...{ cwd: root, encoding: "utf8", env: { ...process.env, ...env } },

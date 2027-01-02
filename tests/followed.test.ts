@@ -1,6 +1,6 @@
 /** One number leads from a call of an agent to all that came of it, also to work that was done later. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { action, httpApp, mcpRoute, product, webHandler } from "@agent-kit/product/effect";
 import { Context, Effect, Exit, Layer, Logger, References, Schema, Scope } from "effect";
@@ -11,6 +11,18 @@ import { kit } from "./support.ts";
 
 const secret = "Dear Bob, this is private";
 const letter = job({ name: "letters.print", payload: Schema.String, tries: 2 });
+
+/** One database for both tests. To start it takes most of their time, and on a busy computer many seconds. */
+const open = Effect.runSync(Scope.make());
+const database = Jobs.layer().pipe(
+  Layer.provideMerge(testLayer({ name: "letters", migrations: [JOBS_STEP, JOBS_CALL_STEP] })),
+);
+let stored: Layer.Layer<Layer.Success<typeof database>>;
+before(async () => {
+  const services = await Effect.runPromise(Layer.buildWithScope(database, open));
+  stored = Layer.succeedContext(services);
+});
+after(() => Effect.runPromise(Scope.close(open, Exit.void)));
 
 test("the number of a call in Kit leads to the job that it stored, until that is done", async (t) => {
   const lines: Readonly<Record<string, unknown>>[] = [];
@@ -30,8 +42,7 @@ test("the number of a call in Kit leads to the job that it stored, until that is
     number === 1 ? Effect.fail(new Error(secret)) : Effect.void,
   );
   const letters = printer.pipe(
-    Layer.provideMerge(Jobs.layer()),
-    Layer.provideMerge(testLayer({ name: "letters", migrations: [JOBS_STEP, JOBS_CALL_STEP] })),
+    Layer.provideMerge(stored),
     Layer.provideMerge(Logger.layer([logger])),
   );
   const scope = Effect.runSync(Scope.make());
@@ -66,7 +77,7 @@ test("the number of a call in Kit leads to the job that it stored, until that is
   assert.ok(!JSON.stringify([lines, logs]).includes("Bob"));
 });
 
-test("an end that takes long names the jobs that it waits for", { timeout: 30_000 }, async () => {
+test("an end that takes long names the jobs that it waits for", { timeout: 30_000 }, async (t) => {
   // The two packages do not know each other, and meet at this name.
   const Closing = Context.Reference<Set<{ readonly name: string }>>("@agent-kit/Closing", {
     defaultValue: () => new Set(),
@@ -75,6 +86,7 @@ test("an end that takes long names the jobs that it waits for", { timeout: 30_00
   const closing = new Set<{ readonly name: string }>();
   const begun = Promise.withResolvers<void>();
   const paper = Promise.withResolvers<void>();
+  t.after(() => paper.resolve());
   const printer = Jobs.worker(letter, () =>
     Effect.uninterruptible(
       Effect.promise(() => {
@@ -84,17 +96,17 @@ test("an end that takes long names the jobs that it waits for", { timeout: 30_00
     ),
   );
   const letters = printer.pipe(
-    Layer.provideMerge(Jobs.layer()),
-    Layer.provideMerge(testLayer({ name: "letters", migrations: [JOBS_STEP] })),
+    Layer.provideMerge(stored),
     Layer.provideMerge(Layer.succeed(Closing, closing)),
   );
   const scope = Effect.runSync(Scope.make());
   const services = await Effect.runPromise(Layer.buildWithScope(letters, scope));
-  const offer = Effect.flatMap(Jobs, (jobs) => jobs.offer(letter, "l_1", { id: "l_1" }));
+  const offer = Effect.flatMap(Jobs, (jobs) => jobs.offer(letter, "l_2", { id: "l_2" }));
   await Effect.runPromise(Effect.provideContext(offer, services));
   await begun.promise;
-  const closed = Effect.runPromise(Scope.close(scope, Exit.void));
-  while (closing.size === 0) await pause(5);
+  let isClosed = false;
+  const closed = Effect.runPromise(Scope.close(scope, Exit.void)).finally(() => (isClosed = true));
+  while (closing.size === 0 && !isClosed) await pause(5);
   assert.deepEqual(
     [...closing].map(({ name }) => name),
     ["the jobs letters.print"],

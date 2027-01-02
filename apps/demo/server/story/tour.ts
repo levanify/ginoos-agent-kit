@@ -32,12 +32,16 @@ const inWork = new Set<string>();
 const fileOf = (person: string) =>
   Effect.map(Registered, ({ organization }) => `story/${organization}/${person}.json`);
 const read = Effect.fnUntraced(function* (person: string) {
-  const text = yield* (yield* Store).load(yield* fileOf(person));
+  const store = yield* Store;
+  const file = yield* fileOf(person);
+  const text = yield* store.load(file);
   if (text === undefined) return nothingYet;
   return yield* readState(text);
 });
 const write = Effect.fnUntraced(function* (person: string, state: State) {
-  yield* (yield* Store).save(yield* fileOf(person), JSON.stringify(state));
+  const store = yield* Store;
+  const file = yield* fileOf(person);
+  yield* store.save(file, JSON.stringify(state));
 });
 
 export const resultsOf = Effect.fn("Tour.results")(function* (person: string) {

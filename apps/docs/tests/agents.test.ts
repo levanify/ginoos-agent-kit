@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import { llmsTxt, pageAsText } from "../.vitepress/for-agents.ts";
 import { releaseOf, versionOf } from "../.vitepress/sdks.ts";
 import { SITE } from "../.vitepress/site.ts";

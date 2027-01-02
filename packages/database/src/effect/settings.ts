@@ -1,6 +1,6 @@
 /** The settings that every product has for its database, see docs/database.md. */
 import { Config, Effect, Option, type Redacted, Schema } from "effect";
-import { type Bucket, bucketFrom } from "../files.ts";
+import { type Bucket, bucketFrom } from "../bucket.ts";
 
 export interface DatabaseSettings {
   /** The server, or else `place`. A server's address holds its password. */

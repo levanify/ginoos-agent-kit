@@ -3,8 +3,9 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
 import { parseEnv } from "node:util";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { pretendAccess } from "./access.ts";
 import { outside } from "./outside.ts";
 
@@ -14,7 +15,7 @@ const main = join(import.meta.dirname, "../kit/src/main.ts");
 async function start(t: TestContext) {
   const access = await pretendAccess();
   const folder = mkdtempSync(join(tmpdir(), "elsewhere-"));
-  t.after(() => {
+  atEnd(t, () => {
     access.close();
     rmSync(folder, { recursive: true });
   });

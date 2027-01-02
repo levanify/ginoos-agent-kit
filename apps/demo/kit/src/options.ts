@@ -58,7 +58,10 @@ export function readArguments(args: string[]): Typed {
     if (positionals.length > 1) return { says: HELP, isWrong: true };
     return { values, folder: positionals[0] };
   } catch (error) {
-    return { says: `${(error as Error).message}\n\n${HELP}`, isWrong: true };
+    return {
+      says: `${error instanceof Error ? error.message : String(error)}\n\n${HELP}`,
+      isWrong: true,
+    };
   }
 }
 /** What a setup that runs, or none, says at once to this command. Undefined when there is more to do. */

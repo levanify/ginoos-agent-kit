@@ -34,7 +34,7 @@ only stores bytes, runs SQL, sends requests and gives a tick.
 | settings | `packages/core/src/config.ts`, `packages/cli/src/settings.ts`, `targets/node/src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
 | services | `packages/core/src/people.ts`, `packages/core/src/sessions.ts`, `packages/core/src/standing.ts`, `packages/core/src/log.ts` and 7 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `packages/core/src/page-data.ts`, `packages/core/src/mcp/tool.ts`, `packages/core/src/mcp/tools/`, `packages/cli/src/commands.ts` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| edge | `packages/core/src/mcp/`, `packages/core/src/console/`, `packages/core/src/http/`, `targets/node/src/http.ts` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| edge | `packages/core/src/mcp/`, `packages/core/src/console/`, `packages/core/src/http/` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | pages | `packages/client/src/`, `packages/core/src/mcp/preview/`, `examples/` | what runs in a browser | pages, client, rules, data |
 | start, runtime | `packages/core/src/platform.ts`, `packages/cli/src/cli.ts`, `targets/node/src/server.ts`, `targets/node/src/main.ts` and 3 more | starts the program and puts all services together | everything |
 

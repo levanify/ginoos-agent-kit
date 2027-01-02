@@ -1,6 +1,7 @@
 /** Two ways to run Postgres, a server or built into this process, that answer the same. */
 import { PGlite, type Transaction } from "@electric-sql/pglite";
 import pg from "pg";
+import { GIVEN_UP, unsent } from "./failed.ts";
 import { hold } from "./hold.ts";
 import { keep } from "./keep.ts";
 import { LONGEST_CLOCK, Places, type Wait, waitedTooLong } from "./waiting.ts";
@@ -81,7 +82,7 @@ const isTexts = (list: string[] | number[]): list is string[] => typeof list[0] 
 export const allowed = (value: Value): Value => {
   if (typeof value === "string") return withoutZero(value);
   if (value instanceof Uint8Array) return keep(value);
-  if (value instanceof Date) return new Date(value);
+  if (value instanceof Date) return structuredClone(value);
   if (!Array.isArray(value)) return value;
   return isTexts(value) ? value.map(withoutZero) : [...value];
 };
@@ -111,12 +112,6 @@ export class Turns {
     for (const go of this.#waiting.splice(0)) go();
   }
 }
-export const GIVEN_UP =
-  "Nothing was saved. A statement in this transaction failed before, and Postgres then takes back all of it.";
-
-/** Errors from before there was a connection. Nothing was sent, whatever they say. */
-export const unsent = new WeakSet<object>();
-
 /** The words of `pg`. */
 const CLOSED = "Cannot use a pool after calling end on the pool";
 /** Milliseconds that `pg` waits for a server that does not answer. */

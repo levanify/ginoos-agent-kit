@@ -99,7 +99,7 @@ resource "aws_lb" "this" {
 
   # Nothing is sent while the server stores a large import, and after the usual 60 seconds of that the
   # load balancer would answer 504. Azure waits as long as this. The server keeps its idle connections
-  # a little longer (IDLE_MS in targets/node/src/http.ts), so raise both together.
+  # a little longer (LONGEST_IDLE in packages/product/src/effect/underway.ts), so raise both together.
   idle_timeout = 240
 }
 

@@ -51,7 +51,8 @@ function proxyTo(inside: number, app: string): http.Server {
         lines.push(`${request.rawHeaders[i]}: ${request.rawHeaders[i + 1]}`);
       onward.write(`${lines.join("\r\n")}\r\n\r\n`);
       onward.write(head);
-      socket.pipe(onward).pipe(socket);
+      socket.pipe(onward);
+      onward.pipe(socket);
     });
     onward.once("error", () => socket.destroy());
     socket.once("error", () => onward.destroy());

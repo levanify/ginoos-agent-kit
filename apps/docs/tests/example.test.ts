@@ -4,8 +4,8 @@ import { once } from "node:events";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
 import type { People } from "@agent-access/client";
+import { afterAll, beforeAll, describe, test } from "vitest";
 import { NotAllowed, productsFor, signedIn } from "../examples/app/products.js";
 import { root } from "../scripts/catalogue.ts";
 import { freePort } from "../scripts/port.ts";
@@ -15,7 +15,7 @@ describe("products.js, which readers copy", () => {
   let origin = "";
   let answer = { status: 200, body: "" };
   const requests: { method: string; url: string; pass: string | undefined; body: string }[] = [];
-  before(async () => {
+  beforeAll(async () => {
     server = createServer(async (request: IncomingMessage, response) => {
       const body = Buffer.concat(await request.toArray()).toString();
       const { method = "", url = "", headers } = request;
@@ -25,7 +25,7 @@ describe("products.js, which readers copy", () => {
     await once(server, "listening");
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
-  after(() => server.close());
+  afterAll(() => server.close());
 
   /** Mia allowed Tables and nothing else. */
   const products = () => {
@@ -96,7 +96,7 @@ test("a link through the sign-in comes back to the very place", () => {
 describe("server.js, a whole app", () => {
   let app: ChildProcess;
   let origin = "";
-  before(async () => {
+  beforeAll(async () => {
     origin = `http://localhost:${await freePort()}`;
     app = spawn(process.execPath, [join(root, "examples/app/server.js")], {
       env: {
@@ -112,7 +112,7 @@ describe("server.js, a whole app", () => {
       await new Promise((done) => setTimeout(done, 25));
     }
   });
-  after(() => app.kill());
+  afterAll(() => app.kill());
   const send = (path: string, options: RequestInit = {}) =>
     fetch(new URL(path, origin), { redirect: "manual", ...options });
   const signIn = async () => {

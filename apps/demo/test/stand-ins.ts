@@ -1,7 +1,6 @@
 /** Kit with one product in memory, and Doc Parser, as this app reaches them. */
 import { EventEmitter, once } from "node:events";
 import { createServer, type RequestListener } from "node:http";
-import { setTimeout } from "node:timers/promises";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -25,8 +24,8 @@ export async function pretendKit(port: number) {
     calls,
     /** The next call to change a base is lost after it was done, as when a connection breaks. */
     breaksOnce: false,
-    /** Every answer takes this long, in ms. */
-    waits: 0,
+    /** Every answer waits for this. */
+    waitsFor: Promise.resolve(),
     /** Waits until somebody asks it something. */
     asked: () => once(arrivals, "asked"),
     close: () => {},
@@ -58,7 +57,7 @@ export async function pretendKit(port: number) {
   }
   kit.close = await listen(port, async (request, response) => {
     arrivals.emit("asked");
-    if (kit.waits) await setTimeout(kit.waits);
+    await kit.waitsFor;
     if (request.method !== "POST") return response.writeHead(405).end();
     const token = request.headers.authorization?.replace("Bearer ", "") ?? "";
     const server = new Server({ name: "kit", version: "1" }, { capabilities: { tools: {} } });

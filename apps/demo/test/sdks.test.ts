@@ -12,8 +12,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, test } from "node:test";
 import { Effect } from "effect";
+import { afterAll, test } from "vitest";
 import type { SdkId } from "../kit/src/folders.ts";
 import { SHARED, sdkFolder } from "../kit/src/pins.ts";
 import { getSdks } from "../kit/src/sdks.ts";
@@ -21,7 +21,7 @@ import { promised } from "./promised.ts";
 
 const root = join(import.meta.dirname, "..");
 const folder = mkdtempSync(join(tmpdir(), "sdks-"));
-after(() => rmSync(folder, { recursive: true }));
+afterAll(() => rmSync(folder, { recursive: true }));
 const checkout = join(folder, "work/agent-kit");
 const gitIn = (cwd: string, ...args: string[]) => {
   const who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];

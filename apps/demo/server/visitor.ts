@@ -26,7 +26,8 @@ const nextOf = Effect.fnUntraced(function* (response: Response) {
   const location = response.headers.get("location");
   if (location !== null) return location;
   if (!response.headers.get("content-type")?.startsWith("application/json")) return undefined;
-  const said = Schema.decodeUnknownOption(Next)(yield* textOf(response.clone()));
+  const text = yield* textOf(response.clone());
+  const said = Schema.decodeOption(Next)(text);
   return said._tag === "Some" ? said.value.url : undefined;
 });
 
@@ -65,7 +66,8 @@ export function visitorOf(access: string): Visitor {
     const body = new URLSearchParams(pairs);
     const response = yield* send(path, { method: "POST", body, headers: { origin: access } });
     if (response.status < 400) return response;
-    const why = /class="failed"[^>]*>([^<]+)</.exec(yield* textOf(response))?.[1];
+    const page = yield* textOf(response);
+    const why = /class="failed"[^>]*>([^<]+)</.exec(page)?.[1];
     return yield* refused(`Agent Access refused ${path}: ${why ?? response.status}`);
   });
   return { send, open, submit };

@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { after, before, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { afterAll, beforeAll, test } from "vitest";
 import { freePort } from "../../kit/src/ports.ts";
 import { promised } from "../promised.ts";
 import { newKit } from "./kit.ts";
@@ -19,7 +20,7 @@ let installed: string[];
 /** What Memory keeps. */
 let fact: string;
 
-before(() => {
+beforeAll(() => {
   const { ok, says } = kit.run(
     ...["--organization", "Halden Capital", "--products", "tables,kanban,crm,memory"],
     ...["--name", "Mia Holm", "--email", "mia@halden.example", "--background", ...from],
@@ -28,7 +29,7 @@ before(() => {
   assert.match(says, /^Everything is started\.$/m);
   assert.match(says, /^ {2}Access +http/m);
 });
-after(async () => {
+afterAll(async () => {
   await agent?.close();
   kit.remove();
 });
@@ -120,7 +121,7 @@ test("a product whose port is taken is named, and starts on another port while t
   // A program of its own, because this one waits while the setup program runs.
   const code = `require("http").createServer((q, r) => r.end()).listen(${new URL(tables).port}, () => console.log("on"))`;
   const other = spawn(process.execPath, ["-e", code], { stdio: ["ignore", "pipe", "inherit"] });
-  t.after(() => other.kill());
+  atEnd(t, () => other.kill());
   await new Promise((done) => other.stdout.once("data", done));
   const partly = kit.run("--background", ...from);
   assert.equal(partly.ok, false);
