@@ -17,6 +17,7 @@
 - Taking back the step from an ordinary chart on a slide to a sunburst, treemap or funnel gives back the same file, letter by letter.
 - In a stacked chart with totals, an average line that became a column was added to the totals with its old numbers, and the chart could then lose its totals. They count the new numbers now. An average of the totals themselves stays a line, because the totals cannot count it.
 - A chart whose file deletes the labels of a series, but keeps the label of one point, could not be changed. Now it can, and the label stays.
+- After the deletion of a slide, another slide of a file from PowerPoint could keep a relation to it that led nowhere. It goes with the slide.
 
 ## 0.6.0
 
