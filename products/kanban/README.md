@@ -90,7 +90,7 @@ pnpm test:browser
 pnpm pack
 ```
 
-The browser tests start isolated in-memory servers with the Agent Access test provider. Set `CHROMIUM` to your browser, or run `pnpm exec playwright install chromium` once. [AGENTS.md](AGENTS.md) says where things go. Install the resulting tarball in another Node project with `pnpm add /path/to/agent-kanban-sdk-0.5.1.tgz`. Open the boards and work for one person:
+The browser tests start isolated in-memory servers with the Agent Access test provider. Set `CHROMIUM` to your browser, or run `pnpm exec playwright install chromium` once. [AGENTS.md](AGENTS.md) says where things go. Install the resulting tarball in another Node project with `pnpm add /path/to/agent-kanban-sdk-0.6.0.tgz`. Open the boards and work for one person:
 
 ```js
 import { Kanban } from "agent-kanban-sdk";

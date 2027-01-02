@@ -1,6 +1,6 @@
 {
   "name": "@agent-video/sdk",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Collaborative video timelines, review and rendering for agents and people with HyperFrames, MCP and Agent Access.",
   "license": "Apache-2.0",
   "private": true,

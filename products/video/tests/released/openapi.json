@@ -1,8 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Agent Video",
-    "version": "0.5.1"
+    "title": "Agent Video"
   },
   "servers": [
     {

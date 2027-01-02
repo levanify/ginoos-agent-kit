@@ -1,4 +1,4 @@
-# Unreleased
+# v0.6.0 · One invitation, one organization
 
 Agent Access is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/access`. New releases are there, under names such as `access-v1.2.3`. Older ones stay where they are.

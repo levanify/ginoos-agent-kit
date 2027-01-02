@@ -7,7 +7,7 @@ import { panelPage } from "./browser.ts";
 import { videoId } from "./cut.ts";
 import { Invalid, NotAllowed, PayloadTooLarge } from "./errors.ts";
 
-export const version = "0.5.1";
+export const version = "0.6.0";
 
 const text = panelPage();
 const hash = createHash("sha256").update(text).digest("hex").slice(0, 12);

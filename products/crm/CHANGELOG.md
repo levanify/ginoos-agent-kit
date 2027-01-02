@@ -1,4 +1,4 @@
-# Unreleased
+# v0.5.3 · A lost connection is said as one
 
 Agent CRM is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/crm`. New releases are there, under names such as `crm-v1.2.3`. Older ones stay where they are.

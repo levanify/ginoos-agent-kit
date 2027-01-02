@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.8.0
+
+Released on 2 January 2027.
 
 Agent Brain is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/brain`. New releases are there, under names such as `brain-v1.2.3`. Older ones stay where they are.

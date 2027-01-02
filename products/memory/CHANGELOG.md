@@ -3,7 +3,9 @@
 The newest version first. A release takes its notes from here. Earlier notes are in the
 [releases](https://github.com/levanify/agent-memory-sdk/releases).
 
-## Unreleased
+## 0.12.0
+
+Released on 2 January 2027.
 
 Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/memory`. New releases are there, under names such as `memory-v1.2.3`. Older ones stay where they are.
