@@ -72,15 +72,20 @@ const beside = Effect.fnUntraced(function* (api: number, { port, host }: Start["
   );
   yield* Effect.promise(() => vite.listen());
 });
+const lastAnswers = "3 seconds";
 const listening = Effect.gen(function* () {
   const start = yield* Start,
     { port, host, origin, key } = start,
     at = new URL(origin).origin;
   if (isDev)
-    yield* beside((yield* serve(whiteboardApp(at), { port: 0, host: "127.0.0.1" })).port, start);
-  else yield* serve(whiteboardApp(at, pageFiles(resolve(root, "dist"))), { port, host });
+    yield* beside(
+      (yield* serve(whiteboardApp(at), { port: 0, host: "127.0.0.1", lastAnswers })).port,
+      start,
+    );
+  else
+    yield* serve(whiteboardApp(at, pageFiles(resolve(root, "dist"))), { port, host, lastAnswers });
   yield* Console.log(`Agent Whiteboard is at ${origin}`);
   if (key !== undefined) yield* Console.log(`Sign in with this key: ${key}`);
 });
-// The last answers get five seconds, and what was begun then still gets saved.
-runProduct(listening, services, { longestStop: "16 seconds", logs: "whole" });
+// Hosts kill it after ten seconds. The last answers get three, and what was begun then still gets saved.
+runProduct(listening, services, { longestStop: "9 seconds", logs: "whole" });
