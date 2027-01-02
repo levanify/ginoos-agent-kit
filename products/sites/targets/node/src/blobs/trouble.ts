@@ -1,12 +1,14 @@
 /** What can be wrong with the storage of files, and who hears of it. */
 import { noAnswer, refuse } from "@agent-sites/core";
-import { Data, Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 /** How long one file may take, with the tries of a library. A storage that is silent must not hold up work for ever. */
 const LONGEST_SEND = "1 minute";
 
 /** It does not answer, or is too busy. Nothing is wrong with what was asked, and trying again can help. */
-export class Away extends Data.TaggedError("Away")<{ readonly why: string }> {}
+export class Away extends Schema.TaggedError<Away, { readonly brand: unique symbol }>()("Away", {
+  why: Schema.String,
+}) {}
 
 /** How systems and libraries call a connection that did not come about or was lost, and a disk with too much to do. */
 const PASSES = new Set([

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs, { mkdtemp, open, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,22 +46,26 @@ if (azurite)
     ),
   );
 
-/** What `ask` gives while the storage has this fault, on a clock that moves as far as it has to, and the log. */
+/**
+ * What `ask` gives while the storage has this fault, and the log. The clock moves as far as it has to if the storage is
+ * silent. Otherwise it is the real one, because libraries wait between their tries.
+ */
 const during = (
   storage: Pick<Awaited<ReturnType<typeof faulty>>, "faults">,
   faults: Fault[],
   ask: Effect.Effect<unknown, { code: string }>,
+  isSilent = faults.some((fault) => fault === "silent" || fault === "half"),
 ) => {
   const lines: string[] = [];
   const logs = Logger.layer([Logger.make(({ message }) => void lines.push(String(message)))]);
   return Effect.gen(function* () {
     storage.faults.push(...faults);
     const asking = yield* Effect.forkChild(Effect.exit(ask));
-    yield* moveUntil(() => asking.pollUnsafe() !== undefined);
+    if (isSilent) yield* moveUntil(() => asking.pollUnsafe() !== undefined);
     const exit = yield* Fiber.join(asking);
     const refusal = Option.getOrNull(Exit.findErrorOption(exit));
     return { isDone: Exit.isSuccess(exit), code: refusal?.code, exit: String(exit), lines };
-  }).pipe(Effect.provide([TestClock.layer(), logs]), Effect.runPromise);
+  }).pipe(Effect.provide(isSilent ? [TestClock.layer(), logs] : [logs]), Effect.runPromise);
 };
 const all = (blobs: Blobs["Service"]) => [
   blobs.put("site/file", new Uint8Array([1])),
@@ -116,6 +121,11 @@ test("Azure that does not answer or is too busy is unavailable, also at the star
     },
     "files",
   );
+  // The library waits between its tries, up to half a minute in all. Our own limit of a minute stays.
+  const { setTimeout: wait } = globalThis;
+  const hurry = vi
+    .spyOn(globalThis, "setTimeout")
+    .mockImplementation((done, ms, ...given) => wait(done, (ms ?? 0) < 60_000 ? 1 : ms, ...given));
   const late = away(/no complete answer within a minute\. Check container files\./, "container");
   expect(await during(storage, ["silent"], open)).toMatchObject(late);
   const blobs = await Effect.runPromise(open);
@@ -131,6 +141,7 @@ test("Azure that does not answer or is too busy is unavailable, also at the star
   storage.close();
   for (const ask of all(blobs))
     expect(await during(storage, [], ask)).toMatchObject(away(/asked: \w+\. Check/, "container"));
+  hurry.mockRestore();
 });
 
 test("a disk that does not answer is unavailable, and a folder that cannot be written is a fault of ours", async () => {
@@ -143,17 +154,19 @@ test("a disk that does not answer is unavailable, and a folder that cannot be wr
   await rm(path);
   // Whoever opens it waits for somebody who writes.
   execFileSync("mkfifo", [path]);
-  expect(await during(calm, [], blobs.get("site/file"))).toMatchObject(
+  expect(await during(calm, [], blobs.get("site/file"), true)).toMatchObject(
     away(/no complete answer within a minute\. Check the disk with/, folder),
   );
   const writer = await open(path, "w");
   await writer.close();
 
-  const busy = vi.spyOn(fs, "readFile").mockRejectedValue(
-    Object.assign(new Error("too many open files"), { code: "EMFILE" }),
-  );
+  const busy = vi
+    .spyOn(fs, "readFile")
+    .mockRejectedValue(Object.assign(new Error("too many open files"), { code: "EMFILE" }));
+  syncBuiltinESMExports();
   expect(await during(calm, [], blobs.get("site/file"))).toMatchObject(away(/EMFILE/, folder));
   busy.mockRestore();
+  syncBuiltinESMExports();
 
   const nowhere = fileBlobs(path);
   expect(await during(calm, [], nowhere.put("site/file", new Uint8Array([1])))).toMatchObject({

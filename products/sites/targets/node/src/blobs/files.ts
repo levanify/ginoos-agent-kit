@@ -22,18 +22,20 @@ export function fileBlobs(root: string): Blobs["Service"] {
       const path = pathOf(key);
       // Written whole, then renamed: a reader or a crash never sees half a file.
       const temporary = `${path}.${randomUUID()}.tmp`;
-      return asked(
-        "write",
-        attempt((signal) =>
-          mkdir(dirname(path), { recursive: true }).then(() =>
-            writeFile(temporary, bytes, { flag: "wx", flush: true, signal }),
+      const write = attempt((signal) =>
+        writeFile(temporary, bytes, { flag: "wx", flush: true, signal }),
+      ).pipe(
+        Effect.andThen(attempt(() => rename(temporary, path))),
+        // What kept the file from being written can hold this up too, so nobody waits long for it.
+        Effect.onError(() =>
+          Effect.interruptible(remove(temporary)).pipe(
+            Effect.timeout("1 second"),
+            Effect.ignore({ log: "Warn" }),
           ),
-        ).pipe(
-          Effect.andThen(attempt(() => rename(temporary, path))),
-          // Nobody waits for it, because what kept the file from being written can hold this up too.
-          Effect.onError(() => Effect.forkDetach(Effect.ignore(remove(temporary)))),
         ),
       );
+      const folder = attempt(() => mkdir(dirname(path), { recursive: true }));
+      return asked("write", Effect.andThen(folder, write));
     },
     get: (key) =>
       asked(

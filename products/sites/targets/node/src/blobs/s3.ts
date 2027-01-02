@@ -27,9 +27,7 @@ export function s3Blobs(
     const init = { method, body: body ? plainBytes(body) : null };
     const answer = yield* inTime(
       `S3 ${method}`,
-      attempt((signal) =>
-        client.fetch(`${base}/${path}`, { ...init, signal }).then(whole),
-      ).pipe(
+      attempt((signal) => client.fetch(`${base}/${path}`, { ...init, signal }).then(whole)).pipe(
         // A connection that was cut. All three methods give the same when they are done twice.
         Effect.retry({ schedule: again, times: 2 }),
         Effect.catchTag("LibraryFailed", lost(`S3 ${method}`)),
