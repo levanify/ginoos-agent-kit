@@ -31,7 +31,7 @@
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
-    "test:postgres": "vitest run --project unit --exclude tests/cli.test.ts",
+    "test:postgres": "vitest run --project unit tests/access tests/background tests/database tests/gone tests/isolation tests/promises tests/random tests/rights",
     "bench": "node ../../scripts/bench.mjs tsx evals/evidence.ts",
     "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm run lint && pnpm test",
     "dev": "tsx src/cli.ts serve",
@@ -39,7 +39,7 @@
     "test:failures": "vitest run --project failures",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "scripts/image.sh",
-    "test:nightly": "RUNS=30 vitest run --project unit tests/random.test.ts",
+    "test:nightly": "RUNS=60 vitest run --project unit tests/random.test.ts",
     "nightly:postgres-16": "pnpm test:postgres",
     "nightly:reranker": "vitest run --project internet",
     "format": "oxfmt"

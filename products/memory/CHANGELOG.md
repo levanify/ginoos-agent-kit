@@ -14,6 +14,8 @@ Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/leva
   all that it started, also when the server is killed or its terminal is closed. Before, what it started went on running, and so
   did the program itself if it did not listen.
 - A reranker that could not be fetched is tried again in an hour. Before, only the next start did that.
+- `agent-memory start` right after a server was killed waits until that one has given its port back. Before, it could say after
+  20 seconds that the port is in use.
 - The server can be stopped from its first moment on. Before, a stop while it started ended it with nothing closed.
 - The dashboard gives up after a minute, or after ten for a change. Then it says that the change may have been made.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several

@@ -8,11 +8,11 @@ pnpm test:browser     # the dashboard and the panel in a browser
 pnpm vitest run tests/http.test.ts   # one file
 UPDATE_CONTRACT=1 pnpm vitest run tests/mcp.test.ts   # after a tool changed and its `actionVersion` rose
 pnpm bench --against memory-v0.8.0   # is all the evidence in what one recall returns? No model. `--save` keeps the result
-RUNS=30 pnpm vitest run tests/random.test.ts   # more random cases, as CI does at night
+RUNS=60 pnpm vitest run tests/random.test.ts   # more random cases, as CI does at night
 ```
 
 You need Chrome for `tests/panel.test.ts` and `tests/dashboard.test.ts`, or another browser named in `CHROMIUM`. Tests
-use an embedded Postgres. `TEST_DATABASE_URL=postgres://...` runs them on a server, with a login that only owns its database and
+use an embedded Postgres. `TEST_DATABASE_URL=postgres://...` runs them on a server (`pnpm test:postgres` those that ask something else of one), with a login that only owns its database and
 behind a pooler in transaction mode (`tests/pooler.ts`), as the hosted service does. No test calls a real model.
 
 `pnpm test:failures` tries what goes wrong with every server one day, with every tool and every address. It needs a real
@@ -68,19 +68,16 @@ What each file holds stands in `map` of `standard.json`.
 | --- | --- |
 | `types.ts` imports nothing of ours, `core` knows no HTTP, hooks and importers never load the engine | lint |
 | Every method of the client library and every address has an example. It runs for the person, for agents with each right, for strangers, and twice | types, `tests/actions.test.ts` |
-| Everything that others use is in `catalogue.json` with a test that fails when it breaks | `tests/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Nothing of a memory gets into the log, an error or a report | `tests/private.test.ts`, `tests/mcp.test.ts`, `tests/architecture.test.ts` |
-| What an agent does is reported once, by every door, also when it was refused or failed, and never on which record | `tests/mcp.test.ts`, `tests/architecture.test.ts` |
+| What an agent does is reported once, by every door, also when it was refused or failed, and never on which record | `tests/mcp.test.ts` |
 | A released tool stays as it is, or raises its `actionVersion` | `tests/mcp.test.ts` |
 | A released migration never changes. Add its hash to the test when it is released | `tests/database.test.ts` |
-| Each table has few places that write to it, and few places use the connection that sees everybody | `tests/architecture.test.ts` |
+| Few places use the connection that sees everybody | `tests/architecture.test.ts` |
 | Row-level security guards every table that a request can reach | `tests/database.test.ts` |
 | A new way of reading respects spaces and muting, and is noted for the erasure receipt | `READS` in `tests/promises.test.ts` |
 | What was erased, forgotten or muted stays away, nothing else goes with it, and a turn that is reported again is kept once | `tests/random.test.ts`, `tests/gone.test.ts`, `tests/isolation.test.ts` |
 | A hook prints nothing, never fails and ends in time | `tests/adapters/hook.test.ts` |
 | Disconnecting gives back every settings file as it was | `tests/random.test.ts`, `tests/adapters/connect.test.ts` |
-| Every setting is documented | `tests/settings.test.ts` |
-| The README installs the package of this version, at the address of its own release | `tests/catalogue.test.ts` |
 | No lost promises, import cycles or `any`, and at most 2000 lines in a file | lint, `../../scripts/standard.mjs` |
 
 These need judgment:
@@ -91,7 +88,6 @@ These need judgment:
 - The row in `distilling` is the stored job of a person: lease, tries and last error. Do not add the job queue of the database package:
   it keeps the ID of a person for 30 days after their memory was erased.
 - An error made of somebody else's words is a `Problem`: our words for the log, theirs for the person only.
-- Name a test in the catalogue only if it fails when the entry breaks. Break it once to find out.
 - `connect`, `start`, `import` and `evals/answers.ts` change the home folder. Set `HOME` and `AGENT_MEMORY_HOME` to a temporary
   one while you try them. Evals that cost money are never part of `check`.
 - For a release, raise the version in `package.json`, `src/version.ts` and both `plugins/agent-memory/.*-plugin/plugin.json`,

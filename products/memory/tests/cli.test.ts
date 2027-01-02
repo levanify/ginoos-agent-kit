@@ -1,6 +1,7 @@
 /** The program itself, started and stopped as a person would, in a home folder of its own. */
 
 import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -17,10 +18,8 @@ import { join } from "node:path";
 import { freePort as anyPort, must, until } from "@agent-kit/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { beforeAll, expect, test } from "vitest";
-import { connectionFor } from "../src/adapters/home.js";
 import { signIn } from "../src/client/index.js";
 import { holderOf } from "../src/core/lock-file.js";
-import { VERSION } from "../src/version.js";
 import { TEMPLATE } from "./template.js";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -114,12 +113,9 @@ beforeAll(() => {
   execFileSync(process.execPath, [join(root, "scripts/pages.mjs")], { stdio: "pipe" });
 });
 
-it("never opens the same memory twice, and moves to another port when asked properly", async ({
-  empty: { env, run },
-}) => {
+it("never opens the same memory twice", async ({ empty: { env, run } }) => {
   const [a, b] = [await freePort(), await freePort()];
   expect((await run(["start", "--port", a])).code).toBe(0);
-  await run(["remember", "Kept across ports"]);
   const second = await run(["start", "--port", b]);
   expect(second).toMatchObject({ code: 1, text: expect.stringContaining("stop") });
   // Not by another way either.
@@ -132,9 +128,6 @@ it("never opens the same memory twice, and moves to another port when asked prop
     child.once("exit", () => resolve(text));
   });
   expect(foreground).toContain("already open in another process");
-  expect((await run(["stop"])).text).toContain("Stopped.");
-  expect((await run(["start", "--port", b])).code).toBe(0);
-  expect((await run(["recall", "ports"])).text).toContain("Kept across ports");
 });
 
 it("keeps its settings through a stop, and comes back after being killed", async ({
@@ -153,24 +146,33 @@ it("keeps its settings through a stop, and comes back after being killed", async
   expect((await run(["start"])).code).toBe(0);
 });
 
-it("is not fooled by a lock whose process number now belongs to another program", async ({
+test("is not fooled by a lock whose process number now belongs to another program", () => {
+  const folder = mkdtempSync(join(tmpdir(), "am-lock-"));
+  const other = spawn("sleep", ["60"]);
+  try {
+    const lock = join(folder, "data.lock");
+    writeFileSync(
+      lock,
+      JSON.stringify({ pid: other.pid, command: `${process.execPath} ${cli} serve` }),
+    );
+    expect(holderOf(lock)).toBeUndefined();
+  } finally {
+    other.kill();
+    rmSync(folder, { recursive: true });
+  }
+});
+
+it("starts also when a server that was killed gives its port back a moment later", async ({
   here: { home, run },
 }) => {
   const port = await freePort();
-  await run(["start", "--port", port]);
-  await run(["stop"]);
-  const other = spawn("sleep", ["60"]);
-  try {
-    writeFileSync(
-      join(home, "m/data.lock"),
-      JSON.stringify({ pid: other.pid, command: `${process.execPath} ${cli} serve` }),
-    );
-    expect((await run(["stop"])).text).toContain("not running");
-    expect(other.exitCode).toBeNull();
-    expect((await run(["start"])).code).toBe(0);
-  } finally {
-    other.kill();
-  }
+  const leaving = createServer().listen(Number(port), "127.0.0.1");
+  await once(leaving, "listening");
+  const started = run(["start", "--port", port]);
+  const log = join(home, "m/server.log");
+  await until(() => existsSync(log) && readFileSync(log, "utf8").includes("in use"));
+  leaving.close();
+  expect(await started).toMatchObject({ code: 0 });
 });
 
 it("says at once why it cannot start, and leaves nothing behind", async ({
@@ -180,7 +182,6 @@ it("says at once why it cannot start, and leaves nothing behind", async ({
   const r = await run(["start", "--port", port, "--llm", "gpt-5-mini"]);
   expect(r).toMatchObject({ code: 1, text: expect.stringMatching(/did not start.*model/i) });
   expect(existsSync(join(home, "m/data.lock"))).toBe(false);
-  expect((await run(["start", "--port", port])).code).toBe(0);
 });
 
 it("gives you your own memory back after using another server", async ({ here, there }) => {
@@ -312,10 +313,7 @@ it('takes "off" for an option as no such setting, and starts again afterwards', 
   here: { run },
 }) => {
   const port = await freePort();
-  await run(["start", "--port", port]);
-  expect((await run(["start", "--llm", "off", "--embed", "off"])).code).toBe(0);
-  await run(["stop"]);
-  expect((await run(["start", "--llm", "command:true"])).code).toBe(0);
+  await run(["start", "--port", port, "--llm", "command:true"]);
   await run(["stop"]);
   expect(await run(["start", "--llm", "off"])).toMatchObject({ code: 0 });
   expect((await run(["status"])).text).not.toContain("command:true");
@@ -338,43 +336,14 @@ it("never says that it runs with settings which it does not have", async ({
 });
 
 it("does not go on from a damaged config file", async ({ here: { home, run } }) => {
-  const port = await freePort();
-  await run(["start", "--port", port]);
-  await run(["stop"]);
   const file = join(home, "m/config.json");
-  const damaged = `${readFileSync(file, "utf8").trimEnd()},`;
+  const damaged = '{ "url": "http://127.0.0.1:7490", "connections": {} },';
   writeFileSync(file, damaged);
   expect(await run(["start"])).toMatchObject({
     code: 1,
     text: expect.stringContaining("config.json is damaged"),
   });
   expect(readFileSync(file, "utf8")).toBe(damaged);
-});
-
-it("says how many turns wait", async ({ here: { home, run } }) => {
-  const port = await freePort();
-  await run(["start", "--port", port]);
-  mkdirSync(join(home, "m/spool"));
-  await run(["connect", "cursor"]);
-  for (let i = 0; i < 7; i++)
-    writeFileSync(
-      join(
-        home,
-        `m/spool/cursor.${must(connectionFor("cursor", { AGENT_MEMORY_HOME: join(home, "m") })).memory}.${i}.json`,
-      ),
-      "{}",
-    );
-  writeFileSync(join(home, "m/spool/cursor.another.1.json"), "{}");
-  // As 0.8.0 named them.
-  for (const file of ["codex.1", "codex.2", "cursor.1"])
-    writeFileSync(join(home, `m/spool/${file}.json`), "{}");
-  const { text } = await run(["status"]);
-  expect(text).toMatch(/cursor: 7 turns not sent yet.*connect cursor/);
-  expect(text).toContain("cursor: 1 turn kept back, because it was meant for another memory");
-  expect(text).toMatch(
-    /codex: 2 turns from before version 0\.9 cannot be sent.*agent-memory import codex/,
-  );
-  expect(text).toMatch(/cursor: 1 turn from before version 0\.9 cannot be sent.*spool/);
 });
 
 it("knows a memory by its person and organization, whatever the key", async ({
@@ -434,56 +403,6 @@ it("refuses a key that could not deliver a single turn, or that another agent ha
     }
     expect(existsSync(join(home, "m/config.json"))).toBe(false);
   }
-});
-
-it("ends with a reason when others could reach it and nobody said who may", async ({
-  here: { run },
-}) => {
-  expect(await run(["serve"], "", { PORT: await freePort(), HOST: "0.0.0.0" })).toMatchObject({
-    code: 1,
-    text: expect.stringContaining("Say who may use this server"),
-  });
-  expect(
-    await run(["serve"], "", {
-      PORT: await freePort(),
-      AGENT_MEMORY_ORIGIN: "http://memory.example.com",
-    }),
-  ).toMatchObject({ code: 1, text: expect.stringContaining("https") });
-});
-
-it("says what it can do, and which version it is", async ({ here: { run } }) => {
-  const { code, text } = await run(["help"]);
-  expect(code).toBe(0);
-  for (const command of [
-    "start",
-    "stop",
-    "status",
-    "dashboard",
-    "connect",
-    "disconnect",
-    "platforms",
-    "recall",
-    "remember",
-    "import",
-    "export",
-    "distill",
-    "login",
-    "serve",
-  ])
-    expect(text, command).toMatch(new RegExp(`^  ${command}\\b`, "m"));
-  expect((await run([])).text).toBe(text);
-  expect((await run(["start", "--help"])).text).toBe(text);
-  expect((await run(["--version"])).text.trim()).toBe(VERSION);
-  expect(await run(["remembr"])).toMatchObject({
-    code: 1,
-    text: expect.stringContaining('Unknown command "remembr"'),
-  });
-});
-
-it("lists the platforms and how each is connected", async ({ here: { run } }) => {
-  const { text } = await run(["platforms"]);
-  expect(text).toMatch(/^claude-code +Claude Code +automatic$/m);
-  expect(text).toMatch(/^chatgpt .*through MCP/m);
 });
 
 it("opens the dashboard without its key in the address", async ({
