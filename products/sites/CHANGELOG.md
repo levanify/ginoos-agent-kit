@@ -12,8 +12,14 @@ Agent Sites is now in the repository [ginoos-agent-kit](https://github.com/levan
   five minutes. After a start, the first sources are fetched after a minute, no longer after a second.
 - A connection to S3 that is cut is tried again, twice.
 - `watch` in the code of a page goes on when an answer never comes.
-- While Postgres does not answer or is too busy, a request gets status 503 and the new code `unavailable`, no longer 500
-  and `internal`. An agent hears that nothing is wrong with what it sent, and what to look at before it tries again.
+- While Postgres, S3, Azure or the disk for files does not answer or is too busy, a request gets status 503 and the new
+  code `unavailable`, no longer 500 and `internal`. An agent hears that nothing is wrong with what it sent, and what to
+  look at before it tries again.
+- `create_site` takes a `change_id`. If the answer gets lost, the same call once more gives the site that was made, and no
+  second one. Through Agent Kit it is needed. A new site whose first files were saved no longer goes to the trash when
+  only the answer of the database was lost.
+- A server that was told to stop ends within nine seconds, before Docker ends it. It was 25.
+- An address that a source may not fetch from is refused in shorter words.
 - A damaged `keys.json` is named when the server does not start because of it.
 - With Postgres there is a new table, `schema_version`, in which nothing is kept yet. An older version does not mind it.
 
