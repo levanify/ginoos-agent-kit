@@ -1752,6 +1752,9 @@ importers:
 
   products/whiteboard:
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -1807,6 +1810,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../../packages/testing
       '@babel/core':
         specifier: 8.1.8
         version: 8.1.8
@@ -1893,6 +1899,9 @@ importers:
         specifier: 1.6.4
         version: 1.6.4
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../../../packages/testing
       '@modelcontextprotocol/client':
         specifier: 2.6.0
         version: 2.6.0
