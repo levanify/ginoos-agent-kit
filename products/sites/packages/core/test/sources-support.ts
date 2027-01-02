@@ -7,7 +7,7 @@ import { sql } from "../src/db/sql.ts";
 import { refuse } from "../src/errors.ts";
 import { publishSources } from "../src/sources/store.ts";
 import { atLeast } from "../src/who.ts";
-import { ann, crowd } from "./crowd.ts";
+import { ann, crowd, member } from "./crowd.ts";
 import {
   all,
   type Context,
@@ -63,6 +63,7 @@ export async function site(id: string, sources: Record<string, object>, trashed 
   await ports.control.batch([
     sql`INSERT INTO sites (id, slug, name, draft_version, live_version, created_at, updated_at, trashed_at)
       VALUES (${id}, ${id}, ${id}, 1, 1, ${at}, ${at}, ${trashed ? at : null})`,
+    sql`INSERT INTO shares (site_id, principal, role, added_at) VALUES (${id}, ${member(ann)}, 'owner', ${at})`,
   ]);
   await publish(id, manifests[id]);
 }
@@ -111,7 +112,8 @@ beforeEach(async () => {
       const role = actor.kind === "system" ? "owner" : "userId" in actor && ROLES[actor.userId];
       if (!manifests[siteId] || !role || !atLeast(role, minimum))
         throw refuse("not_found", "no such site");
-      return { id: siteId, role, liveVersion: 1, draftVersion: 1 } as SiteWithRole;
+      const shares = [{ principal: member(ann), role: "owner" }];
+      return { id: siteId, role, shares, liveVersion: 1, draftVersion: 1 } as SiteWithRole;
     },
     unchecked: fake<UncheckedSites>({
       version: async (siteId) => ({ manifest: manifests[siteId] }) as Version,

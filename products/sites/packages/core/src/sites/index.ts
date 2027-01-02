@@ -7,7 +7,7 @@ import { refuse, type SiteError } from "../errors.ts";
 import { idFrom, newId } from "../ids.ts";
 import { Control } from "../ports.ts";
 import { nowText } from "../time.ts";
-import { SiteAccess } from "./access.ts";
+import { SiteAccess, stillAllowed } from "./access.ts";
 import { logged, makeActivity } from "./activity.ts";
 import { makeShares } from "./shares.ts";
 import { checkSlug, slugsFor } from "./slug.ts";
@@ -190,12 +190,14 @@ const make = Effect.gen(function* () {
       yield* guarded(
         control,
         [
+          stillAllowed(site, actor, moving ? "owner" : "editor"),
           ...(changed.slug === undefined ? [] : [slugIsFree(slug)]),
           sql`UPDATE sites SET name = COALESCE(${changed.name ?? null}, name),
             slug = COALESCE(${changed.slug ?? null}, slug), updated_at = ${at} WHERE id = ${site.id}`,
           logged(site.id, at, attribute(actor, site.role), "site.renamed", changed),
         ],
-        () => slugTaken(slug),
+        () =>
+          Effect.andThen(access.open(actor, site.id, moving ? "owner" : "editor"), slugTaken(slug)),
       );
       return yield* access.open(actor, site.id);
     }),

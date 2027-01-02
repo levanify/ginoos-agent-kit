@@ -2,13 +2,13 @@ import { Context, Effect, Layer } from "effect";
 import { attribute, requireScope, roleIn } from "../actors.ts";
 import type { Actor, SitesService } from "../contracts.ts";
 import { purgeSiteData } from "../data/index.ts";
-import { all, guard, run, sql } from "../db/sql.ts";
+import { all, guard, guarded, run, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
 import { contained } from "../log.ts";
 import { Blobs, Control, SiteData } from "../ports.ts";
 import { storedFiles } from "../stored.ts";
 import { later, now, nowText } from "../time.ts";
-import { SiteAccess } from "./access.ts";
+import { SiteAccess, stillAllowed } from "./access.ts";
 import { logged } from "./activity.ts";
 import { blobKey } from "./versions.ts";
 
@@ -33,7 +33,7 @@ const make = Effect.gen(function* () {
     sql`UPDATE sites SET trashed_at = ${at}, updated_at = ${at} WHERE id = ${siteId}`,
     logged(siteId, at, attribute(actor, "owner"), "site.trashed", {}),
   ];
-  /** Without a permission check: the caller has made one, or made the site a moment ago. */
+  /** Without a permission check, for whoever made the site a moment ago. */
   const moveToTrash = Effect.fnUntraced(function* (actor: Actor, siteId: string) {
     const at = yield* nowText;
     yield* run(control, trashing(actor, siteId, at));
@@ -127,18 +127,25 @@ const make = Effect.gen(function* () {
     trash: Effect.fn("Sites.trash")(function* (actor, siteId) {
       yield* Effect.fromResult(requireScope(actor, "publish"));
       const site = yield* access.open(actor, siteId, "owner");
-      yield* moveToTrash(actor, site.id);
+      const at = yield* nowText;
+      yield* access.change(site, actor, "owner", trashing(actor, site.id, at));
     }),
 
     restore: Effect.fn("Sites.restore")(function* (actor, siteId) {
       yield* Effect.fromResult(requireScope(actor, "publish"));
-      if (!(yield* trashOf(actor)).some(({ id }) => id === siteId))
-        return yield* refuse("not_found", `There is no site "${siteId}" in your trash to restore.`);
+      const site = (yield* trashOf(actor)).find(({ id }) => id === siteId);
+      const missing = refuse("not_found", `There is no site "${siteId}" in your trash to restore.`);
+      if (!site) return yield* missing;
       const at = yield* nowText;
-      yield* run(control, [
-        sql`UPDATE sites SET trashed_at = NULL, updated_at = ${at} WHERE id = ${siteId}`,
-        logged(siteId, at, attribute(actor, "owner"), "site.restored", {}),
-      ]);
+      yield* guarded(
+        control,
+        [
+          stillAllowed(site, actor, "owner"),
+          sql`UPDATE sites SET trashed_at = NULL, updated_at = ${at} WHERE id = ${siteId}`,
+          logged(siteId, at, attribute(actor, "owner"), "site.restored", {}),
+        ],
+        () => Effect.fail(missing),
+      );
       return yield* access.open(actor, siteId);
     }),
 

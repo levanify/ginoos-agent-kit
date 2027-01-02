@@ -231,14 +231,18 @@ const clockOf = (ports: Pick<Ports, "now">) => {
 const isAway = Schema.is(Unavailable);
 
 const supplied = (context: Omit<Context, "services">) => {
+  const control = lateSql(() => context.ports.control);
   return Layer.mergeAll(
     logs,
     clockOf({ now: () => context.ports.now() }),
-    Layer.succeed(
-      Control,
-      lateSql(() => context.ports.control),
-    ),
-    Layer.succeed(SiteData, { of: (siteId) => lateSql(() => context.ports.siteData(siteId)) }),
+    Layer.succeed(Control, control),
+    Layer.succeed(SiteData, {
+      // One database for both is one object too, as on Node.
+      of: (siteId) =>
+        context.ports.siteData(siteId) === context.ports.control
+          ? control
+          : lateSql(() => context.ports.siteData(siteId)),
+    }),
     Layer.succeed(BlobsService, {
       put: (key, bytes) => expecting(() => context.ports.blobs.put(key, bytes), isAway),
       get: (key) => expecting(() => context.ports.blobs.get(key), isAway),
