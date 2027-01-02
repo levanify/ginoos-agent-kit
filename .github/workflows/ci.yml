@@ -28,12 +28,8 @@ jobs:
       - run: pnpm unused
       - id: plan
         run: |
-          # A merge that holds just what its pull request held was tested there.
-          if [ "$GITHUB_EVENT_NAME" = push ] && git rev-parse -q --verify HEAD^2 && git diff --quiet HEAD HEAD^2; then
-            echo "The same files as in the pull request."
-            echo "jobs=[]" >> "$GITHUB_OUTPUT"
-            exit
-          fi
+          # Both sides of a merge were tested. Only what both can break is tested together, and the night runs everything.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then MERGED=$(git rev-parse -q --verify HEAD^2 || true); export MERGED; fi
           node scripts/changed.ts --list
           jobs=$(node scripts/changed.ts --jobs)
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"

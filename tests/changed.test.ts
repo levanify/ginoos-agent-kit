@@ -5,6 +5,7 @@ import {
   affected,
   type Change,
   type Hit,
+  inBoth,
   JOBS,
   jobs,
   type Lock,
@@ -265,6 +266,14 @@ test("a new version in the lockfile checks only whoever gets it", () => {
 const all = { why: "", only: "all" } as const;
 const names = (packages: Packages, part: string, only: Hit["only"] = "all", isNight = false) =>
   jobs(packages, [[part, { why: "", only }]], isNight).map(({ name }) => name);
+test("after a merge only what both sides can break is tested again", () => {
+  const both = (one: string[], other: string[]) => [...inBoth(hits(one), hits(other)).keys()];
+  assert.deepEqual(both(["products/crm/src/a.ts"], ["products/mail/src/a.ts"]), []);
+  assert.deepEqual(both(["products/crm/src/a.ts"], []), []);
+  assert.deepEqual(both(["products/crm/src/a.ts"], ["packages/database/src/a.ts"]), [
+    "products/crm",
+  ]);
+});
 test("each part has the jobs that it has scripts for, and `check` comes first", () => {
   assert.deepEqual(
     jobs(now, [
