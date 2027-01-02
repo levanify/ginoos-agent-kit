@@ -1,33 +1,31 @@
 /** A thread for scripts that starts and never says a word. */
-import { EventEmitter } from 'node:events'
-import { Effect, Fiber, Layer } from 'effect'
-import { TestClock } from 'effect/testing'
-import { expect, test, vi } from 'vitest'
-import { Scripts } from './scripts.ts'
+import { Worker } from "node:worker_threads";
+import { Effect, Fiber, Layer } from "effect";
+import { TestClock } from "effect/testing";
+import { expect, test } from "vitest";
+import { Scripts, scriptsLayer, StartThread } from "./scripts.ts";
 
-const threads = vi.hoisted(() => ({ ended: 0 }))
-vi.mock('node:worker_threads', () => ({
-  Worker: class extends EventEmitter {
-    unref = () => undefined
-    postMessage = () => undefined
-    terminate = () => {
-      threads.ended++
-      return Promise.resolve(0)
-    }
-  },
-}))
+let ended = 0;
+const silent = Layer.succeed(StartThread, (_, options) => {
+  const thread = new Worker("setInterval(() => undefined, 60_000)", { ...options, eval: true });
+  return thread.once("exit", () => ended++);
+});
 
-test('scripts do not wait for ever for a thread that does not start', async () => {
+test("scripts do not wait for ever for a thread that does not start", async () => {
   const run = Effect.gen(function* () {
-    const scripts = yield* Scripts
+    const scripts = yield* Scripts;
     // More than there are threads, so the last one gets its turn only if the others are given up.
     const all = yield* Effect.forkChild(
-      Effect.forEach([1, 2, 3], (input) => scripts.run({ code: '', input }), { concurrency: 3 }),
-    )
-    for (let minute = 0; minute < 5; minute++) yield* TestClock.adjust('1 minute')
-    return all.pollUnsafe() === undefined ? 'still waiting' : yield* Fiber.join(all)
-  })
-  const answers = await Effect.runPromise(Effect.provide(run, Layer.provideMerge(Scripts.layer, TestClock.layer())))
-  expect(answers).toEqual(Array.from({ length: 3 }, () => ({ problem: 'Scripts cannot run on this server' })))
-  expect(threads.ended).toBeGreaterThanOrEqual(3)
-})
+      Effect.forEach([1, 2, 3], (input) => scripts.run({ code: "", input }), { concurrency: 3 }),
+    );
+    for (let minute = 0; minute < 5; minute++) yield* TestClock.adjust("1 minute");
+    return all.pollUnsafe() === undefined ? "still waiting" : yield* Fiber.join(all);
+  });
+  const answers = await Effect.runPromise(
+    Effect.provide(run, Layer.provideMerge(Layer.provide(scriptsLayer, silent), TestClock.layer())),
+  );
+  expect(answers).toEqual(
+    Array.from({ length: 3 }, () => ({ problem: "Scripts cannot run on this server" })),
+  );
+  await expect.poll(() => ended).toBeGreaterThanOrEqual(3);
+});

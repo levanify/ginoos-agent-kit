@@ -6,6 +6,7 @@ export interface Node {
 }
 interface Definition {
   readonly type: string;
+  readonly name: Node;
   readonly node: Node;
 }
 interface Scope {
@@ -78,12 +79,20 @@ export const callOf = (node: unknown, names: ReadonlySet<string>) =>
   at(node, "type") === "CallExpression" ? partOf(at(node, "callee"), names) : undefined;
 
 /** What a name of this file was made from. Nothing for what comes in from outside. */
-const madeFrom = ({ sourceCode }: Context, name: Node): Node | undefined => {
+export const madeFrom = ({ sourceCode }: Context, name: Node): Node | undefined => {
   for (let scope: Scope | null = sourceCode.getScope(name); scope; scope = scope.upper) {
     const found = scope.set.get(String(name.name));
     if (!found) continue;
     const made = found.defs[0];
     return made?.type === "FunctionName" ? made.node : nodesAt(made, "node", "init")[0];
+  }
+  return undefined;
+};
+/** What a function says about the type of a value that it is given: `db: Database["Service"]`. */
+export const typeOf = ({ sourceCode }: Context, name: Node): Node | undefined => {
+  for (let scope: Scope | null = sourceCode.getScope(name); scope; scope = scope.upper) {
+    const found = scope.set.get(String(name.name))?.defs[0];
+    if (found) return nodesAt(found.name, "typeAnnotation")[0];
   }
   return undefined;
 };

@@ -72,7 +72,10 @@ function lanesOf(shown: Shown, track: Track) {
   if (lanes.length) return lanes.map(({ el }) => el);
   const el = node("div", undefined, "lane " + track);
   el.append(
-    node("span", track === "audio" ? "Add music or voice from your media bin" : "Add a text overlay"),
+    node(
+      "span",
+      track === "audio" ? "Add music or voice from your media bin" : "Add a text overlay",
+    ),
   );
   return [el];
 }
@@ -80,7 +83,8 @@ function dropped(event: DragEvent, { cut, tell }: Shown, track: Track) {
   event.preventDefault();
   let moved: { track?: unknown; index?: unknown; revision?: unknown } | null = null;
   try {
-    moved = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "");
+    const given: unknown = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "");
+    if (typeof given === "object") moved = given;
   } catch {} // Something else than a clip was dropped.
   const index = moved?.index;
   if (index !== undefined && moved?.revision !== cut.revision)

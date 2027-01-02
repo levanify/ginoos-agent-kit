@@ -1,15 +1,16 @@
 /** The rules of a cut: what it can hold, and that no edit loses or invents anything. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { atEnd, must } from "@agent-kit/testing";
 import { Schema } from "effect";
 import * as fc from "fast-check";
+import { test } from "vitest";
 import * as model from "../src/cut.ts";
 import * as effect from "../src/effect.ts";
 import * as engine from "../src/engine.ts";
 import { made, openStore, takes } from "./services.ts";
-import { actor, atEnd, database, has, must, NIGHT } from "./support.ts";
+import { actor, database, has, runs } from "./support.ts";
 
-const many = { numRuns: NIGHT ? 20_000 : 500 };
+const many = runs(500);
 const ID = "5f0a3c52-6f0e-4d0c-9a53-0a2b1c3d4e5f";
 const OTHER = "0b8f6d1e-3c1a-4a55-8b4e-7a1d2c3b4a5f";
 const updated = "2026-12-30T12:00:00.000Z";
@@ -18,7 +19,9 @@ const scenes = [text];
 const left = { track: "audio", index: 0, start: 0, seconds: 1, over: [1] };
 
 type SchemaName = {
-  [Name in keyof typeof engine]: (typeof engine)[Name] extends engine.Checker<unknown> ? Name : never;
+  [Name in keyof typeof engine]: (typeof engine)[Name] extends engine.Checker<unknown>
+    ? Name
+    : never;
 }[keyof typeof engine];
 /** For each part: values that it takes, and values just outside of what it takes. */
 const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
@@ -30,7 +33,15 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
       text,
       { ...text, transition: "fade", background: "#000000", color: "#ABCDEF" },
       { shape: "knot", seconds: 0.125, turns: -8 },
-      { asset: ID, seconds: 180, trim: 3600, volume: 0, fit: "cover", effect: "noir", brightness: 2 },
+      {
+        asset: ID,
+        seconds: 180,
+        trim: 3600,
+        volume: 0,
+        fit: "cover",
+        effect: "noir",
+        brightness: 2,
+      },
     ],
     refuses: [
       { ...text, seconds: 0.1 },
@@ -72,14 +83,24 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
       { start: 0, seconds: 1, text: "two\nlines" },
     ],
   },
-  cut: { takes: [{ title: "A", scenes }], refuses: [{ title: "A" }, { title: "A", scenes, id: ID }] },
+  cut: {
+    takes: [{ title: "A", scenes }],
+    refuses: [{ title: "A" }, { title: "A", scenes, id: ID }],
+  },
   afterCut: {
     takes: [
       { title: "A", scenes, id: ID, revision: 1, updated },
       { title: "A", scenes, id: ID, revision: 1, updated, misplaced: [left] },
     ],
     refuses: [
-      { title: "A", scenes, id: ID, revision: 1, updated, misplaced: [{ ...left, track: "scenes" }] },
+      {
+        title: "A",
+        scenes,
+        id: ID,
+        revision: 1,
+        updated,
+        misplaced: [{ ...left, track: "scenes" }],
+      },
       { title: "A", scenes, id: ID, revision: 1 },
     ],
   },
@@ -87,7 +108,10 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
     takes: [{ title: "A", scenes, id: ID, revision: 1, updated }],
     refuses: [{ title: "A", scenes, id: ID, revision: 1, updated: "today" }],
   },
-  summary: { takes: [{ id: ID, title: "A", revision: 1, updated }], refuses: [{ id: ID, title: "A" }] },
+  summary: {
+    takes: [{ id: ID, title: "A", revision: 1, updated }],
+    refuses: [{ id: ID, title: "A" }],
+  },
   media: {
     takes: [{ id: ID, name: "a.wav", type: "audio/wav", duration: 1, hasAudio: true, bytes: 1 }],
     refuses: [{ id: ID, name: "a.gif", type: "image/gif", duration: 1, hasAudio: true, bytes: 1 }],
@@ -96,7 +120,10 @@ const parts: Record<SchemaName, { takes: unknown[]; refuses: unknown[] }> = {
     takes: [{ id: ID, revision: 1, at: 0.5, author: "Alice", body: "Too long?" }],
     refuses: [{ id: ID, revision: 1, at: 0.5, author: "Alice" }],
   },
-  savedVersion: { takes: [{ revision: 1, author: "Alice", updated }], refuses: [{ revision: 1, updated }] },
+  savedVersion: {
+    takes: [{ revision: 1, author: "Alice", updated }],
+    refuses: [{ revision: 1, updated }],
+  },
   operation: {
     takes: [
       { op: "split", index: 0, at: 1 },
@@ -127,9 +154,14 @@ for (const [name, { takes: right, refuses }] of Object.entries(parts))
   });
 
 test("a refused cut names every part that is wrong", () => {
-  const result = engine.cut.safeParse({ title: "", scenes: [{ text: "Hi", seconds: 0.01 }], size: 1 });
+  const result = engine.cut.safeParse({
+    title: "",
+    scenes: [{ text: "Hi", seconds: 0.01 }],
+    size: 1,
+  });
   assert.ok(!result.success);
-  for (const part of ["title", "seconds", "size"]) assert.match(result.error.message, new RegExp(part));
+  for (const part of ["title", "seconds", "size"])
+    assert.match(result.error.message, new RegExp(part));
 });
 
 test("tracks that are left out are empty, and at most so many clips fit", () => {
@@ -156,7 +188,11 @@ test("a refusal says what kind it is, and a caller can tell a conflict from a mi
     },
     { status: 409, refused: "changed_since" },
   );
-  assert.throws(() => engine.invalid("Too long."), { status: 400, refused: "invalid", message: "Too long." });
+  assert.throws(() => engine.invalid("Too long."), {
+    status: 400,
+    refused: "invalid",
+    message: "Too long.",
+  });
   const refusal = new engine.Refusal(403, "not_allowed", "No.");
   assert.ok(refusal instanceof Error);
   assert.deepEqual([refusal.status, refusal.refused, refusal.message], [403, "not_allowed", "No."]);
@@ -206,7 +242,11 @@ const seconds = fc.integer({ min: 1, max: 32 }).map((n) => n / 8);
 const shots = fc
   .oneof(
     fc.record({ text: fc.constantFrom("One", "Two", "Three"), seconds }),
-    fc.record({ shape: fc.constantFrom("knot", "torus"), seconds, turns: fc.integer({ min: -8, max: 8 }) }),
+    fc.record({
+      shape: fc.constantFrom("knot", "torus"),
+      seconds,
+      turns: fc.integer({ min: -8, max: 8 }),
+    }),
     fc.record({ asset: fc.constant(ID), seconds, trim: fc.integer({ min: 0, max: 6 }) }),
   )
   .map((shot) => made(model.scene, shot));
@@ -267,9 +307,13 @@ test("each cut operation does what it says, and can be taken back", async () => 
       if (op === "split") {
         const [first, second] = [must(after[index]), must(after[index + 1])];
         assert.equal(first.seconds, operation.at);
-        if ("asset" in first && "asset" in second) assert.equal(second.trim, first.trim + first.seconds);
+        if ("asset" in first && "asset" in second)
+          assert.equal(second.trim, first.trim + first.seconds);
       }
-      const back = engine.applyOperations({ ...before, scenes: after }, undo(before.scenes, operation));
+      const back = engine.applyOperations(
+        { ...before, scenes: after },
+        undo(before.scenes, operation),
+      );
       assert.deepEqual(back.scenes, before.scenes);
     }),
     many,
@@ -280,7 +324,10 @@ test("each cut operation does what it says, and can be taken back", async () => 
 test("a film of the greatest length can be split anywhere", async () => {
   const whole = { ...text, seconds: 180 };
   const film = made(model.video, { title: "A", id: ID, revision: 1, updated, scenes: [whole] });
-  const split = fc.record({ index, at: fc.integer({ min: 125, max: 90_000 }).map((ms) => ms / 1000) });
+  const split = fc.record({
+    index,
+    at: fc.integer({ min: 125, max: 90_000 }).map((ms) => ms / 1000),
+  });
   await fc.assert(
     fc.property(fc.array(split), (splits) => {
       let now = film;
@@ -291,7 +338,10 @@ test("a film of the greatest length can be split anywhere", async () => {
     }),
     many,
   );
-  const longer = { ...film, scenes: [...film.scenes, made(model.scene, { ...text, seconds: 0.125 })] };
+  const longer = {
+    ...film,
+    scenes: [...film.scenes, made(model.scene, { ...text, seconds: 0.125 })],
+  };
   assert.throws(() => engine.validateCut(longer, []), { status: 400 });
 });
 
@@ -327,7 +377,8 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
         const { id } = await store.create(alice, made(model.cut, { title: "Shared", scenes }));
         await store.add(alice, id, { ...clip, id: crypto.randomUUID() }, Uint8Array.of(1));
         const media = must((await store.assets(alice, id))[0]).id;
-        const own = <T extends object>(shot: T) => ("asset" in shot ? { ...shot, asset: media } : shot);
+        const own = <T extends object>(shot: T) =>
+          "asset" in shot ? { ...shot, asset: media } : shot;
         const revisions = [await store.read(alice, id)];
         /** `change` is what to do with the cut, or the revision to restore. */
         const saved = (revision: number, change: Parameters<typeof store.edit>[3] | number) =>
@@ -339,7 +390,10 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
           try {
             revisions.push(await saved(revision, change));
           } catch (error) {
-            assert.ok(error instanceof Error && "status" in error && error.status === 400, String(error));
+            assert.ok(
+              error instanceof Error && "status" in error && error.status === 400,
+              String(error),
+            );
             assert.deepEqual(
               await store.read(alice, id),
               revisions.at(-1),
@@ -365,7 +419,7 @@ test("cuts that are sent twice happen once, and any revision can be restored", a
         }
       },
     ),
-    { numRuns: NIGHT ? 2000 : 60 },
+    runs(60),
   );
 });
 
@@ -423,7 +477,8 @@ test("a cut says which clips start at another moment of their shot, if somebody 
     engine
       .misplaced(before, made(Schema.Array(model.operation), operations))
       .map(({ track, index, over }) => `${track} ${index} over ${over}`);
-  const one = (seconds: number) => ({ op: "replace", index: 0, scene: { text: "One", seconds } }) as const;
+  const one = (seconds: number) =>
+    ({ op: "replace", index: 0, scene: { text: "One", seconds } }) as const;
   const two = (trim: number) =>
     ({ op: "replace", index: 1, scene: { asset: ID, trim, seconds: 4 } }) as const;
   const both = ["subtitles 0 over 1", "audio 1 over 1"];
@@ -438,7 +493,10 @@ test("a cut says which clips start at another moment of their shot, if somebody 
   // The first half second of the shot is cut off, once with the rest in its place and once moved up.
   assert.deepEqual(over({ op: "split", index: 1, at: 0.5 }), []);
   assert.deepEqual(over({ op: "split", index: 1, at: 0.5 }, { op: "remove", index: 1 }), both);
-  assert.deepEqual(over({ op: "split", index: 1, at: 0.5 }, { op: "remove", index: 1 }, one(4.5)), []);
+  assert.deepEqual(
+    over({ op: "split", index: 1, at: 0.5 }, { op: "remove", index: 1 }, one(4.5)),
+    [],
+  );
   // Music that starts with the film belongs to the film.
   assert.deepEqual(over({ op: "split", index: 0, at: 1 }, { op: "remove", index: 0 }), both);
 });
@@ -447,7 +505,12 @@ test("a cut that is too short for a sound, layer or caption names it", () => {
   const scenes = [{ text: "A", seconds: 2 }];
   const words = { text: "Words", start: 0, seconds: 1 };
   const late = { ...words, start: 1.5 };
-  const v = made(model.cut, { title: "Test", scenes, subtitles: [words, late], overlays: [late, words] });
+  const v = made(model.cut, {
+    title: "Test",
+    scenes,
+    subtitles: [words, late],
+    overlays: [late, words],
+  });
   assert.throws(() => engine.validateCut(v, []), {
     ...{ status: 400, message: /subtitles 1, overlays 0/ },
   });

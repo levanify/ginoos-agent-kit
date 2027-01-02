@@ -7,22 +7,28 @@ import {
   type Question,
   type Refusal,
   sizeText,
-} from '@agent-tables/engine'
-import { Effect } from 'effect'
-import { type ReactNode, useId } from 'react'
-import { DropFiles } from '../controls/choose-files.tsx'
-import { Icon } from '../controls/icon.tsx'
-import { IconPress } from '../controls/press.tsx'
-import { program, useProgram } from '../program.ts'
-import { say } from '../words/say.ts'
-import { start, update } from './find-records.ts'
+} from "@agent-tables/engine";
+import { Effect } from "effect";
+import { type ReactNode, useId } from "react";
+import { DropFiles } from "../controls/choose-files.tsx";
+import { Icon } from "../controls/icon.tsx";
+import { IconPress } from "../controls/press.tsx";
+import { program, useProgram } from "../program.ts";
+import { say } from "../words/say.ts";
+import { start, update } from "./find-records.ts";
 
-const accepted = { any: '', pictures: pictureTypes.join(','), pdf: 'application/pdf,.pdf' } as const
+const accepted = {
+  any: "",
+  pictures: pictureTypes.join(","),
+  pdf: "application/pdf,.pdf",
+} as const;
 /** What a file question takes, in words. */
 function wish({ takes, most = mostAsked }: Question): string {
-  if (takes === 'pictures') return most === 1 ? say('One picture') : say('Pictures, at most {most}', { most })
-  if (takes === 'pdf') return most === 1 ? say('One PDF') : say('PDF files, at most {most}', { most })
-  return most === 1 ? say('One file') : say('At most {most} files', { most })
+  if (takes === "pictures")
+    return most === 1 ? say("One picture") : say("Pictures, at most {most}", { most });
+  if (takes === "pdf")
+    return most === 1 ? say("One PDF") : say("PDF files, at most {most}", { most });
+  return most === 1 ? say("One file") : say("At most {most} files", { most });
 }
 /** The files of one answer. A picture is shown from the file itself, because nothing sent can be read back. */
 export function FilesAnswer({
@@ -36,18 +42,18 @@ export function FilesAnswer({
   add,
   remove,
 }: {
-  readonly question: Question
-  readonly label: string
-  readonly files: readonly HeldFile[]
-  readonly previews: Readonly<Record<string, string>>
-  readonly isAdding: boolean
+  readonly question: Question;
+  readonly label: string;
+  readonly files: readonly HeldFile[];
+  readonly previews: Readonly<Record<string, string>>;
+  readonly isAdding: boolean;
   /** Whether files are on their way, for this question or another. */
-  readonly isBusy: boolean
-  readonly problem: string | undefined
-  readonly add: ((files: readonly File[]) => void) | undefined
-  readonly remove: (file: HeldFile) => void
+  readonly isBusy: boolean;
+  readonly problem: string | undefined;
+  readonly add: ((files: readonly File[]) => void) | undefined;
+  readonly remove: (file: HeldFile) => void;
 }): ReactNode {
-  const { most = mostAsked } = question
+  const { most = mostAsked } = question;
   return (
     <div className="at-files" role="group" aria-label={label}>
       <ul>
@@ -62,23 +68,27 @@ export function FilesAnswer({
             )}
             <span className="at-cut">{file.name}</span>
             <span className="ao-quiet">{sizeText(file.size)}</span>
-            <IconPress icon="close" says={say('Remove {name}', { name: file.name })} onPress={() => remove(file)} />
+            <IconPress
+              icon="close"
+              says={say("Remove {name}", { name: file.name })}
+              onPress={() => remove(file)}
+            />
           </li>
         ))}
       </ul>
       {add === undefined ? (
-        <span className="ao-quiet">{say('Files cannot be added here')}</span>
+        <span className="ao-quiet">{say("Files cannot be added here")}</span>
       ) : files.length >= most ? null : (
         <DropFiles
-          says={most === 1 ? say('Choose a file') : say('Choose files')}
-          accept={accepted[question.takes ?? 'any']}
+          says={most === 1 ? say("Choose a file") : say("Choose files")}
+          accept={accepted[question.takes ?? "any"]}
           many={most > 1}
           off={isBusy}
           onFiles={add}
         />
       )}
       <span className="ao-quiet" role="status">
-        {isAdding ? say('Sending…') : wish(question)}
+        {isAdding ? say("Sending…") : wish(question)}
       </span>
       {problem === undefined ? null : (
         <span className="ao-wrong" role="alert">
@@ -86,10 +96,10 @@ export function FilesAnswer({
         </span>
       )}
     </div>
-  )
+  );
 }
 
-export type FindRecords = (field: string, search: string) => Promise<Found | Refusal>
+export type FindRecords = (field: string, search: string) => Promise<Found | Refusal>;
 /** Records found by name. Only the server knows them. */
 export function RecordsAnswer({
   field,
@@ -99,47 +109,51 @@ export function RecordsAnswer({
   find,
   pick,
 }: {
-  readonly field: FieldOf<'link'>
-  readonly label: string
-  readonly chosen: readonly string[]
-  readonly names: Readonly<Record<string, string>>
-  readonly find: FindRecords | undefined
-  readonly pick: (ids: readonly string[], name?: { readonly id: string; readonly name: string }) => void
+  readonly field: FieldOf<"link">;
+  readonly label: string;
+  readonly chosen: readonly string[];
+  readonly names: Readonly<Record<string, string>>;
+  readonly find: FindRecords | undefined;
+  readonly pick: (
+    ids: readonly string[],
+    name?: { readonly id: string; readonly name: string },
+  ) => void;
 }): ReactNode {
   const [{ words, found, at, problem }, tell] = useProgram(() =>
       program(start, update, ({ turn, words, wait }, tell) =>
         words === undefined || find === undefined
           ? Effect.void
           : Effect.promise(() => find(field.id, words)).pipe(
-              Effect.andThen((what) => Effect.sync(() => tell({ is: 'found', turn, what }))),
+              Effect.andThen((what) => Effect.sync(() => tell({ is: "found", turn, what }))),
               Effect.delay(wait),
             ),
       ),
     ),
-    list = useId()
-  if (find === undefined) return <span className="ao-quiet">{say('Records cannot be found here')}</span>
-  const press = (one: Found['records'][number]) => {
-    const isIn = chosen.includes(one.id)
-    if (isIn) return pick(chosen.filter((id) => id !== one.id))
-    pick(field.single === true ? [one.id] : [...chosen, one.id], one)
-    if (field.single === true) tell({ is: 'chosen' })
-  }
+    list = useId();
+  if (find === undefined)
+    return <span className="ao-quiet">{say("Records cannot be found here")}</span>;
+  const press = (one: Found["records"][number]) => {
+    const isIn = chosen.includes(one.id);
+    if (isIn) return pick(chosen.filter((id) => id !== one.id));
+    pick(field.single === true ? [one.id] : [...chosen, one.id], one);
+    if (field.single === true) tell({ is: "chosen" });
+  };
   return (
     <div className="at-picker at-records-answer" role="group" aria-label={label}>
       {chosen.length === 0 ? null : (
         <ul className="at-chosen">
           {chosen.map((id) => {
-            const name = names[id] ?? say('A record')
+            const name = names[id] ?? say("A record");
             return (
               <li key={id} className="ao-row">
                 <span className="at-cut">{name}</span>
                 <IconPress
                   icon="close"
-                  says={say('Take out {name}', { name })}
+                  says={say("Take out {name}", { name })}
                   onPress={() => pick(chosen.filter((one) => one !== id))}
                 />
               </li>
-            )
+            );
           })}
         </ul>
       )}
@@ -152,24 +166,24 @@ export function RecordsAnswer({
         aria-activedescendant={found?.records[at] === undefined ? undefined : `${list}-${at}`}
         autoComplete="off"
         maxLength={200}
-        aria-label={say('Find in {label}', { label })}
-        placeholder={say('Find')}
+        aria-label={say("Find in {label}", { label })}
+        placeholder={say("Find")}
         value={words}
         onFocus={() => {
-          if (found === undefined) tell({ is: 'look' })
+          if (found === undefined) tell({ is: "look" });
         }}
-        onChange={(event) => tell({ is: 'typed', words: event.currentTarget.value })}
+        onChange={(event) => tell({ is: "typed", words: event.currentTarget.value })}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') {
+          if (event.key === "Enter") {
             // Never sends the form from here.
-            const one = found?.records[at]
-            if (one !== undefined) press(one)
-            else tell({ is: 'look' })
-          } else if (event.key === 'ArrowDown') tell({ is: 'move', way: 1 })
-          else if (event.key === 'ArrowUp') tell({ is: 'move', way: -1 })
-          else if (event.key === 'Escape' && found !== undefined) tell({ is: 'close' })
-          else return
-          event.preventDefault()
+            const one = found?.records[at];
+            if (one !== undefined) press(one);
+            else tell({ is: "look" });
+          } else if (event.key === "ArrowDown") tell({ is: "move", way: 1 });
+          else if (event.key === "ArrowUp") tell({ is: "move", way: -1 });
+          else if (event.key === "Escape" && found !== undefined) tell({ is: "close" });
+          else return;
+          event.preventDefault();
         }}
       />
       {found === undefined ? null : (
@@ -200,10 +214,10 @@ export function RecordsAnswer({
       {found === undefined ? null : (
         <p className="ao-quiet" role="status">
           {found.records.length === 0
-            ? say('Nothing found')
+            ? say("Nothing found")
             : found.more
-              ? say('There are more. Type to find them')
-              : ''}
+              ? say("There are more. Type to find them")
+              : ""}
         </p>
       )}
       {problem === undefined ? null : (
@@ -212,5 +226,5 @@ export function RecordsAnswer({
         </p>
       )}
     </div>
-  )
+  );
 }

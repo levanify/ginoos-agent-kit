@@ -196,6 +196,7 @@
     "@agent-kit/testing/browser openTab",
     "@agent-kit/testing/effect heard",
     "@agent-kit/testing/effect sweep",
+    "@agent-kit/testing/failures FAILURES",
     "@agent-kit/testing/failures STUBBORN",
     "@agent-kit/testing/failures failureTests",
     "@agent-kit/testing/program ready",

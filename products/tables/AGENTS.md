@@ -10,7 +10,7 @@ pnpm test:browser    # the built page and the panel, in the Chrome of this compu
 pnpm test:package    # packs what a release attaches, and starts it
 pnpm test:image      # builds the image and uses it. Needs Docker
 pnpm vitest run packages/engine/src/forms.test.ts                            # one file
-FAST_CHECK_RUNS=5000 pnpm vitest run packages/engine/src/properties.test.ts  # more random work, as at night
+RUNS=5000 pnpm vitest run packages/engine/src/properties.test.ts             # more random work, as at night
 ```
 
 Three packages build on each other: `engine` is pure and runs everywhere,
@@ -21,54 +21,18 @@ with Effect 4: how, is in [`docs/effect.md`](../../docs/effect.md), and `pnpm st
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `packages/engine/src/refusal.ts` | data | why something was not done, and who may do what |
-| `packages/engine/src/index.ts` | index | what others use of the engine |
-| `packages/engine/src/` | rules | what a base is, and all that is worked out from one: edits, formulas, filters, undo, who sees what |
-| `packages/server/src/data/` | data | the tables of the database, and why something is refused |
-| `packages/server/src/rules/` | rules | who asks, what a file is, what may be in a change |
-| `packages/server/src/services/` | services | bases with their changes, people and files, and the work that goes on beside them |
-| `packages/server/src/actions/` | actions | what people and agents can do |
-| `packages/server/src/index.ts` | index | what others use of the server, with promises |
-| `packages/server/src/effect.ts` | index | the same for programs with Effect |
-| `packages/server/src/server.ts` | runtime | the whole server: its services in one runtime |
-| `packages/server/src/store.ts` | start | opens the database |
-| `packages/server/src/crash/` | tests | what survives a stop in the middle |
-| `packages/server/src/stock.ts` | tests | what the tests share |
-| `packages/server/src/crew.ts` | tests | what the tests share |
-| `packages/server/src/test-server.ts` | tests | what the tests share |
-| `packages/server/src/action-examples.ts` | tests | what the tests share |
-| `packages/server/src/edge/` | edge | the actions over HTTP and MCP, the live connection and the pages for people without an account |
-| `packages/server/panel/` | pages | the small page inside a chat |
-| `packages/react/src/index.ts` | index | what others use of the editor |
-| `packages/react/src/` | pages | the editor of a base, and its live connection |
-| `packages/react/scripts/` | script | words in other languages, and the map of the world |
-| `app/src/running.ts` | tests | the app as a program of its own, for tests |
-| `app/src/settings.ts` | settings | all settings, from the environment |
-| `app/src/main.ts` | start | the server of its own |
-| `app/src/kept.ts` | start | the keys that it makes for itself once |
-| `app/src/page-files.ts` | start | the page as it was built |
-| `app/src/page/` | pages | the page of the app |
-| `app/src/extensions/` | pages | what an extension brings |
-| `app/vite.config.ts` | script | how the page is built |
-| `evals/` | script | how long typical jobs take |
-| `scripts/` | script | packs a release, and tries the package and the image |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `packages/engine/src/refusal.ts`, `packages/server/src/data/` | schemas, IDs and errors | data |
+| rules | `packages/engine/src/`, `packages/server/src/rules/` | product logic and calculations, as plain functions | rules, data |
+| settings | `app/src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
+| services | `packages/server/src/services/` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | `packages/server/src/actions/` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | `packages/server/src/edge/` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| pages | `packages/server/panel/`, `packages/react/src/`, `app/src/page/`, `app/src/extensions/` | what runs in a browser | pages, client, rules, data |
+| start, runtime | `packages/server/src/server.ts`, `packages/server/src/store.ts`, `app/src/main.ts`, `app/src/kept.ts` and 1 more | starts the program and puts all services together | everything |
 
-| Kind | What it is | May import |
-| --- | --- | --- |
-| data | schemas, IDs and errors | data |
-| index | what a package shows to others: only export lines | what it shows |
-| rules | product logic and calculations, as plain functions | rules, data |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| start | starts the program and puts all services together | everything |
-| tests | tests, and what only they use | everything |
-| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| pages | what runs in a browser | pages, client, rules, data |
-| script | tools for the people and agents who work here | everything |
-| settings | what the program is told from outside, read once with Config | settings, data |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 
@@ -109,7 +73,7 @@ Tests named without a folder are in `packages/server/src`.
 | Agent Access hears once of each action, also when it was refused or failed, and never what was in it | `actions.test.ts`, `perform.test.ts` |
 | A tool that Agent Kit offers has a contract, and a released one stays as it is or raises its `actionVersion` | `kit.test.ts` |
 | Nothing that is hidden from somebody reaches them by any action, page, file, message or link | `access.test.ts`, `view-links.test.ts` |
-| Everything that others use is in `catalogue.json` with a test that fails when it breaks | `app/src/catalogue.test.ts`, `../../scripts/standard.mjs` |
+| Everything that others use is in `catalogue.json` | `app/src/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Every text that people read goes through `say` or `sayCount`, as one whole sentence with `{places}`. Run `pnpm words` after a change | `words.test.ts` in `packages/react/src/words` |
 | All packages have the version that `CHANGELOG.md` begins with | `app/src/catalogue.test.ts` |
 | No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file, or the number in `standard.json` | lint, `../../scripts/standard.mjs` |
@@ -146,5 +110,5 @@ These need judgment:
 - What goes into a base, its history or to an agent stays English: names of new things, the second argument of `act`,
   and refusals.
 - Tests check what a user or an agent can see. `stock.ts` has a base with something of everything, `crew.ts` the people.
-- Name a test in the catalogue only if it fails when the entry breaks. Break it once to find out.
+- A new entry in the catalogue has a test that fails when it breaks. Break it once to find out.
 - For a release, raise the version in every `package.json`.

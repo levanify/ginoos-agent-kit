@@ -68,7 +68,8 @@ function paint(frame: number) {
   for (let i = 0; i <= 18; i++)
     dot(70 + (1140 * i) / 18, 143, i % 9 === 0 ? 4 : 1.8, i <= elapsed ? gold : "#6b7f8f");
   const position = (i: number, s: number) => 339 - 138 * Math.cos((tau * (12 + i) * s) / 18);
-  for (let j = 0; j < 3; j++) line(75, 201 + j * 138, 1205, 201 + j * 138, j === 1 ? "#354553" : "#203748");
+  for (let j = 0; j < 3; j++)
+    line(75, 201 + j * 138, 1205, 201 + j * 138, j === 1 ? "#354553" : "#203748");
   for (let i = 0; i < 12; i++) {
     const x = 112 + i * 96,
       y = position(i, elapsed);
@@ -109,7 +110,16 @@ function paint(frame: number) {
     c.shadowColor = "transparent";
     dot(x - 8, y - 10, 3.5, "#ffffffb0");
   }
-  text(640, 574, 15, "S W I N G S    I N    1 8    S E C O N D S", muted, "DejaVu Sans", 400, "center");
+  text(
+    640,
+    574,
+    15,
+    "S W I N G S    I N    1 8    S E C O N D S",
+    muted,
+    "DejaVu Sans",
+    400,
+    "center",
+  );
 }
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/usr/bin/chromium",

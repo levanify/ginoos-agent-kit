@@ -1,4 +1,0 @@
-// `partialDeepStrictEqual` passes when a list has more in it, so a search that finds too much stays unseen.
-`$any.partialDeepStrictEqual` as $call where {
-  register_diagnostic(span=$call, message="Use `has` of tests/support.ts. It also compares how long a list is.")
-}

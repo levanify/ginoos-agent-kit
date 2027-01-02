@@ -1,11 +1,11 @@
-import { Database, type DatabaseError } from '@agent-kit/database/effect'
-import { makeLanes } from '@agent-kit/product/effect'
-import { Context, Effect, Layer } from 'effect'
+import { Database, type DatabaseError } from "@agent-kit/database/effect";
+import { makeLanes } from "@agent-kit/product/effect";
+import { Context, Effect, Layer } from "effect";
 
 /** The turn that this work is in, if it is in one. */
-const Inside = Context.Reference<{ isOver: boolean } | undefined>('tables/Turns/Inside', {
+const Inside = Context.Reference<{ isOver: boolean } | undefined>("tables/Turns/Inside", {
   defaultValue: () => undefined,
-})
+});
 
 /**
  * One thing at a time for each base. Whatever is written because of what was read, such as a limit or the next
@@ -15,9 +15,12 @@ const Inside = Context.Reference<{ isOver: boolean } | undefined>('tables/Turns/
 export class Turns extends Context.Service<
   Turns,
   {
-    readonly take: <A, E, R>(base: string, work: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+    readonly take: <A, E, R>(base: string, work: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
     /** A turn that is one transaction. */
-    readonly save: <A, E, R>(base: string, work: Effect.Effect<A, E, R>) => Effect.Effect<A, E | DatabaseError, R>
+    readonly save: <A, E, R>(
+      base: string,
+      work: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E | DatabaseError, R>;
     /**
      * A turn that is one transaction, with what belongs to it: `inside` comes before the next turn, and `after` when
      * others may go on. Whoever asked can leave while it waits or works. Once it is saved, both happen all the same.
@@ -27,53 +30,53 @@ export class Turns extends Context.Service<
       work: Effect.Effect<A, E, R>,
       inside: Effect.Effect<void, E2, R2>,
       after: Effect.Effect<void, E3, R3>,
-    ) => Effect.Effect<A, E | E2 | E3 | DatabaseError, R | R2 | R3>
+    ) => Effect.Effect<A, E | E2 | E3 | DatabaseError, R | R2 | R3>;
     /** For somebody who has the turn already. */
     readonly transaction: <A, E, R>(
       base: string,
       work: Effect.Effect<A, E, R>,
-    ) => Effect.Effect<A, E | DatabaseError, R>
+    ) => Effect.Effect<A, E | DatabaseError, R>;
   }
->()('tables/Turns') {
-  static readonly layer = Layer.effect(
-    Turns,
-    Effect.gen(function* () {
-      const db = yield* Database,
-        lanes = makeLanes<string>()
-      const take = <A, E, R>(base: string, work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-        Effect.flatMap(Inside, (outer) => {
-          if (outer?.isOver === false) return Effect.die(new Error('A turn inside of a turn would wait for itself'))
-          const mine = { isOver: false }
-          return lanes.in(
-            base,
-            work.pipe(
-              Effect.provideService(Inside, mine),
-              Effect.ensuring(
-                Effect.sync(() => {
-                  mine.isOver = true
-                }),
-              ),
+>()("@agent-tables/server/services/turns") {}
+export const turnsLayer = Layer.effect(
+  Turns,
+  Effect.gen(function* () {
+    const db = yield* Database,
+      lanes = makeLanes<string>();
+    const take = <A, E, R>(base: string, work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+      Effect.flatMap(Inside, (outer) => {
+        if (outer?.isOver === false)
+          return Effect.die(new Error("A turn inside of a turn would wait for itself"));
+        const mine = { isOver: false };
+        return lanes.in(
+          base,
+          work.pipe(
+            Effect.provideService(Inside, mine),
+            Effect.ensuring(
+              Effect.sync(() => {
+                mine.isOver = true;
+              }),
             ),
-          )
-        })
-      const transaction = <A, E, R>(base: string, work: Effect.Effect<A, E, R>) =>
-        db.transaction(work, { lock: `base:${base}` }) as Effect.Effect<A, E | DatabaseError, R>
-      return Turns.of({
-        take,
-        transaction,
-        save: (base, work) => take(base, transaction(base, work)),
-        follow: (base, work, inside, after) =>
-          Effect.suspend(() => {
-            let isSaved = false
-            const saved = Effect.sync(() => {
-              isSaved = true
-            })
-            const turn = Effect.uninterruptibleMask((restore) =>
-              transaction(base, restore(work)).pipe(Effect.tap(saved), Effect.tap(inside)),
-            )
-            return Effect.onExit(take(base, turn), () => (isSaved ? after : Effect.void))
-          }),
-      })
-    }),
-  )
-}
+          ),
+        );
+      });
+    const transaction = <A, E, R>(base: string, work: Effect.Effect<A, E, R>) =>
+      db.transaction(work, { lock: `base:${base}` }) as Effect.Effect<A, E | DatabaseError, R>;
+    return Turns.of({
+      take,
+      transaction,
+      save: (base, work) => take(base, transaction(base, work)),
+      follow: (base, work, inside, after) =>
+        Effect.suspend(() => {
+          let isSaved = false;
+          const saved = Effect.sync(() => {
+            isSaved = true;
+          });
+          const turn = Effect.uninterruptibleMask((restore) =>
+            transaction(base, restore(work)).pipe(Effect.tap(saved), Effect.tap(inside)),
+          );
+          return Effect.onExit(take(base, turn), () => (isSaved ? after : Effect.void));
+        }),
+    });
+  }),
+);

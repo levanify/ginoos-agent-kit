@@ -15,6 +15,9 @@ build once before.
 The tests use Postgres in memory. After a change to `src/index.ts` or `src/schema.ts` run them on a server too, as CI does. Only
 there do requests really run at the same moment: `RUNS=0.3 TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test`.
 
+What goes wrong with every server one day, such as a crash after each save, is tried with each tool by `pnpm test:failures`. It
+needs a real Postgres in `TEST_DATABASE_URL`. A new tool needs an example in `test/failures/failures.test.ts`.
+
 After a change to the engine: `pnpm test:nightly`, as CI does each night. A failure prints
 the shortest story that breaks a rule.
 

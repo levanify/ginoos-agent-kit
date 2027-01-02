@@ -1,22 +1,22 @@
-import type { ReactNode } from 'react'
-import { Icon, type IconName } from './icon.tsx'
+import type { ReactNode } from "react";
+import { Icon, type IconName } from "./icon.tsx";
 
 interface Pressed {
-  readonly says: string
-  readonly onPress: () => void
-  readonly off?: boolean
-  readonly icon?: IconName
-  readonly on?: boolean
-  readonly look?: 'quiet' | 'plain' | 'main' | 'danger'
+  readonly says: string;
+  readonly onPress: () => void;
+  readonly off?: boolean;
+  readonly icon?: IconName;
+  readonly on?: boolean;
+  readonly look?: "quiet" | "plain" | "main" | "danger";
   /** The full name, where the words on it do not say enough by themselves. */
-  readonly label?: string
+  readonly label?: string;
 }
 export function Press({ says, onPress, off, icon, on, look, label }: Pressed): ReactNode {
   return (
     <button
       type="button"
       className="ao-press"
-      data-look={look ?? 'quiet'}
+      data-look={look ?? "quiet"}
       aria-label={label}
       disabled={off}
       aria-pressed={on}
@@ -25,9 +25,15 @@ export function Press({ says, onPress, off, icon, on, look, label }: Pressed): R
       {icon === undefined ? null : <Icon name={icon} />}
       {says}
     </button>
-  )
+  );
 }
-export function IconPress({ says, onPress, off, icon, on }: Pressed & { readonly icon: IconName }): ReactNode {
+export function IconPress({
+  says,
+  onPress,
+  off,
+  icon,
+  on,
+}: Pressed & { readonly icon: IconName }): ReactNode {
   return (
     <button
       type="button"
@@ -40,5 +46,5 @@ export function IconPress({ says, onPress, off, icon, on }: Pressed & { readonly
     >
       <Icon name={icon} />
     </button>
-  )
+  );
 }

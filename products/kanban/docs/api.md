@@ -4,7 +4,7 @@
 
 All requests use the same validated operations. An agent presents its Agent Access bearer token with read permission for one organization. Mutations also require write permission. In owner mode the Connect agent dialog provides a separate bearer key. Treat it as a secret.
 
-Send JSON via POST to `/api/<name>`. A browser uses a session cookie, the matching Origin and the `X-Organization` header. The server checks membership on each request. The optional organization header cannot expand an agent grant. `GET /healthz` needs no login: 200 while the database answers, or else 503. Use the stateless Streamable HTTP endpoint at `/mcp` for agents. It supports POST with JSON responses. Tools have the same names and inputs as HTTP.
+Send JSON via POST to `/api/<name>`. A browser uses a session cookie, the matching Origin and the `X-Organization` header. The server checks membership on each request. It asks Agent Access once for each, so a request that is under way when somebody's rights end still gets its one answer, and the next one is refused. The optional organization header cannot expand an agent grant. `GET /healthz` needs no login: 200 while the database answers, or else 503. Use the stateless Streamable HTTP endpoint at `/mcp` for agents. It supports POST with JSON responses. Tools have the same names and inputs as HTTP.
 
 | Name | Input | Result |
 | --- | --- | --- |

@@ -5,7 +5,8 @@ import { type Invalid, invalid } from "./errors.ts";
 
 type Checked<A> = Result.Result<A, Invalid>;
 
-export const duration = (v: Pick<Cut, "scenes">) => v.scenes.reduce((total, s) => total + s.seconds, 0);
+export const duration = (v: Pick<Cut, "scenes">) =>
+  v.scenes.reduce((total, s) => total + s.seconds, 0);
 
 type Shot = {
   readonly scene: Cut["scenes"][number];
@@ -44,9 +45,12 @@ function operate(shots: Shots, op: Operation): Checked<Shots> {
       const { scene, was, from } = old;
       const seconds = scene.seconds - op.at;
       if (seconds < 0.125) return invalid("Each piece needs at least 0.125 seconds.");
-      const rest = "asset" in scene ? { ...scene, seconds, trim: scene.trim + op.at } : { ...scene, seconds };
+      const rest =
+        "asset" in scene ? { ...scene, seconds, trim: scene.trim + op.at } : { ...scene, seconds };
       const first = { ...old, scene: { ...scene, seconds: op.at } };
-      return Result.succeed(shots.toSpliced(index, 1, first, { scene: rest, was, from: from + op.at }));
+      return Result.succeed(
+        shots.toSpliced(index, 1, first, { scene: rest, was, from: from + op.at }),
+      );
     }
   }
 }
@@ -70,7 +74,9 @@ function outOfPlace(input: Cut, after: Shots): Misplaced[] {
       const start = end;
       end += scene.seconds;
       const together = Math.min(end, clip.start + clip.seconds) - Math.max(start, clip.start);
-      return together > least ? [{ index, was, zero: start - ("asset" in scene ? scene.trim : from) }] : [];
+      return together > least
+        ? [{ index, was, zero: start - ("asset" in scene ? scene.trim : from) }]
+        : [];
     });
   };
   const before = shotsOf(input);
@@ -83,7 +89,13 @@ function outOfPlace(input: Cut, after: Shots): Misplaced[] {
       const isOfFilm = "kind" in clip && clip.kind === "music" && clip.start === 0;
       if (now.every(({ was }) => known.has(was)) && (shift <= SEEN || isOfFilm)) return [];
       return [
-        { track, index, start: clip.start, seconds: clip.seconds, over: now.map((shot) => shot.index) },
+        {
+          track,
+          index,
+          start: clip.start,
+          seconds: clip.seconds,
+          over: now.map((shot) => shot.index),
+        },
       ];
     }),
   );
@@ -105,11 +117,14 @@ export function fits(v: Cut, assets: readonly Media[]): Checked<void> {
   if (end > 180 + 1e-6) return invalid("A sequence can be up to 180 seconds.");
   let previous = 0;
   for (const cue of v.subtitles) {
-    if (cue.start < previous - 1e-6) return invalid("Keep subtitle cues in order without overlaps.");
+    if (cue.start < previous - 1e-6)
+      return invalid("Keep subtitle cues in order without overlaps.");
     previous = cue.start + cue.seconds;
   }
   const late = (["subtitles", "audio", "overlays"] as const).flatMap((track) =>
-    v[track].flatMap((clip, i) => (clip.start + clip.seconds > end + 1e-6 ? [`${track} ${i}`] : [])),
+    v[track].flatMap((clip, i) =>
+      clip.start + clip.seconds > end + 1e-6 ? [`${track} ${i}`] : [],
+    ),
   );
   if (late.length)
     return invalid(
@@ -126,7 +141,8 @@ export function fits(v: Cut, assets: readonly Media[]): Checked<void> {
       if (!source.hasAudio || clip.fadeIn + clip.fadeOut > clip.seconds)
         return invalid("Check the audio track and fades.");
     } else if (source.type !== "video/mp4") return invalid("A picture clip needs MP4 video.");
-    if (clip.trim + clip.seconds > source.duration + 0.001) return invalid("Clip extends past its source.");
+    if (clip.trim + clip.seconds > source.duration + 0.001)
+      return invalid("Clip extends past its source.");
   }
   return Result.void;
 }
