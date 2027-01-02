@@ -15,6 +15,7 @@ export interface Config {
   readonly extends?: readonly string[];
   readonly ignorePatterns?: readonly string[];
   readonly categories?: Rules;
+  readonly settings?: unknown;
   readonly rules?: Rules;
   readonly overrides?: readonly Override[];
 }
@@ -27,6 +28,8 @@ export interface Places {
   readonly isPlain: (path: string) => boolean;
   readonly skip: readonly string[];
   readonly shared: readonly string[];
+  /** Packages of this product that wrap unstable parts of Effect for the others. All other rules hold for them. */
+  readonly wrapping?: readonly string[];
   readonly ownEdge?: string | undefined;
   /** Its pages are made with the JSX of the Kit, which writes text once. */
   readonly isText?: boolean;
@@ -141,10 +144,11 @@ const rulesFor = (top: Config, places: Places, path: string): Rules => {
   if (places.old.some((start) => under(start, path)) || (isPlain && kind !== "rules"))
     return off(loose.filter((rule) => /^(effecttsgo|kit)\//.test(rule)));
   const isShared = places.shared.some((start) => under(start, path));
+  const isWrapping = places.wrapping?.some((start) => under(start, path));
   const about = {
     kind: kind ?? "",
     ...(path === places.ownEdge && { isOwnEdge: true }),
-    ...(isShared && { isShared }),
+    ...((isShared || isWrapping) && { isShared: true }),
   };
   return {
     "kit/imports": ["error", about],
@@ -162,6 +166,7 @@ export const overridesFor = (top: Config, places: Places): readonly Override[] =
   const paths = [
     ...new Set([
       ...places.shared,
+      ...(places.wrapping ?? []),
       ...places.map.map((line) => line.path),
       ...places.plain,
       ...places.old,
@@ -233,6 +238,8 @@ export const settingsFor = (
       ...places.skip.map(glob),
     ],
     ...(now.jsPlugins !== undefined && { jsPlugins: now.jsPlugins }),
+    // `extends` does not bring them along.
+    ...(top.settings !== undefined && { settings: top.settings }),
     ...(isOwn(top, now.rules) && { rules: now.rules }),
     overrides: [
       ...overridesFor(top, places),
@@ -293,7 +300,7 @@ export const loosened = (before: Config, now: Config): readonly string[] => {
   return found;
 };
 
-/** The unstable parts of Effect that a shared package wraps for the products. */
+/** The unstable parts of Effect that a shared package, or one of a product, wraps for the products. */
 const UNSTABLE: Readonly<Record<string, readonly string[]>> = {
   "packages/product/": [
     "effect/ai",
@@ -317,8 +324,14 @@ const UNSTABLE: Readonly<Record<string, readonly string[]>> = {
     "@effect/sql-pg",
     "@effect/sql-pglite",
   ],
+  "products/access/packages/client/": ["effect/http"],
 };
-export const SHARED = Object.keys(UNSTABLE);
+export const SHARED = Object.keys(UNSTABLE).filter((folder) => folder.startsWith("packages/"));
+/** The packages of one product that wrap unstable parts, as paths from its own folder. */
+export const wrappingIn = (product: string): readonly string[] =>
+  Object.keys(UNSTABLE)
+    .filter((folder) => folder.startsWith(`${product}/`))
+    .map((folder) => folder.slice(product.length + 1));
 /** What some code of a product may use. `kit/imports` says which code. */
 const ALLOWED = [
   "effect/http",
@@ -333,18 +346,21 @@ const ALLOWED = [
  * `effect.json` at the top. The linter has the rules about Effect, so the compiler does not repeat them.
  * Only the list of unstable parts is still read from here, because the linter has no place for it.
  */
-export const EFFECT = {
+const effectWith = (folders: readonly string[]) => ({
   compilerOptions: {
     plugins: [
       {
         name: "@effect/language-service",
         diagnostics: false,
         allowedUnstableApis: ALLOWED,
-        overrides: Object.entries(UNSTABLE).map(([folder, parts]) => ({
+        overrides: folders.map((folder) => ({
           include: [`${folder}**/*`],
-          options: { allowedUnstableApis: [...new Set([...parts, ...ALLOWED])] },
+          options: { allowedUnstableApis: [...new Set([...(UNSTABLE[folder] ?? []), ...ALLOWED])] },
         })),
       },
     ],
   },
-};
+});
+export const EFFECT = effectWith(Object.keys(UNSTABLE));
+/** As the file is until its new form is on `main`. Until then both are right. */
+export const OLD_EFFECT = effectWith(SHARED);

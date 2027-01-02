@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { before, test } from "node:test";
 import { rules } from "../scripts/lint/plugin.ts";
-import { loosened } from "../scripts/lint/settings.ts";
+import { loosened, looseAt, settingsFor, wrappingIn } from "../scripts/lint/settings.ts";
 
 const here = resolve(import.meta.dirname, "..");
 const E = 'import { Effect } from "effect";\n';
@@ -395,6 +395,30 @@ test("a rule is an error or it is off, and each of ours is listed", () => {
   );
 });
 
+test("a package of a product that wraps `effect/http` may import it, and keeps all other rules", () => {
+  assert.deepEqual(wrappingIn("products/access"), ["packages/client/"]);
+  assert.deepEqual(wrappingIn("products/crm"), []);
+  const rules = { "kit/imports": "error", "kit/no-throw": "error" } as const;
+  const settings = { "jsx-a11y": { attributes: { for: ["for", "htmlFor"] } } };
+  const places = {
+    map: ["packages/client/src/", "packages/core/src/"].map((path) => ({ path, kind: "services" })),
+    ...{ old: [], plain: [], isPlain: () => false, skip: [], shared: [] },
+  };
+  const made = (wrapping: readonly string[]) =>
+    settingsFor({ rules, settings }, { ...places, wrapping }, {}, false);
+  const said = JSON.stringify(made(["packages/client/"]).overrides);
+  assert.match(
+    said,
+    /"packages\/client\/src\/\*\*"[^{]*\{[^{]*\{"kind":"services","isShared":true\}/,
+  );
+  assert.doesNotMatch(JSON.stringify(made([])), /isShared/);
+  for (const folder of ["client", "core"]) {
+    const loose = looseAt({ rules }, made(["packages/client/"]), `packages/${folder}/src/a.ts`);
+    assert.ok(!loose.includes("kit/no-throw"), folder);
+  }
+  // The linter does not take over the settings of the file that another one extends.
+  assert.deepEqual(made([]).settings, settings);
+});
 test("a rule that gets weaker at the top is seen, and one that gets stricter is not", () => {
   const tests = { files: ["**/tests/**"], rules: { b: "off", c: "error" } } as const;
   const before = { rules: { a: "error", b: "error", c: "off", d: ["error", { max: 1 }] } } as const;
