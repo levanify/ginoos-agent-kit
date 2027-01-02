@@ -18,13 +18,9 @@ it('M04 keeps workspace environment files out of every check stage', async () =>
   try {
     const stages = [
       '../../scripts/standard.mjs',
-      ...[
-        'run/rules.mjs',
-        'run/types.mjs',
-        'run/lint.mjs',
-        'run/format.mjs',
-        'factory/runtime/tests.ts',
-      ].map((stage) => 'packages/checks/' + stage),
+      ...['run/rules.mjs', 'run/types.mjs', 'run/lint.mjs', 'run/format.mjs', 'factory/runtime/tests.ts'].map(
+        (stage) => 'packages/checks/' + stage,
+      ),
     ]
     for (const stage of stages) {
       const file = join(root, stage)
