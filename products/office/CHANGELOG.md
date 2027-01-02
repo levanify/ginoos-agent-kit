@@ -14,6 +14,7 @@
 - The server stops within ten seconds, also when the database or Agent Access does not answer. Docker waits that long before it ends a server by force. What was not done goes on after the next start.
 - A server that is told to stop while it starts ends at once with 0. In a container it did not listen before it was open.
 - After an update that changed nothing, the lines of a table of contents could be edited and split like other text, and taking back an earlier change could then give another document. They stay lines of the table now.
+- Taking back the step from an ordinary chart on a slide to a sunburst, treemap or funnel gives back the same file, letter by letter.
 
 ## 0.6.0
 
