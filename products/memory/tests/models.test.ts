@@ -1,8 +1,11 @@
 /** The two provider formats, against a stand-in for the network. */
 
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { must } from "@agent-kit/testing";
-import { Effect, Result } from "effect";
-import { afterEach, expect, it, vi } from "vitest";
+import { Effect, Fiber, Result } from "effect";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { distillerFrom, embedderFrom, modelsFrom } from "../src/core/models.js";
 import { readProviders } from "../src/settings.js";
 
@@ -108,3 +111,41 @@ it("uses the key as it is now, so a program can renew it while memory runs insid
     "Bearer renewed",
   ]);
 });
+
+/** Writes who it is and who its child is, and answers nothing. */
+const STUBBORN = `
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+child.on("spawn", () => writeFileSync(process.argv[2], JSON.stringify([process.pid, child.pid])));
+process.on("SIGTERM", () => {});
+setInterval(() => {}, 1000);
+`;
+const isAlive = (pid: number) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+it.skipIf(process.platform === "win32")(
+  "ends a program that answers for a model, and all that it started, when nobody waits for it any more",
+  async () => {
+    const folder = mkdtempSync(join(tmpdir(), "am-model-"));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    const [program, told] = [join(folder, "stubborn.mjs"), join(folder, "pids.json")];
+    writeFileSync(program, STUBBORN);
+    const model = Result.getOrThrow(
+      distillerFrom(`command:${process.execPath} ${program} ${told}`, readProviders(process.env)),
+    );
+    const reading = Effect.runFork(model.complete(ask));
+    await expect.poll(() => existsSync(told)).toBe(true);
+    const pids = JSON.parse(readFileSync(told, "utf8")) as number[];
+    onTestFinished(() => {
+      for (const pid of pids.filter(isAlive)) process.kill(pid, "SIGKILL");
+    });
+    expect(pids.map(isAlive)).toEqual([true, true]);
+    await Effect.runPromise(Fiber.interrupt(reading));
+    await expect.poll(() => pids.map(isAlive), { timeout: 5000 }).toEqual([false, false]);
+  },
+);

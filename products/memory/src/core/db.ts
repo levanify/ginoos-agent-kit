@@ -4,6 +4,7 @@ import {
   type DatabaseError,
   DatabaseNotOpened,
   DatabaseErrors,
+  DatabaseUnavailable,
 } from "@agent-kit/database/effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { hold } from "./lock.js";
@@ -55,6 +56,11 @@ class OneMemory extends Context.Service<OneMemory, { readonly userId: string }>(
 /** What work inside `asUser` may need. */
 export type InOneMemory = Database | OneMemory;
 export const isOfDatabase = Schema.is(Schema.Union(DatabaseErrors));
+/** For work that is saved in steps: when the database fails, something can be there already. */
+export const inSteps = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.mapError(work, (error) =>
+    isOfDatabase(error) ? new DatabaseUnavailable({ maybeSaved: true, reason: error._tag }) : error,
+  );
 /** Whoever asked only hears that they can try again, so the log is told which error it was. */
 const noted = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.tapError(work, (error) =>

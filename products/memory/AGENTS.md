@@ -15,6 +15,9 @@ You need Chrome for `tests/panel.test.ts` and `tests/dashboard.test.ts`, or anot
 use an embedded Postgres. `TEST_DATABASE_URL=postgres://...` runs them on a server, with a login that only owns its database and
 behind a pooler in transaction mode (`tests/pooler.ts`), as the hosted service does. No test calls a real model.
 
+`pnpm test:failures` tries what goes wrong with every server one day, with every tool and every address. It needs a real
+Postgres there, with `pgvector`.
+
 [docs/architecture.md](docs/architecture.md) explains why things are as they are. Staying small is a goal: no new dependency, layer
 or option without a present need.
 

@@ -90,6 +90,7 @@ export async function asked(
     ? ""
     : (/^Refused \((\w+)\)/.exec(words)?.[1] ??
       [
+        at(result, "structuredContent", "refused"),
         ...[at(body, "code"), at(error, "data", "code"), at(error, "code"), error],
         ...[at(result, "_meta", "error", "code"), at(refusal, "code"), at(refusal, "error")],
         at(refusal, "error", "code"),
