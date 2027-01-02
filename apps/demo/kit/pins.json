@@ -39,11 +39,12 @@
     "repository": "ginoos-agent-kit"
   },
   "office": {
-    "version": "0.6.0",
-    "commit": "acfd917ca1e9995f24c9ba13afdd6af71f823403",
+    "version": "0.7.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit",
     "engine": {
-      "url": "https://github.com/levanify/agent-office-sdk/releases/download/v0.6.0/office-server-0.6.0.tgz",
-      "sha256": "c355319b54ad07ba0ceacd3891d19a6afdd4ae433247aad6e3a3bab531dd9580"
+      "url": "https://github.com/levanify/ginoos-agent-kit/releases/download/office-v0.7.0/office-server-0.7.0.tgz",
+      "sha256": "93189029d0e69bbde1ef5b888c2ed388d4a958a4080b9d6835327f49c4396df1"
     }
   },
   "sites": {
