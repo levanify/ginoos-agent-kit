@@ -51,6 +51,12 @@ export const JOBS = [
   "test:installed",
   "test:products",
 ];
+/**
+ * What a part runs when only shared code that it uses changed. The template is made of the same code and runs all of its jobs.
+ * Those of everybody run at night.
+ */
+const TESTS = ["check", "test:postgres"];
+const TEMPLATE = "products/template";
 /** They get a Postgres, if the part does not name another one. */
 const ON_POSTGRES = ["test:postgres", "test:failures"];
 /** GitHub refuses more jobs than this in one matrix. */
@@ -61,6 +67,8 @@ const KITS =
 /** What judges the code, and does not change how it runs. So every part runs `check` and nothing more. */
 const JUDGES =
   /^scripts\/((standard|imports|borders|parts|bench)\.\w+$|lint\/)|^\.ox(lint|fmt)rc\.json$/;
+/** The same for one part. */
+const OWN_JUDGES = /^(standard|\.oxlintrc|\.oxfmtrc)\.json$/;
 /** Words and pictures about the code. `check` reads some of them. In these folders they are part of the program. */
 const WORDS =
   /^(?!(.*\/)?(src|assets|skills|plugins?|web|app|public)\/).*(\.(md|png|jpe?g|svg|gif)|(^|\/)LICENSE)$/;
@@ -72,9 +80,10 @@ const INSIDE = /(^|\/)(tests?|evals|docs|e2e)\/|\.(test|spec)\./;
 
 export interface Hit {
   why: string;
-  /** Only `check`, or every job that the part has. */
-  only: "check" | "all";
+  /** Only `check`, the jobs in TESTS, or every job that the part has. */
+  only: "check" | "tests" | "all";
 }
+const MORE: Record<Hit["only"], number> = { check: 0, tests: 1, all: 2 };
 export interface Change {
   files: string[];
   now: Packages;
@@ -94,7 +103,7 @@ export function affected({ files, now, before = now, locks, manifests, workspace
     // The shared packages are tested with Kit, at the top. A part that is gone has nothing left to check, but Kit has.
     const where = isShared(part) || !here.has(part) ? "." : part;
     const old = found.get(where);
-    if (!old || (old.only === "check" && only === "all")) found.set(where, { why, only });
+    if (!old || MORE[only] > MORE[old.only]) found.set(where, { why, only });
   };
   const everyone = (why: string, only: Hit["only"] = "all") => {
     for (const part of here) if (!isShared(part)) add(part, why, only);
@@ -113,8 +122,9 @@ export function affected({ files, now, before = now, locks, manifests, workspace
     const part = partOf(path);
     if (GUIDE.test(path) && here.has(DOCS)) add(DOCS, path, "check");
     if (part !== ".") {
-      add(part, path, WORDS.test(path) ? "check" : "all");
-      if (WORDS.test(path) || INSIDE.test(path.slice(part.length))) continue;
+      const isJudge = OWN_JUDGES.test(path.slice(part.length + 1));
+      add(part, path, isJudge || WORDS.test(path) ? "check" : "all");
+      if (isJudge || WORDS.test(path) || INSIDE.test(path.slice(part.length))) continue;
       for (const all of [now, before]) {
         const owner = ownerOf(all, path);
         if (owner === undefined) continue;
@@ -123,7 +133,10 @@ export function affected({ files, now, before = now, locks, manifests, workspace
           owner === part && /^tsconfig[^/]*\.json$|^effect\.json$/.test(posix.basename(path))
             ? [...all.keys()].filter((folder) => partOf(folder) === part)
             : [owner];
-        for (const user of usersOf(all, changed)) add(user, path);
+        for (const user of usersOf(all, changed)) {
+          const its = partOf(user === "." ? user : `${user}/`);
+          add(user, path, its === part || its === TEMPLATE ? "all" : "tests");
+        }
       }
     } else if (path === "pnpm-lock.yaml") {
       for (const each of here)
@@ -179,6 +192,11 @@ function used(lock: Lock, part: string) {
   return [...settings, ...resolutions.sort()].join("\n");
 }
 
+const RUNS: Record<Hit["only"], (job: string) => boolean> = {
+  check: (job) => job === "check",
+  tests: (job) => TESTS.includes(job),
+  all: () => true,
+};
 export interface Run {
   /** What the list of jobs on GitHub shows. */
   name: string;
@@ -205,7 +223,7 @@ export function jobs(
         throw Error(`${folder}/package.json: "ci" names ${name}, and there is no such script.`);
     const names = isNight
       ? Object.keys(scripts).filter((name) => /^nightly:|^test:nightly$/.test(name))
-      : JOBS.filter((name) => scripts[name] && (only === "all" || name === "check"));
+      : JOBS.filter((name) => scripts[name] && RUNS[only](name));
     return names
       .flatMap((name) => (isNight ? [name] : (ci[name]?.split ?? [name])))
       .flatMap((script) => {
@@ -317,7 +335,7 @@ if (import.meta.main) {
   else {
     for (const [folder, { why, only }] of found)
       console.log(
-        `${folder === "." ? "Kit" : folder}${only === "check" ? " (only `check`)" : ""}: ${why}`,
+        `${folder === "." ? "Kit" : folder}${{ check: " (only `check`)", tests: " (its tests)", all: "" }[only]}: ${why}`,
       );
     if (!found.size) console.log("Nothing changed.");
     if (!has("--list")) {

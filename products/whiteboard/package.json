@@ -12,19 +12,25 @@
     "build": "pnpm --filter @agent-whiteboard/app build",
     "start": "pnpm --filter @agent-whiteboard/app start",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
-    "test": "vitest run --project unit",
+    "test": "vitest run --project unit ${SHARD:+--shard=$SHARD}",
     "test:browser": "pnpm build && vitest run --project browser",
     "texts": "node app/src/texts/main.ts",
     "format": "oxfmt",
     "bench": "node ../../scripts/bench.mjs node evals/layout.ts",
     "standard": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check",
     "check": "pnpm standard && oxfmt --check && pnpm lint && pnpm texts --check && pnpm test",
-    "test:postgres": "vitest run --project unit packages/server app",
+    "test:postgres": "vitest run --project unit packages/server app ${SHARD:+--shard=$SHARD}",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-whiteboard ../.. && scripts/image.sh agent-whiteboard",
     "test:nightly": "PAIRS=all vitest run --project unit packages/engine/src/pairs any-text --shard=${SHARD:-1/1}"
   },
   "ci": {
+    "check": {
+      "shards": 2
+    },
+    "test:postgres": {
+      "shards": 2
+    },
     "test:nightly": {
       "shards": 4
     }
