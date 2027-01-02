@@ -109,19 +109,23 @@ const spaced = <R>({ after, ...app }: App<R>): App<R> => ({
     return said;
   },
 });
+const lastAnswers = "3 seconds";
 const listening = Effect.gen(function* () {
   const start = yield* Start,
     { port, host, origin, ownerKey, maps } = start,
     at = new URL(origin).origin;
   if (isDev)
     yield* beside(
-      (yield* serve(spaced(tablesApp(at)), { port: 0, host: "127.0.0.1" })).port,
+      (yield* serve(spaced(tablesApp(at)), { port: 0, host: "127.0.0.1", lastAnswers })).port,
       start,
     );
-  else yield* serve(spaced(tablesApp(at, pageFiles(resolve(root, "dist"), maps))), { port, host });
+  else
+    yield* serve(spaced(tablesApp(at, pageFiles(resolve(root, "dist"), maps))), {
+      ...{ port, host, lastAnswers },
+    });
   // In one piece, so that who waits for the address has the key with it.
   const key = ownerKey === undefined ? [] : [`Sign in with this key: ${ownerKey}`];
   yield* Console.log([`Agent Tables is at ${origin}`, ...key].join("\n"));
 });
-// The last answers get five seconds, and then what still goes on, such as an email, gets ten.
-runProduct(listening, services, { longestStop: "16 seconds", logs: "whole" });
+// Hosts kill it after ten seconds. The last answers get three, and then what still goes on, such as an email, gets five.
+runProduct(listening, services, { longestStop: "9 seconds", logs: "whole" });

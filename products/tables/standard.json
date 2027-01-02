@@ -88,6 +88,11 @@
       "holds": "what survives a stop in the middle"
     },
     {
+      "path": "packages/server/test/failures/",
+      "kind": "tests",
+      "holds": "what goes wrong with every server one day, tried with each action"
+    },
+    {
       "path": "packages/server/src/stock.ts",
       "kind": "tests",
       "holds": "what the tests share"

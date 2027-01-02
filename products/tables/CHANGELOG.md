@@ -31,6 +31,14 @@ open it any more: make a backup before you upgrade.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
   steps. It was a 500 before. So is storage for files that does not answer, and a lock that does not get free in time. The
   code is `unavailable`.
+- An agent can give its own `changeId` when it makes, copies or imports a base, shares a view, adds a change webhook or
+  runs a workflow. If the answer is lost and it asks again, it gets what is there, and nothing is made or done twice.
+- When something breaks off in the middle of a change, an agent hears that it is not known whether anything was saved.
+  Before, it was told to try again. Who updates a synced table hears of it too, and not that the request was wrong.
+- The server stops within ten seconds, also when the database does not answer. It took up to 16, and Docker by itself ends
+  a container after ten. What still goes on, such as an email, gets five seconds of them.
+- Whoever loses the right to a base while their request is under way is refused also where that was looked at too early:
+  a copy, a new webhook, a record to watch, a link that is removed, the trash and the history of a record.
 
 # 0.11.0
 

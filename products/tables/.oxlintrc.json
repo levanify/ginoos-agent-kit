@@ -363,7 +363,7 @@
       }
     },
     {
-      "files": ["packages/server/src/crash/**"],
+      "files": ["packages/server/src/crash/**", "packages/server/test/failures/**"],
       "excludeFiles": [
         "**/test/**",
         "**/tests/**",

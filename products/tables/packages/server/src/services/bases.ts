@@ -407,7 +407,7 @@ export const basesLayer = Layer.effect(
         { readonly changes: readonly RecordChange[]; readonly next?: number },
         Fails
       > {
-        const seen = yield* open(actor, base),
+        const seen = yield* trail.caughtUp(base, open(actor, base)),
           { base: now, revision, limited } = seen,
           table = yield* orRefuse(find("table", now.tables, name)),
           until = yield* hiddenUntil(base, seen);

@@ -62,7 +62,8 @@
        "schema": {
         "type": "object",
         "properties": {
-         "title": "as in the tool"
+         "title": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "title"
@@ -168,7 +169,8 @@
        "schema": {
         "type": "object",
         "properties": {
-         "title": "as in the tool"
+         "title": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "title"
@@ -287,7 +289,8 @@
         "type": "object",
         "properties": {
          "file": "as in the tool",
-         "title": "as in the tool"
+         "title": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "file"
@@ -1858,7 +1861,8 @@
         "type": "object",
         "properties": {
          "workflow": "as in the tool",
-         "records": "as in the tool"
+         "records": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "workflow"
@@ -2210,7 +2214,8 @@
         "properties": {
          "address": "as in the tool",
          "table": "as in the tool",
-         "kinds": "as in the tool"
+         "kinds": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "address"
@@ -2761,7 +2766,8 @@
          "view": "as in the tool",
          "password": "as in the tool",
          "ends": "as in the tool",
-         "csv": "as in the tool"
+         "csv": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "table",

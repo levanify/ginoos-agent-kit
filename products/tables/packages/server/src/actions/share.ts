@@ -6,7 +6,7 @@ import { Forms, formPassword } from "../services/forms.ts";
 import { Syncs } from "../services/syncs.ts";
 import { linkSettings, ViewLinks } from "../services/view-links.ts";
 import { act } from "./action.ts";
-import { ask, base } from "./inputs.ts";
+import { ask, base, changeId } from "./inputs.ts";
 import { optional } from "./shapes.ts";
 
 const { table } = ask,
@@ -70,6 +70,7 @@ export const shareActions = [
       table,
       view: Schema.String.annotate({ description: "The ID or name of a view" }),
       ...linkSettings,
+      changeId,
     },
     answer: viewLink,
     run: Effect.fnUntraced(function* ({ base, ...asked }, actor) {

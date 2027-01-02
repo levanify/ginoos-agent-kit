@@ -104,8 +104,11 @@ async function complete(t: Ending, tried: Tried) {
   }
 }
 
-/** All ten, and one that says what the product leaves out. What is left out has a reason, or this throws. */
-export function failureTests(tried: Tried): FailureTest[] {
+/**
+ * All ten, and one that says what the product leaves out. What is left out has a reason, or this throws. A product with
+ * several lists numbers them in `list`, so that no job in CI gets the longest test of each.
+ */
+export function failureTests(tried: Tried, list = 0): FailureTest[] {
   const { leaveOut = {} } = tried;
   const left = [...reasonsOf(tried), ...Object.entries(leaveOut)].flatMap(([what, reason]) =>
     typeof reason === "string" ? [{ what, reason }] : [],
@@ -131,5 +134,5 @@ export function failureTests(tried: Tried): FailureTest[] {
   ];
   // CI says `2/3` for the second of three jobs, if a product has so many actions that one job is not enough.
   const [part = 1, parts = 1] = (process.env.SHARD || "1/1").split("/").map(Number);
-  return all.filter((_, at) => at % parts === part - 1);
+  return all.filter((_, at) => (at + list) % parts === part - 1);
 }

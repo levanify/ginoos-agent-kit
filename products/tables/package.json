@@ -13,6 +13,7 @@
     "start": "pnpm --filter @agent-tables/app start",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "test": "vitest run --project unit",
+    "test:failures": "vitest run --project failures",
     "test:browser": "vitest run --project browser",
     "world": "node packages/react/scripts/world.ts",
     "words": "node packages/react/scripts/words.ts",
@@ -24,6 +25,11 @@
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-tables ../.. && scripts/image.sh agent-tables",
     "test:nightly": "RUNS=5000 vitest run --project unit packages/engine/src/properties.test.ts"
+  },
+  "ci": {
+    "test:failures": {
+      "shards": 6
+    }
   },
   "devDependencies": {
     "@agent-kit/testing": "workspace:*",
