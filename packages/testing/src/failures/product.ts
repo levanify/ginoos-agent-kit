@@ -93,6 +93,11 @@ export interface Tried {
   readonly actions: Readonly<Record<string, Example>>;
   /** What a product saves once for each person, whatever they ask first. Many servers at once are tried without it. */
   readonly firstUse?: { readonly why: Reason; readonly by: (world: World) => Promise<unknown> };
+  /**
+   * For a product that gives each caller something of their own, such as a token for what they were shown: the thing as
+   * this caller has to send it. What they cannot get stays as it is.
+   */
+  readonly asSeenBy?: (world: World, thing: Thing, who: Who) => Promise<Thing>;
   readonly losing: Losing | Reason;
   /** Makes the server start `STUBBORN`, where it would start a program of its own. Or: why it starts none. */
   readonly programs: ((world: World) => Promise<unknown>) | Reason;

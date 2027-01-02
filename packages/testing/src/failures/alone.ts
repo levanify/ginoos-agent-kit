@@ -174,8 +174,10 @@ export async function crash(t: Ending, tried: Tried) {
     };
     const input = stage.input(action, first.thing, first.text);
     worked(action.name, await stage.send(action.name, input));
-    await stage.count(action, first.thing, first.text);
+    // Looking whether it happened can save something too, which is no part of it.
+    await stage.tap.quiet();
     stage.tap.saved = undefined;
+    await stage.count(action, first.thing, first.text);
     assert(saves > 0, `${action.name} saved nothing, so nothing was tried.`);
     for (let at = 1; at <= saves; at += 1) {
       const thing = await stage.thing(action);

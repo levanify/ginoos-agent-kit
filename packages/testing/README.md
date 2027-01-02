@@ -112,6 +112,8 @@ describe("what goes wrong one day", { concurrent: true }, () => {
 - `remembers` says why a fresh server asks the database for more the first time, and `starts` why reading starts a program,
   such as one that draws for everybody and then stays. `saves` says why reading writes something down, such as what an
   agent was shown.
+- `asSeenBy` is for a product that gives each caller a token of their own, such as for what they were shown. It gives the
+  thing as this caller sends it, so that who lacks a right is refused for that and not for the token of somebody else.
 - `apart` says why somebody of another organization is not refused when they send our IDs, such as `markRead` of messages,
   which finds only their own. That nothing of ours changed is tried all the same.
 - `losing.underWay` is for a product where another service decides who may do what, and is asked once per request. Once it

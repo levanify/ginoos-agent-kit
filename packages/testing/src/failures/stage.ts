@@ -71,6 +71,10 @@ export class Stage {
     await tried.firstUse?.by(stage.world);
     return stage;
   }
+  /** The thing as this caller has to send it. */
+  async seenBy(who: Who, thing: Thing): Promise<Thing> {
+    return (await this.#tried.asSeenBy?.(this.world, thing, who)) ?? thing;
+  }
   /** From now on, what the server does by itself is left out of what an action does. */
   async learnIdle() {
     // It is still known after a restart.

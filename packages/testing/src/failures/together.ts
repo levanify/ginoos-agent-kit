@@ -127,7 +127,8 @@ export async function refuse(t: Ending, tried: Tried) {
     const as = async (who: Who) => {
       const thing = await stage.thing(action);
       const text = newText();
-      const answer = await stage.send(name, stage.input(action, thing, text), who);
+      const input = stage.input(action, await stage.seenBy(who, thing), text);
+      const answer = await stage.send(name, input, who);
       if (changes(action) && (!answer.ok || who === callers.elsewhere)) {
         const count = await stage.count(action, thing, text, { has: false });
         assert.equal(count, 0, `${name} was done for somebody who may not. ${said(answer)}`);
@@ -195,8 +196,9 @@ async function loses(tried: Tried, stage: Stage, actions: readonly (Reading | Ch
       const thing = await stage.thing(action);
       await losing.give?.(stage.world, thing);
       const text = newText();
-      const input = stage.input(action, thing, text);
-      return { thing, text, call: () => stage.send(name, input, stage.callers.losing) };
+      const { losing: who } = stage.callers;
+      const input = stage.input(action, await stage.seenBy(who, thing), text);
+      return { thing, text, call: () => stage.send(name, input, who) };
     };
     const usual = await ready();
     const { answer, statements } = await stage.tap.watch(usual.call);
