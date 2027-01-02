@@ -10,7 +10,7 @@ import type { Kept } from "../rules/files.ts";
 import type { MapTiles } from "../rules/maps.ts";
 import { momentOf } from "../rules/moments.ts";
 import type { Actor } from "../rules/people.ts";
-import { newId, printOf } from "../rules/tokens.ts";
+import { madeId, printOf } from "../rules/tokens.ts";
 import { Bases } from "./bases.ts";
 import { Changes } from "./changes.ts";
 import { Crowd } from "./crowd.ts";
@@ -116,7 +116,12 @@ export class ViewLinks extends Context.Service<
     readonly add: (
       actor: Actor,
       base: string,
-      asked: Settings & { readonly table: string; readonly view: string },
+      asked: Settings & {
+        readonly table: string;
+        readonly view: string;
+        /** Their own ID for this. The same once more gives the link that is there. */
+        readonly changeId?: string | undefined;
+      },
     ) => Effect.Effect<LinkShown, Fails>;
     /** Changes what is given. A new address makes the old one stop at once. */
     readonly change: (
@@ -290,7 +295,7 @@ export const viewLinksLayer = ({
         list,
         add: Effect.fn("ViewLinks.add")(function* (actor, base, asked) {
           const password = asked.password == null ? null : yield* hashPassword(asked.password),
-            id = newId("l_");
+            id = madeId("l_", actor.person.id, asked.changeId);
           // Here and in `change`, every refusal comes before the one thing that is written.
           yield* turn(actor, base, () =>
             Effect.gen(function* () {
@@ -302,6 +307,8 @@ export const viewLinksLayer = ({
               );
               yield* bases.mayPublish(actor, base);
               if (asked.csv === true && view.kind === "chart") return yield* noCsv();
+              const before = yield* db.one("SELECT 1 FROM view_links WHERE id = $1", [id]);
+              if (before !== undefined) return undefined;
               const kept = yield* db.one<{ count: number }>(
                 "SELECT count(*) AS count FROM view_links WHERE base = $1",
                 [base],

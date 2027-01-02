@@ -534,14 +534,13 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   share_view: {
     least: "editor",
-    input: (s) => ({ ...teas(s), view: s.view, password: "open sesame" }),
+    input: (s) => ({ ...teas(s), view: s.view, password: "open sesame", changeId: "link-1" }),
     gives: ({ view }) => ({ id: id("l"), view, hasPassword: true, csv: false }),
     after: ({ base, link }, made) => [
       "list_view_links",
       { base },
       { links: expect.arrayContaining([expect.objectContaining({ id: link }), made]) },
     ],
-    repeats: "It makes a second link. list_view_links shows both.",
   },
   change_view_link: {
     least: "editor",

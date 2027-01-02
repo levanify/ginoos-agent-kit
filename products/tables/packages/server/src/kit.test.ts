@@ -138,7 +138,7 @@ test("Agent Kit can work with every tool, and a released one stays as it is or g
       "set_notification_settings(off?, email?)",
       "watch_record(base, table, record, on?)",
       "list_view_links(base)",
-      "share_view(base, table, view, password?, ends?, csv?)",
+      "share_view(base, table, view, password?, ends?, csv?, changeId?)",
       "change_view_link(base, link, password?, ends?, csv?, newAddress?)",
       "remove_view_link(base, link)",
       "list_synced_tables(base)",
