@@ -87,7 +87,7 @@ export async function asked(
   const ok = response.ok && !isRefused && !(isObject(error) && "jsonrpc" in Object(body));
   const code = ok
     ? ""
-    : (/^Refused \((\w+)\)/.exec(words)?.[1] ??
+    : (/^(?:Refused|Error) \((\w+)\)/.exec(words)?.[1] ??
       [at(body, "code"), at(error, "code"), at(error, "data", "code"), error]
         .map((each) => (typeof each === "number" ? String(each) : textOf(each)))
         .find(Boolean) ??
