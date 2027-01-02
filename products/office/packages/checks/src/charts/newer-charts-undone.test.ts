@@ -10,6 +10,11 @@ const hosts: readonly (readonly [string, RegExp, () => ChartAtWork])[] = [
   ['document', /^word\/document\.xml$/, () => chartIn.text({ kind: 'treemap', data })],
   ['sheet', /^xl\/drawings\/[^/]+\.xml$/, () => chartIn.sheet({ kind: 'treemap', data: { range: 'Sheet1!A1:B4' } })],
 ]
+const ordinary: readonly (readonly [string, RegExp, () => ChartAtWork])[] = [
+  ['deck', /^ppt\/slides\/[^/]+\.xml$/, () => chartIn.deck({ data })],
+  ['document', /^word\/document\.xml$/, () => chartIn.text({ data })],
+  ['sheet', /^xl\/drawings\/[^/]+\.xml$/, () => chartIn.sheet({ data: { range: 'Sheet1!A1:B4' } })],
+]
 const withOwnFallback =
   (holder: RegExp): Alter =>
   (pack) => {
@@ -68,5 +73,17 @@ describe('undo after a newer chart became an ordinary one', () => {
         .join('')
     expect(slide).toMatch(/<p:xfrm><a:off x="1270000" y="1524000"\/>/)
     expect(work.again().says()).toMatchObject({ kind: 'treemap' })
+  })
+})
+
+describe('undo after an ordinary chart became a newer one', () => {
+  it.each(ordinary)('H12 gives back the same words around a chart in a %s [cap:SH-55]', (_, holder, make) => {
+    for (const work of [make(), make().again()]) {
+      const before = around(work.pack(), holder),
+        { undo } = work.run('setSeries', { series: 'all', kind: 'sunburst', mayLose: true })
+      expect(around(work.pack(), holder)).not.toEqual(before)
+      expect(undo()).toBeUndefined()
+      expect(around(work.pack(), holder)).toEqual(before)
+    }
   })
 })

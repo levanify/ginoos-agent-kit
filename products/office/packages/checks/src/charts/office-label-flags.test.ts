@@ -1,9 +1,9 @@
 import { decks } from '@office/deck'
 import { loadFonts, shelfContext, type FontBook, type Instruction } from '@office/draw'
-import { checkPackage, element, mapElements, OfficePackage, withChild, type Element } from '@office/ooxml'
+import { checkPackage, element, mapElements, OfficePackage, withChild, writeXml, type Element } from '@office/ooxml'
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
-import { chartIn } from './uploaded-chart.ts'
+import { chartIn, inXml } from './uploaded-chart.ts'
 
 type Flag = 'sourceLinked' | 'showVal' | 'showCatName' | 'showSerName' | 'delete'
 type Spelling = '0' | 'false' | '1' | 'true' | undefined
@@ -102,4 +102,17 @@ it('H07 H14 preserves ECMA-376 §21.2.2 Boolean label defaults and legend deleti
     }
   }
   expect(mismatches).toEqual({})
+})
+
+it('H11 keeps the label of one point while the labels of its series are deleted, through edits, saving and undo', () => {
+  const point = '<c:dLbl><c:idx val="1"/><c:dLblPos val="ctr"/><c:showVal val="1"/></c:dLbl><c:delete val="1"/>',
+    work = chartIn
+      .deck()
+      .altered(inXml((xml) => xml.replace(/(<\/c:spPr><c:invertIfNegative[^>]*>)/, `$1<c:dLbls>${point}</c:dLbls>`))),
+    labels = (of: typeof work): string | undefined =>
+      /<c:dLbls>.*?<\/c:dLbls>/s.exec(writeXml(of.files().xml, false))?.[0],
+    edit = work.run('setSeries', { series: 'A', name: 'Sales' })
+  expect(labels(work.again())).toBe(`<c:dLbls>${point}</c:dLbls>`)
+  expect(edit.undo()).toBeUndefined()
+  expect(labels(work.again())).toBe(`<c:dLbls>${point}</c:dLbls>`)
 })

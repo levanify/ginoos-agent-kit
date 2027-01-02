@@ -13,6 +13,11 @@
 - A database that took a connection and then said nothing held a request without end, and could stop the work behind the scenes until the next start. Now an answer has 60 seconds, and five minutes for work behind the scenes. `database.secondsForAnAnswer` of `startServer` changes the first, and the second is five times as long. Moves, backups and the steps of an update have no limit, as before.
 - The server stops within ten seconds, also when the database or Agent Access does not answer. Docker waits that long before it ends a server by force. What was not done goes on after the next start.
 - A server that is told to stop while it starts ends at once with 0. In a container it did not listen before it was open.
+- After an update that changed nothing, the lines of a table of contents could be edited and split like other text, and taking back an earlier change could then give another document. They stay lines of the table now.
+- Taking back the step from an ordinary chart on a slide to a sunburst, treemap or funnel gives back the same file, letter by letter.
+- In a stacked chart with totals, an average line that became a column was added to the totals with its old numbers, and the chart could then lose its totals. They count the new numbers now. An average of the totals themselves stays a line, because the totals cannot count it.
+- A chart whose file deletes the labels of a series, but keeps the label of one point, could not be changed. Now it can, and the label stays.
+- After the deletion of a slide, another slide of a file from PowerPoint could keep a relation to it that led nowhere. It goes with the slide.
 
 ## 0.6.0
 

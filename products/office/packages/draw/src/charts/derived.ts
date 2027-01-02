@@ -3,8 +3,8 @@ import { aligned } from './slice-pin.ts'
 import { each, some, type NonEmpty, type Refusal } from '@office/core'
 import { attribute, child, type Element } from '@office/ooxml'
 import { linesOf, makeChart, rowsOf, seriesOf, type Chart, type Wrong } from './chart.ts'
-import type { Axes, ChartSpec, Data, Dots, Group, Labels, Line, Plot, Rows, Value } from './chart-spec.ts'
-import { stackedLines, straightHolds, straightValue, totalValues } from './finance-data.ts'
+import type { Axes, ChartSpec, Data, Dots, Group, Labels, Line, Plot, Rows, Straight, Value } from './chart-spec.ts'
+import { restsOn, stackedLines, straightHolds, straightValue, totalValues } from './finance-data.ts'
 import { arrowAgain } from './growth-arrow.ts'
 import { uris } from './chart-rules.data.ts'
 import { labelTextsOf, movedFormats, type Formats } from './formats-of-values.ts'
@@ -89,6 +89,25 @@ const recomputed = (
     ),
   }))
 
+type AxesPlot = Extract<Plot, { readonly kind: 'axes' }>
+function withLevel(plot: AxesPlot, { series, averageOf }: Straight, count: number): AxesPlot {
+  const lines = linesOf({ plot }),
+    of = lines.find((l) => l.number === averageOf)?.values,
+    level =
+      averageOf === undefined
+        ? lines.find((l) => l.number === series)?.values.values.find((v) => v !== null)
+        : straightValue(of?.values ?? [])
+  return {
+    ...plot,
+    groups: recomputed(
+      plot.groups,
+      series,
+      Array.from({ length: count }, () => level ?? null),
+      { format: of?.format },
+    ),
+  }
+}
+
 export function settled(spec: ChartSpec): Chart | Refusal<Wrong> {
   const numbers = new Set(seriesOf(spec).map((s) => s.number)),
     straights = spec.straights
@@ -102,34 +121,15 @@ export function settled(spec: ChartSpec): Chart | Refusal<Wrong> {
   let plot = cleanPlot(spec.plot, spec.from1904)
   if (plot.kind === 'pie' || plot.kind === 'rings') plot = aligned(plot)
   if (plot.kind === 'axes') {
-    const count = plot.rows.keys.length
-    if (finance?.kind === 'stacked_totals')
-      plot = {
-        ...plot,
-        groups: recomputed(
-          plot.groups,
-          finance.total,
-          totalValues(stackedLines({ plot }), count),
-          stackedLines({ plot })[0],
-        ),
-      }
-    for (const s of straights) {
-      const lines = linesOf({ plot }),
-        of = lines.find((l) => l.number === s.averageOf)?.values,
-        level =
-          s.averageOf === undefined
-            ? lines.find((l) => l.number === s.series)?.values.values.find((v) => v !== null)
-            : straightValue(of?.values ?? [])
-      plot = {
-        ...plot,
-        groups: recomputed(
-          plot.groups,
-          s.series,
-          Array.from({ length: count }, () => level ?? null),
-          { format: of?.format },
-        ),
-      }
+    const count = plot.rows.keys.length,
+      total = finance?.kind === 'stacked_totals' ? finance.total : undefined,
+      isAfterTotal = (s: Straight): boolean => total !== undefined && restsOn(straights, s.series, total)
+    for (const s of straights) if (!isAfterTotal(s)) plot = withLevel(plot, s, count)
+    if (total !== undefined) {
+      const stacked = stackedLines({ plot })
+      plot = { ...plot, groups: recomputed(plot.groups, total, totalValues(stacked, count), stacked[0]) }
     }
+    for (const s of straights) if (isAfterTotal(s)) plot = withLevel(plot, s, count)
     if (finance?.kind === 'growth') {
       const own = plot,
         given = givenLines({ ...spec, finance, straights, plot })

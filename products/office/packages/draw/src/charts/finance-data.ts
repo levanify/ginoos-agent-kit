@@ -197,6 +197,15 @@ export const stackedLines = (spec: Pick<ChartSpec, 'plot'>): readonly Data[] =>
         .filter((g) => g.stack === 'stacked' && g.kind !== 'line')
         .flatMap((g) => g.series.map((s) => s.values))
     : []
+export function restsOn(straights: readonly Straight[], series: number, other: number): boolean {
+  const seen = new Set<number>()
+  for (let at: number | undefined = series; at !== undefined && !seen.has(at);) {
+    seen.add(at)
+    const own: Straight | undefined = straights.find((s) => s.series === at)
+    at = own?.averageOf
+  }
+  return series !== other && seen.has(other)
+}
 export const straightHolds = (spec: ChartSpec, straight: Straight): boolean => {
   const lines = linesOf(spec),
     own = lines.find((l) => l.number === straight.series)?.values.values,
