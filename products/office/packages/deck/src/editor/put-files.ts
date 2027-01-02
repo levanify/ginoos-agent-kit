@@ -29,7 +29,13 @@ interface PictureUploads {
 function artwork(view: DeckView, file: File): Asked<PictureUploads | undefined> {
   return Effect.gen(function* () {
     if (file.type !== 'image/svg+xml') return { upload: yield* sent(view, file) }
-    const art = file.size > vectorLimit ? undefined : vectorArt(new Uint8Array(yield* asked(() => file.arrayBuffer())))
+    const art =
+      file.size > vectorLimit
+        ? undefined
+        : yield* Effect.map(
+            asked(() => file.arrayBuffer()),
+            (buffer) => vectorArt(new Uint8Array(buffer)),
+          )
     if (art === undefined) {
       view.say('Use a static SVG up to 1 MiB with simple shapes, no links and pixel dimensions from 1 through 4096')
       return undefined

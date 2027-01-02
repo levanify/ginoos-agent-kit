@@ -15,7 +15,8 @@ export type Question = { readonly id: number; readonly message: string } & (
 )
 export type Ask = Question extends infer Q ? (Q extends Question ? Omit<Q, 'id'> : never) : never
 export type QuestionEvent =
-  { readonly kind: 'ask'; readonly question: Question } | { readonly kind: 'answered'; readonly id: number }
+  | { readonly kind: 'ask'; readonly question: Question }
+  | { readonly kind: 'answered'; readonly id: number }
 
 export const questions = defineStates({
   name: 'questions',

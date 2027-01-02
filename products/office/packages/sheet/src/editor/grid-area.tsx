@@ -95,6 +95,7 @@ export function GridArea({ view, id }: Open & { readonly id: string }): ReactNod
       <div
         ref={scroller}
         className="ao-grid-scroll"
+        role="presentation"
         onScroll={view.ask}
         onPointerDown={pointer.down}
         onPointerMove={pointer.move}

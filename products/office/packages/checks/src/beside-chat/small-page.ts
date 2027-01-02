@@ -90,9 +90,7 @@ async function cutsThePictureOfCells(): Promise<unknown> {
       {
         ask: (action, input, reply) => {
           asked.push(action, input)
-          return Promise.resolve(
-            Schema.decodeUnknownSync(reply)({ picture: drawn.toDataURL('image/png').split(',')[1] }),
-          )
+          return Promise.resolve(Schema.decodeSync(reply)({ picture: drawn.toDataURL('image/png').split(',')[1] }))
         },
         sendFile: ({ name }) => Promise.resolve(name),
       },

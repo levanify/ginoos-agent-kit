@@ -6,6 +6,7 @@ import { StoredEdit } from '@office/core'
 import { cellsIn } from './changed-in-office.ts'
 import { changing, goesLive, type LivePerson } from './live-person.ts'
 import { company, idIn, makePlace, matching, openOffice, type Caller, type Company, type Place } from './test-office.ts'
+import { ageOf } from '../speed/since.ts'
 
 const fontFolder = new URL('../../../draw/fonts/', import.meta.url)
 const rows = Array.from({ length: 1_000 }, (_, i) => [i, i * 2])
@@ -46,7 +47,7 @@ describe('many large files on a server with little memory', () => {
       1,
       0,
       [
-        Schema.decodeUnknownSync(StoredEdit)({
+        Schema.decodeSync(StoredEdit)({
           edit: 'setCells',
           version: 1,
           recorded: { sheet: 'w_1', writes: [{ row: 1, column: 1, content: { typed: text } }] },
@@ -127,7 +128,7 @@ describe('many large files on a server with little memory', () => {
       ),
     ).toEqual([])
     expect(await waiting).toMatchObject({ refused: 'again' })
-    expect(Date.now() - began).toBeLessThan(20_000)
+    expect(ageOf(began)).toBeLessThan(20_000)
     expect(await revisions(mine)).toEqual([])
     const later = me.send('edit', asked)
     freesAfter = 5

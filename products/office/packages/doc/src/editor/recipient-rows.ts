@@ -30,11 +30,13 @@ function cellsIn(text: string): readonly (readonly string[])[] {
   }
   for (let i = 0; i < text.length; i++) {
     const sign = text[i] ?? ''
-    if (quoted && sign === '"' && text[i + 1] === '"') {
-      cell += sign
-      i++
-    } else if (sign === '"' && (quoted || cell === '')) quoted = !quoted
-    else if (quoted) cell += sign
+    if (quoted) {
+      if (sign !== '"') cell += sign
+      else if (text[i + 1] === '"') {
+        cell += sign
+        i++
+      } else quoted = false
+    } else if (sign === '"' && cell === '') quoted = true
     else if (sign === separator) end()
     else if (sign === '\n') {
       end()

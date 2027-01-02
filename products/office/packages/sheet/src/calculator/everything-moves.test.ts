@@ -53,11 +53,11 @@ function opened(precise: boolean): Workbook {
   if (place === undefined) throw new Error('T is there')
   book.putPart(place.sheet.id, 'tables', [
     {
-      id: Schema.decodeUnknownSync(TableId)('b_1'),
-      name: Schema.decodeUnknownSync(UserText)('Prices'),
+      id: Schema.decodeSync(TableId)('b_1'),
+      name: Schema.decodeSync(UserText)('Prices'),
       area: place.area,
       columns: keys.flatMap((column, i) =>
-        column === undefined ? [] : [{ column, name: Schema.decodeUnknownSync(UserText)(['item', 'kg'][i] ?? '') }],
+        column === undefined ? [] : [{ column, name: Schema.decodeSync(UserText)(['item', 'kg'][i] ?? '') }],
       ),
       headings: true,
       totals: false,
@@ -134,7 +134,7 @@ function changeFrom(random: Random): Change {
           : kind === 6
             ? 'x'
             : pick(formulas, '=1')
-  const numberFormat = Schema.decodeUnknownSync(UserText)(pick(['0.0', '0', 'General', '0.00%'], '0.0'))
+  const numberFormat = Schema.decodeSync(UserText)(pick(['0.0', '0', 'General', '0.00%'], '0.0'))
   return (book) => {
     const found = book.find(`${sheet}!${address}`)
     if (found === undefined) throw new Error(`There is no ${address}`)

@@ -27,7 +27,7 @@ function withPicture(follows: 'both' | 'place' | 'nothing'): Workbook {
   const from = { row: rowKey(2), column: columnKey(3), right: 12 * pixel + 1, down: 4 * pixel },
     to = { row: rowKey(9), column: columnKey(5), right: 30 * pixel + 1, down: 7 * pixel }
   book.putPart(sheet.id, 'drawings', [
-    Schema.decodeUnknownSync(Drawing)({ id: 'g_1', anchor: { from, to, follows }, kind: 'picture', name: 'Picture 1' }),
+    Schema.decodeSync(Drawing)({ id: 'g_1', anchor: { from, to, follows }, kind: 'picture', name: 'Picture 1' }),
   ])
   return book
 }

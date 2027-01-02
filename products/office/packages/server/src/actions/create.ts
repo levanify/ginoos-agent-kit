@@ -173,7 +173,8 @@ export const create = (): Carried =>
     again: (_work, _call, _input, did) => Effect.succeed(doneBefore(did)),
     run: (work, call, input: Input) =>
       Effect.gen(function* () {
-        return orAsksPassword(yield* make(work, call, input), call.desk.origin, input.from)
+        const made = yield* make(work, call, input)
+        return orAsksPassword(made, call.desk.origin, input.from)
       }),
   })
 const make = Effect.fn('make')(function* (

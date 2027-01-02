@@ -7,7 +7,15 @@ import { actsWhenWrong, allows } from '../model/input-rule-words.ts'
 import type { CheckboxValue } from '../model/checkbox-state.ts'
 
 export type Allow =
-  'checkbox' | 'list' | 'wholeNumber' | 'number' | 'date' | 'time' | 'textLength' | 'formula' | 'anything'
+  | 'checkbox'
+  | 'list'
+  | 'wholeNumber'
+  | 'number'
+  | 'date'
+  | 'time'
+  | 'textLength'
+  | 'formula'
+  | 'anything'
 export type WhenWrongDo = 'stop' | 'warn' | 'mention' | 'nothing'
 export interface InputDraft {
   readonly checked?: string

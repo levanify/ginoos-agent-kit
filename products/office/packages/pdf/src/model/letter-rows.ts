@@ -18,7 +18,6 @@ interface Open {
   readonly start: number
   readonly top: number
   readonly bottom: number
-  readonly at: readonly number[]
   readonly last: Spot
 }
 
@@ -37,7 +36,7 @@ function isBeside(last: Spot, next: Spot): boolean {
   return drop < height / 2 && next.left - last.right < farApart * height && last.left - next.right < farApart * height
 }
 
-function closed({ text, start, top, bottom, at, last }: Open): LetterRow {
+function closed({ text, start, top, bottom, last }: Open, at: readonly number[]): LetterRow {
   const kept = text.trimEnd()
   const end = at[kept.length] ?? last.right
   return {
@@ -51,32 +50,39 @@ function closed({ text, start, top, bottom, at, last }: Open): LetterRow {
 
 export function letterRows(text: string, quads: readonly (Quad | undefined)[]): readonly LetterRow[] {
   const rows: LetterRow[] = []
-  let row: Open | undefined
-  let seen = 0
+  let row: Open | undefined,
+    at: number[] = [],
+    seen = 0
   for (const [index, quad] of quads.entries()) {
     const letter = text.charAt(index)
     if (quad === undefined) {
-      if (row !== undefined) row = { ...row, text: row.text + letter, at: [...row.at, row.last.right] }
+      if (row !== undefined) {
+        const { start, top, bottom, last } = row
+        row = { text: row.text + letter, start, top, bottom, last }
+        at.push(last.right)
+      }
       continue
     }
     const spot = spotOf(quad)
     if (row !== undefined && !isBeside(row.last, spot)) {
-      rows.push(closed(row))
+      rows.push(closed(row, at))
       row = undefined
     }
-    row =
-      row === undefined
-        ? { text: letter, start: seen, top: spot.top, bottom: spot.bottom, at: [spot.left], last: spot }
-        : {
-            text: row.text + letter,
-            start: row.start,
-            top: Math.min(row.top, spot.top),
-            bottom: Math.max(row.bottom, spot.bottom),
-            at: [...row.at, spot.left],
-            last: spot,
-          }
+    if (row === undefined) {
+      row = { text: letter, start: seen, top: spot.top, bottom: spot.bottom, last: spot }
+      at = [spot.left]
+    } else {
+      row = {
+        text: row.text + letter,
+        start: row.start,
+        top: Math.min(row.top, spot.top),
+        bottom: Math.max(row.bottom, spot.bottom),
+        last: spot,
+      }
+      at.push(spot.left)
+    }
     seen += 1
   }
-  if (row !== undefined) rows.push(closed(row))
+  if (row !== undefined) rows.push(closed(row, at))
   return rows
 }

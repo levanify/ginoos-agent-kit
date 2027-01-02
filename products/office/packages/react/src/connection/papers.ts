@@ -81,7 +81,16 @@ export interface DownloadReady {
 }
 export type DocumentCopy = 'doc' | 'odt' | 'rtf' | 'html'
 export type DownloadFormat =
-  'office' | 'pdf' | 'png' | 'csv' | 'tsv' | 'ods' | 'xls' | 'xlsb' | DocumentCopy | 'original'
+  | 'office'
+  | 'pdf'
+  | 'png'
+  | 'csv'
+  | 'tsv'
+  | 'ods'
+  | 'xls'
+  | 'xlsb'
+  | DocumentCopy
+  | 'original'
 export interface DownloadOptions {
   readonly numbersOnly?: boolean
   readonly toRefresh?: boolean
@@ -249,8 +258,8 @@ export class Papers {
     }))
   readonly #history = (id: string): Work<readonly PastChange[]> =>
     Effect.gen({ self: this }, function* () {
-      let changes: readonly PastChange[] = [],
-        after: string | undefined
+      const changes: PastChange[] = []
+      let after: string | undefined
       for (let page = 0; page < pages; page++) {
         const reply = yield* this.#wire.calls.act('fetch', {
           id,
@@ -258,11 +267,11 @@ export class Papers {
           limit: 100,
           ...(after === undefined ? {} : { after }),
         })
-        changes = [...changes, ...(reply.changes ?? [])]
+        changes.push(...(reply.changes ?? []))
         after = reply.next
         if (after === undefined) break
       }
-      return [...changes].sort((a, b) => b.revision - a.revision)
+      return changes.sort((a, b) => b.revision - a.revision)
     })
   readonly #compare = (
     id: string,
@@ -371,7 +380,7 @@ export class Papers {
               }
         }),
         Effect.catchTag('Failure', (failure) =>
-          failure.reason === 'offline' ? Effect.fail(failure) : Effect.succeed(undefined),
+          failure.reason === 'offline' ? Effect.fail(failure) : Effect.undefined,
         ),
       )
 }

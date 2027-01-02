@@ -193,7 +193,7 @@ class WorkbookWriter {
   } {
     const found = this.#own ? this.#base.book.sheet(sheet.id) : undefined,
       sliced = found === undefined ? undefined : this.#base.sheets.get(found.id)
-    if (found !== undefined && found.part !== undefined && sliced !== undefined)
+    if (found?.part !== undefined && sliced !== undefined)
       return {
         view: { book: this.#base.book, sheet: found },
         sliced,

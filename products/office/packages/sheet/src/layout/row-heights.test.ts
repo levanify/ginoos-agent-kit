@@ -18,7 +18,7 @@ function made(count: number) {
     [sheet] = book.sheets,
     plain = plainStyle()
   if (sheet === undefined) throw new Error('No sheet')
-  const look = (over: object): number => book.numberOfStyle(Schema.decodeUnknownSync(CellStyle)({ ...plain, ...over })),
+  const look = (over: object): number => book.numberOfStyle(Schema.decodeSync(CellStyle)({ ...plain, ...over })),
     wrapped = look({ alignment: { ...plain.alignment, wrap: true } }),
     big = look({ font: { ...plain.font, size: 30 } })
   const put = (row: number, typed: string | number | undefined, style = 0): void => {
@@ -73,9 +73,9 @@ it('S05 rows keep the right height through every kind of change, as if they were
       'a wider column',
       () => {
         book.putColumnSize(sheet.id, columnKey(2), {
-          size: Schema.decodeUnknownSync(Amount)(60),
+          size: Schema.decodeSync(Amount)(60),
           hidden: false,
-          level: Schema.decodeUnknownSync(Amount)(0),
+          level: Schema.decodeSync(Amount)(0),
           folded: false,
           style: undefined,
         })
@@ -91,9 +91,9 @@ it('S05 rows keep the right height through every kind of change, as if they were
       'a height of its own',
       () => {
         book.putRowSize(sheet.id, rowKey(5), {
-          size: Schema.decodeUnknownSync(Amount)(90),
+          size: Schema.decodeSync(Amount)(90),
           hidden: false,
-          level: Schema.decodeUnknownSync(Amount)(0),
+          level: Schema.decodeSync(Amount)(0),
           folded: false,
           style: undefined,
         })
@@ -105,7 +105,7 @@ it('S05 rows keep the right height through every kind of change, as if they were
         book.putRowSize(sheet.id, rowKey(5), {
           size: undefined,
           hidden: true,
-          level: Schema.decodeUnknownSync(Amount)(0),
+          level: Schema.decodeSync(Amount)(0),
           folded: false,
           style: undefined,
         })
@@ -162,6 +162,8 @@ it('S05 rows keep the right height through every kind of change, as if they were
 })
 
 it('S05 N15 one change in a sheet of 200,000 rows measures one row', () => {
+  // oxlint-disable-next-line kit/no-real-clock -- it compares two amounts of work, each measured here
+  const passedSince = (start: number): number => performance.now() - start
   const { sheet, put, metrics, fresh } = made(200_000),
     before = metrics.rows,
     took: number[] = []
@@ -170,13 +172,13 @@ it('S05 N15 one change in a sheet of 200,000 rows measures one row', () => {
     put(150_000 + i, i)
     metrics.changed()
     const { used } = sheet
-    took.push(performance.now() - start)
+    took.push(passedSince(start))
     expect(used.rows).toBe(200_000)
   }
   const middle = took.toSorted((a, b) => a - b)[10] ?? 0,
     start = performance.now()
   fresh()
-  const whole = performance.now() - start
+  const whole = passedSince(start)
   expect(sheet.filledRows.size).toBe(200_000)
   expect(metrics.rows).toBe(before)
   expect(middle * 10).toBeLessThan(whole)

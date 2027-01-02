@@ -25,11 +25,13 @@ class NotDrawn extends Schema.TaggedError<NotDrawn, { readonly brand: unique sym
 const asked = <T>(ask: () => PromiseLike<T>): Effect.Effect<T, NotDrawn> =>
   Effect.tryPromise({ try: ask, catch: (cause) => new NotDrawn({ cause }) })
 export const drawing = <T>(ask: () => PromiseLike<T>): Effect.Effect<T> =>
+  // oxlint-disable-next-line kit/no-or-die -- only for steps that fail if we made a mistake, such as loading our own library
   Effect.catchTag(asked(ask), 'NotDrawn', ({ cause }) => Effect.die(cause))
 export const unlessLacking = <T>(
   ask: () => PromiseLike<T>,
   isLacking: (cause: unknown) => boolean,
 ): Effect.Effect<T | undefined> =>
+  // oxlint-disable-next-line kit/no-or-die -- the caller names what can be lacking, and anything else is a bug of ours
   Effect.catchTag(asked(ask), 'NotDrawn', ({ cause }) => (isLacking(cause) ? Effect.undefined : Effect.die(cause)))
 
 const pictureTools = Effect.fn('pictureTools')(function* () {

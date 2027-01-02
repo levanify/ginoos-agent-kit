@@ -35,8 +35,7 @@ function wordsMatch({ pattern }: Shape, narrow: Shape): boolean {
   const said = narrow.const === undefined ? narrow.enum : [narrow.const]
   return (
     pattern !== undefined &&
-    said !== undefined &&
-    said.every((word) => typeof word === 'string' && new RegExp(pattern, 'u').test(word))
+    said?.every((word) => typeof word === 'string' && new RegExp(pattern, 'u').test(word)) === true
   )
 }
 function limits(wide: Shape, narrow: Shape, at: string, say: Say): void {

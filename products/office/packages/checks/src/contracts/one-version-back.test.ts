@@ -41,7 +41,7 @@ describe('going back to the version before', () => {
       announced: Object.fromEntries(names.filter((name) => !isAdded(name)).map((name) => [name, '2027-01-10'])),
       able: {},
     }
-    beta = Schema.decodeUnknownSync(Announced)({
+    beta = Schema.decodeSync(Announced)({
       announced: {
         ...before.announced,
         ...Object.fromEntries(names.filter(isAdded).map((name) => [name, '2027-02-10'])),

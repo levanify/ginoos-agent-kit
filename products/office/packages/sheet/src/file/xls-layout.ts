@@ -52,8 +52,7 @@ export function worksheetLayout(
   let anchor: Biff | undefined
   for (const { type, body } of records(data, start, 16, limit)) {
     if (type === 0x4bc || type === 0x221 || type === 0x236) {
-      if (anchor === undefined || anchor.word(20) !== 5 || ![1, 2].includes(anchor.byte(22)))
-        badXls('Missing shared formula anchor.')
+      if (anchor?.word(20) !== 5 || ![1, 2].includes(anchor.byte(22))) badXls('Missing shared formula anchor.')
       const row = anchor.word(0),
         column = anchor.word(2),
         key = row * 256 + column,

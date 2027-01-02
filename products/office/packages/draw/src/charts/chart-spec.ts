@@ -181,7 +181,8 @@ export interface Axis {
   readonly crosses: Crossing
   readonly between: boolean
   readonly unit?:
-    { readonly size: number; readonly label?: Element | undefined; readonly kept?: Element | undefined } | undefined
+    | { readonly size: number; readonly label?: Element | undefined; readonly kept?: Element | undefined }
+    | undefined
   readonly keptInScale?: Element | undefined
   readonly kept: readonly Element[]
 }

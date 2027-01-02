@@ -51,7 +51,11 @@ export class DocPictures {
     const own = Effect.catchTag(guarded(openPicture(its.bytes, fonts)), 'NotDone', () => Effect.sync(report))
     beginWith(
       Effect.map(
-        Effect.flatMap(own, (opened) => (opened === undefined ? openPicture(cross, fonts) : Effect.succeed(opened))),
+        Effect.filterOrElse(
+          own,
+          (opened) => opened !== undefined,
+          () => openPicture(cross, fonts),
+        ),
         settle,
       ),
       () => undefined,

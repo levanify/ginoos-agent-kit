@@ -1,5 +1,5 @@
 // Does Univer's open code really have each of our 235 functions? Reads the list from the document and their code, and runs nothing of theirs.
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 const root = new URL('../..', import.meta.url).pathname
 const theirs = join(root, 'reference/univer/packages/engine-formula/src/functions')
@@ -25,7 +25,8 @@ for (const folder of readdirSync(theirs).filter((f) => existsSync(join(theirs, f
   const place = new Map([...map.matchAll(/import \{ (\w+) \} from '(\.[^']+)'/g)].map((m) => [m[1], m[2]]))
   for (const [, made, key] of map.matchAll(/^\s*\[(\w+), FUNCTION_NAMES_\w+\.(\w+)\]/gm)) {
     const at = join(theirs, folder, place.get(made) ?? '?')
-    ;(calculates(existsSync(`${at}.ts`) ? `${at}.ts` : join(at, 'index.ts'), made) ? working.add(typed.get(key)) : empty.push(typed.get(key)))
+    if (calculates(existsSync(`${at}.ts`) ? `${at}.ts` : join(at, 'index.ts'), made)) working.add(typed.get(key))
+    else empty.push(typed.get(key))
   }
 }
 const missing = ours.filter((n) => !working.has(n))

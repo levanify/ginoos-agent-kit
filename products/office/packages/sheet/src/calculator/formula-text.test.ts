@@ -9,10 +9,10 @@ import { writtenWorkbook } from './written-workbook.ts'
 const book = writtenWorkbook({ sheets: { Main: {}, 'Two words': {}, Third: {}, "It's": {} } }),
   [main, two] = book.sheets
 if (main === undefined || two === undefined) throw new Error('The workbook has four sheets')
-const name = (text: string): UserText => Schema.decodeUnknownSync(UserText)(text)
+const name = (text: string): UserText => Schema.decodeSync(UserText)(text)
 book.putPart(main.id, 'tables', [
   {
-    id: Schema.decodeUnknownSync(TableId)('b_1'),
+    id: Schema.decodeSync(TableId)('b_1'),
     name: name('Sales'),
     area: { fromRow: rowKey(1), fromColumn: columnKey(1), toRow: rowKey(5), toColumn: columnKey(3) },
     headings: true,

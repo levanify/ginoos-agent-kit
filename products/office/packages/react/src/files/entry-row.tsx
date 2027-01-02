@@ -42,6 +42,7 @@ export function EntryRow({
     else onOpen()
   }
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- for the keyboard onFocus does the same
     <li
       className="ao-entry"
       data-chosen={chosen ? 'yes' : undefined}
@@ -65,6 +66,7 @@ export function EntryRow({
         type="button"
         className="ao-row-name"
         data-row={entry.id}
+        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- it does not know aria-description, which is allowed everywhere since ARIA 1.3
         aria-description={kindInWords(entry.kind)}
         onClick={click}
         onKeyDown={onKey}

@@ -77,7 +77,7 @@ export class SheetLine {
       { length, placeOf } = cells
     if (length < fewestCells || isShort(wanted)) return undefined
     const known = this.#notWorthIt
-    if (known !== undefined && known.from === from && known.to === to && known.length === length) return undefined
+    if (known?.from === from && known.to === to && known.length === length) return undefined
     this.#lastAsked = now
     if (++this.#asked < 2 || this.#asked * length < worthwhile) return undefined
     for (const node of this.#changed)

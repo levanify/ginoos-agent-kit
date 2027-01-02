@@ -147,7 +147,7 @@ const seen = async (its, { id }) => {
 }
 async function makes(its, version) {
   const made = []
-  for (const [type, { edits, shows, instead, then }] of Object.entries(kinds)) {
+  for (const [type, { edits, shows, instead, afterwards }] of Object.entries(kinds)) {
     const { id } = await its.overHttp('create', {
         type,
         title: `${type} of ${version.name}`,
@@ -170,13 +170,13 @@ async function makes(its, version) {
       first,
       second,
     ])
-    made.push({ id, type, shows, instead, then, links, change: second.change })
+    made.push({ id, type, shows, instead, afterwards, links, change: second.change })
   }
   return made
 }
 async function goesOn(its, version, files) {
   for (const one of files) {
-    const { id, type, shows, then, instead } = one,
+    const { id, type, shows, afterwards, instead } = one,
       undone = await its.overHttp('undo', { of: [one.change], changeId: its.changeId() })
     check(
       `${version.name} takes back what was done last in the ${type}`,
@@ -193,7 +193,7 @@ async function goesOn(its, version, files) {
     }
     const again = await changes(its.overHttp, its, id, instead),
       now = await its.overHttp('fetch', { id, what: 'content' })
-    check(`${version.name} edits the ${type}`, again.status === 'done' && holds(now, then), again)
+    check(`${version.name} edits the ${type}`, again.status === 'done' && holds(now, afterwards), again)
     one.change = again.change
     const office = await file(its, id, 'office')
     check(

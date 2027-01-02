@@ -17,10 +17,6 @@ export const lettersOf = (column: number): string =>
     : lettersOf(Math.floor((column - 1) / letters)) + String.fromCharCode(letterA + ((column - 1) % letters))
 export const columnOf = (name: string): number =>
   name.split('').reduce((sum, letter) => sum * letters + letter.charCodeAt(0) - letterA + 1, 0)
-interface Run {
-  readonly from: number
-  readonly values: readonly (readonly [number])[]
-}
 export function raised(
   range: string | undefined,
   cells: readonly (readonly SeenCell[])[],
@@ -29,16 +25,20 @@ export function raised(
   const [, sheet = '', left, top] = /^(.*!)?([A-Z]+)(\d+)(?::[A-Z]+\d+)?$/.exec(range ?? '') ?? []
   if (left === undefined || top === undefined) return []
   return (cells[0] ?? []).flatMap((_, across) => {
-    const runs = cells.reduce<readonly Run[]>((all, row, down) => {
+    const runs = new Map<number, (readonly [number])[]>()
+    let start = 0
+    for (const [down, row] of cells.entries()) {
       const cell = row[across],
-        last = all.at(-1)
-      if (cell?.state !== 'typed' || typeof cell.value !== 'number') return all
+        last = runs.get(start)
+      if (cell?.state !== 'typed' || typeof cell.value !== 'number') continue
       const value = [Number(((cell.value * (100 + percent)) / 100).toPrecision(digits))] as const
-      return last?.from !== undefined && last.from + last.values.length === down
-        ? [...all.slice(0, -1), { from: last.from, values: [...last.values, value] }]
-        : [...all, { from: down, values: [value] }]
-    }, [])
-    return runs.map(({ from, values }) => ({
+      if (last !== undefined && start + last.length === down) last.push(value)
+      else {
+        start = down
+        runs.set(start, [value])
+      }
+    }
+    return [...runs].map(([from, values]) => ({
       edit: 'setCells',
       at: `${sheet}${lettersOf(columnOf(left) + across)}${Number(top) + from}`,
       values,

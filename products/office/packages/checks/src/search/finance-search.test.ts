@@ -7,6 +7,7 @@ import { fill, titles } from './filled-office.ts'
 import { questions, type Question } from './finance-questions.ts'
 import { addManyFiles } from './many-files.ts'
 import { moreQuestions } from './more-questions.ts'
+import { passedSince } from '../speed/since.ts'
 
 const Hit = Schema.Struct({
   id: Schema.String,
@@ -45,7 +46,7 @@ describe('finding places in ten thousand files', () => {
     for (const question of all) {
       const from = performance.now(),
         hits = await find(question.asks)
-      took.push(performance.now() - from)
+      took.push(passedSince(from))
       if (!hits.some((h) => isRight(question, h))) missed.push(question.asks)
     }
     return { missed, took: took.toSorted((a, b) => a - b) }

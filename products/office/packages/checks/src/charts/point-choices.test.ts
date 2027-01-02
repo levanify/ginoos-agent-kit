@@ -9,7 +9,7 @@ function shortcut(work: ChartAtWork): boolean {
   const at = deck.charts.find(work.name)
   if (isRefusal(at)) throw new Error(at.message)
   const facts = chartFacts(deck, at)
-  if (facts === undefined || !facts.editable) throw new Error('Chart cannot be edited')
+  if (!facts?.editable) throw new Error('Chart cannot be edited')
   return facts.canSwitchPoints
 }
 it('H05 D12 requires numeric categories and compatible X values before offering a conversion [cap:SL-32] [cap:TC13]', () => {

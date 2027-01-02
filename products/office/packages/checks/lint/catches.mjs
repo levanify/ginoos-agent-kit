@@ -51,22 +51,22 @@ const names = (x, errors) => {
 const recognises = (x, error) => {
   const at = ts.isParenthesizedExpression(x) ? x.expression : x,
     [yes, no] = [
-      { then: true, otherwise: false },
-      { then: false, otherwise: true },
+      { yes: true, no: false },
+      { yes: false, no: true },
     ],
-    neither = { then: false, otherwise: false }
+    neither = { yes: false, no: false }
   if (at !== x) return recognises(at, error)
   if (!names(x, error)) return neither
   if (ts.isPrefixUnaryExpression(x) && x.operator === K.ExclamationToken) {
     const r = recognises(x.operand, error)
-    return { then: r.otherwise, otherwise: r.then }
+    return { yes: r.no, no: r.yes }
   }
   if (ts.isBinaryExpression(x)) {
     const kind = x.operatorToken.kind,
       a = recognises(x.left, error),
       b = recognises(x.right, error)
-    if (kind === K.AmpersandAmpersandToken) return { then: a.then || b.then, otherwise: a.otherwise && b.otherwise }
-    if (kind === K.BarBarToken) return { then: a.then && b.then, otherwise: a.otherwise || b.otherwise }
+    if (kind === K.AmpersandAmpersandToken) return { yes: a.yes || b.yes, no: a.no && b.no }
+    if (kind === K.BarBarToken) return { yes: a.yes && b.yes, no: a.no || b.no }
     if (kind === K.InstanceOfKeyword && anything.test(x.right.getText())) return neither
     if (/^(undefined|null)$/.test(x.right.getText()))
       return kind === K.EqualsEqualsEqualsToken ? no : kind === K.ExclamationEqualsEqualsToken ? yes : neither
@@ -114,8 +114,8 @@ export function handlesAlways(block, how, error = [], isTaken = false, seen = []
     if (ts.isConditionalExpression(x))
       return (
         says(x.condition, false) ||
-        (((used && recognises(x.condition, error).then) || says(x.whenTrue, used, taken)) &&
-          ((used && recognises(x.condition, error).otherwise) || says(x.whenFalse, used, taken)))
+        (((used && recognises(x.condition, error).yes) || says(x.whenTrue, used, taken)) &&
+          ((used && recognises(x.condition, error).no) || says(x.whenFalse, used, taken)))
       )
     if (!passing.has(x.kind)) return false
     let found = false
@@ -158,11 +158,8 @@ export function handlesAlways(block, how, error = [], isTaken = false, seen = []
     if (ts.isIfStatement(s)) {
       const at = on(s.expression).falls,
         known = recognises(s.expression, error),
-        a = one(s.thenStatement, at || known.then),
-        b =
-          s.elseStatement === undefined
-            ? { falls: at || known.otherwise, bad: false }
-            : one(s.elseStatement, at || known.otherwise)
+        a = one(s.thenStatement, at || known.yes),
+        b = s.elseStatement === undefined ? { falls: at || known.no, bad: false } : one(s.elseStatement, at || known.no)
       return { falls: both(a.falls, b.falls), breaks: both(a.breaks, b.breaks), bad: a.bad || b.bad }
     }
     if (ts.isSwitchStatement(s)) {

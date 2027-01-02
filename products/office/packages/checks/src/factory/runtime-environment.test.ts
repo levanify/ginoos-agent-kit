@@ -18,6 +18,7 @@ it('M04 keeps workspace environment files out of every check stage', async () =>
   try {
     const stages = [
       '../../scripts/standard.mjs',
+      '../../scripts/lint/parts.ts',
       ...['run/rules.mjs', 'run/types.mjs', 'run/lint.mjs', 'run/format.mjs', 'factory/runtime/tests.ts'].map(
         (stage) => 'packages/checks/' + stage,
       ),
@@ -42,15 +43,15 @@ it('M04 keeps workspace environment files out of every check stage', async () =>
     expect(checked.out.match(/isolated|read file/g)).toEqual(stages.map(() => 'isolated'))
     const direct = await run(
       process.execPath,
-      ['packages/checks/run/check.mjs', 'pnpm lint', 'pnpm typecheck', '--all'],
+      ['packages/checks/run/check.mjs', 'pnpm lint:own', 'pnpm typecheck', 'pnpm check:format', '--all'],
       {
         in: root,
         env: { ...env, OFFICE_REFUSE: '1' },
       },
     )
     expect(direct.code).toBe(1)
-    expect(direct.out).toContain('lint: FAILED')
-    expect(direct.out.match(/isolated|read file/g)).toEqual(stages.slice(1).map(() => 'isolated'))
+    expect(direct.out).toContain('lint:own: FAILED')
+    expect(direct.out.match(/isolated|read file/g)).toEqual(stages.slice(2).map(() => 'isolated'))
   } finally {
     await rm(top, { recursive: true, force: true })
   }

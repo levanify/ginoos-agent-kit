@@ -13,9 +13,9 @@ type Id = Lasting & { readonly [permanent]: true }
 export type LastingIdOf<Name extends string, Prefix extends string> = `${Prefix}${string}` & Id & Brand.Brand<Name>
 export interface LastingIdSchema<Name extends string, Prefix extends string> extends Schema.Codec<LastingIdOf<Name, Prefix>, string> { readonly '~type.make': LastingIdOf<Name, Prefix>; readonly Iso: LastingIdOf<Name, Prefix> }
 export type LastingText = string & Lasting & Brand.Brand<'UserText'>
-export interface LastingTextSchema extends Schema.Codec<LastingText, string> {}
+export type LastingTextSchema = Schema.Codec<LastingText, string>
 export type LastingAmount = number & Lasting & Brand.Brand<'Amount'>
-export interface LastingAmountSchema extends Schema.Codec<LastingAmount, number> {}
+export type LastingAmountSchema = Schema.Codec<LastingAmount, number>
 /** Its beginning is part of its type, and after that come only letters and numbers. So whoever makes another one with the same name
  *  and beginning gets the same check, and an address such as `Revenue!C14` never fits. */
 export function lastingId<const Name extends string, const Prefix extends `${Letter}_`>(name: Name, prefix: Prefix): LastingIdSchema<Name, Prefix>
@@ -70,7 +70,7 @@ type Names<T> = Exclude<keyof T, symbol>
 /** Something with a name of its own that is not marked as lasting: a position, an address, or a kind that somebody made elsewhere. */
 type Branded = { readonly [Key in keyof Brand.Brand<'any'>]: object }
 /** A fixed word, and not a pattern such as `R${number}` or a string of any kind. */
-type Fixed<T extends string | number> = {} extends Record<T, 1> ? false : true
+type Fixed<T extends string | number> = Record<never, 1> extends Record<T, 1> ? false : true
 /** The names in a record are recorded too, so an address is no better there than as a value. */
 type LastingKey<T> = T extends string | number ? T extends Lasting ? true : T extends Branded ? false : Fixed<T> : true
 type Recordable<T> =
@@ -112,7 +112,7 @@ export function neverHappens(value: never): never { throw new Error(`Unhandled c
 /** A place that stays true when rows move. Made from an ID, never from an address. */
 export type Place = string & Brand.Brand<'Place'>
 const Place = Schema.String.pipe(Schema.brand('Place'))
-export const placeOf = (id: string & Id): Place => Schema.decodeUnknownSync(Place)(id)
+export const placeOf = (id: string & Id): Place => Schema.decodeSync(Place)(id)
 /** Between two rows, where something new can go. */
 export type Gap = readonly [Place | 'start', Place | 'end']
 /** `meaning` is what makes 5 mean five million dollars in 2026: the unit, the currency, the scale and the headings. */
@@ -255,7 +255,7 @@ export const defineType = <Reader, Writer extends Reader>() =>
   <const Name extends string, const Edits extends readonly Listed<Reader, Writer>[]>(
     t: TypeDefinition<Name, Reader, Writer, Edits> & MustBeReadonly<Reader>): ArtifactType<Name, Reader, Edits> => t
 
-// eslint-disable-next-line -- the one place that must accept every artifact type
+// oxlint-disable-next-line typescript/no-explicit-any -- the one place that must accept every artifact type
 export type AnyType = ArtifactType<string, any, readonly any[]>
 export type EditRequest<T extends AnyType> = T['edits'][number] extends infer E
   ? E extends { readonly name: infer N } ? { readonly edit: N } & InputOf<E> : never : never

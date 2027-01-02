@@ -36,7 +36,7 @@ function guard(
 ): Guard {
   return {
     principal: {
-      person: Schema.decodeUnknownSync(PersonId)('u_1'),
+      person: Schema.decodeSync(PersonId)('u_1'),
       role,
       via,
       member: () => member,

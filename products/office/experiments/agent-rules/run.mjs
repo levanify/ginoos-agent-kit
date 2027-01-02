@@ -1,6 +1,6 @@
 // node experiments/agent-rules/run.mjs              proves each rule on its own examples
 // node experiments/agent-rules/run.mjs <folder>     counts what the rules find in other code
-import { parse, ts } from '../core-types/compiler.mjs'
+import { parse } from '../core-types/compiler.mjs'
 import { rules, check } from './rules.mjs'
 import { twins } from './twins.mjs'
 import { homeless, places } from './places.mjs'

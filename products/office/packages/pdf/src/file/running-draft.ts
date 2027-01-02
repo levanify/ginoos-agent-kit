@@ -33,7 +33,8 @@ export function furnitureOf<T extends Current>(
   apply: (next: T) => void,
 ): NonNullable<FurnitureState['furniture']> {
   let saved:
-    { readonly previous: T; readonly change: FurnitureUpdate | StampUpdate | BatesUpdate; readonly next: T } | undefined
+    | { readonly previous: T; readonly change: FurnitureUpdate | StampUpdate | BatesUpdate; readonly next: T }
+    | undefined
   function prepare(change: FurnitureUpdate | StampUpdate | BatesUpdate) {
     const previous = source()
     if (previous === saved?.previous && change === saved.change) return saved

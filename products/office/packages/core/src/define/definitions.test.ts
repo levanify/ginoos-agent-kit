@@ -55,7 +55,7 @@ const deleteRows = defineEdit<Reader, Writer>()({
   refuses: ['deleted'],
   check: () => undefined,
   touches,
-  resolve: (_file, input) => Schema.decodeUnknownSync(Rows)(input),
+  resolve: (_file, input) => Schema.decodeSync(Rows)(input),
   apply: (file, rows) => {
     file.add(-rows.rows.length)
     return undoWith(restoreRows, rows)
@@ -110,7 +110,7 @@ describe('what defines an edit, an action and a type', () => {
   })
   it('K04 lets nobody give an undo, an edit or a refusal another name', () => {
     const file = counter(1),
-      undo = undoWith(deleteRows, Schema.decodeUnknownSync(Rows)({ rows: ['r_1'] })),
+      undo = undoWith(deleteRows, Schema.decodeSync(Rows)({ rows: ['r_1'] })),
       ready = deleteRows.confirm(file, { rows: ['r_1'] })
     expect(changing(undo, { edit: 'restoreRows' })).toThrow(TypeError)
     expect(changing(undo, { recorded: { rows: [] } })).toThrow(TypeError)
@@ -192,7 +192,7 @@ describe('what defines an edit, an action and a type', () => {
     type Takes<Given, Asked> = Given extends Asked ? true : false
     type Recorded = Parameters<typeof undoWith<Writer, typeof Nothing.Type>>[1]
     const takes: readonly [
-      Takes<{}, Recorded>,
+      Takes<Record<never, never>, Recorded>,
       Takes<{ readonly wrong: 123 }, Recorded>,
       Takes<'text', Recorded>,
       Takes<{ readonly wrong: 123 }, typeof Nothing.Type>,

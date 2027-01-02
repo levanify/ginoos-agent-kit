@@ -1,7 +1,7 @@
 import { readdir, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
 import { freePort } from '@agent-kit/testing'
-import { Effect } from 'effect'
+import { DateTime, Effect } from 'effect'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { isRefusal, type Refusal } from '@office/core'
 import type { Office, Reply } from '@office/server'
@@ -142,7 +142,7 @@ describe('cleaning up', () => {
         await Effect.runPromise(files.put(acme.id, 'lost', new Uint8Array([2]))),
       ],
       known = (await onDisk()).length,
-      yesterday = new Date(Date.now() - 25 * 3_600_000)
+      yesterday = DateTime.toDateUtc(DateTime.subtract(DateTime.nowUnsafe(), { hours: 25 }))
     for (const file of (await onDisk()).filter((f) => !f.endsWith(fresh))) await utimes(file, yesterday, yesterday)
     await office.care.clean()
     await place.database.ask("update job set due_at = now() where what = 'remove lost files'")

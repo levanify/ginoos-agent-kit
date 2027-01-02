@@ -27,7 +27,7 @@ export const orAsksPassword = <T>(
     failure.reason === 'password_needed'
       ? Effect.flatMap(
           askToOpen((password) => openUpload(calls, upload, password)),
-          (isOpen) => (isOpen ? make : Effect.succeed(undefined)),
+          (isOpen) => (isOpen ? make : Effect.undefined),
         )
       : Effect.fail(failure),
   )

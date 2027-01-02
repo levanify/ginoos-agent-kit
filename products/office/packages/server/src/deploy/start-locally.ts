@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { OtherDatabase } from '../store/db/migrate.ts'
 import { CannotStart } from './cannot-start.ts'
 import { localFolder, startLocalDatabase } from './local-database.ts'
@@ -38,7 +38,7 @@ export const startLocally = Effect.fn('startLocally')(function* ({
   }).pipe(
     Effect.catchTag('CannotStart', (error) =>
       Effect.fail(
-        error.cause instanceof OtherDatabase
+        Schema.is(OtherDatabase)(error.cause)
           ? new CannotStart({ message: otherState(error.cause), cause: error })
           : error,
       ),

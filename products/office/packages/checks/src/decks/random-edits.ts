@@ -148,6 +148,6 @@ export function nextEdit(file: TryDeck, dice: Dice): Asked {
   const asked = anyEdit(file, dice),
     { edit, ...input } = asked
   const known = type.edits.find((e) => e.name === edit)
-  if (known !== undefined) Schema.decodeUnknownSync(known.input)(input)
+  if (known !== undefined) Schema.decodeSync(known.input)(input)
   return asked
 }

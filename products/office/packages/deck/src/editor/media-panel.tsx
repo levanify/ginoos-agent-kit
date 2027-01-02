@@ -18,7 +18,8 @@ function add(view: DeckView, slide: string, file: File, kind: Clip['kind'], post
       view.say('Choose media and poster files of up to 50 MB each')
       return
     }
-    const bytes = new Uint8Array(yield* asked(() => file.arrayBuffer()))
+    const buffer = yield* asked(() => file.arrayBuffer())
+    const bytes = new Uint8Array(buffer)
     if (kind === 'audio' && waveDuration(bytes) === undefined) {
       view.say('Choose a mono or stereo PCM WAV file with 8 or 16 bit samples')
       return
@@ -34,7 +35,10 @@ function add(view: DeckView, slide: string, file: File, kind: Clip['kind'], post
         ? undefined
         : posterFile === undefined
           ? yield* videoPoster(file)
-          : new Uint8Array(yield* asked(() => posterFile.arrayBuffer()))
+          : yield* Effect.map(
+              asked(() => posterFile.arrayBuffer()),
+              (buffer) => new Uint8Array(buffer),
+            )
     const poster = cover === undefined ? undefined : yield* send(posterFile?.name ?? 'Frame.png', cover)
     const upload = yield* send(file.name, bytes)
     insertMedia(view, slide, file.name, upload, poster)

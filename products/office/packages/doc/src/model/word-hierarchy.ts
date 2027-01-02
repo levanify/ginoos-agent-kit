@@ -50,7 +50,7 @@ function bound(doc: DocReader, path: string, id: string | undefined, type: strin
 }
 export function storedHierarchy(doc: DocReader, path: string, ids: Element) {
   const data = bound(doc, path, attribute(ids, 'r:dm'), graphType, mime('Data'))
-  if (!data || data.xml.name !== 'dgm:dataModel') return undefined
+  if (data?.xml.name !== 'dgm:dataModel') return undefined
   const drawing = bound(doc, path, drawingId(data.xml), drawingType, drawingMime)
   return drawing?.xml.name === 'dsp:drawing' ? { data, drawing } : undefined
 }

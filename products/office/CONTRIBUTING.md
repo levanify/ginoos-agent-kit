@@ -15,7 +15,7 @@ You need Node 26 and pnpm 10.34.11. Tests of the server need Docker. Every comma
 | Command | Scope |
 | --- | --- |
 | `pnpm test packages/core` | The tests of a folder or a file |
-| `pnpm typecheck` and `pnpm lint` | Types, and our own rules |
+| `pnpm typecheck` and `pnpm lint` | Types, and the shared linter in parts. `pnpm lint:own` runs our own rules, and `pnpm lint:files PATH` both on a file or folder |
 | `pnpm format` | Writes the format of the files that you changed |
 | `pnpm check` | What a pull request has to pass |
 | `pnpm check:all` | The same with every test. Run it on a Mac with the public Office files in `reference/` before a release |

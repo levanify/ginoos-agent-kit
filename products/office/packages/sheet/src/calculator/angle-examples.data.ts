@@ -1,5 +1,6 @@
 export const angleExamples = {
   ACOS: [
+    // oxlint-disable-next-line oxc/approx-constant -- the result that we compare with, as it was written down
     ['ACOS(-1)', 3.141592653589793],
     ['ACOS(-0.999999999999)', 3.1415912393918735],
     ['ACOS(-0.9)', 2.6905658417935308],
@@ -13,7 +14,7 @@ export const angleExamples = {
     ['ACOS(0.5)', 1.0471975511965976],
     ['ACOS(0.75)', 0.7227342478134157],
     ['ACOS(0.9)', 0.45102681179626236],
-    ['ACOS(0.999999999999)', 1.4141979198683931e-06],
+    ['ACOS(0.999999999999)', 1.4141979198683931e-6],
     ['ACOS(1)', 0.0],
   ],
   ASIN: [
@@ -54,6 +55,7 @@ export const angleExamples = {
     ['ACOT(10)', 0.09966865249116202],
     ['ACOT(-10)', 3.0419240010986313],
     ['ACOT(1e+200)', 1e-200],
+    // oxlint-disable-next-line oxc/approx-constant -- the result that we compare with, as it was written down
     ['ACOT(-1e+200)', 3.141592653589793],
   ],
   ATAN: [
@@ -82,6 +84,7 @@ export const angleExamples = {
   ATAN2: [
     ['ATAN2(1,0)', 0.0],
     ['ATAN2(0,1)', 1.5707963267948966],
+    // oxlint-disable-next-line oxc/approx-constant -- the result that we compare with, as it was written down
     ['ATAN2(-1,0)', 3.141592653589793],
     ['ATAN2(0,-1)', -1.5707963267948966],
     ['ATAN2(1,1)', 0.7853981633974483],

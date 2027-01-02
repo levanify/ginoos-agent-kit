@@ -50,11 +50,7 @@ export class Looking {
   }
 
   ask(organisation: string): Effect.Effect<void, LookTrouble> {
-    return this.#its.database.atTheDoor((tx) =>
-      Effect.gen(function* () {
-        yield* tx.tell(ending.askToLook, { organisation })
-      }),
-    )
+    return this.#its.database.atTheDoor((tx) => Effect.asVoid(tx.tell(ending.askToLook, { organisation })))
   }
   closeAgain(): Effect.Effect<void, LookTrouble> {
     return Effect.gen({ self: this }, function* () {
@@ -78,7 +74,7 @@ export class Looking {
         { organisation_id: organisation } = taken
       const found = yield* database.onWith(taken, (tx) => this.#look(tx, organisation))
       if (found === 'changed') accessChanged(organisation)
-      if (found instanceof LetterNotSent) return yield* Effect.fail(found)
+      if (typeof found !== 'string') return yield* found
       if (found !== 'goes') return
       yield* removeFiles(organisation)
       yield* database.onWith(taken, (tx) => tx.tell(ending.deleteRows, {}))

@@ -39,17 +39,17 @@ export const pastUpTo = Effect.fn('pastUpTo')(function* (
   held: HeldFile,
   to: number,
 ): Effect.fn.Return<{ readonly past: readonly Past[]; readonly from: number }, Trouble> {
-  let from = to,
-    past = [
-      ...(yield* pastBetween(work, held.key, to, Math.max(to, held.oldest))),
-      ...held.after(Math.max(to, held.oldest)),
-    ]
+  const past = [
+    ...(yield* pastBetween(work, held.key, to, Math.max(to, held.oldest))),
+    ...held.after(Math.max(to, held.oldest)),
+  ]
+  let from = to
   for (;;) {
     const known = new Set<string>(past.map((c) => c.id)),
       before = yield* work.tx.all(change.find, { ids: past.flatMap((c) => c.undoes).filter((id) => !known.has(id)) }),
       first = Math.min(from, ...before.map((c) => c.revision - 1))
     if (first === from || to - first > mostBefore) return { past, from }
-    past = [...(yield* pastBetween(work, held.key, first, from)), ...past]
+    past.unshift(...(yield* pastBetween(work, held.key, first, from)))
     from = first
   }
 })

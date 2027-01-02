@@ -19,7 +19,8 @@ import { readMemory, usualNext, type Memory } from './memory.ts'
 import { asTable, cellsIn } from './table-place.ts'
 
 export type OpenedBlocks =
-  { readonly kind: 'editable'; readonly chart: Chart } | { readonly kind: 'kept'; readonly why: string }
+  | { readonly kind: 'editable'; readonly chart: Chart }
+  | { readonly kind: 'kept'; readonly why: string }
 export const newerKind = 'It is one of the newer kinds that Office 2016 added'
 const kept = (why: string): OpenedBlocks => ({ kind: 'kept', why })
 const yes = (text: string | undefined): boolean => text === '1' || text === 'true'

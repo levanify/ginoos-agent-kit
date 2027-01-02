@@ -131,7 +131,7 @@ export const anotherFile = 'This draft also changes another file that you cannot
 const choicesOf = (kept: readonly ReviewItem[], file: string): ReadonlyMap<string, ReviewItem> =>
   new Map(kept.filter((k) => k.artifact_id === file).map((k) => [k.place, k]))
 const decisionIn = (its: ReviewItem | undefined): readonly Decided[] =>
-  its === undefined || its.choice === null || its.decided_by === null
+  its?.choice == null || its.decided_by === null
     ? []
     : [
         {
@@ -179,7 +179,10 @@ const numbersBetween = Effect.fn('numbersBetween')(function* (
     tried: { readonly main: Opened; readonly made: Recorded }[] = [],
     trails = new Map<string, Trail>()
   if (files.size < 2) return { found, shown }
-  for (const { main } of parts) trails.set(main.row.id, yield* trailOf(work, main, 0))
+  for (const { main } of parts) {
+    const trail = yield* trailOf(work, main, 0)
+    trails.set(main.row.id, trail)
+  }
   const goingThrough = Effect.gen(function* () {
     for (const { main, branch, principal } of parts) {
       const file = main.row.id,
@@ -205,11 +208,10 @@ const numbersBetween = Effect.fn('numbersBetween')(function* (
       if (made === undefined || 'refusal' in made) continue
       tried.push({ main, made })
       const ways = main.type.wentIn(made)
-      if (ways !== undefined)
-        trails.set(
-          file,
-          yield* trailOf(work, main, 0, [{ id: file, revision: main.held.revision + 1, undoes: [], ways }]),
-        )
+      if (ways !== undefined) {
+        const trail = yield* trailOf(work, main, 0, [{ id: file, revision: main.held.revision + 1, undoes: [], ways }])
+        trails.set(file, trail)
+      }
     }
   })
   yield* Effect.ensuring(

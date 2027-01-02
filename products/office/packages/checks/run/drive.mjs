@@ -96,6 +96,7 @@ async function newPerson(person) {
   })
   await page.context().route('**/*', async (route) => {
     const { late } = lineOf(page)
+    // oxlint-disable-next-line kit/no-real-wait -- this is the slow line that a person can ask for
     if (late > 0) await new Promise((go) => setTimeout(go, late))
     await route.fallback().catch(() => undefined)
   })
@@ -110,6 +111,7 @@ async function newPerson(person) {
         let last = Promise.resolve()
         return (go) => {
           const { late } = mine,
+            // oxlint-disable-next-line kit/no-real-wait -- this is the slow line that a person can ask for
             waited = new Promise((done) => setTimeout(done, late))
           last = last
             .then(() => waited)

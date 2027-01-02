@@ -61,6 +61,7 @@ export const readLicence = Effect.fn('readLicence')(function* (
       return protectedHeader.typ === licenceKind && Result.isSuccess(read) ? read.success : notOurs()
     }),
     Effect.catchTag('NotVerified', ({ cause }) =>
+      // oxlint-disable-next-line kit/no-or-die -- a wrong licence is a JOSEError, so any other error is a bug of ours
       cause instanceof errors.JOSEError ? Effect.succeed(notOurs()) : Effect.die(cause),
     ),
   )

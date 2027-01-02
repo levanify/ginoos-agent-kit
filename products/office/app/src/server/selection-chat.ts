@@ -25,7 +25,8 @@ interface Content {
       }[])[]
     | undefined
   readonly text?:
-    readonly { readonly place: string; readonly text: string; readonly kind?: string | undefined }[] | undefined
+    | readonly { readonly place: string; readonly text: string; readonly kind?: string | undefined }[]
+    | undefined
   readonly next?: string | undefined
 }
 const change = taking({

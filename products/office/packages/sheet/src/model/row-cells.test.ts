@@ -25,8 +25,8 @@ const kinds: readonly ((n: number) => Cell)[] = [
   }),
   () => ({
     ...bare,
-    typed: Schema.decodeUnknownSync(UserText)('rich'),
-    rich: [{ text: Schema.decodeUnknownSync(UserText)('rich') }],
+    typed: Schema.decodeSync(UserText)('rich'),
+    rich: [{ text: Schema.decodeSync(UserText)('rich') }],
   }),
 ]
 it('T06 keeps the cells of a row as a map does, while cells come, change and go', () => {

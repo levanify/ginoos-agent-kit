@@ -251,7 +251,8 @@ export function arrangementOf<T extends OpenPages>(
   apply: (next: T) => void,
 ): NonNullable<ArrangementState['arrangement']> {
   let cached:
-    { readonly source: T; readonly step: Transition; readonly inverse: PagePatch; readonly next: T } | undefined
+    | { readonly source: T; readonly step: Transition; readonly inverse: PagePatch; readonly next: T }
+    | undefined
   function prepare(step: Transition) {
     const file = source()
     if (cached?.source === file && cached.step === step) return cached

@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core'
 import { builtPage } from '../src/beside-chat/built-pages.ts'
 import { makeExampleFiles } from './example-files.mjs'
 import { examplePeople } from './example-people.mjs'
+import { ageOf } from '../src/speed/since.ts'
 
 const [pictures, only] = process.argv.slice(2),
   appFolder = await builtPage('app'),
@@ -774,7 +775,7 @@ try {
           () => true,
           () => false,
         ),
-      `they are checked once the line is there (after ${Date.now() - began} ms)`,
+      `they are checked once the line is there (after ${ageOf(began)} ms)`,
     )
     await picture(late, 'late-line')
     await late.context().close()

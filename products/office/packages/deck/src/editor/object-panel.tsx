@@ -14,7 +14,13 @@ const previews = { picture: 'Shown by a picture', icon: 'Shown by an icon', none
 
 function uploaded(view: DeckView, file: File, embeds: boolean): Asked<string | undefined> {
   return Effect.gen(function* () {
-    const bytes = file.size > largest ? undefined : new Uint8Array(yield* asked(() => file.arrayBuffer()))
+    const bytes =
+      file.size > largest
+        ? undefined
+        : yield* Effect.map(
+            asked(() => file.arrayBuffer()),
+            (buffer) => new Uint8Array(buffer),
+          )
     if (bytes === undefined || (embeds && objectFile(bytes) === undefined)) {
       view.say(
         embeds

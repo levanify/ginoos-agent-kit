@@ -68,7 +68,7 @@ const registered = (file) => { const name = /^packages\/([^/]+)\//.exec(file)?.[
 }
 /** Whether an import names the file that is really there. `./x.js` and `./x` can reach the same file, and would get past a check that compares paths. */
 export const realFile = (what) => /\.tsx?$/.test(what)
-export const resolve = (file, to) => { const parts = file.split('/').slice(0, -1); for (const p of to.split('/')) p === '..' ? parts.pop() : p !== '.' && parts.push(p); return parts.join('/').replace(/\.[cm]?[jt]sx?$/, '') + '.ts' }
+export const resolve = (file, to) => { const parts = file.split('/').slice(0, -1); for (const p of to.split('/')) { if (p === '..') parts.pop(); else if (p !== '.') parts.push(p) } return parts.join('/').replace(/\.[cm]?[jt]sx?$/, '') + '.ts' }
 /** Folders that a document names, such as `server/access/`, and that have no place here. */
 export function homeless(text) {
   const named = [...text.matchAll(/`(?:packages\/([\w-]+)|(core|ooxml|draw|sheet|deck|doc|server|react))\/(?:src\/)?([a-z/]+)\/`/g)].map((m) => [m[0], `packages/${m[1] ?? m[2]}/src/${m[3]}/`])

@@ -46,8 +46,7 @@ export const journal = taking({
     if (retiring)
       return (
         !staged &&
-        current !== null &&
-        pending === current.model.request &&
+        pending === current?.model.request &&
         retiring.object !== current.object &&
         retiring.model.request !== pending
       )

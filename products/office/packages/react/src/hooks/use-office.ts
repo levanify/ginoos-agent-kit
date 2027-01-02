@@ -6,7 +6,8 @@ import type { Me } from '../connection/person-pages.ts'
 
 export const OfficeContext = createContext<Office | undefined>(undefined)
 type Workspace =
-  ReturnType<typeof Connection.forWorkspace<never>> | ReturnType<typeof Connection.forWorkspace<Extension>>
+  | ReturnType<typeof Connection.forWorkspace<never>>
+  | ReturnType<typeof Connection.forWorkspace<Extension>>
 export const ConnectionContext = createContext<Workspace | undefined>(undefined)
 
 export function useOffice(): Office {

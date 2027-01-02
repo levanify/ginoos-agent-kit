@@ -9,7 +9,7 @@ function linked(state: Link['state'], value: number | null, artifact = 'a_gone')
   const book = richWorkbook(),
     [link] = book.margin.links
   if (link === undefined) throw new Error('The workbook has a link')
-  book.margin.putLink(link.id, Schema.decodeUnknownSync(Link)({ ...link, artifact, state, value }))
+  book.margin.putLink(link.id, Schema.decodeSync(Link)({ ...link, artifact, state, value }))
   return openSheet(calculated(book))
 }
 const ask = (file: OpenSheet, edit: RawEdit): ReturnType<OpenSheet['request']> =>

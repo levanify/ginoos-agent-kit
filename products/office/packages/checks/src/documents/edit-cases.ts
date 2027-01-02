@@ -35,7 +35,7 @@ const onCharts: ReadonlySet<string> = new Set([
   'copyChart',
 ])
 export function formGuard(): Guard {
-  const person = Schema.decodeUnknownSync(PersonId)('u_1')
+  const person = Schema.decodeSync(PersonId)('u_1')
   return { principal: { role: 'owner', via: 'person', person, member: (id) => id === person } }
 }
 function beforeEdit(name: string): readonly RawEdit[] {

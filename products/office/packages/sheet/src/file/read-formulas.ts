@@ -16,7 +16,8 @@ export interface FormulaTag {
   readonly area: Area | undefined
   readonly group: string | undefined
   readonly table:
-    { readonly both: boolean; readonly row: boolean; readonly first: string; readonly second: string } | undefined
+    | { readonly both: boolean; readonly row: boolean; readonly first: string; readonly second: string }
+    | undefined
 }
 const attributeIn = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1]
 const yes = (text: string | undefined): boolean => text === '1' || text === 'true'

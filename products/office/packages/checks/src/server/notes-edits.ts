@@ -66,8 +66,8 @@ export function lineAt(file: NotesReader, at: string): LineId | Refusal<'deleted
   return file.lines.has(id) ? id : refuse('deleted', `The line ${at} was deleted`)
 }
 function contentOf(given: typeof Given.Type, context: Context): Content | Refusal<'invalid'> {
-  if ('text' in given) return { kind: 'text', text: Schema.decodeUnknownSync(UserText)(given.text) }
-  if ('number' in given) return { kind: 'number', number: Schema.decodeUnknownSync(Amount)(given.number) }
+  if ('text' in given) return { kind: 'text', text: Schema.decodeSync(UserText)(given.text) }
+  if ('number' in given) return { kind: 'number', number: Schema.decodeSync(Amount)(given.number) }
   const found = context.linked(given.from, given.address),
     value = found === 'gone' ? undefined : found?.rows[0]?.[0]
   if (found === undefined || found === 'gone' || value?.kind !== 'number')
@@ -77,10 +77,10 @@ function contentOf(given: typeof Given.Type, context: Context): Content | Refusa
     number: value.number,
     source: {
       artifact: found.artifact,
-      address: Schema.decodeUnknownSync(LastingPlace)(given.address),
+      address: Schema.decodeSync(LastingPlace)(given.address),
       place: Schema.decodeUnknownSync(LastingPlace)(found.mark.split('|')[0]),
-      at: Schema.decodeUnknownSync(Amount)(found.revision),
-      mark: Schema.decodeUnknownSync(LastingMark)(found.mark),
+      at: Schema.decodeSync(Amount)(found.revision),
+      mark: Schema.decodeSync(LastingMark)(found.mark),
     },
   }
 }
@@ -128,7 +128,7 @@ export const insertLine = defineEdit<NotesReader, Notes>()({
       ? after
       : isRefusal(content)
         ? content
-        : { id: Schema.decodeUnknownSync(LineId)(`l_${context.ids.next()}`), after, content }
+        : { id: Schema.decodeSync(LineId)(`l_${context.ids.next()}`), after, content }
   },
   check: (file, edit) =>
     edit.after === 'start' || file.lines.has(edit.after)
@@ -162,7 +162,7 @@ export const deleteLine = defineEdit<NotesReader, Notes>()({
   example: { at: 'L1' },
 })
 function takeOut(file: Notes, id: LineId) {
-  const content = file.lines.get(id) ?? { kind: 'text' as const, text: Schema.decodeUnknownSync(UserText)('') },
+  const content = file.lines.get(id) ?? { kind: 'text' as const, text: Schema.decodeSync(UserText)('') },
     after = file.order[file.order.indexOf(id) - 1] ?? 'start'
   file.remove(id)
   return undoWith(putLineBack, { id, after, content })
@@ -181,11 +181,11 @@ export const remark = defineEdit<NotesReader, Notes>()({
       ? line
       : {
           remark: {
-            id: Schema.decodeUnknownSync(RemarkId)(`r_${context.ids.next()}`),
+            id: Schema.decodeSync(RemarkId)(`r_${context.ids.next()}`),
             line,
-            text: Schema.decodeUnknownSync(UserText)(input.text),
+            text: Schema.decodeSync(UserText)(input.text),
             secret: false,
-            by: Schema.decodeUnknownSync(UserText)(context.author),
+            by: Schema.decodeSync(UserText)(context.author),
             from: null,
           },
         }
@@ -212,11 +212,11 @@ export const setSecret = defineEdit<NotesReader, Notes>()({
       ? line
       : {
           remark: {
-            id: Schema.decodeUnknownSync(RemarkId)(`r_${context.ids.next()}`),
+            id: Schema.decodeSync(RemarkId)(`r_${context.ids.next()}`),
             line,
-            text: Schema.decodeUnknownSync(UserText)(input.text),
+            text: Schema.decodeSync(UserText)(input.text),
             secret: true,
-            by: Schema.decodeUnknownSync(UserText)(context.author),
+            by: Schema.decodeSync(UserText)(context.author),
             from: null,
           },
         }

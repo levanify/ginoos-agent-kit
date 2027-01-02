@@ -66,7 +66,7 @@ export const recentExamples: Readonly<Record<string, readonly (readonly [formula
   ],
   REGEXREPLACE: [
     ['REGEXREPLACE("Smith, John","(\\w+), (\\w+)","$2 $1")', 'John Smith'],
-    ['REGEXREPLACE("Smith, John","(?<last>\\w+), (?<first>\\w+)","${first} ${last}")', 'John Smith'],
+    [`REGEXREPLACE("Smith, John","(?<last>\\w+), (?<first>\\w+)","\${first} \${last}")`, 'John Smith'],
     ['REGEXREPLACE("a1b2c3","\\d","#")', 'a#b#c#'],
     ['REGEXREPLACE("a1b2c3","\\d","#",2)', 'a1b#c3'],
     ['REGEXREPLACE("a1b2c3","\\d","#",-1)', 'a1b2c#'],

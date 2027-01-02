@@ -165,12 +165,12 @@ export const blackPicture = new Uint8Array(
 )
 
 export const oneNumber = (artifact: string, address: string, latest: number, old: boolean): LinkedRange => ({
-  artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-  address: Schema.decodeUnknownSync(Address)(address),
+  artifact: Schema.decodeSync(ArtifactId)(artifact),
+  address: Schema.decodeSync(Address)(address),
   revision: latest,
   mark: 'stamp' + latest,
   old,
-  rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(latest) }]],
+  rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(latest) }]],
   shown: [[String(latest)]],
   format: undefined,
 })

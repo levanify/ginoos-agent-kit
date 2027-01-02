@@ -11,11 +11,7 @@ export function shownIn(block: Block, node: Position, owner: CellNode): Scalar {
     c = block.columns === 1 ? 0 : right
   return r < block.rows && c < block.columns ? (block.at(r, c) ?? 0) : failures.missing
 }
-export const listShownBy = (
-  node: CellNode,
-  owner: CellNode | undefined,
-  block: Block | undefined,
-): Block | undefined =>
+export const listShownBy = (node: CellNode, owner: CellNode | undefined, block: Block | undefined): Block | undefined =>
   node.kind === 'shown' &&
   owner?.kind === 'spilling' &&
   owner.step === steps.done &&

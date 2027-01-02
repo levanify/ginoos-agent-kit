@@ -113,7 +113,7 @@ async function inBrowser(expected: typeof calculation.Type) {
   try {
     const first = await lines[Symbol.asyncIterator]().next()
     if (first.done === true) throw Error('Vite closed without a preview address')
-    const address = Schema.decodeUnknownSync(
+    const address = Schema.decodeSync(
       Schema.String.check(isAddress(), Schema.isPattern(/^http:\/\/127\.0\.0\.1:\d+\/$/)),
     )(first.value)
     const browser = await chromium.launch({ channel: 'chrome', headless: true })

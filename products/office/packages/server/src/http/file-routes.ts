@@ -50,7 +50,9 @@ export function fileRoutes(doors: Doors): readonly Page[] {
           const size = yield* sizeToArrive(desk, id, key)
           if (isRefusal(size)) return refused(size)
           const bytes = yield* bytesOf(ask.request, size)
-          return isRefusal(bytes) ? refused(bytes) : answered(yield* takeUpload(desk, id, key, bytes))
+          if (isRefusal(bytes)) return refused(bytes)
+          const taken = yield* takeUpload(desk, id, key, bytes)
+          return answered(taken)
         }),
     },
     get('/v1/downloads/:id', (ask) =>

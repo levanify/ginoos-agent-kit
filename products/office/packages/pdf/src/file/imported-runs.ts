@@ -15,7 +15,7 @@ export interface Run extends SourceRun {
 
 function readRun(sheet: Sheet, resolve: Resolve, page: number, stream: string, body: string): Run | undefined {
   const header = /^BT (\/[\w.-]+) (\d{1,4}) Tf (-?\d{1,6}) (-?\d{1,6}) Td /.exec(body)
-  if (header === null || header[1] === undefined) return undefined
+  if (header?.[1] === undefined) return undefined
   const size = Number(header[2]),
     face = metrics(sheet, resolve, header[1])
   if (isRefusal(face) || size === 0 || face.font.get('/Type') !== '/Font') return undefined

@@ -33,11 +33,7 @@ export interface PlotSpace {
   readonly first: Side
   readonly second: Side | undefined
 }
-export const at = (
-  { frame, flat }: PlotSpace,
-  along: number,
-  up: number,
-): { readonly x: number; readonly y: number } =>
+export const at = ({ frame, flat }: PlotSpace, along: number, up: number): { readonly x: number; readonly y: number } =>
   flat
     ? { x: frame.x + up * frame.width, y: frame.y + frame.height - along * frame.height }
     : { x: frame.x + along * frame.width, y: frame.y + frame.height - up * frame.height }

@@ -124,11 +124,7 @@ export const addPicture = defineEdit<WorkbookReader, Workbook>()({
     const { sheet: id, path, drawing, replacing, automatic } = recorded,
       sheet = book.sheet(id),
       { from } = drawing.anchor
-    if (
-      sheet === undefined ||
-      sheet.rows.positionOf(from.row) === undefined ||
-      sheet.columns.positionOf(from.column) === undefined
-    )
+    if (sheet?.rows.positionOf(from.row) === undefined || sheet.columns.positionOf(from.column) === undefined)
       return refuse('deleted', 'The cell for this picture has been deleted')
     if (replacing && !sheet.parts.drawings.some((d) => d.id === drawing.id && d.kind === 'picture'))
       return refuse('deleted', 'The picture has been deleted')

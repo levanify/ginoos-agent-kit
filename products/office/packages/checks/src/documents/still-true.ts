@@ -51,7 +51,7 @@ function wrongLinks(doc: DocReader): readonly string[] {
 }
 function quoted(doc: DocReader, at: string): string | undefined {
   const [, id = '', from, to] = /^(k_\w+):(\d+)-(\d+):/.exec(at) ?? [],
-    p = from === undefined || to === undefined ? undefined : doc.find(Schema.decodeUnknownSync(BlockId)(id))
+    p = from === undefined || to === undefined ? undefined : doc.find(Schema.decodeSync(BlockId)(id))
   return p === undefined ? undefined : doc.inline(p).text.slice(Number(from), Number(to))
 }
 function lostWords(before: DocReader, after: DocReader): readonly string[] {

@@ -58,6 +58,7 @@ export const circularExamples = {
     ['COS(PI())', -1.0],
     ['COS(PI()/2)', 6.123233995736766e-17],
     ['COS(PI()/3)', 0.5000000000000001],
+    // oxlint-disable-next-line oxc/approx-constant -- the result that we compare with, as it was written down
     ['COS(PI()/4)', 0.7071067811865476],
     ['COS(2*PI())', 1.0],
   ],
@@ -143,6 +144,7 @@ export const circularExamples = {
     ['CSC(PI())', 8165619676597685.0],
     ['CSC(PI()/2)', 1.0],
     ['CSC(PI()/3)', 1.1547005383792517],
+    // oxlint-disable-next-line oxc/approx-constant -- the result that we compare with, as it was written down
     ['CSC(PI()/4)', 1.4142135623730951],
     ['CSC(2*PI())', -4082809838298842.5],
   ],
@@ -171,6 +173,7 @@ export const circularExamples = {
     ['SEC(PI())', -1.0],
     ['SEC(PI()/2)', 1.633123935319537e16],
     ['SEC(PI()/3)', 1.9999999999999996],
+    // oxlint-disable-next-line oxc/approx-constant -- the result that we compare with, as it was written down
     ['SEC(PI()/4)', 1.414213562373095],
     ['SEC(2*PI())', 1.0],
   ],

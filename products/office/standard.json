@@ -1,15 +1,46 @@
 {
+  "ownStyle": "Its quotes, semicolons and width stand in about 4,500 files, and a new style would hide every other change in them",
+  "lintsData": "People write its tables of data, and its linter has always read them",
+  "lintParts": {
+    "reason": "One run over all of it was stopped by the system at 4.4 GB",
+    "parts": [
+      [
+        "packages/core",
+        "packages/ooxml",
+        "packages/office-addins",
+        "packages/pdf",
+        "packages/react",
+        "app"
+      ],
+      [
+        "packages/draw",
+        "packages/deck",
+        "packages/doc"
+      ],
+      [
+        "packages/server"
+      ],
+      [
+        "packages/sheet"
+      ],
+      [
+        "packages/checks/factory",
+        "packages/checks/run",
+        "packages/checks/lint",
+        "packaging",
+        "experiments"
+      ],
+      [
+        "packages/checks/src"
+      ]
+    ]
+  },
   "maxLines": {
     "experiments/calculation/calc.mjs": 1081,
     "packages/checks/lint/rules.mjs": 1014,
-    "packages/checks/run/deck-through-server.mjs": 836,
-    "packages/checks/run/doc-through-server.mjs": 647,
-    "packages/checks/run/sheet-through-server.mjs": 1031,
     "packages/checks/src/beside-chat/files-in-our-app.test.ts": 626,
     "packages/checks/src/engines/pivot-session.test.ts": 641,
-    "packages/checks/src/served/sheet-through-server.test.ts": 638,
-    "packages/draw/src/charts/draw-chart.test.ts": 781,
-    "packages/sheet/src/calculator/functions.test.ts": 642
+    "packages/draw/src/charts/draw-chart.test.ts": 781
   },
   "places": "packages/checks/lint/places.mjs",
   "map": [
@@ -379,7 +410,6 @@
       "holds": "small programs from before the building began"
     }
   ],
-  "old": [],
   "plain": {
     "packages/core/src/define/action-client.ts": "Customers call an action and wait for its promise, also on a page that does not load Effect.",
     "packages/draw/src/fonts/font-book.ts": "A published function that gives a promise for the fonts, also on a page that does not load Effect.",

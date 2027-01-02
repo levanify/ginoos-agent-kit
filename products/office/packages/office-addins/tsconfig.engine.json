@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src/model",
+    "src/excel",
+    "src/powerpoint",
+    "src/*.ts"
+  ],
+  "exclude": [
+    "src/editor",
+    "src/public.ts",
+    "**/*.cases.ts",
+    "**/*.cases.tsx",
+    "**/*.test.ts",
+    "**/*.test.tsx"
+  ]
+}

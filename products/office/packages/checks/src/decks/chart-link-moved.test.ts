@@ -23,8 +23,8 @@ const sheet: Record<string, readonly (readonly (string | number)[])[]> = {
   ],
 }
 const linked: Context['linked'] = (id, address) => ({
-  artifact: Schema.decodeUnknownSync(ArtifactId)(id),
-  address: Schema.decodeUnknownSync(Address)(address),
+  artifact: Schema.decodeSync(ArtifactId)(id),
+  address: Schema.decodeSync(Address)(address),
   revision: 2,
   old: false,
   mark: 'm',
@@ -32,8 +32,8 @@ const linked: Context['linked'] = (id, address) => ({
   rows: (sheet[address] ?? []).map((row) =>
     row.map((v) =>
       typeof v === 'number'
-        ? { kind: 'number', number: Schema.decodeUnknownSync(Amount)(v) }
-        : { kind: 'text', text: Schema.decodeUnknownSync(UserText)(v) },
+        ? { kind: 'number', number: Schema.decodeSync(Amount)(v) }
+        : { kind: 'text', text: Schema.decodeSync(UserText)(v) },
     ),
   ),
   shown: (sheet[address] ?? []).map((row) => row.map(String)),

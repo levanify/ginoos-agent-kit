@@ -38,6 +38,7 @@ function Opened({ host, fonts, place, sheet }: DocumentEditorInput): ReactNode {
     <div
       ref={root}
       className="ao ao-doc"
+      role="presentation"
       onKeyDown={(event) => {
         goRound(event, view.takeKeys)
       }}

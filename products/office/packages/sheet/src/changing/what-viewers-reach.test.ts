@@ -58,7 +58,7 @@ function reached(book: WorkbookReader, role: Role): Readonly<Record<string, stri
     ...Object.fromEntries(asked),
     snapshot: everyTextIn(snapshot),
     links: JSON.stringify(linksIn(shown)),
-    copy: everyTextIn(copyOf(book, { role, from: Schema.decodeUnknownSync(ArtifactId)('a_copy') })),
+    copy: everyTextIn(copyOf(book, { role, from: Schema.decodeSync(ArtifactId)('a_copy') })),
     xlsx: isRefusal(clean) ? '' : everyTextIn(clean.bytes),
     pages: drawn(book),
     csv: book.sheets

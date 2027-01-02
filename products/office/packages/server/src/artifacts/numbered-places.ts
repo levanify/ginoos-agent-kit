@@ -172,7 +172,7 @@ function askedBefore(file: History, reads: readonly Sight[], asked: readonly str
     if (!read.own || read.revision === 0) continue
     const keys = file.asOf(read.revision, () => now.flatMap(ends).flatMap((at) => file.placeOf(at) ?? []))
     const before = file.asOf(read.revision - 1, () => keys.flatMap((key) => file.shownAt(key) ?? []))
-    now = [...new Set([...now, ...before])]
+    now = [...new Set(now).union(new Set(before))]
   }
   return out
 }

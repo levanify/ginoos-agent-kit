@@ -6,7 +6,7 @@ import { sheet } from './sheet.ts'
 import { whiteboard, NoteId } from './whiteboard.ts'
 import { open, type Handlers, type Role, type SignedIn } from './server.ts'
 
-const read = Schema.decodeUnknownSync
+const read = Schema.decodeSync
 const office = createOffice({ types: { sheet, whiteboard } }), base = read(Revision)(7)
 const model = await office.open('sheet', read(ArtifactId)('a_1'))
 model?.edit(base, [{ edit: 'insertRows', before: read(Position)(14), count: 2 }])

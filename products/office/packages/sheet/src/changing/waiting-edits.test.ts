@@ -33,15 +33,15 @@ class Office {
     if ('refusal' in made) throw new Error(made.refusal.message)
   }
   readonly saved = (recorded: Recorded, changeId: string): Change => ({
-    id: Schema.decodeUnknownSync(ChangeId)(`h_${++this.#revision}`),
-    revision: Schema.decodeUnknownSync(Revision)(this.#revision),
+    id: Schema.decodeSync(ChangeId)(`h_${++this.#revision}`),
+    revision: Schema.decodeSync(Revision)(this.#revision),
     changeId,
     by: 'u',
     byName: 'U',
     via: 'web',
     session: 's',
     at: atNine.now,
-    requestId: Schema.decodeUnknownSync(RequestId)('q_1'),
+    requestId: Schema.decodeSync(RequestId)('q_1'),
     undoes: [],
     says: '',
     recorded,

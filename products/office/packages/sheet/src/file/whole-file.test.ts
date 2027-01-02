@@ -163,21 +163,21 @@ describe('new pictures', () => {
   it('S28 puts a picture on a sheet and reads it again', () => {
     const book = opened(madeFile({ sheets: [{ rows }] })),
       [sheet] = book.sheets,
-      path = Schema.decodeUnknownSync(UserText)('xl/media/image1.png'),
-      zero = Schema.decodeUnknownSync(Amount)(0)
+      path = Schema.decodeSync(UserText)('xl/media/image1.png'),
+      zero = Schema.decodeSync(Amount)(0)
     if (sheet === undefined) throw new Error('The file has a sheet')
     book.putKept(path, Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))
     book.putPart(sheet.id, 'drawings', [
       {
-        id: Schema.decodeUnknownSync(DrawingId)('g_new'),
+        id: Schema.decodeSync(DrawingId)('g_new'),
         kind: 'picture',
-        name: Schema.decodeUnknownSync(UserText)('Logo'),
-        about: Schema.decodeUnknownSync(UserText)('Our <logo>'),
+        name: Schema.decodeSync(UserText)('Logo'),
+        about: Schema.decodeSync(UserText)('Our <logo>'),
         part: path,
         anchor: {
           from: { row: rowKey(3), column: columnKey(2), right: zero, down: zero },
-          width: Schema.decodeUnknownSync(Amount)(952_500),
-          height: Schema.decodeUnknownSync(Amount)(476_250),
+          width: Schema.decodeSync(Amount)(952_500),
+          height: Schema.decodeSync(Amount)(476_250),
           follows: 'place',
         },
       },

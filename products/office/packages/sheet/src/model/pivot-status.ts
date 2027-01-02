@@ -189,7 +189,8 @@ export class PivotLookup {
   readonly #reports = new Map<Pivot, Inspection>()
   readonly #book: WorkbookReader
   #running:
-    { readonly pivot: Pivot; readonly r: number; readonly c: number; readonly rows: readonly RowKey[] } | undefined
+    | { readonly pivot: Pivot; readonly r: number; readonly c: number; readonly rows: readonly RowKey[] }
+    | undefined
   constructor(book: WorkbookReader) {
     this.#book = book
   }

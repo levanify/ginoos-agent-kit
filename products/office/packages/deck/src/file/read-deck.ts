@@ -164,7 +164,7 @@ export function readDeck(bytes: Uint8Array, title?: string): OpenedDeck {
   if (own.broken) notes.push('Our comments and links in this file could not be read, and were left out')
   const base = new Deck({ title: '', savedTitle: '', main, slides: [], sections: [], parts, margin: new Margin() }),
     tree = base.tree(main)
-  if (tree === undefined || tree.name !== 'p:presentation') notOffice('This is not a PowerPoint file')
+  if (tree?.name !== 'p:presentation') notOffice('This is not a PowerPoint file')
   for (const [path, part] of parts)
     if (part.loose !== true && part.type.endsWith('+xml') && base.tree(path) === undefined)
       notOffice('A part of this file is empty, so we cannot read it')
@@ -179,7 +179,7 @@ export function readDeck(bytes: Uint8Array, title?: string): OpenedDeck {
     const saved = own.slides.get(String(entry.number)),
       part = parts.get(entry.path),
       slide = base.tree(entry.path)
-    if (slide === undefined || slide.name !== 'p:sld') notOffice('A slide in this file cannot be read')
+    if (slide?.name !== 'p:sld') notOffice('A slide in this file cannot be read')
     if (saved !== undefined && saved.shapes.size + saved.tables.size + saved.floors.size > 0 && part !== undefined)
       parts.set(
         entry.path,

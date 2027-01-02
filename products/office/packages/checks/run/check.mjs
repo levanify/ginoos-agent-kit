@@ -4,13 +4,16 @@ import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// oxlint-disable-next-line kit/no-real-clock -- it tells how long each step took, and this file has to work without any other
+const secondsSince = (start) => Math.round((performance.now() - start) / 1000)
+
 const root = fileURLToPath(new URL('../../../', import.meta.url)),
   isAll = process.argv.includes('--all'),
   isSerial = process.env.OFFICE_CHECK_SERIAL === '1',
   // A laptop runs other work as well. A machine of GitHub has 16 GB for this alone.
   limit = process.env.GITHUB_ACTIONS === 'true' ? '4GiB' : '1536MiB',
   lanes = isSerial ? 1 : Math.max(2, Math.floor(availableParallelism() / 2))
-// The scripts `lint` and `typecheck` come in as words, so that package.json says what `check` runs.
+// Scripts such as `typecheck` come in as words, so that package.json says what `check` runs.
 const { scripts } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 const steps = [
   ...process.argv
@@ -19,14 +22,13 @@ const steps = [
     .map((words) => words.split(' ').at(-1))
     .map((name) => [name, ...scripts[name].replace(/^node /, '').split(' ')]),
   ['rules', 'packages/checks/run/rules.mjs'],
-  ['format', 'packages/checks/run/format.mjs'],
 ]
 const started = performance.now(),
   failed = []
 const run = ([name, ...args]) =>
   new Promise((done) => {
     const from = performance.now(),
-      env = name === 'lint' ? { ...process.env, GOMEMLIMIT: process.env.GOMEMLIMIT ?? limit } : process.env
+      env = name === 'lint:own' ? { ...process.env, GOMEMLIMIT: process.env.GOMEMLIMIT ?? limit } : process.env
     const child = spawn(process.execPath, args, { cwd: root, env })
     let out = ''
     const keep = (part) => {
@@ -36,7 +38,7 @@ const run = ([name, ...args]) =>
     child.stderr.on('data', keep)
     child.on('close', (code) => {
       if (code !== 0) failed.push(name)
-      const seconds = Math.round((performance.now() - from) / 1000)
+      const seconds = secondsSince(from)
       console.log(`\n== ${name}: ${code === 0 ? 'passed' : 'FAILED'} in ${seconds} s\n${out.trim()}`)
       done()
     })
@@ -47,7 +49,5 @@ await Promise.all(
   }),
 )
 if (isAll) await run(['tests', 'packages/checks/factory/runtime/tests.ts', ...(isSerial ? ['--workers=1'] : [])])
-console.log(
-  `\n${failed.length === 0 ? 'Passed' : `FAILED: ${failed.join(', ')}`} in ${Math.round((performance.now() - started) / 1000)} s`,
-)
+console.log(`\n${failed.length === 0 ? 'Passed' : `FAILED: ${failed.join(', ')}`} in ${secondsSince(started)} s`)
 process.exitCode = failed.length === 0 ? 0 : 1

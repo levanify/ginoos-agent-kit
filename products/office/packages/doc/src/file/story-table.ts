@@ -28,14 +28,14 @@ export function readStoryTable(table: Element, startsPage: boolean, { doc, note,
     ownLines = readBorders(theme, child(settings, 'w:tblBorders')),
     ownPadding = readEdges(child(settings, 'w:tblCellMar'))
   const linesOf = (seat: Seat, properties: Element | undefined, end: number, layers: readonly TableLayer[]) => {
-    let whole: Borders = {},
+    const whole: Borders = {},
       cell: Borders = {}
     for (const layer of layers) {
-      whole = { ...whole, ...readBorders(theme, child(layer.table, 'w:tblBorders')) }
-      cell = { ...cell, ...readBorders(theme, child(layer.cell, 'w:tcBorders')) }
+      Object.assign(whole, readBorders(theme, child(layer.table, 'w:tblBorders')))
+      Object.assign(cell, readBorders(theme, child(layer.cell, 'w:tcBorders')))
     }
-    whole = { ...whole, ...ownLines }
-    cell = { ...cell, ...readBorders(theme, child(properties, 'w:tcBorders')) }
+    Object.assign(whole, ownLines)
+    Object.assign(cell, readBorders(theme, child(properties, 'w:tcBorders')))
     const line = (side: (typeof sides)[number], outer: boolean, inner: 'insideH' | 'insideV'): Line | undefined =>
       side in cell ? cell[side] : whole[outer ? side : inner]
     return {
@@ -45,13 +45,13 @@ export function readStoryTable(table: Element, startsPage: boolean, { doc, note,
       right: line('right', seat.column + seat.wide >= count, 'insideV'),
     }
   }
-  const paddingOf = (properties: Element | undefined, layers: readonly TableLayer[]): Edges<number> =>
-    [
-      ...layers.map((layer) => readEdges(child(layer.table, 'w:tblCellMar'))),
-      ownPadding,
-      ...layers.map((layer) => readEdges(child(layer.cell, 'w:tcMar'))),
-      readEdges(child(properties, 'w:tcMar')),
-    ].reduce<Edges<number>>((under, over) => ({ ...under, ...over }), usualPadding)
+  const paddingOf = (properties: Element | undefined, layers: readonly TableLayer[]): Edges<number> => {
+    const padding = { ...usualPadding }
+    for (const layer of layers) Object.assign(padding, readEdges(child(layer.table, 'w:tblCellMar')))
+    Object.assign(padding, ownPadding)
+    for (const layer of layers) Object.assign(padding, readEdges(child(layer.cell, 'w:tcMar')))
+    return Object.assign(padding, readEdges(child(properties, 'w:tcMar')))
+  }
   const goesOn = (row: number, column: number): boolean =>
     seats[row]?.some((s) => s.column === column && s.merge === 'goes-on') === true
   const shownIn = (from: number, to: number): number => rows.slice(from, to).filter((row) => !isHiddenRow(row)).length

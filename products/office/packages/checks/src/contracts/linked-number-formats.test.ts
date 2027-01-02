@@ -24,7 +24,7 @@ function source() {
       ? undefined
       : {
           ...value,
-          artifact: Schema.decodeUnknownSync(ArtifactId)(id),
+          artifact: Schema.decodeSync(ArtifactId)(id),
           address: Schema.decodeUnknownSync(Address)(value.at),
           revision: 1,
         }

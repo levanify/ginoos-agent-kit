@@ -23,6 +23,7 @@ import {
   type Company,
   type Place,
 } from './test-office.ts'
+import { ageOf } from '../speed/since.ts'
 
 const line = (text: string) => [{ edit: 'insertLine', after: 'start', line: { text } }]
 const Results = Schema.Struct({ results: Schema.Array(giving({ id: Schema.String })) })
@@ -147,7 +148,7 @@ describe('people, groups, organisations and agents of Agent Access', () => {
     people.leave(personIn(acme, 'zoe'), acme.id)
     people.disallow(agent.shows['authorization']?.replace('Bearer ', '') ?? '')
     await Promise.all([soon.next('closed'), agents.next('closed')])
-    expect(Date.now() - began).toBeLessThan(15_000)
+    expect(ageOf(began)).toBeLessThan(15_000)
     expect([await sees(zoe, id), await sees(agent, id), await sees(acme.boss, id)]).toEqual([false, false, true])
   }, 60_000)
   it('P01 says that it cannot ask now while Agent Access is away, and goes on when it is back', async () => {

@@ -42,6 +42,16 @@ it('U03 refuses an incomplete response, invalid file or API error before any edi
   await expect(planFrom(answer([]))).resolves.toEqual({ reply: 'Ready', files: [] })
 })
 
+it('U03 says in words that the model answered in another form, whatever is wrong with its answer', async () => {
+  const said = (text: string): Response =>
+    Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] })
+  for (const other of [Response.json({ state: 'completed' }), said('Here is your plan'), said('{"reply":"Ready"}')])
+    await expect(planFrom(other)).rejects.toMatchObject({
+      _tag: 'ChatFailure',
+      message: 'The model did not return a usable response. Try again with a shorter request.',
+    })
+})
+
 it('U01 writes numeric cells and formulas, document headings and separate slides from one answer', async () => {
   const { files } = await planFrom(
     answer([

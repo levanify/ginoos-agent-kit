@@ -422,7 +422,9 @@ const registered = (file) => {
 export const realFile = (what) => /\.tsx?$/.test(what)
 export const resolve = (file, to) => {
   const parts = file.split('/').slice(0, -1)
-  for (const p of to.split('/')) p === '..' ? parts.pop() : p !== '.' && parts.push(p)
+  for (const p of to.split('/'))
+    if (p === '..') parts.pop()
+    else if (p !== '.') parts.push(p)
   return parts.join('/').replace(/\.[cm]?[jt]sx?$/, '') + '.ts'
 }
 /** Folders that a document names, such as `server/access/`, and that have no place here. */

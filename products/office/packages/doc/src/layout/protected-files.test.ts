@@ -67,7 +67,13 @@ it('F04 refuses unprotected input, a damaged result and a failing provider witho
   expect(Object.keys(documents)).toContain('openProtected')
   const { bytes } = await sealed()
   let calls = 0
-  const counted = { lock, unlock: (file: Uint8Array, asked: Asked) => (calls++, unlock(file, asked)) }
+  const counted = {
+    lock,
+    unlock: (file: Uint8Array, asked: Asked) => {
+      calls++
+      return unlock(file, asked)
+    },
+  }
   const plain = await unlock(bytes, finance)
   if (isRefusal(plain)) throw Error('The credential did not open the output')
   const open = (file: Uint8Array, using: typeof provider) =>

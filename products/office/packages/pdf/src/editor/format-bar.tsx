@@ -14,7 +14,8 @@ const keepName = 'keep'
 
 export function upload({ host }: Desk, file: File): Asked<string> {
   return Effect.gen(function* () {
-    const bytes = new Uint8Array(yield* asked(() => file.arrayBuffer()))
+    const buffer = yield* asked(() => file.arrayBuffer())
+    const bytes = new Uint8Array(buffer)
     return yield* asked(() => host.sendFile({ name: file.name, size: bytes.length, bytes: async () => bytes }))
   })
 }

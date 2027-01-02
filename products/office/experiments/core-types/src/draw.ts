@@ -17,7 +17,7 @@ export const setText: Edit<HasText, WritesText, 'setText', BoxText, BoxText> = d
   check: (state, edit) => state.textOf(edit.box) === undefined ? refuse('deleted', 'The text box is not there any more') : undefined,
   touches: (_state, edit) => [{ writes: placeOf(edit.box), what: 'content' }],
   apply: (state, edit) => undoWith(setText, { box: edit.box, text: state.setText(edit.box, edit.text) }),   // setting gives back the old text
-  example: { box: Schema.decodeUnknownSync(TextBoxId)('t_1'), text: Schema.decodeUnknownSync(UserText)('Revenue') },
+  example: { box: Schema.decodeSync(TextBoxId)('t_1'), text: Schema.decodeSync(UserText)('Revenue') },
 })
 
 // ---------------------------------------------------------------- charts
@@ -51,7 +51,7 @@ function copy(plan: Plan): Plan {
   }
 }
 type Wrong = 'no_primary_axis' | 'different_lengths'
-const count = (from: number) => { let next = from; return { take: () => Schema.decodeUnknownSync(SeriesNumber)(next++), next: () => next } }
+const count = (from: number) => { let next = from; return { take: () => Schema.decodeSync(SeriesNumber)(next++), next: () => next } }
 export const makeChart = (groups: NonEmpty<PlotGroup>): Chart | Refusal<Wrong> => build(groups, 0)
 /** The same chart with other series. A number only means something in the chart that gave it, so this is the only place that takes one. */
 export function changeChart(chart: Chart, groups: NonEmpty<PlotGroup<Known>>): Chart | Refusal<Wrong | 'same_number' | 'unknown_number'> {
@@ -67,7 +67,7 @@ function build(groups: NonEmpty<PlotGroup<Known>>, from: number): Chart | Refusa
   return new CheckedChart({ kind: 'axes', groups: each(groups, (g) => ({ kind: g.kind, axes: g.axes, series: each(g.series, (s) => ({ ...s, number: s.number ?? numbers.take() })) })) }, numbers.next())
 }
 export function makeScatter(series: NonEmpty<Dots>): Chart { const numbers = count(0); return new CheckedChart({ kind: 'scatter', series: each(series, (s) => ({ ...s, number: numbers.take() })) }, numbers.next()) }
-export const makePie = (slices: Series): Chart => new CheckedChart({ kind: 'pie', slices: { ...slices, number: Schema.decodeUnknownSync(SeriesNumber)(0) } }, 1)
+export const makePie = (slices: Series): Chart => new CheckedChart({ kind: 'pie', slices: { ...slices, number: Schema.decodeSync(SeriesNumber)(0) } }, 1)
 /** The only function that makes a chart's file part. It writes each series with its own number and its place in the order, and the axes that the groups need. */
 export function writeChart(chart: Chart): FilePart {
   const plan = CheckedChart.plan(chart)

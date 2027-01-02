@@ -93,7 +93,7 @@ interface Seen {
   readonly size: number
 }
 function flat(instructions: readonly Instruction[], x = 0, y = 0): readonly Seen[] {
-  return instructions.flatMap((i): readonly Seen[] => {
+  const seen = (i: Instruction): readonly Seen[] => {
     const none = { of: 'of' in i ? i.of : undefined, text: '', left: x, right: x, y, colour: '', bold: false, size: 0 }
     switch (i.kind) {
       case 'clip':
@@ -127,7 +127,8 @@ function flat(instructions: readonly Instruction[], x = 0, y = 0): readonly Seen
       case 'link':
         return [{ ...none, kind: i.kind }]
     }
-  })
+  }
+  return instructions.flatMap(seen)
 }
 const usual: SheetWindow = { left: 0, top: 0, width: 480, height: 300 }
 const seen = ({ book, sheet }: Made, window = usual, metrics = new SheetMetrics(book, sheet, fonts)): readonly Seen[] =>
@@ -244,8 +245,8 @@ describe('borders, merged cells and panes', () => {
     const book = made({ A1: 'corner', C1: 'top', A40: 'side', C40: 'inside' })
     put(book, 'view', {
       ...book.sheet.parts.view,
-      frozenRows: Schema.decodeUnknownSync(Amount)(1),
-      frozenColumns: Schema.decodeUnknownSync(Amount)(1),
+      frozenRows: Schema.decodeSync(Amount)(1),
+      frozenColumns: Schema.decodeSync(Amount)(1),
     })
     const still = seen(book),
       moved = seen(book, { ...usual, left: 48, top: 400 })
@@ -358,7 +359,7 @@ describe('looks that follow the values', () => {
   it('S14 draws a small chart in its cell', () => {
     const book = made({ A1: 1, B1: 3, C1: -2 })
     put(book, 'sparklines', [
-      Schema.decodeUnknownSync(Sparkline)({
+      Schema.decodeSync(Sparkline)({
         kind: 'column',
         at: book.area('D1'),
         source: book.formula('=A1:C1', 'D1'),
@@ -376,7 +377,7 @@ describe('looks that follow the values', () => {
       { A3: { fill: { pattern: 'solid', colour: { rgb: '#FFFF00' } } } },
     )
     put(book, 'tables', [
-      Schema.decodeUnknownSync(Table)({
+      Schema.decodeSync(Table)({
         id: 'b_1',
         name: 'T',
         area: book.area('A1:A3'),

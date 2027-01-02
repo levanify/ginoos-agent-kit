@@ -9,6 +9,11 @@ const NA = ERR['#N/A'],
   NAME = ERR['#NAME?'],
   NUL = ERR['#NULL!']
 class Rng {
+  s
+  r1
+  c1
+  r2
+  c2
   constructor(s, r1, c1, r2, c2) {
     this.s = s
     this.r1 = r1
@@ -18,6 +23,9 @@ class Rng {
   }
 }
 class Arr {
+  R
+  C
+  d
   constructor(R, C, d) {
     this.R = R
     this.C = C
@@ -110,7 +118,7 @@ export function build(w) {
     arrRef.set(id, [r1, c1, r2, c2])
     for (let r = r1; r <= r2; r++)
       for (let c = c1; c <= c2; c++) {
-        let k = r < S[s].R && c < S[s].C ? grids[s][r * S[s].C + c] : 0
+        const k = r < S[s].R && c < S[s].C ? grids[s][r * S[s].C + c] : 0
         if (k === id || !k) continue
         kind[k] = 3
         tree[k] = [id, r - r1, c - c1]
@@ -122,7 +130,7 @@ export function build(w) {
   const n = val.length,
     st = new Uint8Array(n),
     taint = new Uint8Array(n),
-    fnc = new Array(n).fill(null),
+    fnc = Array.from({ length: n }, () => null),
     arrVal = new Map()
   let T = 0
   const cyc = new Set()
@@ -141,17 +149,20 @@ export function build(w) {
     if (kind[id] === 0) return val[id]
     if (st[id] === 2) {
       T |= taint[id]
+      // oxlint-disable-next-line typescript/only-throw-error -- this is a sign for the calculation around it, and an error would collect its stack each time
       if (val[id] === MISSING) throw MISSING
       return val[id]
     }
     if (st[id] === 1) {
       for (let i = path.lastIndexOf(id); i < path.length; i++) cyc.add(path[i])
       T |= 4
+      // oxlint-disable-next-line typescript/only-throw-error -- this is a sign for the calculation around it, and an error would collect its stack each time
       if (val[id] === MISSING) throw MISSING
       return val[id]
     }
     compute(id)
     T |= taint[id]
+    // oxlint-disable-next-line typescript/only-throw-error -- this is a sign for the calculation around it, and an error would collect its stack each time
     if (val[id] === MISSING) throw MISSING
     return val[id]
   }
@@ -519,8 +530,8 @@ export function build(w) {
       let lo = 0,
         hi = list.length - 1
       while (lo <= hi) {
-        let mid = (lo + hi) >> 1,
-          j = mid
+        const mid = (lo + hi) >> 1
+        let j = mid
         while (j <= hi && (list[j] === null || list[j] instanceof Err || rank(list[j]) !== k)) j++
         if (j > hi) {
           hi = mid - 1
@@ -562,7 +573,7 @@ export function build(w) {
     return [d.getUTCFullYear(), d.getUTCMonth() + 1]
   }
   const rate = (n, p, pv, fv = 0, t = 0, g = 0.1) => {
-    let x = g
+    const x = g
     const F = (q) =>
       Math.abs(q) < 1e-12 ? pv + p * n + fv : pv * Math.pow(1 + q, n) + (p * (1 + q * t) * (Math.pow(1 + q, n) - 1)) / q + fv
     let x0 = x,
@@ -760,7 +771,7 @@ export function build(w) {
     SUMIF: (a, r, c) => {
       const g = a[0]
       if (g instanceof Err) return g
-      let q = a.length > 2 && a[2] !== MISS ? a[2] : g
+      const q = a.length > 2 && a[2] !== MISS ? a[2] : g
       if (q instanceof Err) return q
       const x = ifs(q, [[g, a[1]]], r, c)
       return x instanceof Err ? x : x[0]
@@ -971,6 +982,7 @@ export function build(w) {
         if (nm.startsWith('_XLL.') || nm === 'CELL')
           return () => {
             T |= nm === 'CELL' ? 16 : 1
+            // oxlint-disable-next-line typescript/only-throw-error -- this is a sign for the calculation around it, and an error would collect its stack each time
             throw NOT_OURS
           }
         const A = t.args.map((x) => comp(x, arr || ARRAYARGS[nm]))
@@ -1014,7 +1026,7 @@ export function build(w) {
           return () => NAME
         }
         return (s, r, c) => {
-          const q = new Array(A.length)
+          const q = Array.from({ length: A.length })
           for (let i = 0; i < A.length; i++) q[i] = A[i](s, r, c)
           return f(q, r, c)
         }

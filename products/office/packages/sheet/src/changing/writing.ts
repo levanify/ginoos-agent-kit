@@ -16,7 +16,13 @@ import { same } from './same.ts'
 import type { Content } from './step.ts'
 
 export type WriteReason =
-  'deleted' | 'not_allowed' | 'part_of_array' | 'part_of_sensitivity' | 'covered' | 'pivot' | 'linked'
+  | 'deleted'
+  | 'not_allowed'
+  | 'part_of_array'
+  | 'part_of_sensitivity'
+  | 'covered'
+  | 'pivot'
+  | 'linked'
 export const pasteReasons = [
   'deleted',
   'not_allowed',

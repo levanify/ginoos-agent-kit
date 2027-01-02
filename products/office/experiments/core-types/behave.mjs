@@ -2,10 +2,10 @@
 import { Result, Schema } from 'effect'
 const core = await import('./src/core.ts'), { sheet, insertRows, deleteRows, restoreRows, RowId, ColumnId } = await import('./src/sheet.ts'), { makeChart, changeChart, readChart, writeChart, setText, TextBoxId } = await import('./src/draw.ts'), { writePart } = await import('./src/ooxml.ts')
 
-const read = Schema.decodeUnknownSync
+const read = Schema.decodeSync
 const A = read(ColumnId)('c_a'), id = (n) => read(RowId)(`r_${n}`), number = (n) => ({ kind: 'number', number: read(core.Amount)(n) })
 function memory(values) {
-  let rows = values.map((v, i) => ({ row: id(i + 1), value: number(v) }))
+  const rows = values.map((v, i) => ({ row: id(i + 1), value: number(v) }))
   // The last line of defence. A missing row stops the save, and never means "the last one".
   const at = (row) => { const i = rows.findIndex((r) => r.row === row); if (i < 0) throw new Error(`No row ${row}`); return i }
   return {
@@ -49,7 +49,7 @@ test('No method of a reader changes the file', changesWhenRead(memory([1, 2]), a
 test('One that does is noticed', changesWhenRead(memory([1, 2]), { ...ask, setCell: ['r_1', 'c_a', number(9)] }).join() === 'setCell')
 { const f = memory([1, 2]), taken = deleteRows.prepare(f, { rows: ['r_1'] }, context).run(f).recorded.removed, all = (x) => typeof x !== 'object' || x === null || Object.isFrozen(x) && Object.values(x).every(all)
   test('What an edit recorded cannot be changed, down to the values of the cells', taken[0].cells[0].value.number === 1 && all(taken)) }
-test('Infinity and "not a number" are not amounts', [Infinity, NaN].every((n) => !Result.isSuccess(Schema.decodeUnknownResult(core.Amount)(n))))
+test('Infinity and "not a number" are not amounts', [Infinity, NaN].every((n) => !Result.isSuccess(Schema.decodeResult(core.Amount)(n))))
 const series = (n) => ({ name: 'x', points: Array(n).fill(1) })
 test('A chart with only secondary axes is refused', makeChart([{ kind: 'bar', axes: 'secondary', series: [series(2)] }]).refused === 'no_primary_axis')
 test('Series of different lengths are refused', makeChart([{ kind: 'bar', axes: 'primary', series: [series(2), series(3)] }]).refused === 'different_lengths')
@@ -69,8 +69,8 @@ for (const [name, rows] of [['a row that never existed', ['r_404']], ['the same 
       const edit = kind === 0 ? edits.insertRows : kind === 1 || !step ? edits.deleteRows : edits[step.edit]
       const made = kind === 2 && step ? edit.confirm(f, JSON.parse(JSON.stringify(step.recorded))) : edit.prepare(f, kind === 0 ? { before: 1 + random(8), count: 1 + random(2) } : { rows: Array.from({ length: 1 + random(2) }, some) }, context)
       if ('refused' in made) { refused++; if (f.show() !== was) bad++; continue }
-      let undo; try { undo = asSaved(made, edit, f); if ('refused' in undo) throw 0 } catch { bad++; break }
-      const changed = f.show(); steps.push(undo); kind === 2 ? undone++ : done++; for (const r of JSON.parse(changed)) if (!ever.includes(r.row)) ever.push(r.row)
+      let undo; try { undo = asSaved(made, edit, f); if ('refused' in undo) throw new Error('refused') } catch { bad++; break }
+      const changed = f.show(); steps.push(undo); if (kind === 2) undone++; else done++; for (const r of JSON.parse(changed)) if (!ever.includes(r.row)) ever.push(r.row)
       const ids = JSON.parse(changed).map((r) => r.row); if (new Set(ids).size !== ids.length || ids.length === 0) bad++
       const back = edits[undo.edit].confirm(f, saved(undo.recorded)); if ('refused' in back) bad++; else { const again = back.run(f); if (f.show() !== was) bad++; edits[again.edit].confirm(f, saved(again.recorded)).run(f); if (f.show() !== changed) bad++ }
     }

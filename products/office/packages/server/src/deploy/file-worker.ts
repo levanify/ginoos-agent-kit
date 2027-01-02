@@ -31,20 +31,16 @@ workFor((report) =>
   Effect.gen(function* () {
     const given = readGiven(workerData)
     const fontFolder = new URL(given.fontFolder)
-    const office = yield* joinedTypes(fontFolder, undefined, yield* Effect.orDie(rustEngineAt(given.rustEngine))).pipe(
-        Effect.catchTag('DiskRefused', broken),
-      ),
+    const engine = yield* Effect.orDie(rustEngineAt(given.rustEngine)),
+      office = yield* joinedTypes(fontFolder, undefined, engine).pipe(Effect.catchTag('DiskRefused', broken)),
       painter = yield* picturePainter(fontFolder)
     const defaults = new Workbench(registryOf(office), painter, report, () => {
       globalThis.gc?.()
     })
     const pdfBench = Effect.gen(function* () {
-      const fonts = yield* onDisk(() => loadFonts((file) => readFile(new URL(file, fontFolder)), ['Liberation Mono']))
-      return new Workbench(
-        registryOf([pdfPages(fonts, yield* pdfReading(given.pdfiumFile, fontFolder))]),
-        painter,
-        report,
-      )
+      const fonts = yield* onDisk(() => loadFonts((file) => readFile(new URL(file, fontFolder)), ['Liberation Mono'])),
+        reading = yield* pdfReading(given.pdfiumFile, fontFolder)
+      return new Workbench(registryOf([pdfPages(fonts, reading)]), painter, report)
     }).pipe(Effect.catchTag('DiskRefused', broken))
     let pages: Workbench | undefined
     return {

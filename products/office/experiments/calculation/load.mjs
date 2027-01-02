@@ -43,6 +43,7 @@ export const colNum = (s) => {
   return n - 1
 }
 export class Err {
+  code
   constructor(c) {
     this.code = c
   }
@@ -97,7 +98,7 @@ export function load(path) {
       if (c[4] === undefined) continue
       const t = attr(c[3], 't')
       const f = c[4].match(/<f([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/)
-      let v = c[4].match(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/)?.[1]
+      const v = c[4].match(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/)?.[1]
       const o = {
         r: +c[2] - 1,
         c: colNum(c[1]),

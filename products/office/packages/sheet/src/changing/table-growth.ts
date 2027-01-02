@@ -159,33 +159,41 @@ export interface GrownTable {
   readonly read: readonly Box[]
   readonly columns: readonly ColumnKey[]
 }
-export const growthsBy = (book: WorkbookReader, sheet: SheetReader, arriving: Arriving): readonly GrownTable[] =>
-  tableBoxes(sheet).map(({ table, box, firstData, lastData }) => {
-    const read: Box[] = [],
-      taken: Box[] = [],
-      columns: ColumnKey[] = [],
-      near = rowsNear({ firstData, lastData }, lastData + 1, lastData + 1)
-    let now = box
-    for (;;) {
-      const { next, stopped } = growthOf(sheet, table, now, arriving)
-      addAll(read, stopped)
-      if (next === undefined) return { table, taken, read, columns }
-      const { line } = next,
-        added = next.way === 'right' ? sheet.columns.keyAt(line.fromColumn) : undefined
-      taken.push(line)
-      if (added !== undefined) columns.push(added)
-      if (next.way === 'right' && table.headings) read.push({ ...line, toRow: line.fromRow })
-      if (next.way === 'down') {
-        addAll(read, cellsContinued(sheet, table, { firstData, lastData }, lastData + 1, lastData + 1))
-        for (const { column, formula } of table.columns) {
-          const at =
-            formula === undefined && columnFormula(book, sheet, column, near) === undefined
-              ? undefined
-              : sheet.columns.positionOf(column)
-          if (at !== undefined) read.push({ ...line, fromColumn: at, toColumn: at })
-        }
+function grownTable(
+  {
+    book,
+    sheet,
+    arriving,
+  }: { readonly book: WorkbookReader; readonly sheet: SheetReader; readonly arriving: Arriving },
+  { table, box, firstData, lastData }: ReturnType<typeof tableBoxes>[number],
+): GrownTable {
+  const read: Box[] = [],
+    taken: Box[] = [],
+    columns: ColumnKey[] = [],
+    near = rowsNear({ firstData, lastData }, lastData + 1, lastData + 1)
+  let now = box
+  for (;;) {
+    const { next, stopped } = growthOf(sheet, table, now, arriving)
+    addAll(read, stopped)
+    if (next === undefined) return { table, taken, read, columns }
+    const { line } = next,
+      added = next.way === 'right' ? sheet.columns.keyAt(line.fromColumn) : undefined
+    taken.push(line)
+    if (added !== undefined) columns.push(added)
+    if (next.way === 'right' && table.headings) read.push({ ...line, toRow: line.fromRow })
+    if (next.way === 'down') {
+      addAll(read, cellsContinued(sheet, table, { firstData, lastData }, lastData + 1, lastData + 1))
+      for (const { column, formula } of table.columns) {
+        const at =
+          formula === undefined && columnFormula(book, sheet, column, near) === undefined
+            ? undefined
+            : sheet.columns.positionOf(column)
+        if (at !== undefined) read.push({ ...line, fromColumn: at, toColumn: at })
       }
-      addAll(read, newEdges(next.box, now, table.totals))
-      now = next.box
     }
-  })
+    addAll(read, newEdges(next.box, now, table.totals))
+    now = next.box
+  }
+}
+export const growthsBy = (book: WorkbookReader, sheet: SheetReader, arriving: Arriving): readonly GrownTable[] =>
+  tableBoxes(sheet).map((of) => grownTable({ book, sheet, arriving }, of))

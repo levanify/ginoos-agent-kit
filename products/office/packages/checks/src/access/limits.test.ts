@@ -17,6 +17,7 @@ import {
   type Place,
 } from '../server/test-office.ts'
 import type { Office } from '@office/server'
+import { passedSince } from '../speed/since.ts'
 
 const slowest = (times: readonly number[]): number => Math.max(...times)
 describe('how much one may ask for', () => {
@@ -45,7 +46,7 @@ describe('how much one may ask for', () => {
       live.say({ kind: 'change', turn, baseRevision: base, changeId: `g1-${randomUUID()}`, edits: [] })
       const answer = await Promise.race([live.next('changed'), live.next('refused')])
       base = answer.kind === 'changed' ? answer.change.revision : base
-      times.push(performance.now() - from)
+      times.push(passedSince(from))
     }
     return times
   }

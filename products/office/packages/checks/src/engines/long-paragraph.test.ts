@@ -3,6 +3,7 @@ import { documents } from '@office/doc'
 import { shelfContext } from '@office/draw'
 import { expect, it } from 'vitest'
 import { odtFixture } from './odt-fixture.ts'
+import { passedSince } from '../speed/since.ts'
 
 function value<T>(item: T | Refusal): T {
   if (isRefusal(item)) throw new Error(item.message)
@@ -15,7 +16,7 @@ it('F04 opens and copies one ODT paragraph with 10,000 separate runs without a g
   const session = value(documents.importOffice(bytes, 'Long.odt', { context: shelfContext }))
   try {
     expect(value(session.exportAs('odt')).bytes.length).toBeGreaterThan(1000)
-    expect(performance.now() - began).toBeLessThan(5000)
+    expect(passedSince(began)).toBeLessThan(5000)
   } finally {
     session.dispose()
   }

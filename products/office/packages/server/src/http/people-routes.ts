@@ -66,17 +66,15 @@ export function peopleRoutes(doors: Doors): readonly Page[] {
     run: (key: string, asked: A) => Effect.Effect<T | Refusal, Trouble>,
     show?: (value: T) => unknown,
   ): Effect.Effect<Response, Trouble> =>
-    Effect.gen(function* () {
-      return yield* as(
-        ask,
-        (key) =>
-          Effect.gen(function* () {
-            const asked = yield* bodyAs(ask, schema)
-            return isRefusal(asked) ? asked : yield* run(key, asked)
-          }),
-        show,
-      )
-    })
+    as(
+      ask,
+      (key) =>
+        Effect.gen(function* () {
+          const asked = yield* bodyAs(ask, schema)
+          return isRefusal(asked) ? asked : yield* run(key, asked)
+        }),
+      show,
+    )
 
   return [
     get('/v1/me', (ask) => as(ask, settings.me.bind(settings), (me) => shownMe(doors, me))),

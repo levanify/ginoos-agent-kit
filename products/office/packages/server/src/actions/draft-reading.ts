@@ -26,12 +26,12 @@ const openTo = Effect.fn('openTo')(function* (
   work: Work,
   files: readonly string[],
 ): Effect.fn.Return<ReadonlySet<string>, Trouble> {
-  const all = yield* Effect.all(
-    [...new Set(files)].map((file) =>
+  const all = yield* Effect.forEach(
+    [...new Set(files)],
+    (file) =>
       Effect.gen(function* () {
         return { file, about: yield* work.about(file) }
       }),
-    ),
     { concurrency: 'unbounded' },
   )
   return new Set(all.flatMap(({ file, about }) => (isRefusal(about) || about.role === undefined ? [] : [file])))

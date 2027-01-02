@@ -81,7 +81,7 @@ export function designFor(
 ): (ThemeTokens & { readonly slides: readonly string[] }) | undefined {
   const path = designPath(deck, slide)
   const theme = path === undefined ? undefined : deck.tree(path)
-  if (theme === undefined || theme.name !== 'a:theme') return undefined
+  if (theme?.name !== 'a:theme') return undefined
   const palette = paletteOf({ theme, colourMap: new Map() })
   const colors: Filling<Colors> = {},
     fonts: Filling<Fonts> = {}

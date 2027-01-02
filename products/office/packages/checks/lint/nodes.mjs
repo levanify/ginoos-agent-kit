@@ -191,6 +191,8 @@ export const isView = (x) => ts.isIdentifier(x) && /^(view|writer|deck|book|doc)
 
 /** Something with a licence, such as a typeface, must keep its notice. */
 export const licence = /^\/\*![\s\S]*SPDX-License-Identifier: [\w.-]+[\s\S]*\*\/$/
+/** The one way to silence one shared rule on one line. The standard asks for the rule and the reason, and refuses one that is not needed. */
+export const isSilencedLine = ({ text }) => /^\/[/*] oxlint-disable-next-line [\w-]+\/[\w-]+ -- \S[^\n]+$/.test(text)
 const readsUnknown = (x) => /^(readAs|(ownData|Schema\.(decodeUnknown\w+|is))\(.*\))$/s.test(said(x))
 /** const read = Schema.decodeUnknownSync(Row), at the top of the same file. So a loop makes its reader once. */
 const isReaderHere = (x) =>

@@ -14,6 +14,7 @@ import {
   type Company,
   type Place,
 } from '../server/test-office.ts'
+import { passedSince } from './since.ts'
 
 const said = (what: string, took: readonly number[]): number => {
   const sorted = [...took].sort((a, b) => a - b),
@@ -52,7 +53,7 @@ describe('how long people wait for the server', () => {
           baseRevision: n + 1,
           edits: [{ edit: 'setLine', at: 'L1', to: { number: n } }],
         })
-      took.push(performance.now() - at)
+      took.push(passedSince(at))
       seen = idIn(reply, 'seen')
     }
     expect(said('one edit', took)).toBeLessThan(50)
@@ -86,7 +87,7 @@ describe('how long people wait for the server', () => {
           },
           at = performance.now()
         await boss.do('edit', input)
-        took.push(performance.now() - at)
+        took.push(passedSince(at))
       }
       expect(said('one cell of a spreadsheet', took)).toBeLessThan(50)
     } finally {
@@ -105,7 +106,7 @@ describe('how long people wait for the server', () => {
       const began = performance.now()
       first?.say(changing(n, n + 1, [puts(line?.id ?? '', `v${n}`)]))
       await Promise.all(people.map((p) => p.next('changed')))
-      took.push(performance.now() - began)
+      took.push(passedSince(began))
     }
     for (const p of people) p.leave()
     expect(said('one live change to 50 people', took)).toBeLessThan(150)

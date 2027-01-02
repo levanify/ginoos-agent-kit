@@ -19,15 +19,15 @@ it('E03 walks the history of a long task once, and leaves the file as it was [ca
       recorded = file.request(edits, shelfContext(undefined), { now: at, fresh: 'no' })
     if ('refusal' in recorded) throw new Error(recorded.refusal.message)
     held.done({
-      id: Schema.decodeUnknownSync(ChangeId)(`h_${n}`.padEnd(26, 'a')),
-      revision: Schema.decodeUnknownSync(Revision)(n),
+      id: Schema.decodeSync(ChangeId)(`h_${n}`.padEnd(26, 'a')),
+      revision: Schema.decodeSync(Revision)(n),
       changeId: crypto.randomUUID(),
       by: 'ann',
       byName: 'Ann',
       via: 'agent',
       session: 's',
       at,
-      requestId: Schema.decodeUnknownSync(RequestId)('q_'.padEnd(26, 'a')),
+      requestId: Schema.decodeSync(RequestId)('q_'.padEnd(26, 'a')),
       undoes: [],
       says: '',
       recorded,
@@ -40,6 +40,7 @@ it('E03 walks the history of a long task once, and leaves the file as it was [ca
   const took = (what: () => void): number => {
     const from = performance.now()
     what()
+    // oxlint-disable-next-line kit/no-real-clock -- it compares two amounts of work, each measured here
     return performance.now() - from
   }
   expect(held.walked((asOf) => [1, 7, 3, count].map((revision) => asOf(revision, lines)))).toEqual(

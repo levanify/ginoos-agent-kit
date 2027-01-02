@@ -71,7 +71,7 @@ const fileAt = (path: string): Effect.Effect<Stats | undefined> =>
   onDisk(() => stat(path)).pipe(
     Effect.map((found) => (found.isFile() ? found : undefined)),
     Effect.catchTag('DiskRefused', (refused) =>
-      ['ENOENT', 'ENOTDIR', 'ENAMETOOLONG'].includes(refused.code) ? Effect.succeed(undefined) : Effect.fail(refused),
+      ['ENOENT', 'ENOTDIR', 'ENAMETOOLONG'].includes(refused.code) ? Effect.undefined : Effect.fail(refused),
     ),
     asItCame,
   )

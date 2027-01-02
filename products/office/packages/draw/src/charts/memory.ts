@@ -179,7 +179,8 @@ export interface Memory {
   readonly looks: ReadonlyMap<number, LookBefore>
   readonly straights: readonly Straight[]
   readonly finance:
-    ((data: (parent: Element | undefined) => Data | undefined, count: number) => Finance | undefined) | undefined
+    | ((data: (parent: Element | undefined) => Data | undefined, count: number) => Finance | undefined)
+    | undefined
 }
 export function readMemory(ext: Element | undefined): Memory {
   const held = child(ext, 'ao:memory'),

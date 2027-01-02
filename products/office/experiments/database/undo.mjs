@@ -71,7 +71,7 @@ try {
   test('The server stopped after closing the request. The agent cannot go on with it, and pressing undo again finishes it', add(l, 4, 5, 4) === 'request closed' && close(l).join() === '1,2,3' && back(l) === 'undone' && [1, 2, 3].every((f) => at(f, 4) === 100))
   const m = open(), m2 = open(); add(m, 1, 5, 5); add(m2, 1, 1, 5); back(m); test('A draft is saved only while its files are held too', sql(`select save_draft(${m}, '{}')`) === 'not held' && saveDraft(m) === 'saved' && at(1, 5) === 100)
   const t = open(); add(t, 5, 7, 5); add(t, 6, 7, 5); const two = await Promise.all([1, 2].map(() => new Promise((done) => execFile('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'office', '-AtqXc', `select close_request(${t})`, '-c', `select take_back(${t}, '{"5": 1, "6": 2}')`], (_e, out) => done(out.trim().split('\n').at(-1))))))
-  test('Two people press undo at the same moment: it is undone once', two.sort().join() === 'already,undone' && at(5, 5) === 100 && at(6, 5) === 100, two.join())
+  test('Two people press undo at the same moment: it is undone once', two.sort((a, b) => (a < b ? -1 : 1)).join() === 'already,undone' && at(5, 5) === 100 && at(6, 5) === 100, two.join())
 
   // Two calls at the same moment: the undo first, and a late call that has to wait for it
   const d = open(); add(d, 7, 10); const slow = new Promise((done) => execFile('docker', ['exec', name, 'psql', '-U', 'postgres', '-d', 'office', '-AtqXc', `begin; select close_request(${d}); select pg_sleep(1.5); commit; select take_back(${d}, '{"7": 1}')`], done)); await wait(600)

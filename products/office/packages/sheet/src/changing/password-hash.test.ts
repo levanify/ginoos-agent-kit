@@ -37,7 +37,7 @@ describe('the password of a protected sheet', () => {
       ['0', 'CE2A'],
       ['01', 'CEED'],
     ] as const) {
-      const kept = Schema.decodeUnknownSync(KeptXml)(`<sheetProtection password="${mark}"/>`)
+      const kept = Schema.decodeSync(KeptXml)(`<sheetProtection password="${mark}"/>`)
       expect([opens(kept, password), opens(kept, `${password}x`)]).toEqual(['yes', 'no'])
     }
   })

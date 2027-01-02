@@ -52,7 +52,7 @@ it('S14 follows a changed input through a loop that stood still when the workboo
       B1: { formula: '=A1+B2', saved: 111.111111111 },
       B2: { formula: '=B1*A2', saved: 11.1111111111 },
     },
-    { calculation: { loops: true, loopChange: Schema.decodeUnknownSync(Amount)(0.000001) } },
+    { calculation: { loops: true, loopChange: Schema.decodeSync(Amount)(0.000001) } },
   )
   expect(made.value('B1')).toBeCloseTo(111.111111, 4)
   made.type({ A1: 200 })

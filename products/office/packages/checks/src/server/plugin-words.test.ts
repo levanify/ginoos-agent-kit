@@ -57,9 +57,8 @@ describe('what the plugin tells Claude', () => {
   it('T01 asks fetch only for parts that it has', async () => {
     const asked = [...(await skill()).matchAll(/`what: "([a-z]+)"`/g)].map((m) => m[1]),
       parts =
-        Schema.decodeUnknownSync(Field)(
-          Schema.decodeUnknownSync(Field)(jsonSchema(actions.fetch.input)).properties?.['what'],
-        ).enum ?? []
+        Schema.decodeUnknownSync(Field)(Schema.decodeSync(Field)(jsonSchema(actions.fetch.input)).properties?.['what'])
+          .enum ?? []
     expect(asked.length).toBeGreaterThan(4)
     expect(asked.filter((part) => part === undefined || !parts.includes(part))).toEqual([])
   })

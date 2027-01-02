@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { goesLive } from './live-person.ts'
 import { leaves, company, joins, makePlace, openOffice } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 it('P03 reconnects the work listener and still closes a viewer on another server within a second [cap:WORK-H4]', async () => {
   const place = await makePlace(),
@@ -33,7 +34,7 @@ it('P03 reconnects the work listener and still closes a viewer on another server
       const start = performance.now()
       await leaves(second, team, 'ben')
       expect(await live.next('closed')).toEqual({ kind: 'closed', why: 'no_access' })
-      expect(performance.now() - start).toBeLessThan(1_000)
+      expect(passedSince(start)).toBeLessThan(1_000)
     } finally {
       await second.close()
     }

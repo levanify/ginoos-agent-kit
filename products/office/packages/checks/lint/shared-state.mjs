@@ -1,6 +1,6 @@
 import { ts } from './parse.mjs'
 import { find, resolve } from './places.mjs'
-import { K, isText, isEngine, said, isPage, inside, takes, names, makers } from './nodes.mjs'
+import { K, isText, isEngine, said, isPage, inside, makers } from './nodes.mjs'
 
 /** What stands at the top of a file is shared by every open file and every customer. */
 export const sharedState = {
@@ -212,7 +212,7 @@ export const sharedState = {
     'const lists: readonly (readonly [string, number[]])[] = [["a", []]]\nexport const f = () => lists',
     'const shared = { m: new Map<string, number>() }.m\nexport const f = (k: string) => shared.get(k)',
     'const many = { list: [new Map()] }.list[0]\nexport const f = () => many',
-    'const said = `${counter.next()}`\nexport const f = () => said',
+    `const said = \`\${counter.next()}\`\nexport const f = () => said`,
     'const rows = Schema.decodeUnknownSync(Rows)([])\nexport const f = () => rows',
     "import { ownData } from '@office/core'\nconst rows = ownData(Rows)([])\nexport const f = () => rows",
     "import { ownData } from './rows.ts'\nconst rows = ownData(Rows)\nexport const f = () => rows",

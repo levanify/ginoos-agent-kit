@@ -187,7 +187,9 @@ export const readSettings = Effect.fn('readSettings')(function* (
         'It is the folder where the server keeps the files, such as /data/files. Or set S3_BUCKET to keep them in a bucket',
       )),
     database: {
-      owner: yield* databaseAt('OFFICE_DATABASE', yield* needed('OFFICE_DATABASE', exampleDatabase), password),
+      owner: yield* Effect.flatMap(needed('OFFICE_DATABASE', exampleDatabase), (text) =>
+        databaseAt('OFFICE_DATABASE', text, password),
+      ),
       password,
       ...(pooler === undefined ? {} : { pooler: yield* databaseAt('OFFICE_DATABASE_POOLER', pooler, password) }),
       ...(connections === undefined ? {} : { mostConnections: Number(connections) }),
@@ -195,7 +197,7 @@ export const readSettings = Effect.fn('readSettings')(function* (
     ...(record === undefined ? {} : { record }),
     alsoFrom: others.map((other) => new URL(other).origin),
     ...(server === undefined ? {} : { server }),
-    ...(yield* licenceFrom(yield* fileAt('OFFICE_LICENCE_FILE'), publicKey)),
+    ...(yield* Effect.flatMap(fileAt('OFFICE_LICENCE_FILE'), (text) => licenceFrom(text, publicKey))),
     ...(trial === undefined ? {} : { plans: yield* trialIn(trial, tell) }),
   }
 })

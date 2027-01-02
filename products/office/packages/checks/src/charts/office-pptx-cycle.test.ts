@@ -165,7 +165,7 @@ function createSlide(kind: ChartKind) {
           name: 'Exhibit',
           on: 'Slide 1',
           kind,
-          data: Schema.decodeUnknownSync(ChartInput.fields.data)(firstNumbersOf(kind)),
+          data: Schema.decodeSync(ChartInput.fields.data)(firstNumbersOf(kind)),
         },
       ]),
     )

@@ -40,7 +40,7 @@ export function withNeighbours(deck: DeckReader, list: readonly DeckChange[]): r
     shapes.set(slide, known)
     return known
   }
-  return list.map((change): DeckChange => {
+  const placed = (change: DeckChange): DeckChange => {
     switch (change.kind) {
       case 'addShape': {
         const shape = readKept(change.xml),
@@ -85,5 +85,6 @@ export function withNeighbours(deck: DeckReader, list: readonly DeckChange[]): r
       case 'chart':
         return change
     }
-  })
+  }
+  return list.map(placed)
 }

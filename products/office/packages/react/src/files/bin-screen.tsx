@@ -99,6 +99,7 @@ export function SharedScreen(): ReactNode {
                     <button
                       type="button"
                       className="ao-row-name"
+                      // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- it does not know aria-description, which is allowed everywhere since ARIA 1.3
                       aria-description={kindInWords(entry.kind)}
                       onClick={() => {
                         if (isFile(entry.kind)) office.open(entry.id)

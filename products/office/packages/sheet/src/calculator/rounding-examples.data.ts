@@ -1,5 +1,5 @@
 export const roundingExamples = {
-  'EVEN': [
+  EVEN: [
     ['EVEN(-11)', -12],
     ['EVEN(-10)', -10],
     ['EVEN(-4.25)', -6],
@@ -19,7 +19,7 @@ export const roundingExamples = {
     ['EVEN(11)', 12],
     ['EVEN(1000001)', 1000002],
   ],
-  'ODD': [
+  ODD: [
     ['ODD(-11)', -11],
     ['ODD(-10)', -11],
     ['ODD(-4.25)', -5],
@@ -105,7 +105,7 @@ export const roundingExamples = {
     ['FLOOR.PRECISE(6,-2)', 6],
     ['FLOOR.PRECISE(6,0)', 0],
   ],
-  'DEGREES': [
+  DEGREES: [
     ['DEGREES(0)', 0.0],
     ['DEGREES(0.01)', 0.5729577951308232],
     ['DEGREES(0.25)', 14.32394487827058],
@@ -121,11 +121,11 @@ export const roundingExamples = {
     ['DEGREES(90)', 5156.620156177409],
     ['DEGREES(180)', 10313.240312354817],
     ['DEGREES(360)', 20626.480624709635],
-    ['DEGREES(1e+100)', 5.729577951308232e+101],
+    ['DEGREES(1e+100)', 5.729577951308232e101],
     ['DEGREES(-30)', -1718.8733853924696],
     ['DEGREES(-1)', -57.29577951308232],
   ],
-  'RADIANS': [
+  RADIANS: [
     ['RADIANS(0)', 0.0],
     ['RADIANS(0.01)', 0.00017453292519943296],
     ['RADIANS(0.25)', 0.004363323129985824],
@@ -139,13 +139,14 @@ export const roundingExamples = {
     ['RADIANS(45)', 0.7853981633974483],
     ['RADIANS(60)', 1.0471975511965976],
     ['RADIANS(90)', 1.5707963267948966],
+    // oxlint-disable-next-line oxc/approx-constant -- the result that we compare with, as it was written down
     ['RADIANS(180)', 3.141592653589793],
     ['RADIANS(360)', 6.283185307179586],
-    ['RADIANS(1e+100)', 1.7453292519943295e+98],
+    ['RADIANS(1e+100)', 1.7453292519943295e98],
     ['RADIANS(-30)', -0.5235987755982988],
     ['RADIANS(-1)', -0.017453292519943295],
   ],
-  'SQRTPI': [
+  SQRTPI: [
     ['SQRTPI(0)', 0.0],
     ['SQRTPI(0.01)', 0.1772453850905516],
     ['SQRTPI(0.25)', 0.8862269254527579],
@@ -161,7 +162,7 @@ export const roundingExamples = {
     ['SQRTPI(90)', 16.814973649193785],
     ['SQRTPI(180)', 23.779963785636067],
     ['SQRTPI(360)', 33.62994729838757],
-    ['SQRTPI(1e+100)', 1.772453850905516e+50],
-    ['SQRTPI(1e+308)', 1.772453850905516e+154],
+    ['SQRTPI(1e+100)', 1.772453850905516e50],
+    ['SQRTPI(1e+308)', 1.772453850905516e154],
   ],
 } as const

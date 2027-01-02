@@ -253,12 +253,13 @@ export class Settings {
               : [
                   {
                     on: file.workspace_id,
-                    from: space === undefined || space.role === null ? 'its workspace' : space.name,
+                    from: space?.role == null ? 'its workspace' : space.name,
                   },
                 ]),
           ]
-          const found = yield* Effect.all(
-            about.map(({ on, from }) =>
+          const found = yield* Effect.forEach(
+            about,
+            ({ on, from }) =>
               Effect.gen(function* () {
                 return (yield* tx.all(grant.on, { about: on })).map(({ principal, kind, name, role }) => ({
                   id: principal,
@@ -268,7 +269,6 @@ export class Settings {
                   ...(from === undefined ? {} : { from }),
                 }))
               }),
-            ),
             { concurrency: 'unbounded' },
           )
           return { restricted: file?.restricted === true, people: found.flat() }

@@ -60,7 +60,7 @@ const picture = new Uint8Array(
 export function host(): SessionHost {
   const context = { ...shelfContext(), upload: (id: string) => (id === 'u_picture' ? picture : undefined) },
     owner = {
-      person: Schema.decodeUnknownSync(PersonId)('u_1'),
+      person: Schema.decodeSync(PersonId)('u_1'),
       role: 'owner',
       via: 'person',
       member: () => true,

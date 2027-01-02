@@ -39,8 +39,11 @@ const treesOf = (deck: DeckReader) =>
   deck.slides.map(({ path }) => ({ part: path, tree: deck.tree(path) ?? element('p:sld') }))
 function numbersOf(e: Element): readonly string[] {
   const inside = elementsOf(e).map(numbersOf)
-  if (e.name === 'mc:AlternateContent')
-    return inside.reduce((all, form) => [...all, ...form.filter((n) => !all.includes(n))], [])
+  if (e.name === 'mc:AlternateContent') {
+    const all: string[] = []
+    for (const form of inside) all.push(...form.filter((n) => !all.includes(n)))
+    return all
+  }
   return [...(e.name === 'p:cNvPr' ? [e.attributes['id'] ?? ''] : []), ...inside.flat()]
 }
 const numbersTwice = (deck: DeckReader): readonly DeckFault[] =>

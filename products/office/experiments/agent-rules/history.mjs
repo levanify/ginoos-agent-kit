@@ -1,6 +1,6 @@
 // node experiments/agent-rules/history.mjs <git folder> <file with one fix per line, starting with its commit>
 // For each past fix: did a rule object to a line that the fix then removed, and stop objecting afterwards?
-import { parse, ts } from '../core-types/compiler.mjs'
+import { parse } from '../core-types/compiler.mjs'
 import { rules, check } from './rules.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'

@@ -10,6 +10,7 @@ import { servePage } from './sheet-editor-page.mjs'
 // node packages/checks/run/sheet-editor-speed.mjs scroll|rest|letters|opening|slower
 // It ends with 2 when the computer was too busy to decide, which is not a pass.
 const asked = process.argv[2],
+  // oxlint-disable-next-line kit/no-real-wait -- the computer has to come to rest before it is measured
   pause = (ms) => new Promise((go) => setTimeout(go, ms)),
   half = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]
 let problems = 0,
@@ -235,6 +236,7 @@ async function letters() {
           requestAnimationFrame(() => {
             const port = new MessageChannel()
             port.port1.onmessage = () => {
+              // oxlint-disable-next-line kit/no-real-clock -- this measures how soon the page is drawn
               globalThis.times.push(performance.now() - from)
             }
             port.port2.postMessage('')
@@ -260,7 +262,7 @@ async function letters() {
     const says = (list) =>
       `${list.length} timed, ${half(list)?.toFixed(0)} ms in the middle, ${list.at(-1)?.toFixed(0)} at most`
     const typed = await took(
-        [...'Revenue after tax 123'].slice(0, 20).map((letter) => (letter === ' ' ? 'Space' : letter)),
+        Array.from('Revenue after tax 12', (letter) => (letter === ' ' ? 'Space' : letter)),
         120,
       ),
       [entered, arrows] = [
@@ -303,6 +305,7 @@ async function opening() {
           await globalThis.openFixture(what)
           await frame()
           await frame()
+          // oxlint-disable-next-line kit/no-real-clock -- this measures how soon the page is drawn
           return performance.now() - from
         }, name)
       test(

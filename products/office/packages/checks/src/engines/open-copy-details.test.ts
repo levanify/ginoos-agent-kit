@@ -18,6 +18,7 @@ import {
 import { expect, it } from 'vitest'
 import { fontFolder } from '../access/office-with-real-files.ts'
 import { odtFixture } from './odt-fixture.ts'
+import { passedSince } from '../speed/since.ts'
 
 const host = { context: shelfContext }
 const fonts = await loadFonts((name) => readFile(new URL(name, fontFolder)))
@@ -286,7 +287,7 @@ it('F09 converts a document with 40,000 distinct links without scanning them aga
   try {
     const began = performance.now()
     const { content } = odt(session)
-    const took = performance.now() - began
+    const took = passedSince(began)
     const targets = all(content, 'text:a').map((e) => e.attributes['xlink:href'])
     expect([targets.length, new Set(targets).size, targets.at(-1)]).toEqual([
       40_000,

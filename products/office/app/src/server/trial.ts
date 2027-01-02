@@ -67,7 +67,8 @@ export const trialIn = Effect.fn('trialIn')(function* (
   file: string,
   tell: (line: string) => void,
 ): Effect.fn.Return<PlanOptions, CannotStart> {
-  const read = readAs(TrialFile, yield* jsonIn(file))
+  const kept = yield* jsonIn(file)
+  const read = readAs(TrialFile, kept)
   if (Result.isFailure(read)) {
     const issues = issuesIn(read.failure)
       .slice(0, 3)

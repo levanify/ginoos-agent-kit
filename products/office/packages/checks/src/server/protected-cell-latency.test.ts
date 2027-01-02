@@ -3,6 +3,7 @@ import type { WorkbookEdit } from '@office/sheet'
 import { expect, it } from 'vitest'
 import { sheetWith } from './changed-in-office.ts'
 import { company, idIn, makePlace, numberIn, openOffice } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 it('E09 S18 measures 100 authorized inputs beside protected cells under workbook and sheet rules [cap:SH-69] [cap:SH-70] [cap:SH-71]', async () => {
   const types = await joinedTypes(new URL('../../../draw/fonts/', import.meta.url))
@@ -34,7 +35,7 @@ it('E09 S18 measures 100 authorized inputs beside protected cells under workbook
       }
       const start = performance.now()
       const result = await boss.do('edit', input)
-      samples.push(performance.now() - start)
+      samples.push(passedSince(start))
       expect(numberIn(result)).toBe(n + 2)
     }
     expect(await boss.tryEdit(id, [{ edit: 'setCells', at, values: [[0, 0]] }])).toHaveProperty(

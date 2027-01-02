@@ -284,9 +284,7 @@ export class SmallServer {
     }
   }
   clash(touches: readonly Touch[], place: string): boolean {
-    return this.#file.clashes(touches, [
-      { uses: placeFrom(Schema.decodeUnknownSync(UserText)(place)), what: 'content' },
-    ])
+    return this.#file.clashes(touches, [{ uses: placeFrom(Schema.decodeSync(UserText)(place)), what: 'content' }])
   }
   sign(): void {
     this.#signed = true
@@ -301,15 +299,15 @@ export class SmallServer {
     const revision = this.#changes.length + 1
     this.#signed = false
     const saved: Change = {
-      id: Schema.decodeUnknownSync(ChangeId)(`h_${revision}`),
-      revision: Schema.decodeUnknownSync(Revision)(revision),
+      id: Schema.decodeSync(ChangeId)(`h_${revision}`),
+      revision: Schema.decodeSync(Revision)(revision),
       changeId,
       by: by.id,
       byName: by.name,
       via: 'web',
       session: by.connection ?? 's',
       at: settle.now,
-      requestId: Schema.decodeUnknownSync(RequestId)('q_1'),
+      requestId: Schema.decodeSync(RequestId)('q_1'),
       undoes,
       says: '',
       recorded,

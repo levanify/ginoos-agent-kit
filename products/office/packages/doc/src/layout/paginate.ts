@@ -104,8 +104,9 @@ function fillPage(queue: Queue, { shape, room, fresh, gap, later, balanced }: Pa
       ended: FilledPage['ended']
     for (let column = 0; column < shape.columns.length && !isEmpty(left); column++) {
       const width = shape.columns[column]?.width
-      if (width !== undefined) left = { ...left, strips: left.strips.atWidth(width, left.at, left.rest !== undefined) }
-      const one: Column = fillColumn(left, limit, notes, { fresh: fresh || column > 0 || later, gap })
+      const wide =
+        width === undefined ? left : { ...left, strips: left.strips.atWidth(width, left.at, left.rest !== undefined) }
+      const one: Column = fillColumn(wide, limit, notes, { fresh: fresh || column > 0 || later, gap })
       columns.push(one)
       looked = Math.max(looked, one.looked)
       left = one.queue

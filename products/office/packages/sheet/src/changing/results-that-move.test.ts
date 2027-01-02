@@ -21,15 +21,15 @@ function start(spills: boolean): Uint8Array {
   return file.save()
 }
 const changed = (recorded: Recorded) => ({
-  id: Schema.decodeUnknownSync(ChangeId)('h_1'),
-  revision: Schema.decodeUnknownSync(Revision)(1),
+  id: Schema.decodeSync(ChangeId)('h_1'),
+  revision: Schema.decodeSync(Revision)(1),
   changeId: 'c1',
   by: 'u_1',
   byName: 'Ann',
   via: 'web' as const,
   session: 's',
   at: atNine.now,
-  requestId: Schema.decodeUnknownSync(RequestId)('q_1'),
+  requestId: Schema.decodeSync(RequestId)('q_1'),
   undoes: [],
   says: 'Changed',
   recorded,

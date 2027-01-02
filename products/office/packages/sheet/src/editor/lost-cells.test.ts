@@ -15,7 +15,7 @@ type Source = Pick<SeenLink, 'state' | 'at'>
 const linkAt = (book: Workbook, address: string, state: Source['state']): Source => {
   const at = placeAt(book, address)
   if (at === undefined) throw new Error(address)
-  return { at: Schema.decodeUnknownSync(UserText)(at), state }
+  return { at: Schema.decodeSync(UserText)(at), state }
 }
 const said = (book: WorkbookReader, ...addresses: readonly string[]): readonly string[] =>
   addresses.map((a) => valueAt(book, a)?.shown.flat().join() ?? 'nowhere')

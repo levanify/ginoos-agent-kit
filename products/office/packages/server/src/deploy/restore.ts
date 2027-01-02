@@ -139,7 +139,8 @@ const bringBack = Effect.fn('bringBack')(function* ({
       reason: 'incomplete',
       message: `This backup is without files that its database mentions: ${firstOf(missing)}. Nothing was changed. Use another backup`,
     })
-  const ours = new Set(yield* ownMigrations()),
+  const names = yield* ownMigrations(),
+    ours = new Set(names),
     later = (yield* migrationsIn(standby.owner)).filter((name) => !ours.has(name))
   if (later.length > 0)
     return yield* new CannotRestore({
@@ -147,7 +148,8 @@ const bringBack = Effect.fn('bringBack')(function* ({
       message: 'This backup was made by a newer version of the server. Nothing was changed. Install that version first',
     })
   yield* migrate(standby.owner, password)
-  const { entries, last, doubts } = yield* outsideListIn(outside).since(yield* knownIn(standby.owner)),
+  const known = yield* knownIn(standby.owner),
+    { entries, last, doubts } = yield* outsideListIn(outside).since(known),
     notKnown = doubts.map((doubt) => unknown[doubt])
   if (notKnown.length > 0 && !keepAccessOfBackup && !openWithoutKnowing)
     return yield* new CannotRestore({
@@ -164,7 +166,8 @@ const bringBack = Effect.fn('bringBack')(function* ({
       entries: keepAccessOfBackup ? [] : entries,
     })
   if (state === 'free') yield* keepFilesOf(files, kept)
-  const needed = new Set(yield* atOneMoment(standby.owner, (moment) => Effect.succeed(moment.paths))),
+  const paths = yield* atOneMoment(standby.owner, (moment) => Effect.succeed(moment.paths)),
+    needed = new Set(paths),
     stored = backup.files.filter((f) => needed.has(f.path))
   for (const { path, print } of stored) {
     const at = join(files, path)
@@ -197,9 +200,8 @@ export const restoreBackup = Effect.fn('restoreBackup')(function* ({
   tools = toolsInContainer(),
 }: RestoreOptions): Effect.fn.Return<Restored, CannotBackUp | CannotRestore | DatabaseTrouble | OtherDatabase> {
   const backup = yield* readBackup(from),
-    stamp = DateTime.formatIso(yield* DateTime.now)
-      .replace(/\D/g, '')
-      .slice(0, 14)
+    now = yield* DateTime.now,
+    stamp = DateTime.formatIso(now).replace(/\D/g, '').slice(0, 14)
   for (const { name, its } of [
     { name: databaseFile, its: backup.database },
     ...backup.files.map((f) => ({ name: join(filesFolder, f.path), its: f })),

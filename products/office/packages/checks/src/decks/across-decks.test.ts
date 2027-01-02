@@ -103,9 +103,7 @@ describe('what goes along when a slide goes to another deck', () => {
     file.does({ edit: 'copyChart', chart, to: 'Slide 1' }, { edit: 'duplicateSlide', slide: 'Slide 1' })
     const origins = (deck: DeckReader): readonly string[] => guarded(deck).map((g) => `${g.what} ${g.from ?? 'here'}`)
     expect(new Set(origins(file.deck))).toEqual(new Set(['speaker note a_other', 'workbook a_other']))
-    const again = openSnapshot(
-      copy(file.deck, { role: 'owner', from: Schema.decodeUnknownSync(ArtifactId)('a_second') }),
-    )
+    const again = openSnapshot(copy(file.deck, { role: 'owner', from: Schema.decodeSync(ArtifactId)('a_second') }))
     expect(new Set(origins(again))).toEqual(new Set(['speaker note a_other', 'workbook a_other']))
     const third = new TryDeck(undefined, { others: new Map([['a_second', again]]), shared: new Set(['a_second']) }),
       done = third.does({ edit: 'duplicateSlide', slide: 'Slide 1', from: { artifact: 'a_second', revision: 1 } })

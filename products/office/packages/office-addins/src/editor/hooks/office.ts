@@ -15,10 +15,11 @@ export function readyOffice(lifetime: Lifetime): Asked<OfficeRuntime | undefined
       office.onReady,
     )
     if (Result.isFailure(onReady)) return undefined
-    const ready = readAs(
-      Schema.Struct({ host: Schema.NullOr(Schema.String), platform: Schema.NullOr(Schema.String) }),
-      yield* asked(async () => onReady.success.call(office)),
-    )
+    const answer = yield* asked(async () => onReady.success.call(office)),
+      ready = readAs(
+        Schema.Struct({ host: Schema.NullOr(Schema.String), platform: Schema.NullOr(Schema.String) }),
+        answer,
+      )
     if (Result.isFailure(ready) || !('context' in office)) return undefined
     const context = office.context
     if (typeof context !== 'object' || !context || !('document' in context) || !('requirements' in context))

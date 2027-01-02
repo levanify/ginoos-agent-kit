@@ -17,7 +17,7 @@ describe('values of our own that have another form', () => {
     for (const read of [
       () => UserText.make(long),
       () => readRow({ text: long, height: 12 }),
-      () => Schema.decodeUnknownSync(Row)({ text: long, height: 12 }),
+      () => Schema.decodeSync(Row)({ text: long, height: 12 }),
     ])
       expect(orTooMuch<unknown>(read)).toHaveProperty('refused', 'invalid')
   })

@@ -289,11 +289,6 @@
       "path": "scripts/",
       "kind": "script",
       "holds": "the plugins for Claude and Codex, the standard, and what agents run"
-    },
-    {
-      "path": "standard/",
-      "kind": "script",
-      "holds": "examples of settings that meet the standard"
     }
   ]
 }

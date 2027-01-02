@@ -127,12 +127,12 @@ function drawn(xml: Element) {
   }
 }
 const linkedColumn = (address: string, values: readonly number[]): LinkedRange => ({
-  artifact: Schema.decodeUnknownSync(ArtifactId)('a_1'),
-  address: Schema.decodeUnknownSync(Address)(address),
+  artifact: Schema.decodeSync(ArtifactId)('a_1'),
+  address: Schema.decodeSync(Address)(address),
   revision: 1,
   mark: 'one',
   format: undefined,
-  rows: values.map((value) => [{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(value) }]),
+  rows: values.map((value) => [{ kind: 'number', number: Schema.decodeSync(Amount)(value) }]),
   shown: values.map((value) => [String(value)]),
   old: false,
 })

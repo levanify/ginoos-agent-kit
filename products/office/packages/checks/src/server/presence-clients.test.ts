@@ -8,6 +8,7 @@ import { goesLive } from './live-person.ts'
 import { overHttp } from './over-http.ts'
 import { asListed, askMcp, overMcp } from './over-mcp.ts'
 import { agentOf, good, idIn, joins, numberIn, type Caller } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 type Connect = (who: Caller) => OfficeActionClient
 async function exercise(surface: 'sdk' | 'http' | 'mcp', access: (origin: string) => Connect) {
@@ -164,7 +165,7 @@ it('E01 T12 measures 100 agent moves during a typing hold and preserves that hol
           id,
           command: { action: 'select', selection, session, sequence, baseRevision: 1 },
         })
-        samples.push(performance.now() - start)
+        samples.push(passedSince(start))
         expect(reply).toMatchObject({ sequence: sequence + 1, selection, revision: 1 })
       }
       expect(await actor.tryEdit(id, [{ edit: 'setCells', at: 'Sheet1!B1', values: [[100]] }])).toHaveProperty(

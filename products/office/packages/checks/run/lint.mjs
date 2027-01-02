@@ -8,7 +8,9 @@ import { absoluteImports, scriptFiles } from '../lint/scripts.mjs'
 import { read, root, sourceFiles } from '../lint/source.mjs'
 import { openProject } from '../lint/types.mjs'
 
-const only = process.argv.slice(2)
+// `pnpm lint` runs the shared linter by itself. Everybody else gets both from this one command.
+const isOwn = process.argv.includes('--own'),
+  only = process.argv.slice(2).filter((word) => word !== '--own')
 const exceptions = JSON.parse(read('exceptions.json'))
 const today = new Date().toISOString().slice(0, 10)
 const late = exceptions.filter((e) => e.until < today)
@@ -31,22 +33,35 @@ const permitted = new Map(
     .filter((e) => e.rule === 'import-map' && e.imports !== undefined && e.until >= today)
     .map((e) => [e.file, new Set(e.imports)]),
 )
-const inputs = only.length ? only : ['packages', 'app', 'packaging/image-archives.ts'],
-  beside = only.length ? [] : ['packaging', 'experiments'],
-  isSerial = process.env.OFFICE_CHECK_SERIAL === '1',
-  threads = '--threads=' + (isSerial ? 2 : Math.max(2, Math.floor(availableParallelism() / 2)))
+const isSerial = process.env.OFFICE_CHECK_SERIAL === '1',
+  threads = '--threads=' + (isSerial ? 2 : Math.max(2, Math.floor(availableParallelism() / 2))),
+  parts = isOwn ? [] : only.length > 0 ? [only] : JSON.parse(read('standard.json')).lintParts.parts
 const judge = (paths) =>
   new Promise((done) => {
     execFile(
       process.execPath,
-      ['node_modules/oxlint/bin/oxlint', threads, '--type-aware', '--format', 'unix', ...paths],
+      [
+        'node_modules/@effect/tsgo/dist/effect-tsgo.cjs',
+        'oxlint',
+        threads,
+        '--type-aware',
+        '--type-check',
+        '--format',
+        'unix',
+        ...paths,
+      ],
       { cwd: root, encoding: 'utf8', maxBuffer: 1e8 },
       (error, out, problems) => {
         done(error === null ? undefined : (out + problems).trim().replaceAll(root, '') || String(error))
       },
     )
   })
-const linter = judge([...inputs, ...beside])
+const inTurn = async () => {
+  const said = []
+  for (const part of parts) said.push(await judge(part))
+  return said.filter((words) => words !== undefined)
+}
+const linter = inTurn()
 if (isSerial) await linter
 const paths = sourceFiles(only),
   bad = new Map(
@@ -95,10 +110,13 @@ for (const file of scriptFiles(root, only))
       'Do not import by absolute path. It works on one computer only, and in a copy it reaches back into the real folder',
     )
 await closeParser()
-const said = await linter
-if (said !== undefined) {
+for (const said of await linter) {
   found++
   console.log(said)
 }
-console.log(found === 0 ? `lint: no problems (${rules.length} own rules and Oxlint)` : `lint: ${found} problems`)
+console.log(
+  found === 0
+    ? `lint: no problems (${rules.length} own rules${isOwn ? '' : ' and Oxlint'})`
+    : `lint: ${found} problems`,
+)
 process.exitCode = found ? 1 : 0

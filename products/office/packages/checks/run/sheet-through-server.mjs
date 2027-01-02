@@ -19,7 +19,6 @@ const [pictures] = process.argv.slice(2),
   folder = await mkdtemp(join(tmpdir(), 'sheet-served-')),
   mod = process.platform === 'darwin' ? 'Meta' : 'Control',
   run = promisify(execFile)
-const pause = (ms) => new Promise((go) => setTimeout(go, ms))
 const built = await builtPage('app'),
   served = join(root, 'app/dist')
 await rm(served, { recursive: true, force: true })
@@ -81,7 +80,7 @@ async function startAll() {
     )
     good = up ? good + 1 : 0
     if (i > 120) throw new Error('The database did not start')
-    await pause(400)
+    await new Promise((go) => setTimeout(go, 400))
   }
   server = spawn(process.execPath, ['app/src/server/serve.ts'], {
     cwd: root,
@@ -105,7 +104,7 @@ async function startAll() {
   for (let i = 0; i < 900; i++) {
     if (said.includes(`Open ${address}`)) return
     if (server.exitCode !== null) break
-    await pause(200)
+    await new Promise((go) => setTimeout(go, 200))
   }
   throw new Error(`The server did not start: ${said.slice(0, 500)}`)
 }
@@ -1009,7 +1008,7 @@ try {
   console.log(reported.slice(0, 3))
 } finally {
   await browser?.close()
-  if (server !== undefined && server.exitCode === null) {
+  if (server?.exitCode === null) {
     const ended = new Promise((go) => {
       server.once('exit', go)
     })

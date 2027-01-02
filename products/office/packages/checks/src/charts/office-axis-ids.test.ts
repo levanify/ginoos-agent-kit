@@ -32,7 +32,7 @@ function examples(selected = kinds) {
           kind,
           name: kind,
           on: `Slide ${i + 1}`,
-          data: Schema.decodeUnknownSync(ChartInput.fields.data)(firstNumbersOf(kind)),
+          data: Schema.decodeSync(ChartInput.fields.data)(firstNumbersOf(kind)),
         },
       ]),
     )

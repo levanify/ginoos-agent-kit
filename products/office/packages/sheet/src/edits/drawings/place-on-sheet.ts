@@ -98,8 +98,7 @@ export const placeOnSheet = defineEdit<WorkbookReader, Workbook>()({
       },
       was = sizeOfDrawing(book, sheet, drawing)
     const covers =
-      area !== undefined &&
-      area.whole === 'cells' &&
+      area?.whole === 'cells' &&
       (area.box.fromRow !== area.box.toRow || area.box.fromColumn !== area.box.toColumn) &&
       input.width === undefined &&
       input.height === undefined
@@ -132,8 +131,7 @@ export const placeOnSheet = defineEdit<WorkbookReader, Workbook>()({
   check: (book, { shape, anchor }) => {
     const found = drawingWithId(book, shape)
     if (
-      found === undefined ||
-      found.sheet.rows.positionOf(anchor.from.row) === undefined ||
+      found?.sheet.rows.positionOf(anchor.from.row) === undefined ||
       found.sheet.columns.positionOf(anchor.from.column) === undefined
     )
       return refuse('deleted', 'The drawing, or the cell for it, is not there any more')

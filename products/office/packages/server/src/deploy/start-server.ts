@@ -1,4 +1,4 @@
-import { Cause, Effect, Stream } from 'effect'
+import { Cause, Effect, Stream, Schema } from 'effect'
 import { randomUUID } from 'node:crypto'
 import { access, constants, mkdir, readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -112,7 +112,7 @@ const orSay = <T, E>(what: Effect.Effect<T, E>): Effect.Effect<T, E | CannotStar
     onSuccess: (done): Effect.Effect<T, E | CannotStart> => Effect.succeed(done),
     onFailure: (cause): Effect.Effect<T, E | CannotStart> => {
       const error = Cause.squash(cause)
-      if (error instanceof OtherDatabase)
+      if (Schema.is(OtherDatabase)(error))
         return new CannotStart({
           message: `${error.message}. Start the version that ran with this database before, or restore a backup into an empty one`,
           cause: error,
@@ -269,9 +269,10 @@ export const startServer = Effect.fn('startServer')(function* ({
     })
   yield* Effect.gen(function* () {
     yield* mustKeep(promises, office.able())
-    yield* writeDown(place, yield* promisesAt(place, withoutEarly(own)))
+    const kept = yield* promisesAt(place, withoutEarly(own))
+    yield* writeDown(place, kept)
     yield* orSay(office.listen({ port, ...(host === undefined ? {} : { host }) }))
-  }).pipe(Effect.onError(() => office.close))
+  }).pipe(Effect.onError(() => Effect.exit(office.close)))
   tell(`Large workbooks are calculated by the ${engine === undefined ? 'usual' : 'Rust'} engine`)
   const remind = (): void => {
     const notice = office.licence?.notice(true)

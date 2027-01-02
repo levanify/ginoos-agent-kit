@@ -1,4 +1,4 @@
-import { Result } from 'effect'
+import { Result, Schema } from 'effect'
 import { strFromU8, strToU8 } from 'fflate'
 import { attemptOr } from '../xml/attempt.ts'
 import { NotAnOfficeFile, notOffice } from '../xml/damage.ts'
@@ -107,7 +107,7 @@ function entriesFrom(bytes: Uint8Array): Result.Result<ReadonlyMap<string, Uint8
       return unzipped(bytes, (file) => !file.name.endsWith('/'))
     },
     (cause) =>
-      cause instanceof NotAnOfficeFile
+      Schema.is(NotAnOfficeFile)(cause)
         ? cause
         : new NotAnOfficeFile({ message: 'This file is damaged and cannot be unpacked', cause }),
   )

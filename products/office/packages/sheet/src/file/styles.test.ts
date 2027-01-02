@@ -53,10 +53,10 @@ describe('the styles of a file', () => {
       font: { ...first.font, bold: true },
       fill: {
         pattern: 'solid',
-        colour: { theme: Schema.decodeUnknownSync(Amount)(5), tint: Schema.decodeUnknownSync(Amount)(0.4) },
+        colour: { theme: Schema.decodeSync(Amount)(5), tint: Schema.decodeSync(Amount)(0.4) },
       },
-      borders: { left: { kind: 'thin', colour: { rgb: Schema.decodeUnknownSync(FixedColour)('#123456') } } },
-      numberFormat: Schema.decodeUnknownSync(UserText)('#,##0.00;[Red](#,##0.00)'),
+      borders: { left: { kind: 'thin', colour: { rgb: Schema.decodeSync(FixedColour)('#123456') } } },
+      numberFormat: Schema.decodeSync(UserText)('#,##0.00;[Red](#,##0.00)'),
     } as const
     put(book, 'B1', { style: book.numberOfStyle(style) })
     const saved = written(book).bytes,
@@ -84,7 +84,7 @@ describe('the styles of a file', () => {
       [first] = book.styles
     if (first === undefined) throw new Error('There is always one style')
     put(book, 'A1', {
-      style: book.numberOfStyle({ ...first, numberFormat: Schema.decodeUnknownSync(UserText)('0.000') }),
+      style: book.numberOfStyle({ ...first, numberFormat: Schema.decodeSync(UserText)('0.000') }),
     })
     const saved = written(book).bytes
     expect(faultsIn(saved, file)).toEqual([])
@@ -114,7 +114,7 @@ describe('the styles of a file', () => {
         book,
         'A1',
         what === 'a typed cell'
-          ? { typed: Schema.decodeUnknownSync(Amount)(5) }
+          ? { typed: Schema.decodeSync(Amount)(5) }
           : { style: book.numberOfStyle({ ...first, font: { ...first.font, bold: true } }) },
       )
       const saved = written(book).bytes

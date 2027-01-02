@@ -52,7 +52,7 @@ function isFull(row: Based, next: Based, across: number): boolean {
 
 function follows(group: readonly Based[], next: Based): boolean {
   const last = group.at(-1)
-  if (last === undefined || last.angle !== 0 || next.angle !== 0) return false
+  if (last?.angle !== 0 || next.angle !== 0) return false
   const down = next.base.y - last.base.y
   const before = group.at(-2)
   const isSpaced = before !== undefined && Math.abs(down - (last.base.y - before.base.y)) > last.size * 0.15

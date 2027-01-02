@@ -31,7 +31,8 @@ export function actionRoutes(doors: Doors): readonly Page[] {
             ? raw
             : yield* unlessShut(() =>
                 Effect.gen(function* () {
-                  return doors.versions.spoken(yield* doors.whoUses.versionOf(key, ask.header(versionHeader)))
+                  const version = yield* doors.whoUses.versionOf(key, ask.header(versionHeader))
+                  return doors.versions.spoken(version)
                 }),
               )
         if (isRefusal(spoken)) return refused(spoken, undefined, { [versionHeader]: contractVersion })

@@ -220,7 +220,10 @@ export class Workbench {
       if (asked.length === 0 || painter?.cut === undefined) return first
       for (const [bytes, cut, key] of asked) {
         const its = made.get(bytes) ?? new Map<string, Uint8Array | undefined>()
-        if (!its.has(key)) its.set(key, yield* painter.cut(bytes, cut))
+        if (!its.has(key)) {
+          const part = yield* painter.cut(bytes, cut)
+          its.set(key, part)
+        }
         made.set(bytes, its)
       }
       return make((bytes, cut) => made.get(bytes)?.get(JSON.stringify(cut)))
@@ -289,11 +292,10 @@ export class Workbench {
       const shown = this.#shown(of),
         key = JSON.stringify([role, of.name, of.revision, of.title, of.lost ?? []])
       if (mayChange(role)) return shown
-      if (this.#drawnFor?.key !== key)
-        this.#drawnFor = {
-          key,
-          file: this.#type(of.type).open(yield* this.#withCuts((cut) => shown.snapshotFor(role, cut, of.title))),
-        }
+      if (this.#drawnFor?.key !== key) {
+        const seen = yield* this.#withCuts((cut) => shown.snapshotFor(role, cut, of.title))
+        this.#drawnFor = { key, file: this.#type(of.type).open(seen) }
+      }
       return this.#drawnFor.file
     })
   }

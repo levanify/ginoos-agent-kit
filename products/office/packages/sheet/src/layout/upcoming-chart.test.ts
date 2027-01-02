@@ -6,7 +6,7 @@ import { DrawnObjects } from './drawn-objects.ts'
 
 function chart(id: string, row: number): Drawing {
   const corner = (r: number, c: number) => ({ row: rowKey(r), column: columnKey(c), right: 0, down: 0 })
-  return Schema.decodeUnknownSync(Drawing)({
+  return Schema.decodeSync(Drawing)({
     id,
     name: id,
     kind: 'chart',

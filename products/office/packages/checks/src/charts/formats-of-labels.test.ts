@@ -73,8 +73,8 @@ function model(): { readonly book: Workbook; readonly run: Run; readonly linked:
       ? undefined
       : {
           ...value,
-          artifact: Schema.decodeUnknownSync(ArtifactId)(id),
-          address: Schema.decodeUnknownSync(Address)(address),
+          artifact: Schema.decodeSync(ArtifactId)(id),
+          address: Schema.decodeSync(Address)(address),
           revision: 1,
         }
   }

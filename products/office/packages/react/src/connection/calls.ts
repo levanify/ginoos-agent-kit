@@ -135,8 +135,9 @@ const goesOnAlone = <T>(work: Work<T>): Work<T> =>
   Effect.suspend(() => startedInto(Deferred.makeUnsafe<T, Failure>(), work))
 const patiently = (ask: Work<Answered>): Work<Answered> =>
   ask.pipe(
-    Effect.flatMap((answer) =>
-      worthAnotherTry.includes(answer.status) ? Effect.fail(new NotNow(answer)) : Effect.succeed(answer),
+    Effect.filterOrFail(
+      ({ status }) => !worthAnotherTry.includes(status),
+      (answer) => new NotNow(answer),
     ),
     Effect.retry({ schedule: mayGoLater(), while: (error) => error instanceof NotNow || isUnreached(error) }),
     Effect.catchTag('NotNow', ({ answer }) => Effect.succeed(answer)),

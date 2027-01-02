@@ -144,7 +144,7 @@ export const setTable = defineEdit<WorkbookReader, Workbook>()({
       return refuse('invalid', 'A table stays on its sheet')
     const asked = totals === undefined || totals === false ? [] : [...new Map(Object.entries(totals))],
       known = old?.table,
-      kinds: { readonly column: typeof ColumnKey.Type; readonly kind: (typeof totalKinds)[number] }[] = []
+      kinds: { readonly column: ColumnKey; readonly kind: (typeof totalKinds)[number] }[] = []
     for (const [heading, kind] of asked) {
       const inRange = columnHeaded(on, at?.box, heading),
         column = known !== undefined && isRefusal(inRange) ? shownHeading(on, known, heading) : inRange

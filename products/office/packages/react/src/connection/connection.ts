@@ -300,6 +300,7 @@ export class Connection<E extends Extension = never> {
       const looks = Effect.sync(() => {
         if (document.visibilityState === 'visible') go()
       })
+      // oxlint-disable-next-line kit/no-dying-loop -- each look only starts other work, which has its own errors, and nothing in it throws
       begin(Effect.forever(Effect.delay(looks, milliseconds)), watching)
     }
     everyWhile(everySoOften, () => {
@@ -347,8 +348,9 @@ export class Connection<E extends Extension = never> {
   }
   readonly workIn = (place: string): Work => Effect.andThen(this.#files.finishAll, this.session.workIn(place))
   readonly signOut: Work = Effect.suspend(() =>
-    Effect.andThen(this.#files.finishAll, this.session.signOut).pipe(
-      Effect.map(() => {
+    Effect.andThen(
+      Effect.andThen(this.#files.finishAll, this.session.signOut),
+      Effect.sync(() => {
         this.#startAfresh()
       }),
     ),

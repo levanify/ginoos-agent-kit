@@ -12,7 +12,9 @@ export async function load(file, given = {}, change = (code) => code) {
   if (cache.has(file)) return cache.get(file)
   const own = {}, wanted = [...readFileSync(join(src, file), 'utf8').matchAll(/from '\.\/([\w.]+)'/g)].map((m) => m[1])
   for (const f of wanted) own[`./${f}`] = await load(f, given, change)
-  const exports = {}; new Function('exports', 'require', 'h', change(compile(file), file))(exports, (name) => own[name] ?? given[name] ?? (() => { throw new Error(`${file} may not use ${name}`) })(), given.h)
+  const exports = {}
+  // oxlint-disable-next-line typescript/no-implied-eval -- it runs the code that it has just compiled
+  new Function('exports', 'require', 'h', change(compile(file), file))(exports, (name) => own[name] ?? given[name] ?? (() => { throw new Error(`${file} may not use ${name}`) })(), given.h)
   cache.set(file, exports); return exports
 }
 export const forget = () => cache.clear()

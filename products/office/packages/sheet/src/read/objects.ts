@@ -78,11 +78,11 @@ export function objectsOf(
 ): ObjectPage | Refusal {
   const said = (cell: CellReply): CellReply => (historyDisplay === undefined ? cell : recordedCell(cell))
   const previews = filterView !== undefined || duplicates !== undefined || split !== undefined || find !== undefined
-  if (place !== undefined && place.includes('!@formats')) {
+  if (place?.includes('!@formats')) {
     const formats = formatObjects(book, place, limit, after, previews)
     if (formats !== undefined) return formats
   }
-  if (place !== undefined && place.includes('!@rules')) {
+  if (place?.includes('!@rules')) {
     const rules = inputRuleObjects(book, { place, limit, after, previews, role })
     if (rules !== undefined) return rules
   }

@@ -30,7 +30,7 @@ async function start({ rows = 1000, change, strict } = {}) {
 }
 /** Less work is never a problem, and whether the picture is right is checked somewhere else. The picture itself must come exactly as often as it says. */
 const parts = (text) => Object.fromEntries(text === 'nothing' ? [] : text.split(', ').map((p) => p.split(' ')).map(([name, n]) => [name, Number(n)])), within = (found, limit) => { const is = parts(found), may = parts(limit); return !found.includes('asked') && Object.entries(is).every(([name, n]) => n <= (may[name] ?? 0)) && (is.picture ?? 0) === (may.picture ?? 0) }
-const line = (parts) => [...parts].sort().join(', ') || 'nothing'
+const line = (parts) => [...parts].sort((a, b) => (a < b ? -1 : 1)).join(', ') || 'nothing'
 const doing = (t, go) => { const before = t.screen.painted, parts = during(go); flushSync(() => t.screen.next()); const drawn = t.screen.painted - before; return line([...parts, ...drawn ? [`picture ${drawn}`] : []]) }
 
 /** What each thing a person does may cost, with the picture that follows it. */

@@ -31,7 +31,7 @@ export class Page implements Reader {
   get total(): number {
     return this.#total
   }
-  readonly anchorFor = (address: string): UserText => Schema.decodeUnknownSync(UserText)(address)
+  readonly anchorFor = (address: string): UserText => Schema.decodeSync(UserText)(address)
   readonly addressOf = (anchor: UserText): string =>
     anchor.startsWith('line ')
       ? `line ${[...this.#values.keys()].sort((a, b) => (a < b ? -1 : 1)).indexOf(anchor.slice(5)) + 1}`
@@ -60,7 +60,7 @@ const put = defineInverse<Reader, Page>()({
 })
 function change(state: Page, key: UserText, value: number | null): ReturnType<typeof undoWith<Page, typeof Put.Type>> {
   const before = state.put(key, value)
-  return undoWith(put, { key, value: before === undefined ? null : Schema.decodeUnknownSync(Amount)(before) })
+  return undoWith(put, { key, value: before === undefined ? null : Schema.decodeSync(Amount)(before) })
 }
 const write = defineEdit<Reader, Page>()({
   name: 'write',
@@ -71,8 +71,8 @@ const write = defineEdit<Reader, Page>()({
   stored: Put,
   refuses: [],
   resolve: (_s, i) => ({
-    key: Schema.decodeUnknownSync(UserText)(i.key),
-    value: Schema.decodeUnknownSync(Amount)(i.value),
+    key: Schema.decodeSync(UserText)(i.key),
+    value: Schema.decodeSync(Amount)(i.value),
   }),
   check: () => undefined,
   touches: (_s, e) => [{ writes: placeFrom(e.key), what: 'content' }],
@@ -88,8 +88,8 @@ const append = defineEdit<Reader, Page>()({
   stored: Put,
   refuses: ['taken'],
   resolve: (_s, i, context) => ({
-    key: Schema.decodeUnknownSync(UserText)(context.ids.next()),
-    value: Schema.decodeUnknownSync(Amount)(i.value),
+    key: Schema.decodeSync(UserText)(context.ids.next()),
+    value: Schema.decodeSync(Amount)(i.value),
   }),
   check: (state, e) => (state.values.has(e.key) ? refuse('taken', 'This line is there already') : undefined),
   touches: (_s, e) => [{ writes: placeFrom(e.key), what: 'content' }],
@@ -108,7 +108,7 @@ const quote = defineEdit<Reader, Page>()({
     const from = context.linked(i.from, 'A1'),
       first = from === undefined || from === 'gone' ? undefined : from.rows[0]?.[0]
     return first?.kind === 'number'
-      ? { key: Schema.decodeUnknownSync(UserText)(i.key), value: first.number }
+      ? { key: Schema.decodeSync(UserText)(i.key), value: first.number }
       : refuse('gone', 'Nothing is there')
   },
   check: () => undefined,
