@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { atEnd } from "@miso-agent-stack/testing";
+import { atEnd, until } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, test } from "vitest";
 import { freePort } from "../../kit/src/ports.ts";
 import { promised } from "../promised.ts";
@@ -109,7 +109,8 @@ test("--stop ends every program, --only-setup starts none, and --background has 
   assert.match(kit.run("--stop").says, /Nothing runs here/);
   const { ok, says } = kit.run("--background", ...from);
   assert.ok(ok, says);
-  assert.match(await agent.call("tables_list_bases"), /Launch plan/);
+  // This process slept while Kit stopped. So the first question can go to a connection from before, which is closed.
+  assert.match(await until(() => agent.call("tables_list_bases")), /Launch plan/);
   assert.ok((await agent.call("memory_recall", { query: "tea" })).includes(fact));
   // Only a new version copies the data first.
   assert.equal(existsSync(join(kit.folder, ".agent-kit/backups")), false);
@@ -136,6 +137,6 @@ test("a product whose port is taken is named, and starts on another port while t
   const { ok, says } = kit.run("--background", ...from);
   assert.ok(ok, says);
   assert.ok(says.includes(moved), says);
-  assert.match(await agent.call("tables_list_bases"), /Launch plan/);
+  assert.match(await until(() => agent.call("tables_list_bases")), /Launch plan/);
   assert.ok(others.every((one) => kit.programs().includes(one)));
 });

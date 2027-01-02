@@ -44,7 +44,7 @@ Put it beside their project and not inside it:
 
 ```sh
 mkdir -p ../create-agent-kit
-curl -fL https://github.com/levanify/miso-agent-stack/releases/download/demo-v0.8.0/levanify-create-agent-kit-0.8.0.tgz | tar xz -C ../create-agent-kit
+curl -fL https://github.com/levanify/miso-agent-stack/releases/download/demo-v0.9.0/levanify-create-agent-kit-0.9.0.tgz | tar xz -C ../create-agent-kit
 git clone --depth 1 --filter=blob:none --sparse https://github.com/levanify/miso-agent-stack.git ../miso-agent-stack
 git -C ../miso-agent-stack sparse-checkout set apps/docs/examples apps/docs/integrate apps/docs/reference apps/docs/sdks apps/docs/start
 ```
