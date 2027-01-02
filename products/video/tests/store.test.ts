@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { ROLES, type Role } from "@agent-access/client";
 import { atEnd } from "@agent-kit/testing";
-import { type TestContext, test } from "vitest";
+import { afterAll, type TestContext, test } from "vitest";
 import { actor, cutOf, database, lasting, openStore, type Store, sameFile } from "./services.ts";
 
 type Actor = Parameters<Store["read"]>[0];
@@ -32,6 +32,20 @@ async function open(t: TestContext, url?: string) {
     },
   };
 }
+
+/** One store for the many tests that ask about a project of their own. */
+const closing: (() => unknown)[] = [];
+let one: Promise<Store> | undefined;
+const shared = () =>
+  (one ??= (async () => {
+    const url = await database({ after: (remove) => closing.push(remove) });
+    const store = await openStore({ database: url });
+    closing.push(() => store.close());
+    return store;
+  })());
+afterAll(async () => {
+  for (const close of closing.reverse()) await close();
+});
 
 /**
  * The least role for each method about one project. A new method does not compile until it is here. `keep` and `fail`
@@ -85,9 +99,10 @@ const methods: Record<
   rendered: ["viewer", (store, who, id) => store.rendered(who, id, 1)],
   video: ["viewer", (store, who, id) => store.video(who, id, 1)],
 };
-for (const [name, [least, call]] of Object.entries(methods))
-  test(`${name} needs ${least}, and a stranger does not learn that the project exists`, async (t) => {
-    const { store } = await open(t);
+test.each(Object.entries(methods))(
+  "%s needs its role, and a stranger does not learn that the project exists",
+  async (_, [least, call]) => {
+    const store = await shared();
     for (const role of [null, ...ROLES]) {
       const { id } = await store.create(alice, input);
       const own = { ...media, id: crypto.randomUUID(), duration: 1, hasAudio: true, bytes: 1 };
@@ -103,7 +118,8 @@ for (const [name, [least, call]] of Object.entries(methods))
       // The encoder is free for the next role when the lease of this one is over.
       await store.job(alice, id, 1, Date.now() + HOUR);
     }
-  });
+  },
+);
 
 test("lists the work of one organization, and personal work only for its person", async (t) => {
   const { store } = await open(t);

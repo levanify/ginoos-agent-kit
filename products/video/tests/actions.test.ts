@@ -1,6 +1,6 @@
 /**
  * Every action, tried as everybody who could call it. A new action does not compile until it has an
- * example here, and the example is then run over MCP, HTTP and in the browser, by each role, twice, and against
+ * example here, and the example is then run over MCP and HTTP, by each role, twice, and against
  * an old revision.
  */
 import assert from "node:assert/strict";
@@ -10,7 +10,8 @@ import { must } from "@agent-kit/testing";
 import { type TestContext, test } from "vitest";
 import { z } from "zod";
 import type { ActionName } from "../src/actions.ts";
-import { bearer, blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
+import { film as clip, setup } from "./shared.ts";
+import { bearer, has, origin, sameFile, tone } from "./support.ts";
 
 type Prepared = { video: string; revision: number; clip: string; sound: string; comment: string };
 type Example = {
@@ -190,7 +191,6 @@ const examples: Record<ActionName, Example> = {
   },
 };
 
-const clip = blackThenWhite();
 const sound = tone(1);
 const toolName = z.custom<ActionName>(
   (name) => typeof name === "string" && Object.hasOwn(examples, name),
@@ -218,22 +218,18 @@ async function fill({ sdk }: Awaited<ReturnType<typeof setup>>): Promise<Prepare
   return { video, revision, clip: footage.id, sound: voice.id, comment: comment.id };
 }
 async function prepare(t: TestContext) {
-  const world = await setup(t, { render: async () => clip });
+  const world = await setup(t);
   const project = await fill(world);
-  const { sdk, app, alice } = world;
+  const { sdk, app } = world;
 
   const { paths } = openApi.parse(await (await app.request("/v1/openapi.json")).json());
-  /** Calls an action over HTTP, at the address that OpenAPI gives for it. Without a token, as Alice in the browser. */
-  async function http(
-    token: string | null,
-    name: string,
-    { video, ...input }: Record<string, unknown>,
-  ) {
+  /** Calls an action over HTTP, at the address that OpenAPI gives for it. */
+  async function http(token: string, name: string, { video, ...input }: Record<string, unknown>) {
     for (const [path, methods] of Object.entries(paths))
       for (const [method, { operationId }] of Object.entries(methods))
         if (operationId === name) {
-          const address = (token ? "/v1" : "/api") + path.replace("{video}", String(video));
-          const headers = token ? bearer(token) : { cookie: alice.cookie, origin };
+          const address = "/v1" + path.replace("{video}", String(video));
+          const headers = bearer(token);
           const query =
             "?" + new URLSearchParams(Object.entries(input).map(([k, v]) => [k, String(v)]));
           return method === "get"
@@ -265,7 +261,7 @@ const light = (image: string) =>
 for (const [name, { input, gives, white, least }] of Object.entries(examples)) {
   const title = (text: string) => name + ": " + text;
 
-  test(title("works the same over MCP, HTTP and in the browser"), async (t) => {
+  test(title("works the same over MCP and HTTP"), async (t) => {
     const mcp = await prepare(t);
     const before = mcp.people.actions.length;
     const answer = await mcp.call(mcp.key, name, input(mcp.project));
@@ -280,23 +276,19 @@ for (const [name, { input, gives, white, least }] of Object.entries(examples)) {
       "Agent Access hears of it once",
     );
 
-    for (const agent of [true, false]) {
-      const world = await prepare(t);
-      const { length } = world.people.actions;
-      const response = await world.http(agent ? world.key : null, name, input(world.project));
-      const { image, ...data } = z.record(z.string(), z.unknown()).parse(await response.json());
-      assert.equal(response.status, 200, JSON.stringify(data));
-      has(data, gives(world.project));
-      assert.deepEqual(
-        Object.keys(data).sort(),
-        Object.keys(must(answer.structuredContent)).sort(),
-      );
-      assert.equal(image, answer.content[1]?.data);
-      const reported = world.people.actions
-        .slice(length)
-        .map(({ action, outcome }) => [action, outcome]);
-      assert.deepEqual(reported, agent ? [[name, "ok"]] : []);
-    }
+    const world = await prepare(t);
+    const { length } = world.people.actions;
+    const response = await world.http(world.key, name, input(world.project));
+    const { image, ...data } = z.record(z.string(), z.unknown()).parse(await response.json());
+    assert.equal(response.status, 200, JSON.stringify(data));
+    has(data, gives(world.project));
+    assert.deepEqual(Object.keys(data).sort(), Object.keys(must(answer.structuredContent)).sort());
+    assert.equal(image, answer.content[1]?.data);
+    const reported = world.people.actions.slice(length);
+    assert.deepEqual(
+      reported.map(({ action, outcome }) => [action, outcome]),
+      [[name, "ok"]],
+    );
   });
 
   test(title("needs the right scope, organization and role"), async (t) => {

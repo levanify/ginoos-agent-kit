@@ -1,7 +1,8 @@
 /** What the server refuses, and the bytes it sends. */
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { bearer, origin, setup } from "./support.ts";
+import { setup } from "./shared.ts";
+import { bearer, origin, setup as ownServer } from "./support.ts";
 
 test("malformed requests, other origins and input limits", async (t) => {
   const { app, key, sdk } = await setup(t);
@@ -52,7 +53,7 @@ test("script-like text stays inert in a HyperFrames composition", async (t) => {
 
 test("a player can ask for a part of a file", async (t) => {
   const bytes = Uint8Array.from({ length: 10 }, (_, i) => i);
-  const { app, sdk, key } = await setup(t, { render: async () => bytes });
+  const { app, sdk, key } = await ownServer(t, { render: async () => bytes });
   const { id } = await sdk.create();
   await sdk.render(id, 1);
   const get = (range: string) =>

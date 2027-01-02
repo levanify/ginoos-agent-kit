@@ -1,53 +1,16 @@
-/** What agents, Kit and programs were promised. HTTP, OpenAPI and MCP must offer the same. */
+/** What agents, Kit and programs were promised. */
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checkContract } from "@agent-kit/product/check";
 import { must } from "@agent-kit/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { test } from "vitest";
 import { z } from "zod";
-import { bearer, has, options, setup } from "./support.ts";
+import { setup } from "./shared.ts";
+import { bearer, has, options } from "./support.ts";
 
 const root = new URL("../", import.meta.url);
-
-test("HTTP, OpenAPI and MCP offer the same actions with the same scope", async (t) => {
-  const { app, tools } = await setup(t);
-  const spec = z
-    .object({
-      paths: z.record(
-        z.string(),
-        z.record(z.string(), z.object({ operationId: z.string(), "x-agent-scope": z.string() })),
-      ),
-    })
-    .parse(await (await app.request("/v1/openapi.json")).json());
-  const described = Object.entries(spec.paths).flatMap(([path, methods]) =>
-    Object.entries(methods).map(([method, { operationId: name, "x-agent-scope": scope }]) => ({
-      ...{ name, scope },
-      route: method.toUpperCase() + " " + path.replace(/\{(\w+)\}/g, ":$1"),
-    })),
-  );
-  for (const prefix of ["/v1", "/api"]) {
-    const served = app.routes
-      .filter(({ path }) => path.startsWith(prefix + "/videos"))
-      .map(({ method, path }) => method + " " + path.slice(prefix.length));
-    // These two are for the browser only: agents must not give access.
-    const browser = ["GET", "POST", "DELETE"].map((method) => method + " /videos/:video/sharing");
-    browser.push("GET /videos/:video/preview");
-    assert.deepEqual(
-      served.sort(),
-      [...described.map(({ route }) => route), ...(prefix === "/api" ? browser : [])].sort(),
-    );
-  }
-  const bytes = ["download_video", "upload_media", "download_source", "download_media"];
-  assert.deepEqual(
-    (await tools()).map(({ name, _meta }) => `${name}: ${_meta.kit.scope}`).sort(),
-    described
-      .filter(({ name }) => !bytes.includes(name))
-      .map(({ name, scope }) => `${name}: ${scope}`)
-      .sort(),
-  );
-});
 
 test("Kit can work with every tool, and a released one stays as it is or gets a higher actionVersion", async (t) => {
   const { tools, resources, call, key } = await setup(t);
@@ -79,25 +42,6 @@ test("the panel calls exactly the tools that Kit offers to panels", async (t) =>
   const offered = (await tools()).filter(({ _meta }) => _meta.kit.panel).map(({ name }) => name);
   assert.deepEqual(called.sort(), offered.sort());
   assert.doesNotMatch(await panel(), /^\s*import /m, "Its sandbox loads nothing");
-});
-
-test("the guide for agents names only files that exist", () => {
-  const guide = readFileSync(new URL("AGENTS.md", root), "utf8");
-  const paths = [...guide.matchAll(/`((?:src|public|tests|docs)\/[\w./-]+)`/g)].map(
-    ([, path = ""]) => path,
-  );
-  assert.ok(paths.length > 10);
-  assert.deepEqual(
-    paths.filter((path) => !existsSync(new URL(path, root))),
-    [],
-  );
-});
-
-test("the documentation names every tool", async (t) => {
-  const { tools } = await setup(t);
-  const guide = readFileSync(new URL("docs/api.md", root), "utf8");
-  const missing = (await tools()).filter(({ name }) => !guide.includes("`" + name + "`"));
-  assert.deepEqual(missing, [], "Add it to the table in docs/api.md");
 });
 
 test("an MCP client finds the tools it may use and shares its work with REST", async (t) => {

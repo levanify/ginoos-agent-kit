@@ -15,8 +15,7 @@ export const options = peopleOf(origin);
 export const bearer = (token: string) => ({ authorization: "Bearer " + token });
 
 /** Two organizations. Alice is in both and Bob is in Studio. */
-export function invite() {
-  const people = pretendPeople(options);
+export function invite(people = pretendPeople(options)) {
   const org = people.organization("Studio");
   const other = people.organization("Other");
   return {
@@ -27,18 +26,29 @@ export function invite() {
     bob: people.person("Bob", org),
   };
 }
-type Setup = { render: Render; url: string; cast: ReturnType<typeof invite> };
+type Setup = {
+  render: Render;
+  url: string;
+  cast: ReturnType<typeof invite>;
+  /** One that is running, for people it knows. The caller closes it. */
+  server: Awaited<ReturnType<typeof createVideo>>;
+};
 
 /** A server for these people. `key` is an agent of Alice in Studio, and `read` one that may only read. */
-export async function setup(t: Ending, { render, url, cast = invite() }: Partial<Setup> = {}) {
+export async function setup(
+  t: Ending,
+  { render, url, cast = invite(), server }: Partial<Setup> = {},
+) {
   const { people, org, alice, bob } = cast;
   const key = people.allow(alice.id, { organization: org });
   const read = people.allow(alice.id, { organization: org, scopes: ["read"] });
-  const { app, close } = await createVideo({
-    ...{ origin, people, database: url ?? (await database(t)) },
-    ...(render && { render }),
-  });
-  atEnd(t, close);
+  const { app, close } =
+    server ??
+    (await createVideo({
+      ...{ origin, people, database: url ?? (await database(t)) },
+      ...(render && { render }),
+    }));
+  if (!server) atEnd(t, close);
   const client = (token: string) =>
     createClient({ origin, token, fetch: async (url, init) => app.request(url.toString(), init) });
   /** Sends JSON below `/v1` as an agent. */
