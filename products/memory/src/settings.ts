@@ -1,5 +1,5 @@
 /** Every setting of the server, read once when it starts, but for what reaches a model. See docs/self-hosting.md. What it cannot use it refuses, and never guesses at. */
-import { settings } from "@agent-kit/product/effect";
+import { isOnThisComputer, settings } from "@agent-kit/product/effect";
 import { Config, Effect, Option, Redacted, Result, Schema } from "effect";
 import { WHO_DECIDES } from "./server/who-decides.js";
 
@@ -63,9 +63,6 @@ export interface ServerSettings {
   readonly people: Readonly<Record<string, string | undefined>> | null;
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
-const isLoopback = (host: string): boolean => LOOPBACK.has(host.replace(/^\[|\]$/g, ""));
-
 const readTexts = settings({
   port: text("PORT"),
   host: text("HOST"),
@@ -89,8 +86,8 @@ export const readSettings = Effect.fnUntraced(function* (
   const port = (yield* from(number("PORT", given.port))) ?? DEFAULT_PORT;
   const host = given.host ?? "127.0.0.1";
   const origin = yield* from(address(given.origin ?? `http://127.0.0.1:${port}`));
-  const isAlone = isLoopback(host) && isLoopback(origin.hostname);
-  if (origin.protocol !== "https:" && !isLoopback(origin.hostname))
+  const isAlone = isOnThisComputer(host) && isOnThisComputer(origin.hostname);
+  if (origin.protocol !== "https:" && !isOnThisComputer(origin.hostname))
     return yield* wrong(
       `AGENT_MEMORY_ORIGIN must start with https://, not "${origin.origin}". Keys and conversations would cross the network in the open.`,
     );

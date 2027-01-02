@@ -1,7 +1,9 @@
 /** What only a program on Node needs: a server, standard input, and an orderly end. */
-import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, STATUS_CODES } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
+import { dirname } from "node:path";
 // Not from the index, which also starts Redis, workers and more: that takes twice as long.
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -300,4 +302,19 @@ export function runProduct<R, E, E2>(
       return end(1);
     },
   });
+}
+
+/**
+ * The secret in this file, for the eyes of this user only. The first time it is made, with its folder. So a server on
+ * somebody's own computer starts without any setting, and has the same key after a restart. Throws what `node:fs` throws.
+ */
+export function secretIn(file: string): string {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  try {
+    // Fails if there is one already, which is then used. Another start can be as fast as this one.
+    writeFileSync(file, `${randomBytes(32).toString("base64url")}\n`, { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+  }
+  return readFileSync(file, "utf8").trim();
 }

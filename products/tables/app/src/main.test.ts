@@ -18,7 +18,7 @@ test("pnpm start needs no settings, tells its key once made, and has everything 
   const first = await run("start", { DATABASE });
   expect(first.code, first.output()).toBeUndefined();
   const key = keyIn(first.output());
-  expect(key).toHaveLength(24);
+  expect(key).toHaveLength(43);
   expect(await (await fetch(`${first.origin}/healthz`)).text()).toBe("ok");
   await expect(signIn(first.origin, "a wrong key")).rejects.toThrow("403");
 
