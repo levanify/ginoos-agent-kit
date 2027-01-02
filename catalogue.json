@@ -34,6 +34,7 @@
     "@agent-kit/database/effect SerializationFailure",
     "@agent-kit/database/effect StorageUnavailable",
     "@agent-kit/database/effect UniqueViolation",
+    "@agent-kit/database/effect asOwner",
     "@agent-kit/database/effect bucketSettings",
     "@agent-kit/database/effect databaseSettings",
     "@agent-kit/database/effect forgetReceipts",
