@@ -4,6 +4,7 @@ import { isStock, type Group, type GroupKind, type Plot } from './chart-spec.ts'
 import { lostPieces, styledFor } from './convert-series.ts'
 import { derivedNumbers, settled } from './derived.ts'
 import { seated, stackFor } from './change-series.ts'
+import { restsOn } from './finance-data.ts'
 import { fromZero, withPlot } from './from-zero.ts'
 import { newGroup } from './new-series.ts'
 import { wouldLose } from './kind-options.ts'
@@ -38,6 +39,17 @@ export function withSeriesKind(
     return refuse(
       'kinds_cannot_mix',
       'All series of a radar chart share one kind and one axis. Change the kind of all series',
+    )
+  const { finance } = spec
+  if (
+    finance?.kind === 'stacked_totals' &&
+    stack === 'stacked' &&
+    kind !== 'line' &&
+    restsOn(spec.straights, number, finance.total)
+  )
+    return refuse(
+      'not_that_kind',
+      'That line is an average of the totals, so it cannot be a part that they count. It stays a line',
     )
   const lost = wouldLose(lostPieces(line, drawnAs({ kind, stack })), mayLose)
   if (lost !== undefined) return lost
