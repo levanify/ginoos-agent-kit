@@ -2,7 +2,7 @@
 
 A project board for people and agents with priorities, due dates, checklists, and sprint cycles.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/kanban) · [v%kanban%](%kanban-release%) · Node 26 · port 4600 (or 4610 alongside Agent Kit) · [Full reference](/reference/sdks/kanban)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/kanban) · [v%kanban%](%kanban-release%) · Node 26 · port 4600 (or 4610 alongside Agent Kit)
 
 **Use Kanban when** your team plans work as structured tasks. For general-purpose lists and custom schemas, use [Tables](./tables).
 

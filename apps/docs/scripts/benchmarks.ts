@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Id, nameOf, releaseOf } from "../.vitepress/sdks.ts";
 import { type Benchmark, benchmarkTable, TABLE } from "./benchmark-table.ts";
-import { root } from "./catalogue.ts";
+import { root } from "./places.ts";
 
 /** The file of each one. Office, Access and Doc Parser have none yet, and the page says why. */
 const RESULTS: Partial<Record<Id, string>> = {

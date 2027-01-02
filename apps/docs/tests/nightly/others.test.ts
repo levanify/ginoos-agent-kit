@@ -2,12 +2,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "vitest";
-import { root } from "../../scripts/catalogue.ts";
+import { root } from "../../scripts/places.ts";
 
 for (const [name, ...args] of [
   ["every other website that a page links to still answers", "links.ts"],
   ["nothing has a newer release", "versions.ts", "--check"],
-  ["the reference is what the releases offer", "reference.ts", "--released", "--check"],
   ["the benchmarks are those of the releases", "benchmarks.ts", "--check"],
 ] as const)
   test(name, () => {

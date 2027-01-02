@@ -9,7 +9,6 @@ import { atEnd } from "@agent-kit/testing";
 import { Effect, Fiber, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import { afterAll, type TestContext, test } from "vitest";
-import catalogue from "../catalogue.json" with { type: "json" };
 import kit from "../kit/package.json" with { type: "json" };
 import { again } from "../kit/src/again.ts";
 import { ending } from "../kit/src/background.ts";
@@ -18,7 +17,6 @@ import { kitResource } from "../kit/src/core.ts";
 import { chosenIn, keepChosen } from "../kit/src/folder.ts";
 import { KIT, productIds } from "../kit/src/folders.ts";
 import type { Kit } from "../kit/src/kit.ts";
-import { OPTIONS } from "../kit/src/options.ts";
 import { sdkFolder } from "../kit/src/pins.ts";
 import { freePort } from "../kit/src/ports.ts";
 import { products, projectFor } from "../kit/src/products.ts";
@@ -244,14 +242,4 @@ test("the guide names what the client of Agent Access needs beside it", () => {
   const access = sdkFolder("../agent-kit/.agent-kit/sdks", "access");
   assert.ok(guide.includes(`pnpm --dir ${access} --filter @agent-access/client pack`));
   assert.ok(guide.includes(`${access}/docs/connect.md`));
-});
-
-test("the catalogue has every command that people have", () => {
-  /** For whoever works on this repository. */
-  const inside = ["check", "standard", "lint", "format", "test", "build"];
-  const scripts = Object.keys(manifest.scripts).filter(
-    (name) => !inside.includes(name) && !name.startsWith("test:") && !name.startsWith("kit"),
-  );
-  const options = Object.keys(OPTIONS).map((name) => `kit --${name}`);
-  assert.deepEqual(catalogue.commands.toSorted(), [...scripts, ...options].sort());
 });
