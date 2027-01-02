@@ -2,9 +2,12 @@
 
 Agent Access is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/access`. New releases are there, under names such as `access-v1.2.3`. Older ones stay where they are.
+If you build the image yourself, do it at the top of that repository: `docker build --file products/access/Dockerfile .`
 
 **What is better**
 
+- `compose.yaml` has a fixed name, `agent-access-sdk`, so that Docker finds the same volumes in every folder. If you started
+  it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 - The server can be stopped from its first moment on, also while it waits for its database. Before, a stop in that time
   ended it with nothing closed.
 - It also ends in nine seconds when its database does not answer. Before, it took 25, and Docker kills it after ten.
@@ -19,8 +22,8 @@ Agent Access is now in the repository [ginoos-agent-kit](https://github.com/leva
   works, the log says so.
 - What agents did is sent again when Agent Access or a `call` of your own does not answer for 15 seconds. Before, one call
   that never answered kept all later ones from being recorded.
-- With "just me" and inside a host app, a form whose connection broke off is answered with "The form did not arrive in
-  full. Send it again." Before, the product failed.
+- With "just me" and inside a host app, a form whose connection broke off is answered with status 400 and "The form
+  did not arrive in full. Send it again."
 - The share dialog says after a minute that it did not work. Before, it waited for ever.
 - What somebody types into the share dialog stays while another change is saved. Before, it was lost.
 

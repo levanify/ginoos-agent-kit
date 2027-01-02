@@ -10,6 +10,8 @@ Agent Kanban is now in the repository [ginoos-agent-kit](https://github.com/leva
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
   steps. It was a 500 before. An agent hears that a change is unconfirmed when nobody knows whether it was saved, and the
   page shows it as unsure.
+- An idle connection to the server stays open for 250 seconds, which is longer than load balancers keep one. It was 5
+  seconds, and then a load balancer in front of Kanban answered 502 now and then. When the server stops, they close at once.
 - For programs with Effect: the methods of a `Workspace` can fail with `DatabaseUnavailable` and the other
   errors of the database, which were defects before. For programs with promises nothing changes.
 
