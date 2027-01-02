@@ -63,6 +63,13 @@ What `extends` of oxlint does: rules, categories, plugins, options and `override
 
 A silenced line where nothing is wrong is an error too. `kit/no-database-die` has no exception.
 
+**What a product may have of its own** stands in its `standard.json`, each with the reason:
+
+- `ownStyle`: its `.oxfmtrc.json` sets the width, the semicolons and the quotes, and nothing else. `check` still runs `oxfmt --check`.
+- `lintParts`: a product that is too big for one run of the linter names the folders of each run, and `lint` is
+  `node ../../scripts/lint/parts.ts`. The standard refuses a file with code that no part covers.
+- `lintsData`: the linter reads its `*.data.*` files too, because people write them.
+
 **To change a rule**, change the top. To loosen one, open a pull request that changes only the rules and says why. So nobody loosens a rule to
 get other code through. A new version of `@effect/tsgo` can bring new rules. `tests/lint.test.ts` fails until each is listed.
 
