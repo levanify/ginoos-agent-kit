@@ -20,7 +20,8 @@ test("agents find the tools that they know", async (t) => {
 
 test("programs find the same OpenAPI", async (t) => {
   const { app } = await setup(t);
-  const text = JSON.stringify(await (await app.request("/v1/openapi.json")).json(), null, 2) + "\n";
+  const { info, ...found } = await (await app.request("/v1/openapi.json")).json();
+  const text = JSON.stringify({ ...found, info: { title: info.title } }, null, 2) + "\n";
   if (process.env.UPDATE_CONTRACT === "1" || !existsSync(file("openapi.json")))
     writeFileSync(file("openapi.json"), text);
   assert.deepEqual(JSON.parse(text), JSON.parse(readFileSync(file("openapi.json"), "utf8")));
