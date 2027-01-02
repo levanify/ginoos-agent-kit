@@ -28,13 +28,15 @@ function buildersIn(repository: string, files: ReadonlySet<string>): ReadonlySet
   return builders
 }
 
-const measured = 'packages/checks/src/speed/'
+const measured = 'packages/checks/src/speed/',
+  onRealPostgres = 'packages/checks/src/failures/'
 export function discover(repository: string, speed: boolean): readonly string[] {
   const patterns = speed
     ? [measured + '**/*.test.ts']
     : ['packages/*/src/**/*.{test,cases}.{ts,tsx}', 'app/src/**/*.test.{ts,tsx}']
   const files = globSync(patterns, { cwd: repository }).filter(
-    (path) => !path.includes('/node_modules/') && (speed || !path.startsWith(measured)),
+    (path) =>
+      !path.includes('/node_modules/') && (speed || !path.startsWith(measured)) && !path.startsWith(onRealPostgres),
   )
   const builders = buildersIn(repository, new Set(files))
   return files.filter((path) => !builders.has(path)).sort()

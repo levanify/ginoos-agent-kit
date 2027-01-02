@@ -27,6 +27,7 @@
     "pg": "8.23.1"
   },
   "devDependencies": {
+    "@agent-kit/database": "workspace:*",
     "@agent-kit/testing": "workspace:*",
     "@types/pg": "8.23.1",
     "@modelcontextprotocol/client": "2.6.0",

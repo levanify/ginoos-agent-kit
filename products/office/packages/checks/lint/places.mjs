@@ -15,6 +15,7 @@ const checked = [
   'documents',
   'engines',
   'factory',
+  'failures',
   'long-runs',
   'rules',
   'search',
@@ -25,6 +26,7 @@ const checked = [
 ]
 export const libraries = new Set([
   '@agent-access/client',
+  '@agent-kit/database',
   '@agent-kit/product',
   '@agent-kit/testing',
   '@embedpdf/pdfium',

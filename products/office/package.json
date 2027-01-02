@@ -18,6 +18,7 @@
     "format": "node packages/checks/run/format.mjs --write",
     "check:files": "node packages/checks/run/files.mjs",
     "test": "node packages/checks/factory/runtime/tests.ts",
+    "test:failures": "vitest run --project failures",
     "test:package": "packaging/try-packages.sh",
     "test:image": "packaging/try-images.sh image",
     "test:service": "packaging/try-server.sh",
@@ -71,6 +72,9 @@
         "samples"
       ],
       "shards": 30
+    },
+    "test:failures": {
+      "shards": 3
     },
     "test:service": {
       "needs": [
@@ -147,6 +151,7 @@
     }
   },
   "devDependencies": {
+    "@agent-kit/testing": "workspace:*",
     "@effect/tsgo": "0.81.1",
     "@office/core": "workspace:*",
     "@office/deck": "workspace:*",
