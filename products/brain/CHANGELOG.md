@@ -17,7 +17,8 @@ Agent Brain is now in the repository [ginoos-agent-kit](https://github.com/levan
 - The command line waits two minutes, or an hour for `feed`, `tend` and `fetch`. The dashboard waits one minute, or ten for
   a change. Then both say that no answer came, and that a change may have been made.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
-  steps. It was a 500 before.
+  steps. It was a 500 before. When a brain was switched, or a topic was added, and the database fails after that was saved,
+  the answer says that it may have been saved.
 - `planFromInventory` finds a selector whose name has spaces around it. Before, it failed.
 
 `compose.yaml` has a fixed name, `agent-brain-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
