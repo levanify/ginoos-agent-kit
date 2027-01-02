@@ -3,7 +3,8 @@ import { testDatabase } from "@agent-kit/database/testing";
 import { expect, test } from "vitest";
 import { crew } from "./crew.ts";
 import { createTables, type Settings } from "./index.ts";
-import { closing, opened } from "./test-server.ts";
+import { openStore } from "./store.ts";
+import { closing } from "./test-server.ts";
 
 const origin = "http://localhost:4500";
 type Transaction = Settings["database"]["transaction"];
@@ -12,7 +13,7 @@ type Transaction = Settings["database"]["transaction"];
 async function setUp() {
   const { url, remove } = await testDatabase();
   closing.push(remove);
-  const db = await opened(url),
+  const db = await openStore({ url }),
     team = crew(origin),
     ann = team.join("ann");
   let around: ((save: () => Promise<unknown>) => Promise<unknown>) | undefined;

@@ -24,7 +24,7 @@
     "test:postgres": "vitest run --project unit src/races src/store src/given-database src/under-way src/access src/strangers src/server src/closing src/faults src/crash",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-tables ../.. && scripts/image.sh agent-tables",
-    "test:nightly": "RUNS=5000 vitest run --project unit packages/engine/src/properties.test.ts"
+    "test:nightly": "RUNS=5000 vitest run --project unit packages/engine/src/properties.test.ts && vitest run --project killed"
   },
   "ci": {
     "test:failures": {

@@ -1,10 +1,9 @@
 /** For tests: servers with a database of their own, time that stands still, and what is closed when a test is over. */
 
-import { readFile } from "node:fs/promises";
 import { Database as DatabaseService } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import { Effect, Layer } from "effect";
-import { afterAll, afterEach, inject } from "vitest";
+import { afterAll, afterEach } from "vitest";
 import type { Clock } from "./server.ts";
 import { type Settings, tablesOn } from "./server.ts";
 import { type GivenDatabase, layerOfGiven } from "./services/given-database.ts";
@@ -58,14 +57,6 @@ export async function quiet(): Promise<void> {
     await new Promise((done) => setImmediate(done));
 }
 
-let template: Promise<Blob> | undefined;
-/** A copy of what template.testing.ts made, or an empty one on the server. */
-export async function opened(url: string): Promise<Database> {
-  const file = inject("template");
-  if (file === "") return openStore({ url });
-  template ??= readFile(file).then((bytes) => new Blob([new Uint8Array(bytes)]));
-  return openStore({ url, start: await template });
-}
 const ends = new Map<Database, () => Promise<void>>(),
   /** Databases that no test of this file needs now. Emptying one is much faster than making another. */
   unused: Database[] = [];
@@ -74,7 +65,7 @@ afterAll(async () => {
 });
 async function made(): Promise<Database> {
   const { url, remove } = await testDatabase(),
-    db = await opened(url);
+    db = await openStore({ url });
   ends.set(db, async () => {
     ends.delete(db);
     await db.close();

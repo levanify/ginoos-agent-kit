@@ -95,7 +95,7 @@ test("messages and reports of a deleted base wait, also over a restart, and go o
   expect(far.got).toHaveLength(2);
   expect((await ann("POST", `${base.path}/bring-back`)).status).toBe(200);
   // It is looked at again when something is due, and at the latest when the clock is looked at.
-  await here.clock.pass(10 * minute);
+  await here.clock.pass(here.clock.lookEvery);
   await expect.poll(() => far.got).toHaveLength(4);
   await expect.poll(() => run()).toMatchObject({ waiting: 0, problem: null });
   await expect.poll(hooks).toMatchObject({ waiting: 0 });
