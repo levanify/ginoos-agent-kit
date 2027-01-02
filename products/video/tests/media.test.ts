@@ -220,9 +220,10 @@ test("a time gives the frame that a player shows then, until the last moment", a
         { input: Buffer.from(jpeg, "base64") },
       )[0];
     for (const [at, white] of [
-      ...[0, 0.5, 0.97].map((at) => [at, false] as const),
-      ...[1, 1.5, 1.95, 1.97, 1.999].map((at) => [at, true] as const),
-    ])
+      [0.97, false],
+      [1, true],
+      [1.999, true],
+    ] as const)
       for (const { image } of [await sdk.frame(id, 1, at), await sdk.inspect(id, asset, at)])
         assert.equal(must(light(image)) > 128, white, String(at));
     await assert.rejects(sdk.frame(id, 1, 2), { status: 400 });

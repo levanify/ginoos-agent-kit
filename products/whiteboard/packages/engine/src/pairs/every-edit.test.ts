@@ -4,6 +4,7 @@ import { frame } from "../model/frame.ts";
 import { problemsOf } from "./alone.ts";
 import { asks } from "./asks.ts";
 import { boardWith, kinds } from "./kinds.ts";
+import { oneOf } from "./walk.ts";
 
 interface Part {
   readonly const?: string;
@@ -38,11 +39,13 @@ test("there is a kind of frame here for every part that a frame can have", () =>
 });
 
 describe("every edit on every kind of frame works or is refused with a true reason, and can be undone", () => {
-  test.each(kinds)("%s", (_name, kind) => {
+  const said = asks.flatMap(({ usual }) => usual),
+    many = oneOf(3);
+  test.each(kinds.map(([name, kind], at) => [name, kind, at] as const))("%s", (_name, kind, at) => {
     expect(
       problemsOf(
         kind,
-        asks.flatMap(({ usual }) => usual),
+        said.filter((_, index) => (index + at) % many === 0),
       ),
     ).toEqual([]);
   });

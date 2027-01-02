@@ -16,14 +16,14 @@ import {
   WrongAddress,
   WrongArchive,
 } from "../src/effect.ts";
-import { blackThenWhite, has, origin, sameFile, setup, tone } from "./support.ts";
+import { film, setup } from "./shared.ts";
+import { has, origin, sameFile, tone } from "./support.ts";
 
 const scenes = [
   { text: "One", seconds: 2 },
   { text: "Two", seconds: 1 },
 ];
 const srt = "1\n00:00:00,500 --> 00:00:01,500\nHello\n";
-const film = blackThenWhite();
 const sound = tone(1);
 type World = Awaited<ReturnType<typeof setup>> & { id: string };
 type Client = ReturnType<typeof createClient>;
@@ -186,7 +186,7 @@ const methods: Record<keyof Client, (world: World) => Promise<void>> = {
 
 for (const [name, use] of Object.entries(methods))
   test(`${name}: a program gets what the server has`, async (t) => {
-    const world = await setup(t, { render: async () => film });
+    const world = await setup(t);
     const { id } = await world.sdk.create({ title: "Prepared", scenes });
     await use({ ...world, id });
   });

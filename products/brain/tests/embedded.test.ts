@@ -403,8 +403,8 @@ describe("a brain in your own server", () => {
       throw new AccessError("forbidden", "Not any more.");
     };
     const [principal, role] = [olga.in(acme), "viewer"] as const;
-    for (const change of [put({ principal, role }, refuse), remove(principal, refuse)])
-      await expect(change).rejects.toMatchObject({ code: "forbidden", message: "Not any more." });
+    for (const change of [() => put({ principal, role }, refuse), () => remove(principal, refuse)])
+      await expect(change()).rejects.toMatchObject({ code: "forbidden", message: "Not any more." });
     expect(await s.holds()).toEqual(before);
   });
   it("lets nobody in by a link that was made for somebody who may not open it any more", async () => {

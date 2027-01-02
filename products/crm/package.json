@@ -28,7 +28,7 @@
     "mcp": "node dist/src/mcp.js",
     "backup": "node dist/src/backup.js",
     "privacy": "node dist/src/privacy.js",
-    "test:postgres": "pnpm test",
+    "test:postgres": "pnpm test concurrent organizations roles migrations closing server commands http random",
     "test:failures": "vitest run --project failures",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-crm ../.. && scripts/image.sh agent-crm",

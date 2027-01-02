@@ -18,7 +18,7 @@
     "bench": "node ../../scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/arrival.ts'",
     "check": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check && oxfmt --check && pnpm lint && pnpm test",
     "pack:sdk": "pnpm build && node pack.mjs",
-    "test:postgres": "pnpm test",
+    "test:postgres": "pnpm build && vitest run --project unit tests/together.test.ts tests/core.test.ts tests/stored.test.ts",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-mail ../.. && scripts/image.sh agent-mail",
     "test:nightly": "RUNS=2000 pnpm test"

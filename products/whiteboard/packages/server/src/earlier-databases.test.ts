@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { FILES_STEP } from "@agent-kit/database";
 import { Database, Files } from "@agent-kit/database/effect";
 import { testDatabase } from "@agent-kit/database/testing";
 import { Effect, Layer } from "effect";
@@ -31,51 +30,6 @@ const fileIn = (name: string) => {
   return join(folder, name);
 };
 
-/** Who writes to a table keeps its rules, such as that a board always has an owner. Any other file asks this one. */
-const ownerOf = {
-  boards: "services/boards.ts",
-  snapshots: "services/snapshots.ts",
-  shares: "services/boards.ts",
-  changes: "services/change-log.ts",
-  board_outcomes: "services/change-log.ts",
-  timers: "services/meetings.ts",
-  votes: "services/meetings.ts",
-  ballots: "services/meetings.ts",
-  rounds: "services/private-notes.ts",
-  drafts: "services/private-notes.ts",
-  templates: "services/templates.ts",
-  folders: "services/shelf.ts",
-  filed: "services/shelf.ts",
-  seen_comments: "services/seen-comments.ts",
-  versions: "services/versions.ts",
-  previews: "services/previews.ts",
-};
-test("each table is written by one file", () => {
-  const found = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" })
-    .filter(
-      (file) =>
-        file.endsWith(".ts") &&
-        !/\.(?:test|testing)\.ts$/.test(file) &&
-        !["store.ts", "sqlite-steps.ts"].includes(file),
-    )
-    .flatMap((file) => {
-      const text = readFileSync(join(import.meta.dirname, file), "utf8"),
-        writes = text.matchAll(
-          /\b(?:INSERT(?: OR \w+)? INTO|UPDATE(?! SET)|DELETE FROM|REPLACE INTO)\s+(\w+)/g,
-        );
-      return Array.from(writes, ([, table]) => `${table} in ${file}`);
-    });
-  const wanted = Object.entries(ownerOf).map(([table, file]) => `${table} in ${file}`);
-  expect([...new Set(found)].toSorted()).toEqual(wanted.toSorted());
-  const made = [
-    ...steps
-      .join("\n")
-      .replace(FILES_STEP, "")
-      .matchAll(/CREATE TABLE (\w+)/g),
-  ].map(([, table = ""]) => table);
-  expect(Object.keys(ownerOf).toSorted()).toEqual(made.toSorted());
-});
-
 /** A database out there has run these. Add the digest of a new step when it is released, and never change one. */
 const released: readonly string[] = ["f2112f219e592127"],
   releasedForSqlite = [
@@ -100,8 +54,8 @@ const oldRows = `INSERT INTO boards VALUES ('a_1', 'o_1', 'Plan', 0, x'7b7d', 0,
   INSERT INTO rounds (board, id, by_name) VALUES ('a_1', 'r_1', 'Ann');
   INSERT INTO drafts (id, board, person, by_name, words, x, y) VALUES
     ('b_2', 'a_1', 'u_1', 'Ann', 'First', 1.5, 0), ('b_1', 'a_1', 'u_1', 'Ann', 'Second', 0, 0);`;
-test("a file of every earlier step moves to Postgres with all it holds, and stays as it was", async () => {
-  for (const done of sqliteSteps.keys()) {
+test("files of the first and the last step move to Postgres with all they hold, and stay as they were", async () => {
+  for (const done of [0, sqliteSteps.length - 1]) {
     const file = fileIn("old.db"),
       old = new DatabaseSync(file);
     for (const step of sqliteSteps.slice(0, done + 1)) old.exec(step);

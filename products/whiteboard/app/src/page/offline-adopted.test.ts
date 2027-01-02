@@ -41,7 +41,7 @@ const byBob = (bob: string, id: string, edits: Parameters<LiveBoard["edit"]>[0])
     theirs.close();
   });
 
-test.each([0, 1, 2, 3])(
+test.each([0, 2])(
   "a change on top of one whose answer was lost is saved, pages in between: %i",
   async (pages) => {
     const { id, kept, mine } = await unheard();

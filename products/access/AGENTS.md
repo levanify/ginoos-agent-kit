@@ -39,7 +39,6 @@ What each file holds stands in `map` of `standard.json`.
 | A setting of the server | `packages/core/src/config.ts`, or `targets/node/src/parts/settings.ts` for Node alone |
 | What a product imports | `packages/client/src/effect/`, then `promises.ts` for those without Effect |
 | An operation, page or button | also its row in `packages/core/test/operations.test.ts` or `pages.test.ts`, which the compiler or a test asks for |
-| Anything that others call | also `catalogue.json` |
 | What opens something: a code, link, token, pass or key | also its row in `packages/core/test/ends.test.ts` |
 | A test of behavior | `packages/core/test/`, over HTTP with `support.ts`, or with everybody in `cast.ts` |
 | A test of what must hold on every database | `packages/core/test/conformance.ts` |
@@ -49,7 +48,7 @@ What each file holds stands in `map` of `standard.json`.
 | Rule | Enforced by |
 | --- | --- |
 | `packages/core` and `packages/client` use web APIs only: no `node:` imports, `Buffer` or `process` | lint |
-| `packages/client` needs only `effect`, which the product installs, its share dialog needs nothing, and both packages can be installed and imported | `packages/cli/test/package.test.ts` |
+| `packages/client` needs only `effect`, which the product installs, its share dialog needs nothing, and both packages can be installed and imported | `packages/cli/test/package.test.ts`, in `pnpm test:package` |
 | Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
 | SQL runs unchanged on SQLite and Postgres. Only `?` parameters, at most 100 for each statement | `conformance.ts`, on both in CI |
 | What ends access carries `mustWin`, so that on Postgres nobody can keep it from succeeding by changing the same rows | `targets/node/test/postgres.test.ts` |
@@ -57,7 +56,6 @@ What each file holds stands in `map` of `standard.json`.
 | A new field of an operation is left out until its schema has it | the schemas in `packages/core/src/inputs.ts` |
 | What agents did is stored without anything that somebody wrote | `Action` in `api.ts` |
 | Every activity has a sentence on the page | the type of `sentence()` |
-| Every address, page, button, export and command is in `catalogue.json` | `packages/core/test/catalogue.test.ts` |
 | Who gets which products in Kit is what a short model says, for every combination | `packages/core/test/permitted.test.ts`, more of it at night |
 | What somebody had begun with an account is over once the address is proved, and what is taken away is gone when we say so | `packages/core/test/taking-back.ts`, `packages/core/test/ending.ts` |
 | Released migration steps never change, and a database of 0.2.3 opens | `packages/core/test/upgrade.ts` |

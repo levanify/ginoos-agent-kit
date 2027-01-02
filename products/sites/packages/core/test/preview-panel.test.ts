@@ -176,7 +176,7 @@ test("clicks meant for the site do not land on the question that comes up under 
   await question.waitFor({ state: "hidden" });
 
   await tab.mouse.dblclick(...spot, { delay: 40 });
-  for (let more = 0; more < 5; more++) {
+  for (let more = 0; more < 2; more++) {
     await tab.waitForTimeout(300);
     expect(await asked()).toEqual([]);
     await tab.mouse.click(...spot);

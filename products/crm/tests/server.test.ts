@@ -4,7 +4,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import { type AddressInfo, connect } from "node:net";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
@@ -85,29 +85,6 @@ test("several servers share one database, and make its first member once", async
   for (const { stop } of started) assert.equal(await stop(), 0);
 });
 
-test("it stops also when the rest of a request never comes", async (t) => {
-  const { url, link, stop } = await start(t, {}, "--demo");
-  const { hostname, port } = new URL(url);
-  const socket = connect(Number(port), hostname);
-  atEnd(t, () => socket.destroy());
-  // The server ends this connection.
-  socket.on("error", () => {});
-  await once(socket, "connect");
-  const head = [
-    "POST /v1/companies HTTP/1.1",
-    "Host: crm",
-    `Authorization: Bearer ${link}`,
-    "Content-Type: application/json",
-    "Content-Length: 100",
-    "Expect: 100-continue",
-  ];
-  socket.write(`${head.join("\r\n")}\r\n\r\n{`);
-  // It has the first half now.
-  await once(socket, "data");
-  // How long it waits for such a request is tested in packages/product.
-  assert.equal(await stop(), 0);
-});
-
 test("the demo has work in it, and keeps nothing", async (t) => {
   const CRM_DB = join(temporary(t), "crm");
   const { url, link, stop } = await start(t, { CRM_DB }, "--demo");
@@ -137,7 +114,8 @@ test("with Agent Access the server takes agents from there, and tells it the las
   const token = world.allow(world.person("Alex", team).id, {
     organization: team,
   });
-  const { env } = await place(t);
+  const { env, use } = await place(t);
+  await use(async () => undefined);
   const { url, link, stop } = await start(t, {
     ...env,
     AGENT_ACCESS_URL: access.url,
@@ -186,7 +164,8 @@ test("a write that waits when the server is told to stop is saved, answered and 
   const token = world.allow(world.person("Alex", team).id, {
     organization: team,
   });
-  const { env } = await place(t);
+  const { env, use } = await place(t);
+  await use(async () => undefined);
   const settings = {
     ...env,
     AGENT_ACCESS_URL: access.url,

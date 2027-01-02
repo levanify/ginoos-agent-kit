@@ -11,21 +11,18 @@
     "build": "pnpm --filter @agent-access/client --filter @agent-access/cli --filter @agent-access/node run build",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "format": "oxfmt",
-    "test": "pnpm run build && vitest run --project unit --project installed",
+    "test": "pnpm run build && vitest run --project unit",
     "test:failures": "pnpm run build && vitest run --project failures",
     "standard": "node ../../scripts/standard.mjs",
     "check": "pnpm run standard && oxfmt --check && pnpm run build && pnpm run lint && vitest run --project unit",
     "dev": "pnpm --filter @agent-access/node dev",
     "agent-access": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts",
-    "test:containers": "pnpm --filter @agent-access/node run test:containers packages/core targets",
-    "test:package": "scripts/pack.sh ../../dist/files",
+    "test:containers": "pnpm --filter @agent-access/node run test:containers",
+    "test:package": "scripts/pack.sh ../../dist/files && vitest run --project installed",
     "test:image": "docker build --file Dockerfile --tag agent-access ../.. && scripts/image.sh agent-access",
     "test:nightly": "RUNS=1 vitest run --project unit packages/core/test/permitted.test.ts"
   },
   "ci": {
-    "test:failures": {
-      "shards": 2
-    },
     "test:nightly": {
       "minutes": 15
     }

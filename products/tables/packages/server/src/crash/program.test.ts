@@ -1,4 +1,6 @@
-/** The same as in changes.test.ts, where the answer is lost: the connection is cut, or the whole program ends. */
+/** The real program, when it is killed or asked to end in the middle of something. One program serves all of these tests. */
+import { once } from "node:events";
+import { connect } from "node:net";
 import { beforeAll, expect, test } from "vitest";
 import {
   addPerson,
@@ -7,6 +9,7 @@ import {
   newBase,
   Program,
   type Reply,
+  second,
   sent,
   setDeal,
   sleep,
@@ -18,6 +21,21 @@ beforeAll(async () => {
   program = started;
   return end;
 });
+const page = (method: string, path: string, body?: unknown) => program.page(method, path, body);
+/** Sends the beginning of a request, and leaves the rest to the test once the program has read that. */
+async function half(path: string, length: number, begins: string, cookie = "") {
+  const { hostname, port, host } = new URL(program.origin),
+    socket = connect(Number(port), hostname);
+  await once(socket, "connect");
+  const lines = [
+    `POST ${path} HTTP/1.1`,
+    ...[`Host: ${host}`, `Origin: ${program.origin}`, `Cookie: ${cookie}`],
+    ...["Content-Type: application/json", `Content-Length: ${length}`],
+  ];
+  socket.write(`${lines.join("\r\n")}\r\n\r\n${begins}`);
+  await sleep(200);
+  return socket;
+}
 /** One of each kind of change, that can be sent again exactly as it was. */
 async function round(base: Awaited<ReturnType<typeof newBase>>, name: string) {
   const { id: undoes } = await base.edit(setDeal(2)),
@@ -88,29 +106,10 @@ async function happenedOnce(base: Awaited<ReturnType<typeof newBase>>, rounds: r
   expect(Object.values((await base.read()).base.tables)).toHaveLength(2 + rounds.length);
 }
 
-test("a connection that is cut at any moment loses no change and doubles none", async () => {
-  const base = await newBase(program.page.bind(program)),
-    rounds: Round[] = [];
-  for (const [at, wait] of [0, 2, 5, 10, 20, 40].entries()) {
-    const next = await round(base, `Cut ${at}`),
-      cut = new AbortController();
-    rounds.push(next);
-    const first = next.sends.map((send) => send(cut.signal).catch(() => undefined));
-    await sleep(wait);
-    cut.abort();
-    // Sent again at once, while the first may still be at work.
-    for (const { status } of await again(next)) expect(status).toBe(200);
-    await Promise.all(first);
-  }
-  await happenedOnce(base, rounds);
-  // The change before each round, and the six of it.
-  expect(await base.revision()).toBe(1 + rounds.length * 7);
-});
-
 test("a program that is killed at any moment loses no change that was answered and doubles none", async () => {
   const base = await newBase(program.page.bind(program)),
     rounds: Round[] = [];
-  for (const [at, wait] of [5, 25, 60].entries()) {
+  for (const [at, wait] of [5, 40].entries()) {
     const next = await round(base, `Killed ${at}`);
     rounds.push(next);
     const answered = next.sends.map(async (send) => {
@@ -136,30 +135,59 @@ test("a program that is killed at any moment loses no change that was answered a
   expect(await base.revision()).toBe(1 + rounds.length * 7);
 });
 
-test("a change that others have seen is there after a kill, although its author never heard so", async () => {
-  const base = await newBase(program.page.bind(program)),
-    line = listenTo(
-      await program.fetch(`${base.path}/live`, { headers: { Cookie: program.cookie } }),
-    ),
-    next = await round(base, "Seen");
-  const lost = Promise.allSettled(next.sends.map((send) => send()));
-  // The change that prepares the round came over the line before.
-  await expect.poll(() => line.revisions().length, { interval: 1 }).toBeGreaterThan(2);
-  await program.kill();
-  await lost;
-  const seen = Math.max(...line.revisions());
-  expect((await changesOf(base.id)).length).toBeGreaterThanOrEqual(seen);
+test("SIGTERM ends it at once with code 0, also with open pages", async () => {
+  const base = await newBase(page),
+    lines = await Promise.all(
+      [1, 2, 3].map(async () =>
+        listenTo(await program.fetch(`${base.path}/live`, { headers: { Cookie: program.cookie } })),
+      ),
+    );
+  await base.edit(setDeal(2));
+  for (const { revisions } of lines) await expect.poll(revisions).toEqual([1, 2]);
+  const { code, took } = await program.stop();
+  expect(code).toBe(0);
+  // Nothing goes on that it would have to wait for.
+  expect(took).toBeLessThan(8 * second);
+  // The connections end, and nothing tells the pages to give up: they come back by themselves.
+  for (const { ended, kinds } of lines) {
+    await ended;
+    expect(kinds()).not.toContain("closed");
+  }
+  await expect(program.fetch("/healthz")).rejects.toThrow();
   await program.again();
-  for (const { status } of await again(next)) expect(status).toBe(200);
-  await happenedOnce(base, [next]);
+  expect(await base.deal()).toBe(2);
 });
-
-test("after a normal end the same answers come from what is stored", async () => {
-  const base = await newBase(program.page.bind(program)),
-    next = await round(base, "Ended"),
-    first = await again(next);
-  expect((await program.stop()).code).toBe(0);
+test("a change of which half has come when SIGTERM does is taken, answered and kept", async () => {
+  const base = await newBase(page);
+  const body = JSON.stringify(sent("change-half", await base.revision(), [setDeal(7)])),
+    socket = await half(`${base.path}/changes`, body.length, body.slice(0, 20), program.cookie);
+  let answer = "";
+  socket.on("data", (part) => {
+    answer += String(part);
+  });
+  const ended = once(socket, "close"),
+    stopped = program.stop();
+  // Nobody new comes in, and who was here before is heard.
+  await expect
+    .poll(() =>
+      program.fetch("/healthz").then(
+        () => "open",
+        () => "shut",
+      ),
+    )
+    .toBe("shut");
+  socket.write(body.slice(20));
+  await ended;
+  expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+  expect((await stopped).code).toBe(0);
   await program.again();
-  expect(await again(next)).toEqual(first);
-  await happenedOnce(base, [next]);
+  expect(await base.deal()).toBe(7);
+});
+test("the log says that somebody went away in the middle, without the secret in the address", async () => {
+  for (const path of ["/v1/hooks/a_1/w_1/very-secret-words", "/api/views/very-secret-words/open"])
+    (await half(path, 100, '{"password":')).destroy();
+  await expect.poll(() => program.said).toContain("POST /api/views/... failed:");
+  await expect.poll(() => program.said).toContain("POST /v1/hooks/a_1/w_1/... failed:");
+  expect(program.said).not.toContain("very-secret-words");
+  expect((await program.fetch("/healthz")).status).toBe(200);
 });

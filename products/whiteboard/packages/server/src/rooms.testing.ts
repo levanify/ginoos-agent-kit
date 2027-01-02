@@ -10,14 +10,19 @@ import type { Actor } from "./rules/people.ts";
 import { aroundLayer } from "./services/around.ts";
 import { Changes } from "./services/changes.ts";
 import { coreLayer } from "./services/core.ts";
-import { CheckEvery, Rooms, roomsLayer } from "./services/rooms.ts";
+import { CheckEvery, LongestAsk, Rooms, roomsLayer } from "./services/rooms.ts";
 import { type Of, staff } from "./windows.testing.ts";
 
 type Boards = Pick<Awaited<ReturnType<typeof openedBoards>>, "db" | "id">;
 /** For tests: a server on these boards with everything that people do together, and nothing of HTTP around it. */
 export async function serverOn(
   { db, id }: Boards,
-  { checkEvery = 20, database = (one: Database["Service"]) => one, session = "s" } = {},
+  {
+    checkEvery = 20,
+    longestAsk = 10_000,
+    database = (one: Database["Service"]) => one,
+    session = "s",
+  } = {},
 ) {
   const given = Layer.effect(Database, Effect.map(Database, database)).pipe(
       Layer.provide(Database.layerFrom(db)),
@@ -29,6 +34,7 @@ export async function serverOn(
         Layer.provideMerge(coreLayer(Files.layer())),
         Layer.provideMerge(given),
         Layer.provide(Layer.succeed(CheckEvery, checkEvery)),
+        Layer.provide(Layer.succeed(LongestAsk, longestAsk)),
       ),
     ),
     services = await runtime.context(),

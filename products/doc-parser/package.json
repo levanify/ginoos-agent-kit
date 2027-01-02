@@ -16,7 +16,7 @@
     "check": "pnpm run standard && oxfmt --check && pnpm run lint && pnpm run test",
     "test:service": "scripts/service.sh",
     "test:infra": "kubectl kustomize deploy/kubernetes > /dev/null",
-    "test:package": "scripts/pack.sh ../../dist/files",
+    "test:package": "scripts/pack.sh ../../dist/files && vitest run --project package",
     "nightly:random": "RUNS=5000 vitest run --project unit",
     "nightly:damaged": "RUNS=500 scripts/service.sh"
   },

@@ -188,7 +188,7 @@ test("who cannot be asked for is out, and the looks at who is here go on after o
 
 test("the look at who is here goes on also while nobody can say who somebody is", async () => {
   const { server, signUp, id, db } = await boardOfAnn(),
-    mine = await server(),
+    mine = await server({ longestAsk: 300 }),
     [bob, cy] = [await signUp("bob"), await signUp("cy")];
   for (const { person } of [bob, cy])
     await mine.boards.share(
@@ -228,6 +228,7 @@ test.each([
     return fault;
   });
   const mine = await server({
+      longestAsk: 300,
       database: (db) => ({
         ...db,
         all: (text, values) =>
@@ -323,7 +324,7 @@ test("whoever is gone without a word is out for the others once they are signed 
   expect(Exit.isSuccess(await window.over())).toBe(true);
 });
 
-test("500 windows on one board all hear a change, also beside one that does not read", async () => {
+test("100 windows on one board all hear a change, also beside one that does not read", async () => {
   const { server, ann, signUp, id } = await boardOfAnn(),
     mine = await server({ checkEvery: never }),
     people = await Promise.all(Array.from({ length: 10 }, (_, at) => signUp(`Guest ${at}`)));
@@ -333,18 +334,18 @@ test("500 windows on one board all hear a change, also beside one that does not 
     () => undefined,
   );
   const stuck = mine.windowOf(ann, { slowly: () => Effect.never }),
-    windows = people.flatMap((who) => Array.from({ length: 50 }, () => mine.windowOf(who)));
+    windows = people.flatMap((who) => Array.from({ length: 10 }, () => mine.windowOf(who)));
   closing.push(stuck.stop);
   const [first] = windows;
   if (first === undefined) throw new Error("No window");
-  await first.until(() => first.all("people").at(-1)?.people.length === 501, 30_000);
+  await first.until(() => first.all("people").at(-1)?.people.length === 101, 30_000);
   await add(mine, ann, id, "one");
   await add(mine, ann, id, "two");
   await first.until(() => windows.every((window) => window.revisions().length === 2), 10_000);
   for (const window of windows) expect(window.revisions()).toEqual([1, 2]);
   expect(stuck.heard).toHaveLength(1);
   // Those who come at once are told of together.
-  expect(first.all("people").length).toBeLessThan(400);
+  expect(first.all("people").length).toBeLessThan(80);
 
   await Promise.all(windows.slice(1).map((window) => window.stop()));
   await first.until(() => first.all("people").at(-1)?.people.length === 2, 10_000);

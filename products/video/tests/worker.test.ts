@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { pretendPeople } from "@agent-access/client/testing";
 import { openDatabase } from "@agent-kit/database";
 import { atEnd } from "@agent-kit/testing";
-import { type TestContext, test } from "vitest";
+import { type TestContext, test, vi } from "vitest";
 import { createClient } from "../src/client.ts";
 import { Refusal } from "../src/engine.ts";
 import { MIGRATIONS } from "../src/schema.ts";
@@ -103,6 +103,11 @@ test("a caller who waits for a film does not hold up the end, and hears of it", 
     message: /closed before the film was done/,
   });
   await began.promise;
+  // The end gives it eight seconds. Here these take less than one.
+  const later = globalThis.setTimeout;
+  vi.stubGlobal("setTimeout", (work: () => void, time = 0) =>
+    later(work, time > 5_000 ? time / 10 : time),
+  );
   await close();
   await waiting;
 });

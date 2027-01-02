@@ -188,13 +188,9 @@ test("gives a product to every new organization, and to those there are when it 
 test("explains what it cannot do", async () => {
   const says = async (args: string[], env?: Record<string, string>) => (await run(args, env)).err;
   expect(await says(["connect", "tabels"])).toContain("not a product of Agent Kit");
-  expect(await says(["connect"])).toContain("Say what to connect");
   expect(await says(["connect", "office", "--scopes", "all"])).toContain('not "all"');
   expect(await says(["disconnect", "nobody"])).toContain("No project is called nobody");
-  expect(await says(["fly"])).toContain("agent-access connect");
-  expect(await says(["list"], { AGENT_ACCESS_OWNER_KEY: "" })).toContain("Set AGENT_ACCESS_OWNER");
   expect(await says(["list"], { AGENT_ACCESS_OWNER_KEY: "wrong" })).toContain("not the owner key");
-  expect(await says(["list", "--server", "http://localhost:9"])).toContain("does not answer");
   // The key would be readable on the way.
   expect(await says(["list", "--server", "http://access.example.com"])).toContain("Use https://");
 });

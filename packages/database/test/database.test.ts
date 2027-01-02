@@ -53,6 +53,21 @@ test("Both kinds of Postgres give the same values", async (t) => {
   assert.equal(await db.one("SELECT * FROM cards WHERE id = 9"), undefined);
 });
 
+test("Files of tests that make the same ready-made database at once can all go on using it", async (t) => {
+  // Each copy of the module stands for a file of tests, with a memory of its own.
+  const files = [1, 2, 3].map(async (at): Promise<typeof import("../src/database.ts")> => {
+    return await import(`../src/database.ts?file=${at}`);
+  });
+  const migrations = [CARDS, "CREATE TABLE only_here (id bigint)"];
+  for (let round = 0; round < 2; round++)
+    await Promise.all(
+      files.map(async (file) => {
+        const db = await (await file).openDatabase({ url: "memory:", name: "boards", migrations });
+        t.after(() => db.close());
+        assert.deepEqual(await db.all("SELECT id FROM only_here"), []);
+      }),
+    );
+});
 test("A transaction happens whole or not at all, and nothing else slips into it", async (t) => {
   const db = await (await empty(t))();
   const add = "INSERT INTO cards (org, title) VALUES ('a', $1)";

@@ -8,7 +8,7 @@ pnpm fix           # formats
 pnpm test:browser  # Studio and the panel in Chromium: run it after a change in public/, composition.ts or stack.ts
 pnpm test:nightly  # many more random cases, and the films of the examples: after a change of renders or cuts
 pnpm test tests/store.test.ts   # one file
-TEST_DATABASE_URL=postgres://… pnpm test   # the same tests on a server: run it after a change in the store
+TEST_DATABASE_URL=postgres://… pnpm test:postgres   # rights, locks and moves on a server: after a change in the store
 pnpm test:failures # what goes wrong with every server one day. Needs TEST_DATABASE_URL=postgres://… of an empty Postgres
 pnpm test:package  # packs the last commit, installs the package as people do and starts it
 pnpm test:image    # builds the image, starts it and renders a film in it. Needs Docker
@@ -71,7 +71,6 @@ The code uses [Effect](https://effect.website) 4. Patterns with examples are in
    which then need an example in `tests/client.test.ts`.
 5. Run `UPDATE_CONTRACT=1 pnpm test tests/contract.test.ts` to record its contract. `tests/released.test.ts` compares
    what was released with what is offered now.
-6. List it in `catalogue.json`: the tool and its two addresses. Break it on purpose, and see the named test fail.
 
 A write must be safe to send again after a lost answer. An edit names the `revision` it was made for, so a repeat is
 refused. Something that adds takes an `operationKey`, and a repeat gets the first result from its receipt.
@@ -80,12 +79,10 @@ refused. Something that adds takes an `operationKey`, and a repeat gets the firs
 
 | Rule | Enforced by |
 | --- | --- |
-| Every action has a scope, a Kit contract and an example that runs | types, `tests/actions.test.ts`, `tests/contract.test.ts` |
-| HTTP, OpenAPI and MCP offer the same | `tests/contract.test.ts` |
+| Every action has a scope, a Kit contract and an example that runs over MCP and HTTP | types, `tests/actions.test.ts`, `tests/contract.test.ts` |
 | A released tool keeps its name. If its input or Kit contract changes, its `actionVersion` rises | `tests/contract.test.ts` with `tests/kit-contract.json` |
-| Every tool, address, export, method of the client and command is in `catalogue.json` with a test | `tests/catalogue.test.ts`, `../../scripts/standard.mjs` |
 | Agent Access hears once of everything that an agent does, and never what somebody wrote | `tests/report.test.ts`, `tests/actions.test.ts` |
-| A test compares lists in full, with `has` of `tests/support.ts` | `video/exact-lists` in `lint/plugin.ts`, and its cases in `tests/lint.test.ts` |
+| A test compares lists in full, with `has` of `tests/support.ts` | `video/exact-lists` in `lint/plugin.ts` |
 | One film is rendered at a time, and a late one publishes nothing | `tests/lease.test.ts`, in every order of events |
 | A render that was stopped, cut off or overtaken by an edit ends, and can be tried again | `tests/worker.test.ts` |
 | A cut operation can be taken back, and a restored revision is the same as before | `tests/engine.test.ts`, with random cuts |

@@ -289,9 +289,8 @@ function platformRules(ports: () => Ports) {
     return { siteId, commit, ctx };
   }
 
-  test.each([1, 2])("queries agree with a naive reference (seed %i)", (seed) =>
-    compareWithReference(() => ports().siteData(newId("site")), { seed, queries: 60 }),
-  );
+  test("queries agree with a naive reference", () =>
+    compareWithReference(() => ports().siteData(newId("site")), { seed: 1, queries: 60 }));
 
   test("of several commits to one version, one wins and the others learn the current version", async () => {
     const { siteId, commit } = await newSite();

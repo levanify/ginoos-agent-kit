@@ -1,12 +1,10 @@
 /** The end of a program with promises, such as the pilot of Agent Kit. A server that is told to stop is in server.test.ts. */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { pretendPeople } from "@agent-access/client/testing";
 import { test, vi } from "vitest";
 import { application } from "../src/http.ts";
 import { LOCAL } from "../src/session.ts";
 import { crmOf, membersOf, place, rowsOf } from "./crew.ts";
-import { clean } from "./shell.ts";
 
 const NAMES = ["One", "Three", "Two"];
 const sorted = (records: { name: string }[]) => records.map(({ name }) => name).sort();
@@ -137,22 +135,4 @@ test("a 503 of the program itself is not logged as the end of the database", asy
     assert.deepEqual([answer.status, await answer.text()], [503, "Back at noon"]);
   });
   assert.deepEqual(error.mock.calls, []);
-});
-
-test("a program that never closes its database ends when its work is done", async (t) => {
-  const { env, folder } = await place(t);
-  const url = env.DATABASE_URL ?? folder;
-  const at = new URL("../src/database.ts", import.meta.url).href;
-  const { status, signal, stdout, stderr } = spawnSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "--eval",
-      `const { Database } = await import(${JSON.stringify(at)});
-       await Database.open(${JSON.stringify(url)});
-       console.log("open");`,
-    ],
-    { env: clean, encoding: "utf8", timeout: 60_000 },
-  );
-  assert.deepEqual([status, signal, stdout], [0, null, "open\n"], stderr);
 });

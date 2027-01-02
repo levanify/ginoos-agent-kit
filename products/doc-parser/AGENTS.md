@@ -38,8 +38,7 @@ What each file holds stands in `map` of `standard.json`.
 | Rule | Enforced by |
 | --- | --- |
 | `packages/client` uses web APIs only: no `node:` imports, `Buffer` or `process` | lint, and `types: []` in its build |
-| The package needs `effect` in one exact version, and nothing else | `test/package.test.ts` |
-| Everything that a product can call is in `catalogue.json` with its tests | `catalogue.test.ts`, `../../scripts/standard.mjs` |
+| The package needs `effect` in one exact version, and nothing else | `test/package.test.ts`, with `pnpm test:package` |
 | Parsing ends in time with a result or one of the three refusals, whatever the service says | `answers.test.ts` |
 | Compose and Kubernetes have the same versions, limits and rights. Images have exact versions | `test/deploy.test.ts` |
 | A worker reaches the queue and nothing else | `test/deploy.test.ts` |

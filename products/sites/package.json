@@ -23,11 +23,6 @@
     "test:nightly": "RUNS=3000 vitest run --project unit packages/core/test/properties.test.ts packages/format/test/properties.test.ts",
     "nightly:oldest-node": "scripts/oldest-node.sh"
   },
-  "ci": {
-    "test:failures": {
-      "shards": 2
-    }
-  },
   "devDependencies": {
     "@agent-kit/testing": "workspace:*",
     "@types/node": "^26.6.12",

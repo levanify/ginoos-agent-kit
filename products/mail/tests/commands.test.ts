@@ -1,7 +1,7 @@
-// The commands that others run: the server with its settings, and the package it is published as.
+// The commands that others run: the server with its settings.
 
 import assert from "node:assert/strict";
-import { execFile, execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import {
   copyFileSync,
@@ -11,20 +11,20 @@ import {
   readFileSync,
   rmSync,
   statSync,
-  symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { testDatabase } from "@agent-kit/database/testing";
+import { ConfigProvider, Effect } from "effect";
 import { test, type TestContext } from "vitest";
+import { settings } from "../src/settings.ts";
 import { key } from "./helpers.ts";
 
 const main = resolve("src/main.ts");
 const running: ChildProcess[] = [];
-const { version, scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
 /** Ends a server as Docker does, and gives the code that it ended with. */
 async function stop(child: ChildProcess) {
   if (child.exitCode !== null) return child.exitCode;
@@ -89,20 +89,15 @@ test("start refuses settings that would be unsafe or half done, and names the se
     [/HTTPS for notifications/, { ...live, GRAPH_PUSH: "1" }],
     [/HTTPS for notifications/, { ...live, ...topic }],
   ];
-  const cwd = folder(t);
-  const refuses = async ([message, env]: [RegExp, Record<string, string>]) => {
-    // The limit is for a server that starts after all.
-    const options = { cwd, env: { ...path, PORT: "0", ...env }, timeout: 20000 };
-    const run = promisify(execFile)(process.execPath, [main], options);
-    await assert.rejects(
-      run,
-      (e: Error & { stderr: string }) => message.test(e.stderr),
-      String(message),
-    );
-  };
-  // A few at a time, or each waits for the others on a small computer.
-  for (let i = 0; i < refused.length; i += 3)
-    await Promise.all(refused.slice(i, i + 3).map(refuses));
+  for (const [message, env] of refused) {
+    const given = ConfigProvider.layer(ConfigProvider.fromEnv({ env }));
+    const error = await Effect.runPromise(Effect.flip(Effect.provide(settings, given)));
+    assert.match(error.message, message);
+  }
+  // And the program says it. The limit is for a server that starts after all.
+  const options = { cwd: folder(t), env: { ...path, PORT: "0", ...google }, timeout: 20000 };
+  const run = promisify(execFile)(process.execPath, [main], options);
+  await assert.rejects(run, { stderr: /both GOOGLE credentials/ });
 });
 test("start serves a private mailbox: closed without a sign-in, and stored for its user only", async (t) => {
   const cwd = folder(t);
@@ -121,8 +116,8 @@ test("start moves the file of 0.1.0 once, keeps it, and later does without it", 
   const { url, remove } = await testDatabase();
   t.onTestFinished(remove);
   // With a server, `SQLITE_FILE` names the file.
-  const settings = { ...live, MAIL_KEY: key.toString("base64") };
-  const env = url === "memory:" ? settings : { ...settings, DATABASE_URL: url, SQLITE_FILE: file };
+  const own = { ...live, MAIL_KEY: key.toString("base64") };
+  const env = url === "memory:" ? own : { ...own, DATABASE_URL: url, SQLITE_FILE: file };
   const once = await started(cwd, env);
   assert.match(once.moved, /^Moved \d+ rows from .*mail\.sqlite to Postgres/);
   assert.equal(await stop(once.child), 0);
@@ -154,63 +149,4 @@ test("preview serves sample mail only, whatever else is set, and stores nothing"
   };
   assert.deepEqual([demo, accounts.map((a) => a.demo), providers], [true, [true, true], []]);
   assert.ok(!existsSync(join(cwd, "data")));
-});
-test("pack:sdk makes a package that another project can import and compile", (t) => {
-  const cwd = folder(t);
-  // `pnpm test` has already built what goes in.
-  execFileSync(process.execPath, ["pack.mjs"], { stdio: "pipe" });
-  const target = join(cwd, "node_modules/agent-mail-sdk");
-  execFileSync("mkdir", ["-p", target]);
-  execFileSync("tar", [
-    "-xzf",
-    "dist/agent-mail-sdk-" + version + ".tgz",
-    "-C",
-    target,
-    "--strip-components=1",
-  ]);
-  const manifest = JSON.parse(readFileSync(join(target, "package.json"), "utf8"));
-  assert.deepEqual(
-    [manifest.version, manifest.license, manifest.dependencies],
-    [version, "Apache-2.0", undefined],
-  );
-  for (const file of ["LICENSE", "README.md", "sdk.js", "sdk.d.ts"])
-    assert.ok(existsSync(join(target, file)), file);
-  writeFileSync(
-    join(cwd, "use.mts"),
-    `import { createMail, MailError, type Account } from 'agent-mail-sdk'
-const mail = createMail({ baseUrl: 'http://x', fetch: async (url) => Response.json({ code: 'c', message: String(url) }, { status: 418 }) })
-const accounts: Promise<Account[]> = mail.overview().then((o) => o.accounts)
-await accounts.catch((e) => console.log(e instanceof MailError, e.code, e.status, e.message))
-`,
-  );
-  const flags = [
-    "--noEmit",
-    "--strict",
-    "--module",
-    "nodenext",
-    "--target",
-    "esnext",
-    "--types",
-    "",
-  ];
-  execFileSync(resolve("node_modules/.bin/tsc"), [...flags, "use.mts"], { cwd, stdio: "pipe" });
-  const said = execFileSync(process.execPath, ["use.mts"], { cwd, encoding: "utf8" });
-  assert.equal(said, "true c 418 http://x/api/overview\n");
-  // A project that has Effect already.
-  symlinkSync(resolve("node_modules/effect"), join(cwd, "node_modules/effect"));
-  writeFileSync(
-    join(cwd, "effect.mts"),
-    `import { Effect } from 'effect'
-import { createMail, MailRefused, type Account } from 'agent-mail-sdk/effect'
-const mail = createMail({ baseUrl: 'http://x', fetch: async (url) => Response.json({ code: 'c', message: String(url) }, { status: 418 }) })
-const accounts: Effect.Effect<Account[], unknown> = Effect.map(mail.overview(), (o) => o.accounts)
-Effect.runPromise(Effect.flip(accounts)).then((e) => console.log(e instanceof MailRefused && [e.code, e.status, e.message].join(' ')))
-`,
-  );
-  execFileSync(resolve("node_modules/.bin/tsc"), [...flags, "--skipLibCheck", "effect.mts"], {
-    cwd,
-    stdio: "pipe",
-  });
-  const told = execFileSync(process.execPath, ["effect.mts"], { cwd, encoding: "utf8" });
-  assert.equal(told, "c 418 http://x/api/overview\n");
 });
