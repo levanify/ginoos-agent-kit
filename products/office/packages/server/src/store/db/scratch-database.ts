@@ -1,4 +1,4 @@
-import { reporting, type DatabaseTrouble, type Report } from './trouble.ts'
+import type { DatabaseTrouble } from './trouble.ts'
 import { randomBytes } from 'node:crypto'
 import { Effect, Schema } from 'effect'
 import { ownData } from '@office/core'
@@ -18,11 +18,16 @@ export interface ScratchDatabase {
   ) => Effect.Effect<readonly (typeof Row.Type)[], DatabaseTrouble>
   readonly drop: Effect.Effect<void>
 }
-const closed = (pool: Pool, report: Report): Effect.Effect<unknown> => reporting(report)(asked(() => pool.end()))
+const closed = (pool: Pool): Effect.Effect<void> =>
+  Effect.catchTag(
+    asked(() => pool.end()),
+    'DatabaseError',
+    ({ cause }) => Effect.die(cause),
+  )
 export const scratchDatabase = Effect.fn('scratchDatabase')(function* (
   owner: string,
   password: string,
-  report: Report,
+  report: (error: unknown) => void,
 ): Effect.fn.Return<ScratchDatabase, DatabaseTrouble | OtherDatabase> {
   const name = `test_${randomBytes(6).toString('hex')}`,
     address = new URL(owner)
@@ -31,13 +36,13 @@ export const scratchDatabase = Effect.fn('scratchDatabase')(function* (
   const remove = queries(general)
     .query(`drop database if exists ${name} with (force)`)
     .pipe(
-      Effect.ensuring(closed(general, report)),
+      Effect.ensuring(closed(general)),
       Effect.asVoid,
       Effect.catchTag('DatabaseError', () => Effect.void),
     )
   yield* queries(general)
     .query(`create database ${name}`)
-    .pipe(Effect.onError(() => closed(general, report)))
+    .pipe(Effect.onError(() => closed(general)))
   yield* migrate(address.toString(), password).pipe(Effect.onError(() => remove))
   const pool = openPool(address.toString(), 'verification', 2, report),
     client = queries(pool)
@@ -45,6 +50,6 @@ export const scratchDatabase = Effect.fn('scratchDatabase')(function* (
     owner: address.toString(),
     password,
     ask: (text, values = []) => Effect.map(client.query({ text, values }), ({ rows }) => rows.map(readRow)),
-    drop: Effect.ensuring(Effect.asVoid(closed(pool, report)), remove),
+    drop: Effect.ensuring(closed(pool), remove),
   }
 })

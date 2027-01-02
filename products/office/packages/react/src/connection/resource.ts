@@ -32,12 +32,9 @@ export class Resource<T> {
         begin(
           Effect.forever(
             Effect.delay(
-              Effect.ignoreCause(
-                Effect.sync(() => {
-                  begin(this.refresh)
-                }),
-                { log: true },
-              ),
+              Effect.sync(() => {
+                begin(this.refresh)
+              }),
               minute,
             ),
           ),

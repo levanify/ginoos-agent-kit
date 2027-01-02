@@ -300,7 +300,7 @@ export class Connection<E extends Extension = never> {
       const looks = Effect.sync(() => {
         if (document.visibilityState === 'visible') go()
       })
-      begin(Effect.forever(Effect.delay(Effect.ignoreCause(looks, { log: true }), milliseconds)), watching)
+      begin(Effect.forever(Effect.delay(looks, milliseconds)), watching)
     }
     everyWhile(everySoOften, () => {
       if (!this.#line.connected) this.#freshen([])

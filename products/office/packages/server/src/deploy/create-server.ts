@@ -4,7 +4,7 @@ import { CommitUnknown, NotConnected, reporting, type DatabaseTrouble } from '..
 import { aside } from '../store/together/going.ts'
 import type { Trouble, WorkTrouble } from '../artifacts/trouble.ts'
 import type { Page } from '../http/route.ts'
-import { Effect, Schema } from 'effect'
+import { Cause, Effect, Schema } from 'effect'
 import { randomBytes } from 'node:crypto'
 import type { AccessFailure, PeopleShape } from '@agent-access/client/effect'
 import type { ActionName, Refusal } from '@office/core'
@@ -100,7 +100,7 @@ export interface Office {
   readonly act: (key: string, name: ActionName, input: unknown) => Effect.Effect<Reply | Refusal, WorkTrouble>
   readonly listen: (where: Where) => Effect.Effect<Listening, LookTrouble>
   readonly stillInUse: () => Effect.Effect<readonly Use[], DatabaseTrouble>
-  readonly close: Effect.Effect<void, DatabaseTrouble>
+  readonly close: Effect.Effect<void>
 }
 const idle = 10 * 60_000
 
@@ -275,7 +275,7 @@ export function createServer(options: ServerOptions): Office {
   listenToOthers()
   const tooLate = (what: string): Effect.Effect<void> =>
     reporting(report)(Effect.die(new Error(`The server was told to stop and had no time to ${what}`)))
-  let closing: Effect.Effect<void, DatabaseTrouble> | undefined
+  let closing: Effect.Effect<void> | undefined
   const close = Effect.gen(function* () {
     for (const stop of stops) stop()
     rooms.close()
@@ -288,12 +288,15 @@ export function createServer(options: ServerOptions): Office {
     care.stop()
     lane.stop()
     yield* inTime(
-      toTheEnd([
-        workshop.close(),
-        news.close,
-        oneAfterAnother([reporting(report)(database.letGo(keeper.world.server)), database.close()]),
-        people.recorded,
-      ]),
+      Effect.matchCauseEffect(
+        toTheEnd([
+          workshop.close(),
+          news.close,
+          oneAfterAnother([reporting(report)(database.letGo(keeper.world.server)), database.close()]),
+          people.recorded,
+        ]),
+        { onSuccess: () => Effect.void, onFailure: (cause) => Effect.die(Cause.squash(cause)) },
+      ),
       limits.seconds.toClose,
       tooLate('close its lines. The database or Agent Access did not answer'),
     )

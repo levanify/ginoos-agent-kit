@@ -23,7 +23,7 @@ import { every } from './timers.ts'
 import { rustEngineAt, type EngineChoice } from './rust-engine.ts'
 import { recordIn, recordOf, type RecordPlace } from './record.ts'
 import { ifThere } from '../store/db/if-there.ts'
-import { asItCame, BucketRefused, onDisk, type DatabaseTrouble, reporting } from '../store/db/trouble.ts'
+import { asItCame, BucketRefused, onDisk, type DatabaseTrouble } from '../store/db/trouble.ts'
 import type { LookTrouble } from '../plans/looking.ts'
 import { isolatedSockets } from './surroundings.ts'
 import { filesInBucket, type FileStore } from '../store/db/stored-file.ts'
@@ -272,7 +272,7 @@ export const startServer = Effect.fn('startServer')(function* ({
     const kept = yield* promisesAt(place, withoutEarly(own))
     yield* writeDown(place, kept)
     yield* orSay(office.listen({ port, ...(host === undefined ? {} : { host }) }))
-  }).pipe(Effect.onError(() => reporting(report)(office.close)))
+  }).pipe(Effect.onError(() => office.close))
   tell(`Large workbooks are calculated by the ${engine === undefined ? 'usual' : 'Rust'} engine`)
   const remind = (): void => {
     const notice = office.licence?.notice(true)

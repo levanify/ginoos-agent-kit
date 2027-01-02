@@ -40,7 +40,7 @@ export const begin = (work: Effect.Effect<void>): void => {
 export const notStarted = (error: unknown): void => {
   report(Schema.is(CannotStart)(error) ? `The server did not start. ${error.message}` : error)
 }
-export function untilStopped<E>(close: Effect.Effect<unknown, E>): void {
+export function untilStopped(close: Effect.Effect<unknown>): void {
   const stop = (): void => {
     Effect.runFork(
       Effect.matchCause(close, {
@@ -56,7 +56,7 @@ export function untilStopped<E>(close: Effect.Effect<unknown, E>): void {
   process.once('SIGTERM', stop)
 }
 export function run<E>(start: Effect.Effect<Started, E>): void {
-  let close: Started['office']['close'] = Effect.void
+  let close: Effect.Effect<unknown> = Effect.void
   untilStopped(Effect.suspend(() => close))
   command(
     Effect.map(start, ({ office, address }) => {
