@@ -56,7 +56,16 @@ async function typing(t: TestContext) {
   await text.fill("Mine");
   const saved = async () => (await (await send(key, "GET", `/v1/notes/${plan}`)).json()).body;
   const choose = (title: string) => tab.getByRole("button", { name: title }).click();
-  return { ...world, plan, other, text, shows, savedText: saved, choose };
+  /** The next request to this address waits until what this gives is called. */
+  async function hold(address: string) {
+    let go = () => {};
+    const released = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    await tab.route(address, (route) => released.then(() => route.continue()), { times: 1 });
+    return go;
+  }
+  return { ...world, plan, other, text, shows, savedText: saved, choose, hold };
 }
 
 test("what was typed stays while somebody looks at another note, and leaving asks first", async (t) => {
@@ -115,6 +124,20 @@ test("when the session ends, what was typed can still be saved after signing in 
   assert.equal(await savedText(), "Mine");
 });
 
+test("what was typed during a slow save stays, and can be saved next", async (t) => {
+  const { hold, plan, press, saved, savedText, text } = await typing(t);
+  const go = await hold(`**/notes/${plan}/edits`);
+  await press("Save");
+  await text.fill("Mine and more");
+  go();
+  await saved();
+  assert.equal(await text.inputValue(), "Mine and more");
+  assert.equal(await savedText(), "Mine");
+  await press("Save");
+  await saved();
+  assert.equal(await savedText(), "Mine and more");
+});
+
 test("a server that never answers is given up, and the text can be saved again", async (t) => {
   const { tab, plan, press, saved, savedText, text } = await typing(t);
   // A thousand times as fast, once.
@@ -135,6 +158,22 @@ test("a server that never answers is given up, and the text can be saved again",
   await press("Save");
   await saved();
   assert.equal(await savedText(), "Mine");
+});
+
+test("the note that was chosen last is shown, whichever answer comes last", async (t) => {
+  const { tab, hold, plan, choose, shows, text } = await typing(t);
+  await choose("Other");
+  await shows("In Other");
+  const go = await hold(`**/notes/${plan}/view`);
+  await choose("Plan");
+  await choose("Other");
+  await tab.waitForLoadState();
+  const late = tab.waitForResponse(`**/notes/${plan}/view`);
+  go();
+  await (await late).finished();
+  // The page handles what comes next after it.
+  await tab.evaluate(async () => (await fetch("/healthz")).text());
+  assert.equal(await text.inputValue(), "In Other");
 });
 
 test("the owner shares it, and somebody who may only read cannot change it", async (t) => {

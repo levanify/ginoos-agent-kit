@@ -285,6 +285,19 @@ describe("while an account is taken back", () => {
 });
 
 describe("a stranger cannot shut others out", () => {
+  test("of signing in, by guessing at their address from many networks", async () => {
+    const { world, olive, id } = await acme();
+    await join(olive, id, { name: "Mia", email: "mia@example.com" });
+    const from = (network: number, password: string) => {
+      const browser = new Browser(world);
+      browser.address = `2001:db8:0:${network}::1`;
+      return browser.post("/signin", { email: "mia@example.com", password });
+    };
+    await Promise.all(Array.from({ length: 120 }, (_, i) => from(i % 8, "wrong password")));
+    expect((await from(99, PASSWORD)).status).toBe(303);
+    // Checking a password is slow on purpose, and this checks many.
+  });
+
   test("of connecting agents, by registering many", async () => {
     const world = await World.start();
     const register = (network: number) =>
