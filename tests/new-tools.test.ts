@@ -406,7 +406,7 @@ describe("a product with the new tools", () => {
     product.merge();
     product.write("standard.json", json(now));
     product.standard("--write");
-    assert.deepEqual(product.lint(), [
+    assert.deepEqual(product.lint().toSorted(), [
       "src/hook.ts typescript(no-unsafe-type-assertion)",
       "src/words.ts typescript(no-unsafe-type-assertion)",
     ]);
