@@ -4243,7 +4243,7 @@
           "protocolVersion": "2025-11-25",
           "serverInfo": {
             "name": "agent-kit",
-            "version": "0.3.1"
+            "version": "as in package.json"
           },
           "capabilities": {
             "tools": {},
@@ -4268,7 +4268,7 @@
           "protocolVersion": "2025-06-18",
           "serverInfo": {
             "name": "agent-kit",
-            "version": "0.3.1"
+            "version": "as in package.json"
           },
           "capabilities": {
             "tools": {},
@@ -4293,7 +4293,7 @@
           "protocolVersion": "2024-10-07",
           "serverInfo": {
             "name": "agent-kit",
-            "version": "0.3.1"
+            "version": "as in package.json"
           },
           "capabilities": {
             "tools": {},
@@ -4318,7 +4318,7 @@
           "protocolVersion": "2025-11-25",
           "serverInfo": {
             "name": "agent-kit",
-            "version": "0.3.1"
+            "version": "as in package.json"
           },
           "capabilities": {
             "tools": {},
@@ -4343,7 +4343,7 @@
           "protocolVersion": "2025-11-25",
           "serverInfo": {
             "name": "agent-kit",
-            "version": "0.3.1"
+            "version": "as in package.json"
           },
           "capabilities": {
             "tools": {},
