@@ -13,7 +13,7 @@ import { version } from './release-version.ts'
 const root = join(import.meta.dirname, '../../../..')
 const pins = Schema.Record(Schema.String, Schema.String)
 const card = Schema.Struct({ dependencies: byDefault(pins, {}) })
-const notOnNpm = /^@(?:office|agent-access|agent-kit)\//
+const notOnNpm = /^@(?:office|agent-access|miso-agent-stack)\//
 
 describe('Installs from our packed archives', () => {
   let out = ''
