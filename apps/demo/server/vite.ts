@@ -11,10 +11,9 @@ export const startVite = Effect.gen(function* () {
   const { behindVite, port } = yield* Demo;
   const { createServer } = yield* Effect.tryPromise({ try: () => import("vite"), catch: failed });
   const target = `http://127.0.0.1:${behindVite}`;
-  const ours = ["/api", "/v1", "/access", "/.well-known"].map((path) => [
-    `^${path.replace(".", "\\.")}(/|$)`,
-    { target },
-  ]);
+  const ours = ["/api", "/v1", "/access", "/.well-known"].map(
+    (path): [string, { target: string }] => [`^${path.replace(".", "\\.")}(/|$)`, { target }],
+  );
   const vite = yield* Effect.acquireRelease(
     Effect.tryPromise({
       try: () =>

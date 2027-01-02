@@ -1,6 +1,6 @@
 import type { Scope, Step } from "@agent-tables/engine";
 import type { ReactNode } from "react";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { say } from "../../words/say.ts";
 import { Text } from "./form.tsx";
 import { MixedText, type StepNames } from "./workflow-mixed.tsx";

@@ -33,7 +33,7 @@ export class BoardFiles extends Context.Service<
     readonly open: (
       actor: Actor,
       text: string,
-      place?: Place & { readonly title?: string | undefined },
+      place?: Place & { readonly title?: string | undefined; readonly id?: string | undefined },
     ) => Effect.Effect<string, Fails>;
     /** Puts a drawing, a table or an Office file on a board as one change. */
     readonly into: (actor: Actor, board: string, asked: Source) => Effect.Effect<BroughtIn, Fails>;

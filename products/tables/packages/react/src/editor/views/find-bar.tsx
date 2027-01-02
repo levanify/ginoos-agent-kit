@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { IconPress } from "../../controls/press.tsx";
+import { IconPress } from "../../controls/press.ts";
 import { say, sayCount } from "../../words/say.ts";
 
 /** What the search box above the grid asks of it. */

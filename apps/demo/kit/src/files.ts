@@ -1,7 +1,6 @@
 import { Effect } from "effect";
-import { Stop } from "./stop.ts";
+import { Stop, why } from "./stop.ts";
 
-const why = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 /** Work on files at once. What the computer refuses names the file. */
 export const onFiles = <A>(work: () => A): Effect.Effect<A, Stop> =>
   Effect.try({

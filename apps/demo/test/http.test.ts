@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request as begin, createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { afterAll, beforeAll, test } from "vitest";
 import { nordvik } from "./nordvik.ts";
 import { sameAsReleased } from "./released.ts";
 import { type Served, serveDemo } from "./served.ts";
@@ -19,7 +19,7 @@ let mia: { id: string; cookie: string };
 let ben: typeof mia;
 let eve: typeof mia;
 
-before(async () => {
+beforeAll(async () => {
   const pages = join(folder, "dist");
   mkdirSync(join(pages, "assets"), { recursive: true });
   mkdirSync(join(pages, "fonts"));
@@ -43,7 +43,7 @@ before(async () => {
   eve = people.person("Eve", people.organization("Elsewhere"));
   people.letIn(mia.id, demo.kitResource, organization);
 });
-after(async () => {
+afterAll(async () => {
   kit?.close();
   closeParser?.();
   await demo?.close();
@@ -305,13 +305,15 @@ test("what cannot be done now is said, and hurts nobody else", async () => {
 });
 
 test("two steps of one person do not run at once, and a tour is not restarted under one", async () => {
-  kit.waits = 500;
+  const { promise, resolve: letGo } = Promise.withResolvers<void>();
+  kit.waitsFor = promise;
   const first = send("/api/story/tables", { method: "POST", who: mia });
   await kit.asked();
   const others = await Promise.all([
     send("/api/story/access", { method: "POST", who: mia }),
     send("/api/story/restart", { method: "POST", who: mia }),
   ]);
+  letGo();
   await first;
   sameAsReleased(
     "http-busy",

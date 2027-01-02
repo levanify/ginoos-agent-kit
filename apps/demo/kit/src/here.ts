@@ -1,7 +1,7 @@
 /** Starts Agent Access, Kit and the chosen products on this computer, and changes them while they run. */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { Cause, Console, Effect, Exit, Queue, Redacted, Scope } from "effect";
+import { Cause, Console, Effect, Exit, Queue, Redacted, Schema, Scope } from "effect";
 import { answerChange, ending, wishes } from "./background.ts";
 import { backUp, copyOffice } from "./backup.ts";
 import { chosen, portsOf, settingsFile } from "./chosen.ts";
@@ -121,7 +121,8 @@ const work = Effect.fn("runHere")(function* (folder: string, first: Kit, options
   yield* startProgram(logs, accessProgram(at, { ownerKey, masterKey })).pipe(
     Scope.provide(scopes.access),
   );
-  const withOperator = Effect.provideService(Operator, yield* operatorAt(first.access, ownerKey));
+  const operator = yield* operatorAt(first.access, ownerKey);
+  const withOperator = Effect.provideService(Operator, operator);
   yield* withOperator(begin(options.who));
   const gateway = `http://localhost:${yield* keptPort("kit", 4600, portsOf(first))}`;
 
@@ -158,7 +159,7 @@ const work = Effect.fn("runHere")(function* (folder: string, first: Kit, options
     const scope = yield* Scope.fork(scopes.products);
     yield* start(id, url, kit).pipe(
       Scope.provide(scope),
-      Effect.onExit((exit) => (Exit.isFailure(exit) ? Scope.close(scope, exit) : Effect.void)),
+      Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
     );
     running.set(id, { url, scope });
   });
@@ -203,7 +204,8 @@ const work = Effect.fn("runHere")(function* (folder: string, first: Kit, options
         return yield* new Stop({
           ...{ reason: "file", message: "The settings of Agent Kit are not complete." },
         });
-      const settings = gatewaySettings(gateway, people, yield* store.secret("references"));
+      const references = yield* store.secret("references");
+      const settings = gatewaySettings(gateway, people, references);
       yield* startProgram(logs, gatewayProgram(sdks, settings)).pipe(Scope.provide(scopes.kit));
       now.hasGateway = true;
     }
@@ -285,7 +287,7 @@ const work = Effect.fn("runHere")(function* (folder: string, first: Kit, options
 });
 const whyOf = (cause: Cause.Cause<Stop | Left>) => {
   const error = Cause.squash(cause);
-  return error instanceof Stop ? textOf(error) : error instanceof Error ? error.message : "";
+  return Schema.is(Stop)(error) ? textOf(error) : error instanceof Error ? error.message : "";
 };
 
 /** Somebody ends it. Asking a second time changes nothing: it is ending already. */

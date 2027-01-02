@@ -1,6 +1,6 @@
 import { SharedView, say, type VisitedView } from "@agent-tables/react";
 import { type ReactNode, useSyncExternalStore } from "react";
-import { Form, textIn, useAction, Wrong } from "./parts.tsx";
+import { Form, textIn, useAction, Wrong } from "./parts.ts";
 
 /** A view that somebody shared by a link. */
 export function ViewPage({ visited }: { readonly visited: VisitedView }): ReactNode {

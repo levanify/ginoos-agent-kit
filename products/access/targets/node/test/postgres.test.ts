@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conformance } from "@agent-access/core/testing";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openPostgres, toPostgres } from "../src/postgres.ts";
 import { startServer } from "../src/server.ts";
 import { readSettings } from "../src/settings.ts";
 import { startPooler } from "./pooler.ts";
+import { startSilent } from "./silent.ts";
 import { needs } from "./support.ts";
 
 const url = needs("TEST_DATABASE_URL", "Postgres");
@@ -115,6 +116,84 @@ describe.runIf(url)("a server", () => {
   });
 });
 
+describe.runIf(url)("a database that says nothing any more", () => {
+  let own: Awaited<ReturnType<typeof ordinary>>;
+  let way: Awaited<ReturnType<typeof startSilent>>;
+  beforeAll(async () => {
+    own = await ordinary();
+  });
+  beforeEach(async () => {
+    way = await startSilent(await own.database());
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    await way.close();
+  });
+  afterAll(() => own.remove());
+
+  /** What becomes of `asked` a minute after the answers have stopped, and not before. */
+  const aMinuteLater = async <A>(asked: Promise<A>, silent: Promise<void>) => {
+    let isOver = false;
+    const ended = Promise.allSettled([asked]).finally(() => {
+      isOver = true;
+    });
+    await silent;
+    await vi.advanceTimersByTimeAsync(55_000);
+    expect(isOver).toBe(false);
+    // And a moment to find out that nothing can be taken back.
+    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.waitFor(() => expect(isOver).toBe(true), 10_000);
+    const [end] = await ended;
+    return end;
+  };
+
+  test("fails who waits for it, and the next one gets another connection", async () => {
+    const db = openPostgres(way.url, 1);
+    await db.batch([{ sql: "SELECT 1 AS up" }]);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const silent = way.after(/SELECT 2/);
+    const end = await aMinuteLater(db.batch([{ sql: "SELECT 2 AS up" }]), silent);
+    expect(end).toMatchObject({ status: "rejected" });
+    const [result] = await db.batch([{ sql: "SELECT 3 AS up" }]);
+    expect(result?.rows).toEqual([{ up: 3 }]);
+    await db.close();
+  });
+
+  test("while it saves, people hear that it may have been saved", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "agent-access-silent-"));
+    const key = "o".repeat(48);
+    const settings = readSettings({
+      ...{ DATA_DIR: dataDir, DATABASE_URL: way.url, DATABASE_POOL: "1", OWNER_KEY: key },
+    });
+    const server = await startServer({ ...settings, port: 0 });
+    const signIn = (name: string) =>
+      fetch(`http://localhost:${server.port}/signin`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { origin: settings.config.appOrigin },
+        body: new URLSearchParams({
+          ...{ with: "owner-key", key, name, email: "olive@example.com" },
+        }),
+      });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const silent = way.after(/COMMIT/);
+    const end = await aMinuteLater(
+      signIn("Olive").then(async (answer) => [answer.status, await answer.text()]),
+      silent,
+    );
+    expect(end).toEqual({
+      status: "fulfilled",
+      value: [500, expect.stringContaining("What you sent may have been saved")],
+    });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect((await signIn("Olive")).status).toBe(303);
+    await server.close();
+    await rm(dataDir, { recursive: true });
+  });
+});
+
 describe.runIf(url)("a batch that others keep getting in front of", () => {
   let own: Awaited<ReturnType<typeof ordinary>>;
   beforeAll(async () => {
@@ -122,25 +201,39 @@ describe.runIf(url)("a batch that others keep getting in front of", () => {
   });
   afterAll(() => own.remove());
 
-  /** Changes ten rows all the time, while `slow` reads all of them, waits, and deletes them. */
+  /** Whether this batch runs alone. */
+  const IS_ALONE = `EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid()
+    AND relation = 'guards'::regclass AND mode = 'ExclusiveLock')`;
+  /**
+   * Waits until others have changed rows since this batch first read them, which is when it has lost. Alone nobody can.
+   * A sequence moves for everybody at once, also for a batch that sees nothing else of what came later.
+   */
+  const OVERTAKEN = `DO $$ DECLARE began bigint := (SELECT last_value FROM changes);
+    BEGIN WHILE (SELECT last_value FROM changes) < began + 5 AND NOT ${IS_ALONE} LOOP
+    PERFORM pg_sleep(0.005); END LOOP; END $$`;
+  /** Changes ten rows all the time, while `slow` reads all of them, is overtaken, and deletes them. */
   const race = async (address: string, isEnding: boolean) => {
     const [db, others] = [openPostgres(address, 2), openPostgres(address, 8)];
     await db.batch([
       { sql: "CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1))" },
       { sql: "CREATE TABLE busy (id INTEGER PRIMARY KEY, n INTEGER NOT NULL)" },
       { sql: "INSERT INTO busy SELECT id, 0 FROM generate_series(1, 10) AS id" },
+      { sql: "CREATE SEQUENCE changes" },
     ]);
     let isOver = false;
     const change = async (id: number): Promise<void> => {
       if (isOver) return;
-      await others.batch([{ sql: "UPDATE busy SET n = n + 1 WHERE id = ?", params: [id] }]);
+      await others.batch([
+        { sql: "UPDATE busy SET n = n + 1 WHERE id = ?", params: [id] },
+        { sql: "SELECT nextval('changes')" },
+      ]);
       return change(id);
     };
     const changes = Promise.all(Array.from({ length: 10 }, (_, at) => change(at + 1)));
     const slow = db
       .batch([
         { sql: "SELECT COUNT(*) AS n FROM busy" },
-        { sql: "SELECT pg_sleep(0.05)" },
+        { sql: OVERTAKEN },
         { sql: "DELETE FROM busy", ...(isEnding && { mustWin: true }) },
       ])
       .finally(() => {
@@ -212,9 +305,7 @@ describe.runIf(url)("a batch that others keep getting in front of", () => {
       const lost = { sql: "DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '40001'; END $$" };
       // Only alone does it need the row, or it would wait for it as long as any batch may.
       const row = {
-        sql: `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid()
-        AND relation = 'guards'::regclass AND mode = 'ExclusiveLock')
-        THEN DELETE FROM busy; END IF; END $$`,
+        sql: `DO $$ BEGIN IF ${IS_ALONE} THEN DELETE FROM busy; END IF; END $$`,
       };
       const began = performance.now();
       const ending = db

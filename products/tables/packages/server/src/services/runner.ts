@@ -2,7 +2,8 @@ import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { makeLanes } from "@agent-kit/product/effect";
 import { carryOut, type Due, hasScripts, idsFrom, type Script } from "@agent-tables/engine";
 import { Clock, Context, Deferred, Effect, Exit, Layer, Result } from "effect";
-import { type Fails, isRefused, refuse } from "../data/refusals.ts";
+import { isNo, orNo, unlessNo } from "../data/as-values.ts";
+import { type Fails, isRefused, type Refused, refuse } from "../data/refusals.ts";
 import { fromJson } from "../data/stored.ts";
 import { momentOf } from "../rules/moments.ts";
 import { newId } from "../rules/tokens.ts";
@@ -10,7 +11,7 @@ import { Bases } from "./bases.ts";
 import { Changes } from "./changes.ts";
 import { Counts } from "./counts.ts";
 import { Going } from "./going.ts";
-import { Runs } from "./runs.ts";
+import { brokeOff, Runs } from "./runs.ts";
 import { type Answers, answersFrom, Scripts } from "./scripts.ts";
 import { Sends } from "./sends.ts";
 import { Time } from "./time.ts";
@@ -30,6 +31,7 @@ interface Claimed {
   readonly id: string;
   readonly started: number;
   readonly claim: Claim;
+  readonly may?: Effect.Effect<unknown, Fails> | undefined;
   readonly answer?: Answers["answer"];
 }
 export interface Begun {
@@ -55,7 +57,8 @@ export class Runner extends Context.Service<
      * Runs a workflow and saves what it did, what it still has to send and that it ran in one step, so a restart in
      * between neither loses nor repeats any of it. One with scripts goes on after this: `finished` waits for it. The
      * claim is made in the transaction that notes what it did, also of one that is left out. One that `note` knows is
-     * claimed by its ID.
+     * claimed by its ID. With `id`, which somebody made for it, it runs unless there is one with that already.
+     * `may` is asked in the turn in which it runs or is put with those that wait, and a refusal there is the answer.
      */
     readonly run: (
       base: string,
@@ -64,6 +67,8 @@ export class Runner extends Context.Service<
         readonly settled: Effect.Effect<void>;
         readonly claim?: Claim;
         readonly noted?: string;
+        readonly id?: string;
+        readonly may?: Effect.Effect<unknown, Fails>;
       },
     ) => Effect.Effect<Begun, Fails>;
   }
@@ -97,6 +102,15 @@ export const runnerLayer = Layer.effect(
     /** Takes a run that waits in the database. Only one can, also of several servers. */
     const taken = (id: string): Claim =>
       Effect.map(db.run("DELETE FROM script_runs WHERE id = $1", [id]), (count) => count > 0);
+    const isNew = (id: string): Claim =>
+      Effect.map(
+        db.one(
+          `SELECT 1 FROM runs WHERE id = $1 AND NOT (problem IS NOT DISTINCT FROM $2 AND steps = '[]')
+           UNION ALL SELECT 1 FROM script_runs WHERE id = $1`,
+          [id, brokeOff],
+        ),
+        (row) => row === undefined,
+      );
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         isClosed = true;
@@ -110,11 +124,13 @@ export const runnerLayer = Layer.effect(
     const carryOutNow = (
       base: string,
       { workflow, ...one }: Due,
-      { id, started, claim, answer }: Claimed,
+      { id, started, claim, may = Effect.void, answer }: Claimed,
     ): Effect.Effect<readonly Script[] | undefined, Fails> => {
       const about = { id, workflow: workflow.id, records: one.records.length };
       const all = changes.alone(base, ({ write }) =>
-        Effect.gen(function* (): Effect.gen.Return<readonly Script[] | undefined, Fails> {
+        Effect.gen(function* (): Effect.gen.Return<readonly Script[] | undefined | Refused, Fails> {
+          const allowed = yield* orNo(may);
+          if (isNo(allowed)) return allowed;
           const now = (yield* bases.wholeOpen(base))?.base,
             rows = now?.tables[workflow.table]?.records ?? {},
             // They may have been deleted while this waited.
@@ -169,17 +185,13 @@ export const runnerLayer = Layer.effect(
       const noted = changes.alone(base, () =>
         Effect.gen(function* () {
           if (yield* claim)
-            yield* runs.add(
-              base,
-              { ...about, problem: "Something went wrong on the server", steps: [] },
-              started,
-            );
+            yield* runs.add(base, { ...about, problem: brokeOff, steps: [] }, started);
         }),
       );
       return Effect.gen(function* () {
         // Whatever went wrong, also a mistake of ours, the run is over and says so.
         const done = yield* Effect.exit(all);
-        if (Exit.isSuccess(done)) return done.value;
+        if (Exit.isSuccess(done)) return yield* unlessNo(done.value);
         yield* Effect.logError(`Workflow ${workflow.id} failed:`, done.cause);
         yield* noted;
         return undefined;
@@ -264,17 +276,31 @@ export const runnerLayer = Layer.effect(
       run: Effect.fn("Runner.run")(function* (
         base,
         one,
-        { settled, noted, claim = noted === undefined ? Effect.succeed(true) : taken(noted) },
+        {
+          settled,
+          noted,
+          id: wanted,
+          may,
+          claim = noted === undefined
+            ? wanted === undefined
+              ? Effect.succeed(true)
+              : isNew(wanted)
+            : taken(noted),
+        },
       ): Effect.fn.Return<Begun, Fails> {
         const { workflow, records } = one,
           started = yield* time.now,
-          id = noted ?? newId("n_");
+          id = noted ?? wanted ?? newId("n_");
         /** Gives the problem as a value: as a failure it would take back the claim and the note with it. */
         const leaveOut = Effect.fnUntraced(function* (problem: string, isNoted: boolean) {
           if ((yield* claim) && isNoted)
             yield* runs.add(
               base,
-              { id, workflow: workflow.id, records: records.length, problem, steps: [] },
+              // It has not run, so who asks again with the same ID is not told that it has.
+              {
+                ...{ id: noted ?? newId("n_"), workflow: workflow.id, records: records.length },
+                ...{ problem, steps: [] },
+              },
               started,
             );
           return problem;
@@ -288,12 +314,14 @@ export const runnerLayer = Layer.effect(
           return yield* refuse("too_many", told);
         }
         if (!hasScripts(workflow)) {
-          yield* carryOutNow(base, one, { id, started, claim });
+          yield* carryOutNow(base, one, { id, started, claim, may });
           return { id, finished: Effect.void };
         }
         const take = Effect.gen(function* (): Effect.gen.Return<Begun, Fails> {
           const problem = yield* changes.alone(base, () =>
             Effect.gen(function* () {
+              const allowed = yield* orNo(may ?? Effect.void);
+              if (isNo(allowed)) return allowed;
               // Those that came before it, if it waits there itself.
               const row = yield* db.one(
                   `SELECT count(*) AS count FROM script_runs WHERE base = $1
@@ -311,6 +339,7 @@ export const runnerLayer = Layer.effect(
               return undefined;
             }),
           );
+          if (isNo(problem)) return yield* unlessNo(problem);
           if (problem !== undefined) return yield* refuse("too_many", problem);
           return yield* afterOthers(base, id, settled);
         });

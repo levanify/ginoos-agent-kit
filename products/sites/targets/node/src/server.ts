@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { repeating } from "@agent-kit/database/effect";
+import { serveWeb } from "@agent-kit/product/effect/web-server";
 import {
   Blobs,
   Control,
@@ -17,7 +18,6 @@ import {
 } from "@agent-sites/core";
 import { Effect, Layer } from "effect";
 import { fileBlobs } from "./blobs/files.ts";
-import { serveHttp } from "./http.ts";
 import { outbound } from "./outbound.ts";
 import { openPostgres } from "./postgres.ts";
 import type { Settings } from "./settings.ts";
@@ -32,10 +32,14 @@ export const startServer = Effect.fn("startServer")(function* (settings: Setting
   const services = yield* Layer.build(serverLayer(settings));
   const start = Effect.gen(function* () {
     yield* keepUp;
-    return yield* serveHttp(handle, {
+    return yield* serveWeb(handle, {
       ...{ port: settings.port, trustProxy: settings.trustProxy },
       scheme: settings.config.appOrigin.startsWith("https:") ? "https:" : "http:",
-    });
+      // As long as an upload link lasts: five minutes cut off a large site on a slow line.
+      longestRequest: "15 minutes",
+      // Docker kills a container ten seconds after asking it to stop, and there is more to end than this.
+      lastAnswers: "3 seconds",
+    }).pipe(Effect.catchTag("CannotListen", ({ cause }) => Effect.die(cause)));
   });
   return yield* Effect.provide(start, services);
 });

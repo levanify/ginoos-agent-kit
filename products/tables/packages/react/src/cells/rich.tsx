@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 import { type Block, type Inline, type Item, readMarkdown } from "./markdown.ts";
 

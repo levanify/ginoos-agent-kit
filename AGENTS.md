@@ -3,7 +3,7 @@
 | Folder | What it is | It may use |
 | --- | --- | --- |
 | `products/<name>` | A product. It works alone, and has its own `AGENTS.md`, version and releases | `packages/`, and the clients in `OFFERED` of `scripts/borders.ts`. Never another product |
-| `packages/` | What products share: `product` is the contract with Kit, `database` is Postgres, `testing` is only for tests | Only each other |
+| `packages/` | What products share: `product` is the contract with Kit, `database` is Postgres, `controls` is what pages of editors share, `testing` is only for tests | Only each other |
 | The top: `src/`, `tests/`, `pilot/`, `docs/` | Kit, the one MCP address in front of all products | `packages/` and those clients. `pilot/` starts real products |
 | `apps/` | The demo with the setup program, and the documentation | `packages/`, and what `OFFERED` allows it. Nothing uses an app |
 
@@ -13,14 +13,17 @@
 npm install --global pnpm@10.34.11   # with the Node version in .node-version
 scripts/install.sh products/crm      # only CRM and what it uses. `pnpm install` takes everything
 pnpm -C products/crm check           # the standard, the linter with types, and tests, while you work
-pnpm check:changed                   # the same for all that your change can break. Run it before you finish
+pnpm check:changed                   # the same for all that you changed. Run it before you finish. CI checks who uses it
 pnpm build:packages                  # after a change in packages/: products import what was built
 ```
 
-- **Checks.** `scripts/changed.ts` finds the parts that a change can break, from the files and from who uses whom. CI runs their
-  `check`, and beside it the scripts in `JOBS` of that file, such as `test:browser` and `test:image`. What a job needs stands under
-  `ci` in the package.json. At night all of it runs, with the scripts called `nightly:…`. Two more look at the whole repository each
-  time: `pnpm borders`, who uses whom, and `pnpm unused`, which files and exports nobody uses.
+- **Checks.** `scripts/changed.ts` finds the parts that a change can break. A pull request runs `check`, `test:postgres` and
+  `test:browser` of a product whose code changed, and its package and image if how it is packed changed. Whoever only uses shared
+  code that changed runs the first two. Everything else, such as `test:failures`, runs at night. What a job needs stands under `ci`
+  in the package.json.
+- **Tests.** A test is there to catch a fault that somebody would notice, and that no faster test catches. Write one for each bug
+  and each behaviour, not for each function. None for lists, names or texts, and none that waits for a clock when it can turn it.
+  `check` of a product ends within about a minute and a half.
 - **Shared code.** A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
 - **Release.** Raise the version of the part, write into its `CHANGELOG.md` what changed for users, and merge. Then publish a release
   on GitHub with the tag `crm-v0.5.2`, or `agent-kit-v0.3.2` for Kit. That packs this one part. A merge releases nothing.
@@ -32,7 +35,7 @@ pnpm build:packages                  # after a change in packages/: products imp
 
 Nobody reads every change here, so what no check covers has to be right by itself:
 
-- A bug fix starts with a test that fails without it. CI runs it on the old code: `node scripts/fails-first.ts`.
+- A bug fix starts with a test that fails without it.
 - When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not change the check.
 - Comments say why, not what. No dead code, and no options that nobody asked for.
 - Commits read `type(scope): subject`. Versions are plain numbers.
@@ -56,13 +59,13 @@ pnpm pilot       # Office and Sites. Needs Docker
 
 | Kind | Where | What it is | May import |
 | --- | --- | --- | --- |
-| data | `packages/product/src/effect/errors.ts`, `packages/product/src/effect/fields.ts`, `packages/product/src/effect/ids.ts`, `packages/database/src/effect/errors.ts` and 2 more | schemas, IDs and errors | data |
+| data | `packages/product/src/effect/errors.ts`, `packages/product/src/effect/fields.ts`, `packages/product/src/effect/ids.ts`, `packages/database/src/bucket.ts` and 4 more | schemas, IDs and errors | data |
 | rules | `packages/product/src/contract.ts`, `packages/product/src/check.ts`, `packages/product/src/panel.ts`, `packages/product/src/html/` and 3 more | product logic and calculations, as plain functions | rules, data |
 | settings | `packages/product/src/effect/settings.ts`, `packages/database/src/effect/settings.ts`, `src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
-| services | `packages/product/src/effect/lanes.ts`, `packages/product/src/effect/outbound.ts`, `packages/database/src/`, `packages/database/src/effect/` and 5 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| services | `packages/product/src/effect/lanes.ts`, `packages/product/src/effect/outbound.ts`, `packages/product/src/programs.ts`, `packages/database/src/` and 6 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `packages/product/src/effect/logs.ts`, `packages/product/src/effect/action.ts`, `packages/product/src/effect/product.ts`, `packages/product/src/effect/openapi.ts` and 1 more | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/closing.ts` and 4 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| pages | `packages/product/assets/` | what runs in a browser | pages, client, rules, data |
+| edge | `packages/product/src/page.ts`, `packages/product/src/effect/length.ts`, `packages/product/src/effect/underway.ts`, `packages/product/src/effect/closing.ts` and 5 more | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| pages | `packages/product/assets/`, `packages/controls/src/` | what runs in a browser | pages, client, rules, data |
 | start, runtime | `packages/product/src/effect/bridge.ts`, `src/main.ts`, `src/live.ts` | starts the program and puts all services together | everything |
 
 What each file holds stands in `map` of `standard.json`.
@@ -72,9 +75,10 @@ What each file holds stands in `map` of `standard.json`.
 | To change | Start in |
 | --- | --- |
 | What a product says about its tools | `packages/product/src/contract.ts`, then `docs/product-contract.md` |
-| What breaks a product's users, as its own CI sees it | `packages/product/src/check.ts` |
+| What breaks a product's users, as its own CI sees it | `packages/product/src/check-files.ts` |
 | What a panel needs to run in any chat | `packages/product/src/panel.ts` |
 | What every product shares on Effect: actions, errors, MCP, HTTP, settings, start and stop | `packages/product/src/effect/`, then `packages/product/README.md` |
+| The buttons, dialogs and styles that several editors have | `packages/controls/`, then look at every editor that uses it |
 | The database of the products: Postgres, migrations, large files, the move from SQLite | `packages/database/src/`, then `docs/database.md` |
 | What an agent can do through Kit, what a model reads when something fails, and what the operator reads | `src/calls.ts` |
 | Who may come in, and how many at once | `src/server.ts` |
@@ -107,9 +111,9 @@ What each file holds stands in `map` of `standard.json`.
 | Old panels in old chats keep working. `PLAIN` in `src/tools.ts` never grows | `tests/gateway.test.ts` |
 | `packages/product` has no dependencies and runs in a browser, but for `check.ts`. Only `src/effect/` uses Effect, and only its `node.ts` uses Node | `packages/product/test/check.test.ts` |
 | Kit and all products meet the same standard, the one on `main` | the guard on each pull request |
-| No known way around the standard works | `tests/standard.test.ts`, `tests/new-tools.test.ts`, `tests/effect-standard.test.ts`, `tests/effect-patterns.test.ts` |
-| Each lint rule of our own refuses bad code and lets good code through, and every rule about Effect is decided on | `tests/lint.test.ts` |
-| The examples of `docs/effect.md` compile and meet the standard | `tests/effect-guide.test.ts` |
+| No known way around the standard works | `tests/rules/`, with `pnpm test:rules` |
+| Each lint rule of our own refuses bad code and lets good code through, and every rule about Effect is decided on | `tests/rules/lint.test.ts` |
+| The examples of `docs/effect.md` compile and meet the standard | `tests/rules/effect-guide.test.ts` |
 | Folders that have moved to Effect stay moved, and imports go only where the map allows | the standard, from `standard.json` |
 
 These need judgment:

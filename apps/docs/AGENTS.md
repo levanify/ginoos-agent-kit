@@ -33,6 +33,19 @@ pnpm check                          # the same as in CI
 | Code that readers copy whole | `examples/app/` |
 | A check that needs other websites or releases | `tests/nightly/`. It runs at night as `test:nightly` |
 
+The code has a kind, and the linter knows what each may use:
+
+<!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
+
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `.vitepress/site.ts`, `.vitepress/theme/film.ts` | schemas, IDs and errors | data |
+| pages | `.vitepress/theme/` | what runs in a browser | pages, client, rules, data |
+
+What each file holds stands in `map` of `standard.json`.
+
+<!-- /map -->
+
 ## After releases
 
 1. `pnpm versions` reads the latest release of everything, here and in the old repositories, and writes the reference for them.

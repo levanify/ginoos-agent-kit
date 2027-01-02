@@ -34,8 +34,24 @@ A table with filledFrom follows a view of another base or a CSV address. Its rec
 
 /** Refusals that are about the request. Any other can mean that somebody lost their access. */
 const aboutTheRequest = new Set(["invalid", "too_large", "no_change", "changed_since"]);
-function refusedTool(refusal: Refusal, isForKit: boolean): ToolResult {
-  const { code, message } = refusal;
+function refusedTool(
+  refusal: Refusal,
+  action?: { readonly kit?: unknown; readonly scope: string },
+): ToolResult {
+  const { code, message } = refusal,
+    isForKit = action?.kit !== false;
+  // It can have broken off after it was saved, such as when only the answer of the database was lost.
+  if ((refusal === broken || refusal === unavailable) && action?.scope === "write")
+    return {
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: "Something went wrong here, and it is not known whether anything was saved. Look at what is there before you try again",
+        },
+      ],
+      _meta: { kit: { unconfirmed: true } },
+    };
   // Neither is a word of this product: what Agent Access says, and that something broke.
   if (Schema.is(Elsewhere)(refusal) || refusal === broken || refusal === unavailable)
     return { isError: true, content: [{ type: "text", text: message }] };
@@ -84,7 +100,7 @@ export const makeTables = <const Actions extends readonly Action<unknown>[]>(all
       ...{ tooLarge, notJson, broken, json: bodyOf },
       invalid: (problems) => new Invalid({ message: problemText(problems) }),
       scope: () => onlyReads,
-      tool: (refusal, action) => refusedTool(refusal, action?.kit !== false),
+      tool: (refusal, action) => refusedTool(refusal, action),
     },
   });
 export const tables = makeTables(actions);

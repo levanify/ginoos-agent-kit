@@ -11,7 +11,7 @@ import {
   type Viewport,
 } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import { CellField } from "./cell-field.tsx";
 import { canGoRight, canTurn, goneRight, namedBy, turned } from "./chart-steps.ts";

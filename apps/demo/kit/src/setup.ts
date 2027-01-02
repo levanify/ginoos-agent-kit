@@ -80,8 +80,10 @@ export const setUp = Effect.fn("setUp")(function* <Key extends string, E>(
       Effect.map((done) => done.AGENT_ACCESS_ID),
       Effect.catchTag("SecretLost", (lost) =>
         Effect.gen(function* () {
-          if (!(yield* remembered.replaceSecret(key))) skipped.push(key);
-          else yield* remembered.keep(key, yield* operator.replaceSecret(project));
+          if (yield* remembered.replaceSecret(key)) {
+            const renewed = yield* operator.replaceSecret(project);
+            yield* remembered.keep(key, renewed);
+          } else skipped.push(key);
           return lost.project;
         }),
       ),

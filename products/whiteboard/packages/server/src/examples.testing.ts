@@ -40,7 +40,6 @@ export interface Example {
 export const any = expect.anything(),
   containing = (part: object) => expect.objectContaining(part),
   list = (some: unknown[]) => expect.arrayContaining(some);
-const newOne = { because: "It makes another one, which its person can delete" };
 export const add = (id: string, label: string, x = 0) => ({
   edit: "addFrame",
   id,
@@ -77,14 +76,14 @@ export const examples: Readonly<Record<ActionName, Example>> = {
     again: "same",
   },
   create_board: {
-    input: () => ({ title: "New" }),
+    input: () => ({ title: "New", changeId: "once" }),
     gives: () => ({
       board: any,
       revision: 0,
       address: expect.stringContaining("http://localhost:4400/#a_"),
     }),
     leaves: (_, { board }) => readBack({ board }, { title: "New", yourRole: "owner", frames: [] }),
-    again: newOne,
+    again: "same",
   },
   read_object: {
     input: ({ board }) => ({ board, object: "b_1" }),
@@ -145,14 +144,14 @@ export const examples: Readonly<Record<ActionName, Example>> = {
     again: "same",
   },
   duplicate_board: {
-    input: ({ board }) => ({ board, title: "Second" }),
+    input: ({ board }) => ({ board, title: "Second", changeId: "once" }),
     gives: () => ({ board: any, revision: 0 }),
     leaves: (_, { board }) =>
       readBack(
         { board },
         { title: "Second", frames: list([containing({ label: "Start" })]), comments: [] },
       ),
-    again: newOne,
+    again: "same",
   },
   list_versions: {
     first: (call, { board }) => call("name_version", { board, name: "Before" }),
@@ -279,11 +278,11 @@ export const examples: Readonly<Record<ActionName, Example>> = {
     again: "same",
   },
   open_board_file: {
-    input: () => ({ file }),
+    input: () => ({ file, changeId: "once" }),
     gives: () => ({ board: any, revision: 0 }),
     leaves: (_, { board }) =>
       readBack({ board }, { title: "From a file", frames: [{ label: "Kept" }] }),
-    again: newOne,
+    again: "same",
   },
   import_file: {
     input: ({ board }) => ({
@@ -345,14 +344,14 @@ export const examples: Readonly<Record<ActionName, Example>> = {
     again: "same",
   },
   save_template: {
-    input: ({ board }) => ({ board, frames: ["b_2"], title: "Mine" }),
+    input: ({ board }) => ({ board, frames: ["b_2"], title: "Mine", changeId: "once" }),
     gives: () => ({ template: any }),
     leaves: (_, { template }) => [
       "list_templates",
       {},
       { kept: list([containing({ template, title: "Mine" })]) },
     ],
-    again: newOne,
+    again: "same",
   },
   delete_template: {
     input: ({ template }) => ({ template }),

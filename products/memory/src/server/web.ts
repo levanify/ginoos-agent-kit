@@ -66,8 +66,8 @@ export const readWeb = Effect.fnUntraced(function* (dir: string) {
     { concurrency: 1 },
   );
   const all = new Map(files.flat());
-  const panel = all.get("/panel.js");
-  if (!panel) return yield* new PagesNotRead({ message: `There is no panel.js in ${dir}.` });
+  const panel = all.get("/panel/panel.js");
+  if (!panel) return yield* new PagesNotRead({ message: `There is no panel/panel.js in ${dir}.` });
   return { files: all, panel: new TextDecoder().decode(panel.body) };
 });
 

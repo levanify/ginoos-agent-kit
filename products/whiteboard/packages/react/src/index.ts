@@ -1,9 +1,8 @@
 export { type AboutCopy, boardCopies, forgetCopies } from "./board-copies.ts";
 export { type Database, Keep, keptInBrowser, type Rows } from "./browser-rows.ts";
-export { ChooseFiles } from "./controls/choose-files.tsx";
+export { ChooseFiles } from "@agent-kit/controls";
 export { useRead } from "./controls/hooks/use-file.ts";
-export { Icon, type IconName } from "./controls/icon.tsx";
-export { IconPress, Press } from "./controls/press.tsx";
+export { Icon, type IconName, IconPress, Press } from "./controls/press.ts";
 export type { ActionId } from "./editor/actions.ts";
 export { boardPicture, pictureKinds } from "./editor/any-picture.ts";
 export type { BoardChange, BoardHandle, OwnButton } from "./editor/board-handle.ts";

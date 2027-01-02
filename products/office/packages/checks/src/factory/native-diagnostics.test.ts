@@ -2,8 +2,8 @@ import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { must, run } from '../../factory/closed/programs.ts'
-import { bringSharedSettings } from '../../factory/closed/shared-settings.ts'
+import { must, run } from '../../factory/runtime/programs.ts'
+import { bringSharedSettings } from '../../factory/runtime/shared-settings.ts'
 import { ourRepository, SmallRepository } from './small-repository.ts'
 
 const types = 'packages/checks/run/types.mjs',
@@ -58,6 +58,7 @@ it('M06 catches type-aware, React and cycle errors in the same run', async () =>
     await repo.put({
       'app/readme.md': '',
       'plugin/readme.md': '',
+      'exceptions.json': '[]',
       [path + '/wrong.tsx']: [
         "import { useState, useRef } from 'react'",
         "import './cycle.ts'",
@@ -88,13 +89,17 @@ it('M04 checks untracked and staged sources without writing and formats changes 
     from = async (what: string) => (await must('git', ['rev-parse', what], { in: ourRepository })).trim()
   try {
     await must('git', ['clone', '--quiet', '--shared', '--no-checkout', await from('--show-toplevel'), clone])
+    await must('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD^1'], { in: clone })
     const folder = join(clone, await from('--show-prefix'))
     const location = 'packages/checks/run/format.mjs'
     const path = join(folder, 'app/example.ts')
     const outside = join(folder, 'reference/example.ts')
     const code = 'export const x=1;\n'
     for (const name of ['packages/checks/run', 'app', 'reference']) await mkdir(join(folder, name), { recursive: true })
-    for (const path of [location, '.oxfmtrc.json']) await cp(join(ourRepository, path), join(folder, path))
+    const changed = 'packages/checks/factory/runtime/changed.ts'
+    await mkdir(join(folder, 'packages/checks/factory/runtime'), { recursive: true })
+    for (const file of [location, changed, '.oxfmtrc.json'])
+      await cp(join(ourRepository, file), join(folder, file))
     await symlink(join(ourRepository, '../../node_modules'), join(clone, 'node_modules'))
     await writeFile(path, code)
     await writeFile(outside, code)

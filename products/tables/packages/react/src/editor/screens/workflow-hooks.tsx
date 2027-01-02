@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { BaseHost, ChangeHook } from "../../host.ts";
 import { attempt, Resource, useResource } from "../../resource.ts";
 import { say } from "../../words/say.ts";

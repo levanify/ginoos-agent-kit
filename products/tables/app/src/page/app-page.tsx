@@ -3,7 +3,7 @@ import { BaseApp, type LiveBase, type Opened, say } from "@agent-tables/react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { ended, extensions, Notices, stateOf } from "./base-page.tsx";
 import { Bell } from "./inbox.tsx";
-import { Wrong } from "./parts.tsx";
+import { Wrong } from "./parts.ts";
 
 /** A base as an app: only its pages, at an address of their own. */
 export function AppPage({

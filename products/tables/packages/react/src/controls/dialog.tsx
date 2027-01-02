@@ -1,10 +1,8 @@
+import { openDialog } from "@agent-kit/controls";
 import type { ReactNode } from "react";
 import { say, sayHeard } from "../words/say.ts";
-import { Press } from "./press.tsx";
+import { Press } from "./press.ts";
 
-export const open = (dialog: HTMLDialogElement | null): void => {
-  if (dialog !== null && !dialog.open) dialog.showModal();
-};
 export function Dialog({
   title,
   close,
@@ -24,7 +22,7 @@ export function Dialog({
 }): ReactNode {
   return (
     <dialog
-      ref={open}
+      ref={openDialog}
       className="ao ao-question at-dialog"
       data-wide={wide}
       aria-label={title}
@@ -79,7 +77,7 @@ export function Confirm({
   readonly done: () => void;
 }): ReactNode {
   return (
-    <dialog ref={open} className="ao ao-question" aria-label={title} onClose={close}>
+    <dialog ref={openDialog} className="ao ao-question" aria-label={title} onClose={close}>
       <h2>{title}</h2>
       <p>{says}</p>
       <div className="ao-question-buttons">

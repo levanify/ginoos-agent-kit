@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { must } from '../closed/programs.ts'
+import { must } from './programs.ts'
 import { sharedFolder } from './shared-folder.ts'
 
 export const compiled = join(sharedFolder(), 'agent-office-tests', 'compiled')

@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
-import { setTimeout } from "node:timers/promises";
+import { atEnd, until } from "@agent-kit/testing";
+import { test } from "vitest";
 import { PINS, sdkFolder } from "../../kit/src/pins.ts";
 import { newKit, thisOne } from "./kit.ts";
 
@@ -14,14 +14,14 @@ const RELEASE =
 
 test("a setup of 0.6.0 goes on with this version, with its data and a copy of it", async (t) => {
   const old = mkdtempSync(join(tmpdir(), "released-"));
-  after(() => rmSync(old, { recursive: true, force: true }));
+  atEnd(t, () => rmSync(old, { recursive: true, force: true }));
   const file = await fetch(RELEASE);
   assert.ok(file.ok, `${RELEASE} answered HTTP ${file.status}.`);
   writeFileSync(join(old, "kit.tgz"), Buffer.from(await file.arrayBuffer()));
   assert.equal(spawnSync("tar", ["xzf", "kit.tgz"], { cwd: old }).status, 0);
 
   const kit = newKit(join(old, "package/dist/main.js"));
-  after(() => kit.remove());
+  atEnd(t, () => kit.remove());
   const before = kit.run(
     ...["--organization", "Halden Capital", "--products", "tables,crm", "--background"],
     ...["--name", "Mia Holm", "--email", "mia@halden.example"],
@@ -38,10 +38,9 @@ test("a setup of 0.6.0 goes on with this version, with its data and a copy of it
   assert.ok(ok, says);
   assert.match(says, /A copy of your data from before is in /);
   assert.ok(existsSync(join(kit.folder, ".agent-kit/backups")));
-  // This process slept while the programs ran, and has yet to see that the connections from before are closed.
-  await setTimeout(100);
-  const agent = await kit.agent();
-  t.after(() => agent.close());
+  // This process slept while the programs ran. So the first question can go to a connection from before, which is closed.
+  const agent = await until(() => kit.agent());
+  atEnd(t, () => agent.close());
   assert.match(await agent.call("tables_list_bases"), /Launch plan/);
   const found = await agent.call("crm_search", { kind: "companies", q: "Nordvik" });
   assert.match(found, /Nordvik Marine/);

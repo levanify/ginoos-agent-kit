@@ -1,4 +1,5 @@
 /** The package inside your own server: every method of a brain, for each role, and what else it exports. */
+import { AccessError, answerSharing } from "@agent-access/client";
 import { must } from "@agent-kit/testing";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -12,6 +13,7 @@ import {
   systemCaller,
   TRUST,
   trustName,
+  type Db,
   type Role,
 } from "../src/index.js";
 import { Brain, type Models } from "../src/index.js";
@@ -20,7 +22,7 @@ import { office } from "./office.js";
 import { eml, stock } from "./stock.js";
 
 const o = await office();
-const { db, files, people, mei, arjun, olga, sofia, zed } = o;
+const { acme, db, files, people, mei, arjun, olga, sofia, zed } = o;
 const s = await stock(o);
 const { ids } = s;
 beforeEach(() => s.back());
@@ -321,6 +323,97 @@ describe("a brain in your own server", () => {
       expect(await s.holds()).toEqual(before);
     },
   );
+  const shares = async (b: Brain, method: string, body: object) => {
+    const url = `${ORIGIN}/v1/brains/${s.id}/sharing`;
+    const request = new Request(url, {
+      method,
+      headers: { ...o.as(mei), "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const answer = await answerSharing(people, request, await who(mei), { ...b.sharing(), url });
+    if (!answer.ok) throw new Error(await answer.text());
+  };
+  const changes: Record<string, Pick<Method, "needs" | "call">> = {
+    ...Object.fromEntries(
+      Object.entries(METHODS).filter(
+        ([name, { needs }]) => needs !== "viewer" && name !== "review",
+      ),
+    ),
+    link: { needs: "editor", call: (b) => b.link({ feed: true }) },
+    "sharing().put": {
+      needs: "owner",
+      call: (b) => shares(b, "POST", { principal: zed.in(acme), role: "viewer" }),
+    },
+    "sharing().remove": {
+      needs: "owner",
+      call: (b) => shares(b, "DELETE", { principal: olga.in(acme) }),
+    },
+  };
+  const ends = {
+    "is not shared with them any more": ["delete from shares", "not_found"],
+    "is open for them as a viewer": ["update shares set role = 'viewer'", "conflict"],
+  } as const;
+  it.each(
+    Object.entries(changes).flatMap(([name, change]) =>
+      Object.entries(ends).map(([how, end]) => [name, how, change, end] as const),
+    ),
+  )("Brain.%s changes nothing once the brain %s", async (name, _, { needs, call }, [end, code]) => {
+    const person = needs === "owner" ? mei : arjun;
+    // What came back from a store or a model is tidied away or saved by upkeep as well.
+    const holds = async () =>
+      (await s.holds()).filter((row) => name !== "tend" && !row.startsWith("loose_files "));
+    // Before every step of the change, until it is done.
+    for (let at = 0; ; at++) {
+      await s.back();
+      let step = 0;
+      let before: string[] | undefined;
+      const first = async () => {
+        if (step++ !== at) return;
+        await db.admin.query(`${end} where brain_id = $1 and principal = $2`, [
+          s.id,
+          person.in(acme),
+        ]);
+        before = await holds();
+      };
+      const waiting: Db = {
+        ...db,
+        admin: { query: (...sent) => first().then(() => db.admin.query(...sent)) },
+        adminTx: (run) => first().then(() => db.adminTx(run)),
+        inBrain: (id, run) => first().then(() => db.inBrain(id, run)),
+      };
+      const caller = await openBrain(db, await who(person), s.id);
+      const answer = await (async () => call(new Brain(waiting, models, caller)))().then(
+        () => "done",
+        (error: { code?: string }) => error.code ?? error,
+      );
+      if (at === 0) expect(answer).toBe(code);
+      if (!before) break;
+      expect(await holds(), `before step ${at}`).toEqual(before);
+      if (name === "delete") expect(await files.get(`${s.id}/${ids.file}`)).not.toBeNull();
+    }
+  });
+  it("asks whoever shares it once more, together with the change", async () => {
+    const { put, remove } = (await as(mei)).sharing();
+    const before = await s.holds();
+    const refuse = () => {
+      throw new AccessError("forbidden", "Not any more.");
+    };
+    const [principal, role] = [olga.in(acme), "viewer"] as const;
+    for (const change of [put({ principal, role }, refuse), remove(principal, refuse)])
+      await expect(change).rejects.toMatchObject({ code: "forbidden", message: "Not any more." });
+    expect(await s.holds()).toEqual(before);
+  });
+  it("lets nobody in by a link that was made for somebody who may not open it any more", async () => {
+    const down = await (await as(sofia)).link({ fetch: ids.file });
+    const up = await (await as(arjun)).link({ feed: true });
+    const fetched = async () => (await o.send("GET", `/files/${down}`)).status;
+    const sent = async () => (await o.send("PUT", `/files/${up}?name=9.eml`, {}, eml(9))).status;
+    expect(await fetched()).toBe(200);
+    await db.admin.query("update shares set role = 'viewer' where brain_id = $1", [s.id]);
+    expect([await fetched(), await sent()]).toEqual([200, 404]);
+    await db.admin.query("delete from shares where brain_id = $1", [s.id]);
+    expect(await fetched()).toBe(404);
+  });
   it("says whom it is open for, and of whom", async () => {
     const roles = async (b: Brain) =>
       (["viewer", "editor", "owner"] as const).filter((r) => b.may(r));

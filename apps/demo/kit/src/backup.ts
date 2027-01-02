@@ -67,7 +67,7 @@ export const backUp = Effect.fn("backUp")(function* (folders: readonly string[],
     yield* store.save("version", manifest.version);
     return undefined;
   }
-  const now = DateTime.formatIso(yield* DateTime.now);
+  const now = yield* Effect.map(DateTime.now, DateTime.formatIso);
   const all = join(store.folder, "backups");
   let name = `${before}-until-${now.slice(0, 19).replaceAll(":", "")}`;
   // A try before this one, in the same second, can have made a whole copy and broken off after it.

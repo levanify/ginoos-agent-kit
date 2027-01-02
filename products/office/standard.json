@@ -393,7 +393,7 @@
     {
       "path": "packages/checks/factory/",
       "kind": "script",
-      "holds": "the evidence, the release gate and the test runner"
+      "holds": "the test runner and the comparison with real Office"
     },
     {
       "path": "packaging/",

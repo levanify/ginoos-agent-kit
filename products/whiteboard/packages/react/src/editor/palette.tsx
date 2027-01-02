@@ -1,6 +1,7 @@
+import { openDialog } from "@agent-kit/controls";
 import { type ShapeKind, shapeKinds } from "@agent-whiteboard/engine";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
-import { Icon } from "../controls/icon.tsx";
+import { Icon } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Action, ActionId } from "./actions.ts";
 import { shownKeys } from "./keys.ts";
@@ -66,9 +67,6 @@ export function matching<One extends Choice>(
     .map(({ one }) => one);
 }
 
-const open = (dialog: HTMLDialogElement | null) => {
-  if (dialog !== null && !dialog.open) dialog.showModal();
-};
 const keepInSight = (item: HTMLElement | null) => item?.scrollIntoView({ block: "nearest" });
 interface Input {
   /** What the choice is for, such as "Find an action". */
@@ -102,7 +100,7 @@ export function Palette({ asks, list: listed, none, choices, close }: Input): Re
   };
   return (
     <dialog
-      ref={open}
+      ref={openDialog}
       className="ao-question ao-board-palette"
       aria-label={asks}
       onClose={close}

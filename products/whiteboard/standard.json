@@ -145,6 +145,11 @@
       "holds": "what the tests share"
     },
     {
+      "path": "packages/server/test/failures/",
+      "kind": "tests",
+      "holds": "what goes wrong with every server one day"
+    },
+    {
       "path": "packages/react/src/index.ts",
       "kind": "index",
       "holds": "what others use of the editor"

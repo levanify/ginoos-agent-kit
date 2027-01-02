@@ -82,4 +82,4 @@ export {
   usualRefusals,
 } from "./product.ts";
 export * from "./schema.ts";
-export { SettingsWrong, settings } from "./settings.ts";
+export { isOnThisComputer, SettingsWrong, settings } from "./settings.ts";

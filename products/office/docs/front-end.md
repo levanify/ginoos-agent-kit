@@ -208,7 +208,7 @@ So 5% is where a change starts to fail, and about 10% is what one comparison rel
 
 Several small steps would each pass. So every night the main branch is also compared with the last release, with the same rule.
 
-A limit can be lowered by anyone. Only you can raise one. These limits are on [the protected list](factory.md#what-an-agent-may-do-alone).
+A limit can be lowered by anyone. Only you can raise one.
 
 ## When something gets slower
 

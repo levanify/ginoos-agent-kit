@@ -1,6 +1,6 @@
 import { colorsIn, type Field, groups, nameOf, planOf } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { say, sayCount } from "../../words/say.ts";
 import { inPages } from "../print/paper.ts";
 import { AddDated } from "./add-dated.tsx";

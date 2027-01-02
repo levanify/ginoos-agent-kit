@@ -5,8 +5,8 @@ import { type FormEvent, useCallback, useEffect, useRef } from "react";
 import { client } from "./client.ts";
 import { isNarrow } from "./commands.ts";
 import { Home } from "./Home.tsx";
-import { Ask, Item, madeIn } from "./Items.tsx";
 import { Icon, Sign } from "./icons.tsx";
+import { Ask, Item, madeIn } from "./Items.tsx";
 import type { Tell } from "./program.ts";
 import { chosenModel, type Model, usableModels } from "./state.ts";
 import type { Me } from "./types.ts";
@@ -35,10 +35,13 @@ export function Chat({ model, me, tell }: { model: Model; me: Me; tell: Tell }) 
     if (madeWith && madeAt) tell({ type: "visit", product: madeWith, path: madeAt });
   }, [madeWith, madeAt, tell]);
 
-  const answer = (request: string, given: Answer) =>
-    chat
-      .answer(request, given)
-      .catch((error: Error) => tell({ type: "unsent", visit, problem: error.message }));
+  const unsent = (error: Error) => tell({ type: "unsent", visit, problem: error.message });
+  const answer = (request: string, given: Answer) => {
+    chat.answer(request, given).catch(unsent);
+  };
+  const interrupt = () => {
+    chat.interrupt().catch(unsent);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     tell({ type: "send" });
@@ -145,7 +148,7 @@ export function Chat({ model, me, tell }: { model: Model; me: Me; tell: Tell }) 
           </button>
         )}
         {chat.running ? (
-          <button type="button" className="send" aria-label="Stop" onClick={() => chat.interrupt()}>
+          <button type="button" className="send" aria-label="Stop" onClick={interrupt}>
             <Icon of="stop" />
           </button>
         ) : (

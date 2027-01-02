@@ -1,7 +1,7 @@
+import { openDialog } from "@agent-kit/controls";
 import { filesIn, type HeldFile, isPicture, sizeText, type Value } from "@agent-tables/engine";
 import { createContext, type ReactNode, useContext, useState } from "react";
-import { Icon } from "../controls/icon.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { Icon, IconPress } from "../controls/press.ts";
 import type { FileHome } from "../host.ts";
 import { say } from "../words/say.ts";
 
@@ -66,9 +66,6 @@ export function Download({ file }: { readonly file: HeldFile }): ReactNode {
     </a>
   );
 }
-const openViewer = (dialog: HTMLDialogElement | null): void => {
-  if (dialog !== null && !dialog.open) dialog.showModal();
-};
 /** One file after another, large. */
 export function Viewer({
   files,
@@ -92,7 +89,7 @@ export function Viewer({
   const go = (steps: number) => show(files[(at + steps + files.length) % files.length]?.id ?? id);
   return (
     <dialog
-      ref={openViewer}
+      ref={openDialog}
       className="ao at-viewer"
       aria-label={say("Files")}
       onClose={(event) => {

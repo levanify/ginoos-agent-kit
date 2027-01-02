@@ -1,7 +1,7 @@
+import { BarGap } from "@agent-kit/controls";
 import type { Preset } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
-import { Icon, type IconName } from "../controls/icon.tsx";
-import { BarGap, IconPress, Press } from "../controls/press.tsx";
+import { Icon, type IconName, IconPress, Press } from "../controls/press.ts";
 import { walkBar } from "../controls/walk-bar.ts";
 import { phrase } from "../language/phrase.ts";
 import { type Action, type ActionId, pick } from "./actions.ts";

@@ -24,7 +24,7 @@ import {
 } from "react";
 import { useMayBuild, useMayWrite } from "../../cells/base-now.ts";
 import { MenuItem, Popup } from "../../controls/popup.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { type MapTiles, newId } from "../../host.ts";
 import { useResource } from "../../resource.ts";
 import { say, sayCount } from "../../words/say.ts";

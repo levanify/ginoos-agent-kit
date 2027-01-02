@@ -10,6 +10,7 @@ const films = {
 export default tests({
   // tests/lease.test.ts takes thousands of steps in a real database, and at night many times more.
   unit: { ...films, include: ["tests/*.test.ts"], minutes: process.env.RUNS ? 55 : 10 },
+  failures: { ...films, include: ["tests/failures/*.test.ts"], minutes: 10 },
   // ARTIFACTS is a folder for the pictures and the film of these.
   browser: { ...films, include: ["tests/browser/*.test.ts"], keep: [...films.keep, "ARTIFACTS"] },
   // These make whole films.

@@ -45,7 +45,9 @@ const cookieHere = Effect.fn("cookieHere")(function* (request: Request) {
 
 /** Who sent this. Another site can make a browser send its cookie, but not name our address. */
 export const whoAsks = Effect.fn("whoAsks")(function* (request: Request) {
-  const who = yield* orNotDone((yield* People).who(yield* cookieHere(request)));
+  const people = yield* People;
+  const asking = yield* cookieHere(request);
+  const who = yield* orNotDone(people.who(asking));
   if (!who) return yield* new SignedOut({ message: "Sign in first." });
   if (request.method !== "GET" && request.headers.get("origin") !== (yield* Demo).appUrl)
     return yield* new NotYours({ message: "This request came from another site." });
@@ -56,13 +58,17 @@ export const whoAsks = Effect.fn("whoAsks")(function* (request: Request) {
 export const pageAt = Effect.fn("pageAt")(function* (request: Request) {
   const { pathname } = new URL(request.url);
   const people = yield* People;
-  if (pathname === "/" && !(yield* orNotDone(people.who(yield* cookieHere(request)))))
-    return people.ask(request);
+  if (pathname === "/") {
+    const asking = yield* cookieHere(request);
+    if (!(yield* orNotDone(people.who(asking)))) return people.ask(request);
+  }
   return yield* (yield* Pages).at(pathname);
 });
 
 export const chat = Effect.fn("chat")(function* (request: Request) {
-  return yield* orNotDone((yield* Chat).answer(yield* cookieHere(request)));
+  const { answer } = yield* Chat;
+  const asking = yield* cookieHere(request);
+  return yield* orNotDone(answer(asking));
 });
 
 export const me = Effect.fn("me")(function* ({ person, organizations }: Identity) {

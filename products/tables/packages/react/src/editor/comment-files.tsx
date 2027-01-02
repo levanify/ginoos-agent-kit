@@ -1,7 +1,7 @@
 import { type HeldFile, sizeText } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { Download, Thumb, Viewer } from "../cells/files.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 
 /** The files of a comment. With `remove`, while it is written, they can be taken out again. */

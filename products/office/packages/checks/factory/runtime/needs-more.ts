@@ -16,13 +16,6 @@ export const needsMore: Readonly<
   'packages/checks/src/engines/page-score.test.ts': 'LibreOffice for Mac',
   'packages/checks/src/engines/pivot-values.test.ts': publicFiles,
   'packages/checks/src/engines/public-workbooks.test.ts': publicFiles,
-  'packages/checks/src/factory/closed-place.test.ts': 'the sandbox of macOS',
-  'packages/checks/src/factory/fails-first.test.ts': 'the sandbox of macOS',
-  'packages/checks/src/factory/gate.test.ts': 'the sandbox of macOS',
-  'packages/checks/src/factory/nightly.test.ts': 'the sandbox of macOS',
-  'packages/checks/src/factory/reports.test.ts': 'the sandbox of macOS',
-  'packages/checks/src/factory/second-look.test.ts': 'the sandbox of macOS',
-  'packages/checks/src/factory/what-counts-as-proof.test.ts': 'the sandbox of macOS',
   'packages/checks/src/search/invented-files.test.ts': 'the sandbox of macOS',
 }
 
@@ -37,3 +30,17 @@ export const runnable = (
     return needs === undefined || (needs === publicFiles ? hasPublicFiles : place === undefined)
   })
 }
+
+const readsPages: ReadonlySet<string> = new Set([
+  'packages/checks/src/beside-chat/document-pages-download.test.ts',
+  'packages/checks/src/beside-chat/print-review-panel.test.ts',
+  'packages/checks/src/documents/pdf-destinations.test.ts',
+  'packages/checks/src/documents/printed-pages.test.ts',
+  'packages/checks/src/engines/page-score.test.ts',
+  'packages/checks/src/engines/print-review.test.ts',
+  'packages/checks/src/server/page-selection-clients.test.ts',
+  'packages/checks/src/server/print-while-editing.test.ts',
+  'packages/checks/src/server/printed-date.test.ts',
+])
+export const needsPoppler = (file: string): boolean => readsPages.has(file)
+export const needsPublicFiles = (file: string): boolean => needsMore[file] === publicFiles

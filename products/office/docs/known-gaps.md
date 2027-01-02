@@ -116,7 +116,7 @@ Version 1 is a beta. We opened files that our own code wrote in Word, Excel and 
 
 ### Not compared with Office
 
-- **Eleven features.** The owner releases the beta without this comparison. [not-compared.json](coverage/evidence/not-compared.json) names each one with its reason.
+- **Eleven features.** The owner releases the beta without this comparison. [release-1.md](release-1.md#known-limits) names them.
 - **Kept in the file, but not used by Office in our comparison.** Word did not build the contents and the index again. The replies of a discussion and a scenario stayed in the Excel file, but we did not see them on Excel's screen. Excel read the settings of a filter and did not filter again.
 - **Office for Windows,** and every version other than 16.118 for Mac.
 
@@ -253,21 +253,19 @@ The random run of 30 December 2026 found them among 300 chains. They are as old 
 - Undo of a changed order of series can leave a different saved number in a chart that Excel made, where the saved number did not fit the cell. The cell is right. Play it with `node packages/checks/run/long.mjs chart-office --seed 3630051 --length 30 --only 27`.
 - Undo of a changed axis can leave the name of one of our XML namespaces in a chart that Excel made. Nothing uses it. Play it with `node packages/checks/run/long.mjs chart-office --seed 3630137 --length 30 --only 19`.
 
-The random run of 1 January 2027 found three faults, two of them again, and the released 0.4.0 has them too. It does not count these chains as known.
+The random runs of 1 and 2 January 2027 found three of them again, and the released 0.4.0 has them too. They do not count these chains as known.
 
 - A label that was set by hand on the point South stood on East after new cells were written with the categories in another order and the chart was pointed at them. This is the first fault above. In this chain one person also removed another series while somebody else coloured a point in it. Play it with `node packages/checks/run/long.mjs chart-uploaded-sheet --seed 3650110 --length 8 --only 0,1,7`, or with `chart-office --seed 3650110 --length 30 --only 0,1,7`.
 - Undo of a changed chart style can leave traces in a chart that Excel made: our XML namespace with a short note of ours, and new inner numbers for the two axes, the same in every place that names them. This is the fourth fault above. Play it with `chart-office --seed 3650073 --length 30 --only 21`.
-- When a chart on a slide becomes a treemap and this is undone, the slide names an XML namespace beside the chart and no longer at its top. Both mean the same, so nobody sees a difference. Play it with `chart-deck --seed 3650001 --length 12 --only 0,2,6`, `--seed 3650009 --length 12 --only 2,6,10` or `--seed 3650069 --length 12 --only 6,9`.
+- Undo of an average line that was added to a chart that Excel made can leave a different saved number, where the saved number did not fit the cell. The cell is right. This is the third fault above. Play it with `chart-office --seed 3660067 --length 30 --only 29`.
 
 ## A rare fault in a table of contents
 
 The random run of 31 December 2026 found this in one of 2,000 chains of documents, and knows it only in that chain. It is as old as 0.1.0-beta.11 or older. When one person makes the style Normal a heading and another gives a paragraph the style Title at the same moment, one paragraph of the table of contents gets another inner name, depending on who was first. Its words, look and link are the same. Play it with `node packages/checks/run/long.mjs doc-two-contents --seed 3640096 --length 8 --only 4`.
 
-## Work left on the release proof
+## Work left after the beta
 
-- Breaking 82 of the 743 functions in the catalogue made none of the tests that we tried fail. [catalogue-gaps.md](coverage/catalogue-gaps.md) lists them.
-- For 0.1.0-beta.1 the full test run was on 0cfaf8717, not on the released commit. For 0.1.0-beta.2 every test that GitHub can run ran on the pull request of the release. `pnpm ready beta` does not read those reports yet.
-- [narrowed-schemas.json](coverage/evidence/narrowed-schemas.json) lists what was removed or narrowed since the last public version. A list of all added fields is still to be made.
+- On 31 December 2026 we broke each of 743 exported functions on purpose. For 82 of them none of the tests that we tried failed.
 - Speed has to be measured again.
 - Going back to the published version 6fc28da98 was tried with 23 small files, each made with one of the new edits: 20 did not open in the old version, and after updating again all 23 opened. The other 20 new edits were not tried this way.
 - [remaining-work.md](remaining-work.md) lists all work that is left after the beta.

@@ -3,22 +3,19 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile, symlink } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
-import { run } from '../../factory/closed/programs.ts'
+import { run } from '../../factory/runtime/programs.ts'
 
 const probe = `
-import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
+import { appendFileSync, writeFileSync } from 'node:fs'
 const args = process.argv.slice(2)
 const job = process.argv[1].split('/').at(-1)
 appendFileSync('steps', 'start ' + job + '\\n')
 if (job === 'tests.ts') {
-  const path = args.find(a => a.startsWith('--report=')).split('=')[1]
-  writeFileSync(path, '{}')
   writeFileSync('args', args.join(' '))
 }
-if (job === 'expanded.ts') writeFileSync('report', existsSync(args[0]) ? args[0] : 'missing')
 setTimeout(() => appendFileSync('steps', 'end ' + job + '\\n'), 40)
 `
-it('M07 bounds compiler and test concurrency while collecting every failure and removing the temporary report', async () => {
+it('M07 bounds compiler and test concurrency while collecting every failure', async () => {
   const root = await mkdtemp(join(tmpdir(), 'office-serial-'))
   try {
     const scripts = 'packages/checks/run/'
@@ -31,12 +28,7 @@ it('M07 bounds compiler and test concurrency while collecting every failure and 
     }
     for (const file of ['check', 'types', 'lint', 'format', 'rules', 'capabilities'])
       await install(scripts + file + '.mjs')
-    for (const file of [
-      'packages/checks/factory/runtime/tests.ts',
-      'packages/checks/factory/expanded.ts',
-      'packages/checks/factory/inventory.ts',
-    ])
-      await install(file)
+    await install('packages/checks/factory/runtime/tests.ts')
     await copyFile(new URL('../../../../package.json', import.meta.url), join(root, 'package.json'))
     await symlink(new URL('../../../../node_modules', import.meta.url), join(root, 'node_modules'))
     await traceCompiler(root, true)
@@ -52,7 +44,7 @@ it('M07 bounds compiler and test concurrency while collecting every failure and 
     expect(result.code).toBe(1)
     expect(result.out).toContain('typecheck: FAILED')
     expect(result.out).toContain('browser.ts(1,14): error TS2322')
-    expect(result.out).toContain('expanded: passed')
+    expect(result.out).toContain('tests: passed')
     const steps = [
       'lint.mjs',
       'tsconfig.engine.json',
@@ -62,15 +54,10 @@ it('M07 bounds compiler and test concurrency while collecting every failure and 
       'format.mjs',
       'rules.mjs',
       'capabilities.mjs',
-      'inventory.ts',
       'tests.ts',
-      'expanded.ts',
     ]
     expect((await read('steps')).trim().split('\n')).toEqual(steps.flatMap((job) => ['start ' + job, 'end ' + job]))
     expect(await read('args')).toContain('--workers=1')
-    const report = await read('report')
-    expect(report).not.toBe('missing')
-    await expect(readFile(report)).rejects.toMatchObject({ code: 'ENOENT' })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { colourName } from "../controls/colour-name.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { nameIn, perLanguage, phrase } from "../language/phrase.ts";
 import { BarMenu } from "./bar-menu.tsx";
 import type { Command, Controls } from "./frame-properties.tsx";

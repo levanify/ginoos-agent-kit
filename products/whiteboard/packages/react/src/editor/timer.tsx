@@ -1,6 +1,6 @@
 import { type Timer, timerLingers } from "@agent-whiteboard/engine";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Together } from "../together.ts";
 

@@ -83,10 +83,10 @@ async function until(what: string, happened: () => boolean | Promise<boolean>): 
 /** What came in did so some time ago, and no wait is left from before. */
 const aged = () =>
   db.admin.query("update sources set fed_at = fed_at - interval '1 hour', reading_until = null");
-async function brainWith(what: "a file" | "a note") {
+async function brainWith(what: "a file" | "a note", text = "Kestrel sells cranes.") {
   const { brain, caller } = await newBrain(db, models);
   if (what === "a file") await brain.feedFile("scan.png", picture);
-  else await brain.feed({ key: "n", title: "Note", text: "Kestrel sells cranes." });
+  else await brain.feed({ key: "n", title: "Note", text });
   await aged();
   return { brain, id: caller.brain.id };
 }
@@ -137,15 +137,20 @@ it("a store that is silent is not asked for every file of a brain in turn", asyn
   expect(store.asked.length).toBeLessThanOrEqual(8);
 });
 it("a model that never answers about one brain holds up no other", async () => {
-  await brainWith("a note");
+  await brainWith("a note", "Heron sells boats.");
   const other = await brainWith("a note");
-  let asked = 0;
-  // Of the brain that came first.
+  let isAsked = false;
   models.organiser = {
     name: "slow",
-    complete: (input) => (asked++ ? model.complete(input) : silent()),
+    complete: (input) => {
+      // Both are organised at once, and either can come first.
+      if (!input.user.includes("Heron")) return model.complete(input);
+      isAsked = true;
+      return silent();
+    },
   };
   start();
+  await until("the model is asked about the first brain", () => isAsked);
   await until("the other brain is organised", isTended(other.id));
   // And not because the model was given up, which takes ten minutes.
   expect(log.filter((line) => line.includes("did not answer"))).toEqual([]);

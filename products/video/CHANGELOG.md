@@ -4,13 +4,55 @@
 
 Agent Video is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/video`. New releases are there, under names such as `video-v1.2.3`. Older ones stay where they are.
+If you build the image yourself, do it at the top of that repository: `docker build --file products/video/Dockerfile .`
+
+**To go back to 0.5.1:** the new version adds a column to the database when it starts. Then 0.5.1 refuses to start with that
+database, and changes nothing in it. A server of 0.5.1 that runs already goes on, and cannot start again later. So copy the
+database before you upgrade. Either go back to the copy, or keep the work: on a Postgres server, stop all servers of Video,
+make another copy, and run
+
+```sql
+BEGIN;
+ALTER TABLE agent_jobs DROP COLUMN call;
+DELETE FROM schema_version WHERE version > 4;
+COMMIT;
+```
+
+Then 0.5.1 starts, with all projects and films.
+
+The log of a render has the number of the call in Kit that asked for it, as `call`. That is what the column is for.
 
 Fixed: a long render could lose the encoder, and then its film, when the database did not answer once or something else
 went wrong while the render kept its place. Old files in a bucket were not removed any more after such an error, until the
 next start. And HyperFrames, if it did not stop when it was told to, kept every later film waiting. Now each of these goes
-on. Studio looks again if the server does not answer for a minute. Nothing has to be set, and nothing that is stored changes.
+on. Studio looks again if the server does not answer for a minute. Nothing has to be set.
 
 `DATABASE_POOL` has to be at least 1. With 0 Video started, and then every request waited for a connection that never came.
+
+Fixed: an agent that sent `import_media` again after a lost answer got the file twice, and both counted towards the 256
+MiB of the project. The tool takes an `operationKey` now, as uploads over HTTP do: the same key gives the first answer
+again. Without one everything is as before.
+
+Fixed: a film that did not go on any more, such as when Chromium hangs, kept the encoder for up to 12 hours, and everybody
+else heard that it is busy. Now it has failed when HyperFrames did not go on for 10 to 20 minutes. A film that is only slow
+still takes as long as it needs. Who serves Video with a renderer of their own has to end that one themselves.
+
+Fixed: when the server stopped while FFmpeg worked, FFmpeg could go on without it. Now it ends with the server, and so does
+everything that it started itself.
+
+Fixed: when the connection to the database was lost in the middle of a change that has several steps, the answer was a 500.
+Now it is 503 `unavailable`, as everywhere else. It says so when the change may have been saved.
+
+Fixed: a film that was saved in the same moment in which old files are removed could be lost. Now it always stays.
+
+Fixed: the share dialog in Studio waited for ever when the server said nothing. Now it says after a minute that it did not
+work. What somebody types into it stays while another change is saved.
+
+An idle connection to the server stays open for 250 seconds, which is longer than load balancers keep one. It was 5 seconds,
+and then a load balancer in front of Video answered 502 now and then. When the server stops, they close at once.
+
+`compose.yaml` has a fixed name, `agent-video-sdk`, so that Docker finds the same volume in every folder. If you started it in
+a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 
 ## 0.5.1 (1 January 2027)
 

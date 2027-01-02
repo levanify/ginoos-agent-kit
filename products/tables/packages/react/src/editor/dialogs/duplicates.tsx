@@ -10,7 +10,7 @@ import {
 import { type ReactNode, useState } from "react";
 import type { Act } from "../../cells/input.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { say, sayCount } from "../../words/say.ts";
 import { Merge } from "./merge.tsx";
 

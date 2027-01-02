@@ -84,8 +84,8 @@ export function Ask({
   request: Asking;
   product: Found;
   chosen: Record<string, string[]>;
-  onChoose(question: string, label: string): void;
-  onAnswer(answer: Answer): void;
+  onChoose: (question: string, label: string) => void;
+  onAnswer: (answer: Answer) => void;
 }) {
   if (request.type === "question")
     return (

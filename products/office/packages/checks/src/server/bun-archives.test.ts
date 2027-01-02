@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
-import { bringSharedSettings } from '../../factory/closed/shared-settings.ts'
+import { bringSharedSettings } from '../../factory/runtime/shared-settings.ts'
 import { version } from './release-version.ts'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))

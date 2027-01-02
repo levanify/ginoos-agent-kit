@@ -51,6 +51,12 @@
           "maxLength": 200,
           "minLength": 1,
           "type": "string"
+         },
+         "changeId": {
+          "description": "An ID of your own. To try again after a lost reply, send the same request with the same one: it happens once, and you hear what it made. Take a new one for anything else",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
          }
         },
         "required": [
@@ -169,6 +175,12 @@
         "properties": {
          "title": {
           "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+         },
+         "changeId": {
+          "description": "An ID of your own. To try again after a lost reply, send the same request with the same one: it happens once, and you hear what it made. Take a new one for anything else",
+          "maxLength": 100,
           "minLength": 1,
           "type": "string"
          }
@@ -629,6 +641,12 @@
           "maximum": 9007199254740991,
           "minimum": 0,
           "type": "integer"
+         },
+         "changeId": {
+          "description": "An ID of your own. To try again after a lost reply, send the same request with the same one: it happens once, and you hear what it made. Take a new one for anything else",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
          }
         },
         "required": [
@@ -2951,6 +2969,12 @@
           "maxLength": 120,
           "minLength": 1,
           "type": "string"
+         },
+         "changeId": {
+          "description": "An ID of your own. To try again after a lost reply, send the same request with the same one: it happens once, and you hear what it made. Take a new one for anything else",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
          }
         },
         "required": [
@@ -3039,6 +3063,12 @@
          },
          "title": {
           "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+         },
+         "changeId": {
+          "description": "An ID of your own. To try again after a lost reply, send the same request with the same one: it happens once, and you hear what it made. Take a new one for anything else",
+          "maxLength": 100,
           "minLength": 1,
           "type": "string"
          }

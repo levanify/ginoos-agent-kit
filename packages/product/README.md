@@ -8,10 +8,12 @@ explains the contract itself.
 | `.` | the types of the contract | everywhere |
 | `./check` | `checkContract`, `checkTools`: does Kit still work with the tools, and are they as released | Node |
 | `./panel`, `./page` | what a panel needs in any chat | a browser, everywhere |
+| `./bridge` | types for the script of a `panelPage`: the names that it finds in its page | `types` in a tsconfig.json |
 | `./testing` | `showPanel`: a stand-in for the chat app | Node |
 | `./effect` | actions, errors, edges, schemas, lanes, settings, bridge | Node, Bun, Workers |
 | `./effect/schema` | only the schemas below, `explain`, `problemText`, `inputJsonSchema`, for a page or a worker | everywhere |
-| `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile` | Node |
+| `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile`, `secretIn` | Node |
+| `./effect/web-server` | `serveWeb`, `webServer`, `CannotListen` | Node |
 | `./effect/outbound` | `sendPublic`, `publicLookup`, `isPublicAddress`, `AddressRefused`, `NoAnswer` | Node |
 | `./effect/testing` | `contractCases`, `callTool`, `callRoute`, `listTools`, `askMcp` | any test runner |
 
@@ -172,7 +174,8 @@ code 0. If it takes longer, it is cut off with exit code 1, and the log names wh
 `serve` refuses what cannot be a web `Request`, before a route or a hook sees it: `CONNECT` and `TRACE` with 405, and a path or a `Host` that is no
 address with 400, in the form of `refusals`, with the `headers` of the app and without its `after`. A path with `\`, or with dots written as `%2e`, is none
 either: a proxy in front can miss where it leads. Plain `/../` is worked out. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as
-an ordinary request.
+an ordinary request. An idle connection stays open for 250 s, longer than load balancers keep one, or they answer `502` now and then. At the end
+it closes at once.
 
 Give the services to `runProduct`, or say `Effect.provide(Effect.scoped(main), services)`. `Effect.provide(main, services)` around `serve` closes the
 database while the server still answers its last calls. Services that need the settings: `Layer.unwrap(Effect.map(readSettings(), (settings) => …))`.
@@ -184,6 +187,24 @@ invitation or a webhook, do not log that error yourself.
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
 `runProduct` `Layer.succeed(Logs, "whole")` among the layers. In a call from Agent Kit every line of the log has its number as `trace`, also your own
 lines, and a job that the call stored has it as `call` (`JOBS_CALL_STEP` in docs/database.md). A start that fails says everything, such as which settings are wrong.
+
+### A product that answers every request itself
+
+```ts
+import { serveWeb } from "@agent-kit/product/effect/web-server";
+const { port } = yield* serveWeb(handle, { port: 8787, scheme: "https:", trustProxy: true });
+```
+
+`handle` takes a `Request` and gives an Effect with the `Response`. Where `serve` is for an `App`, this one has no routes, no limits
+on size and no words of its own, apart from `400` for an address that no browser would send and `500` when `handle` fails, which
+is in the log without the address. It listens on every network, and until the scope closes; `lastAnswers` (5 s) is how long it then waits.
+
+- **The address** is `scheme` and the `Host` header. `x-forwarded-for` holds one address that the server vouches for. With `trustProxy`
+  it believes `X-Forwarded-Proto` and the last `X-Forwarded-For`, so set it only behind a proxy that writes them.
+- **Time.** A request may take 5 minutes to arrive, or `longestRequest`. An idle connection stays open as long as with `serve`.
+- **Who leaves** ends `request.signal`, and the work goes on. A body that nobody reads is not read on after the answer.
+
+`webServer(handle, options, run)` gives the same as a `Server` of Node that does not listen yet.
 
 ## Pages that the server draws
 
@@ -202,6 +223,8 @@ export const readSettings = settings({                 // the only file that rea
   ownerKey: Config.option(Config.Redacted("OWNER_KEY")),
 });
 const { port } = yield* readSettings();                // or readSettings(env); SettingsWrong names every wrong one
+// On somebody's own computer it starts without a key of theirs. `secretIn` is from ./effect/node, and makes it once.
+const key = isOnThisComputer(host) ? secretIn(join(folder, "owner-key")) : undefined;
 
 const lanes = makeLanes<string>();                     // one change at a time for one key, in this process
 yield* lanes.in(noteId, change);                       // inAll(keys, change) for several. Never enter a lane inside itself
@@ -218,6 +241,18 @@ MCP that is an answer with its ID, if the message was read by then. One that com
 cut one and the first late one by method and route. **One change belongs into one `run`**: `close` can come between two of them. What was
 started with `runtime.runFork` is not waited for: end it before. A program that never calls `close()` ends when it is done: the timers of loops that the layer
 started do not keep it alive, and every `run` does until it ends. A loop that has work in its hands must keep the program alive itself.
+
+## Programs of others
+
+```ts
+import { startProgram } from "@agent-kit/product/programs";
+
+const { child, kill } = startProgram("claude", ["-p"]);
+```
+
+`child` is as from `spawn`, with a pipe for each of its three streams and without a shell. `kill` ends it and all that it started. So
+does the end of your program, whatever ended it: Ctrl-C, `SIGTERM`, a closed terminal or `kill -9`. On Windows, which has no groups of
+processes, only `kill` and a usual end do that, and only for the program itself.
 
 ## Requests to addresses that users give
 

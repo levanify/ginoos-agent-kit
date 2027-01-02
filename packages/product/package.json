@@ -11,8 +11,8 @@
       "default": "./dist/contract.js"
     },
     "./check": {
-      "types": "./dist/check.d.ts",
-      "default": "./dist/check.js"
+      "types": "./dist/check-files.d.ts",
+      "default": "./dist/check-files.js"
     },
     "./panel": {
       "types": "./dist/panel.d.ts",
@@ -21,6 +21,13 @@
     "./page": {
       "types": "./dist/page.d.ts",
       "default": "./dist/page.js"
+    },
+    "./bridge": {
+      "types": "./assets/bridge.d.ts"
+    },
+    "./programs": {
+      "types": "./dist/programs.d.ts",
+      "default": "./dist/programs.js"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",
@@ -37,6 +44,10 @@
     "./effect/outbound": {
       "types": "./dist/effect/outbound.d.ts",
       "default": "./dist/effect/outbound.js"
+    },
+    "./effect/web-server": {
+      "types": "./dist/effect/web-server.d.ts",
+      "default": "./dist/effect/web-server.js"
     },
     "./effect/schema": {
       "types": "./dist/effect/schema.d.ts",

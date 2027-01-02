@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import manifest from "../kit/package.json" with { type: "json" };
 import { pretendSetup } from "./pretend-setup.ts";
 import { sameAsReleased } from "./released.ts";
@@ -154,7 +154,11 @@ test("of two starts at the same moment one runs, and --stop finds it", async (t)
   const both = [setup.start("--background"), setup.start("--background")];
   const ends = await Promise.all(both.map(({ ended }) => ended));
   const said = both.map((one) => one.said()).join();
-  assert.deepEqual(ends.map(({ status }) => status).sort(), [0, 1], said);
+  assert.deepEqual(
+    ends.map(({ status }) => Number(status)).sort((a, b) => a - b),
+    [0, 1],
+    said,
+  );
   assert.match(said, /started here at the same moment/);
   assert.equal(setup.run("--stop").stdout, "Stopped. Your data is still here.\n");
   assert.equal(setup.isRunning(), false);

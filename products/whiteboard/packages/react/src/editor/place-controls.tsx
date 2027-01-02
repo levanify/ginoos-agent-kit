@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { type Action, pick } from "./actions.ts";
 import { keepsShape, moving, resizing, scaled, stretched, stretching } from "./changes.ts";

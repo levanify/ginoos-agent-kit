@@ -1,12 +1,25 @@
 /** Real files through FFmpeg, Chromium and HyperFrames. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { pretendPeople } from "@agent-access/client/testing";
 import { atEnd, must } from "@agent-kit/testing";
-import { test } from "vitest";
+import { Effect } from "effect";
+import { test, vi } from "vitest";
 import { createClient } from "../src/client.ts";
+import { run } from "../src/programs.ts";
 import { createVideo } from "../src/server.ts";
-import { blackThenWhite, ffmpeg, lasting, options, origin, setup, tone } from "./support.ts";
+import {
+  blackThenWhite,
+  ffmpeg,
+  folder,
+  lasting,
+  options,
+  origin,
+  setup,
+  tone,
+} from "./support.ts";
 
 test("a cut becomes an MP4, and editing it ends the export", async (t) => {
   const { sdk } = await setup(t);
@@ -230,4 +243,16 @@ test("only real media of the right kind gets in", async (t) => {
   assert.deepEqual(await sdk.media(id), []);
   const { duration, bytes } = await sdk.upload(id, "a.wav", "audio/wav", wav);
   assert.deepEqual([duration, bytes], [1, wav.length]);
+});
+
+test("a program that is not wanted any more ends with all that it started", async (t) => {
+  const place = folder(t);
+  const late = join(place, "late");
+  writeFileSync(join(place, "ffmpeg"), `#!/bin/sh\nsh -c 'sleep 10; : > "${late}"'\n`, {
+    mode: 0o755,
+  });
+  vi.stubEnv("PATH", [place, process.env.PATH].join(delimiter));
+  const failure = await Effect.runPromise(Effect.flip(run("ffmpeg", [], "1 second")));
+  assert.equal(failure.cause, "It took too long");
+  assert.ok(!existsSync(late), "What the program started went on to its end");
 });

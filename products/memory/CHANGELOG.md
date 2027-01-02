@@ -11,7 +11,8 @@ Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/leva
 - A model that your program brings has four minutes for an answer. Before, one that never answered stopped the distilling
   of every memory until the next start.
 - A program that answers for a model (`AGENT_MEMORY_LLM=command:…`) ends with the server, or after three minutes, and so does
-  all that it started. Before, what it started went on running, and so did the program itself if it did not listen.
+  all that it started, also when the server is killed or its terminal is closed. Before, what it started went on running, and so
+  did the program itself if it did not listen.
 - A reranker that could not be fetched is tried again in an hour. Before, only the next start did that.
 - The server can be stopped from its first moment on. Before, a stop while it started ended it with nothing closed.
 - The dashboard gives up after a minute, or after ten for a change. Then it says that the change may have been made.
@@ -21,6 +22,9 @@ Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/leva
   the database does not answer, also when a part of the import was there already. Sending the same import again is safe.
 - When the database does not answer a program over HTTP, Agent Access is told that Memory failed. Before, it was told that the
   agent was refused.
+- What an agent may do is checked together with what it does. If you have just muted it or changed its spaces, it is
+  answered with 403 or 409, and nothing is saved.
+- Muting an agent, and what follows from that for the facts of others, is saved together or not at all.
 - For programs on Effect: the layer is `memoriesLayer`. `Memories.layer` still works. What asks the database can fail with its
   errors, which were defects before.
 

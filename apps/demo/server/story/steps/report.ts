@@ -22,7 +22,9 @@ export const access: Play = Effect.gen(function* () {
 
 export const docParserStep: Play<DocParser> = Effect.gen(function* () {
   const { learn } = yield* Stage;
-  const { text } = yield* (yield* DocParser).parse("nordvik-report.pdf", yield* sample);
+  const parser = yield* DocParser;
+  const file = yield* sample;
+  const { text } = yield* parser.parse("nordvik-report.pdf", file);
   const report = yield* Effect.fromResult(readReport(text));
   const last = report.years.at(-1);
   yield* learn({ text, report });

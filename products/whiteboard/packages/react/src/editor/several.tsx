@@ -1,6 +1,6 @@
 import type { Connector } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { type Action, type ActionId, pick } from "./actions.ts";
 import { isTurnable, type Picked } from "./chosen.ts";

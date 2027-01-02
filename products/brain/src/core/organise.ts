@@ -32,7 +32,7 @@ import {
 import { batches, BATCH_SOURCES, halved, split } from "../rules/stretches.js";
 import { clip, day, oneLine, words } from "../rules/text.js";
 import type { EntityId, SourceId } from "../types.js";
-import { InBrain, inBrain, reasonOf } from "./db.js";
+import { InBrain, tending, reasonOf } from "./db.js";
 import { groups, mentioned } from "./entities.js";
 import { schemaFor, UnusableAnswer, type ModelFailed, type Organiser } from "./models.js";
 import { policyFor } from "./policy.js";
@@ -171,7 +171,7 @@ export const organise = Effect.fn("organise.organise")(function* <E>(
 
 /** The oldest pending sources first, so that later news replaces earlier news and not the reverse. */
 const next = Effect.fn("organise.next")(function* (brainId: string, atOnce: number) {
-  return yield* inBrain(
+  return yield* tending(
     brainId,
     Effect.gen(function* () {
       const sql = yield* InBrain;
@@ -225,7 +225,7 @@ const round = Effect.fn("organise.round")(function* <E>(
     oneByOne ||= unusable;
     for (const r of oneByOne ? yield* read(turn, first.pieces) : [first]) {
       yield* hold(turn);
-      const saved = yield* inBrain(
+      const saved = yield* tending(
         turn.brainId,
         save(r, oneByOne || !links ? [] : links, held, turn.unusable),
       );
@@ -301,7 +301,7 @@ const read: <E>(
   Exclude<E, UnusableAnswer> | ModelFailed | DatabaseError | TakenOver,
   Database
 > = Effect.fn("organise.read")(function* <E>(turn: Turn<E>, pieces: Piece[]) {
-  const context = yield* inBrain(turn.brainId, contextOf(pieces, turn.domains));
+  const context = yield* tending(turn.brainId, contextOf(pieces, turn.domains));
   const answer = yield* ask(turn, context, pieces).pipe(
     Effect.catchIf(isUnusable, () => Effect.succeed(null)),
   );

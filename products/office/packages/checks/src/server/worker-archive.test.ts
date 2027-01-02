@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import { it, expect } from 'vitest'
 import { Schema } from 'effect'
 import { giving } from '@office/core'
-import { bringSharedSettings } from '../../factory/closed/shared-settings.ts'
+import { bringSharedSettings } from '../../factory/runtime/shared-settings.ts'
 import { version } from './release-version.ts'
 
 it('V01 ships the private Compose worker and its dependencies without exposing them as SDK exports [cap:WORK-H4]', async () => {

@@ -20,6 +20,7 @@
     "quickjs-emscripten": "0.32.0"
   },
   "devDependencies": {
+    "@agent-kit/testing": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0"
   }
 }

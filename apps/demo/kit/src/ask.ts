@@ -11,7 +11,7 @@ import { Left, type Stop } from "./stop.ts";
 
 /** Fails with `Left` when somebody presses Escape or Ctrl+C. */
 const given = <Value>(ask: () => Promise<Value>): Effect.Effect<Exclude<Value, symbol>, Left> =>
-  Effect.tryPromise({ try: ask, catch: () => new Left({}) }).pipe(
+  Effect.tryPromise({ try: ask, catch: (cause) => new Left({ cause }) }).pipe(
     Effect.filterOrFail(
       (answer): answer is Exclude<Value, symbol> => typeof answer !== "symbol",
       () => new Left({}),
@@ -127,7 +127,8 @@ export const askMore = Effect.fn("askMore")(function* (kit: Kit, taken: Set<numb
   const all: Choice[] = [...productIds, ...(kit.runs === "here" ? ["doc-parser" as const] : [])];
   const left = all.filter((id) => !has(kit, id));
   if (!left.length) return yield* Effect.as(tell("You have all of them."), kit);
-  return yield* addProducts(kit, yield* askProducts("What do you want to add?", left, []), taken);
+  const ids = yield* askProducts("What do you want to add?", left, []);
+  return yield* addProducts(kit, ids, taken);
 });
 
 const KEYS = {
@@ -153,11 +154,10 @@ export const askModel = Effect.fn("askModel")(function* (kit: Kit) {
   const { name, setting } = KEYS[model];
   if (model === "claude" && (kit.products.brain || kit.products.memory))
     yield* tell("Brain and Memory will use this key too, to sort what they are given.");
-  const key = Redacted.value(
-    yield* askSecret(
-      `Your ${name} key. It stays in .env here. Leave it empty to add it later`,
-      true,
-    ),
+  const typed = yield* askSecret(
+    `Your ${name} key. It stays in .env here. Leave it empty to add it later`,
+    true,
   );
+  const key = Redacted.value(typed);
   return key ? { [setting]: key } : none;
 });

@@ -1,3 +1,4 @@
+import { askBeside, FileField } from "@agent-kit/controls";
 import {
   type Base,
   canWrite,
@@ -16,12 +17,9 @@ import { Fragment, type ReactNode } from "react";
 import { mayBuildIn } from "../cells/base-now.ts";
 import { keepPage } from "../cells/files-input.tsx";
 import { type Act, actOn } from "../cells/input.tsx";
-import { FileField } from "../controls/choose-files.tsx";
 import { Confirm } from "../controls/dialog.tsx";
-import { askBeside } from "../controls/hooks/ask-beside.ts";
-import { Icon, type IconName } from "../controls/icon.tsx";
 import { MenuItem, PopupPress } from "../controls/popup.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { Icon, type IconName, IconPress } from "../controls/press.ts";
 import { ExtensionList } from "../extensions/extension-list.tsx";
 import { type Extension, ExtensionsHere } from "../extensions/extension.tsx";
 import { type BaseHost, type BaseView, newId, useBase } from "../host.ts";

@@ -1,7 +1,9 @@
 export { type As, type Rows, roleStep } from "../database.ts";
 export type { Extensions, Row, Value } from "../driver.ts";
-export { type Bucket, FILES_STEP } from "../files.ts";
+export type { Bucket } from "../bucket.ts";
+export { FILES_STEP } from "../files.ts";
 export { isSqlite, type Moved, type SqliteSource } from "../sqlite.ts";
+export { asOwner } from "./as-owner.ts";
 export type { Isolation } from "./client.ts";
 export {
   type AboutOrganization,

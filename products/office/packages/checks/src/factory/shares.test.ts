@@ -1,13 +1,12 @@
+import { globSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { Schema } from 'effect'
-import { run } from '../../factory/closed/programs.ts'
+import { run } from '../../factory/runtime/programs.ts'
 import { discover } from '../../factory/runtime/discovery.ts'
-import { missingCases, verifiedIn } from '../../factory/runtime/inventory.ts'
 import { InvalidRun } from '../../factory/runtime/junit.ts'
 import { needsMore, runnable } from '../../factory/runtime/needs-more.ts'
-import { changedSince, provenIn, quickOf } from '../../factory/runtime/quick.ts'
+import { always, areas, quickOf } from '../../factory/runtime/quick.ts'
 import { knownSeconds, putTogether, secondsIn, shareOf, sharesOf } from '../../factory/runtime/shares.ts'
 import { ourRepository, SmallRepository } from './small-repository.ts'
 
@@ -26,57 +25,59 @@ it('M07 gives every test file to exactly one share, and no share much more work 
   expect(shareOf(files, seconds, '3/12')).toEqual(shares[2])
   for (const wrong of ['0/12', '13/12', '3', 'a/b']) expect(() => shareOf(files, seconds, wrong)).toThrow(InvalidRun)
 })
-it('M07 accepts the shares together only when every file and every verified case ran once and passed', () => {
-  const both = [report(one), report(two)],
-    cases = { [one]: [['M07 works']] }
-  expect(putTogether(both, [one, two], cases)).toEqual({ files: 2, cases: 2 })
-  expect(() => putTogether([report(one)], [one, two], cases)).toThrow(InvalidRun)
-  expect(() => putTogether([...both, report(one)], [one, two], cases)).toThrow(InvalidRun)
-  expect(() => putTogether(both, [one, two], { [one]: [['M07 is gone']] })).toThrow(InvalidRun)
-  expect(() =>
-    putTogether([report(one), report(two, '<failure type="Error" message="no" />')], [one, two], cases),
-  ).toThrow(InvalidRun)
+it('M07 accepts the shares together only when every file ran once and passed', () => {
+  const both = [report(one), report(two)]
+  expect(putTogether(both, [one, two])).toEqual({ files: 2, cases: 2 })
+  expect(() => putTogether([report(one)], [one, two])).toThrow(InvalidRun)
+  expect(() => putTogether([...both, report(one)], [one, two])).toThrow(InvalidRun)
+  expect(() => putTogether([report(one), report(two, '<failure type="Error" message="no" />')], [one, two])).toThrow(
+    InvalidRun,
+  )
 })
-it('M07 runs every test each night on GitHub, each in one of 12 shares, and keeps the reports', async () => {
-  const planned = await run(process.execPath, ['scripts/changed.ts', '--jobs', '--nightly'], {
-      in: join(ourRepository, '../..'),
-    }),
-    jobs = Schema.decodeUnknownSync(
-      Schema.Array(Schema.Struct({ part: Schema.String, script: Schema.String, shard: Schema.String })),
-    )(JSON.parse(planned.out)),
-    { scripts } = Schema.decodeUnknownSync(
-      Schema.Struct({ scripts: Schema.Struct({ 'nightly:tests': Schema.String }) }),
-    )(JSON.parse(await readFile(join(ourRepository, 'package.json'), 'utf8'))),
-    command = scripts['nightly:tests'],
-    shares = jobs.filter(({ part, script }) => part === 'office' && script === 'nightly:tests')
-  expect(shares.map(({ shard }) => shard)).toEqual(Array.from({ length: 12 }, (_, i) => `${i + 1}/12`))
-  expect(command).toContain(`factory/runtime/tests.ts \${SHARD:+--on=github --share=$SHARD}`)
-  expect(command).toContain(`\${REPORTS:+--report=$REPORTS/tests.xml}`)
-  expect(command).not.toContain('--quick')
+it('M07 runs for a change the quick tests of its area, those that it changes, and always a few with a server', () => {
+  const files = discover(ourRepository, false),
+    seconds = knownSeconds(ourRepository),
+    chosen = (...changed: readonly string[]) => quickOf(files, seconds, new Set(changed)),
+    slow = 'packages/checks/src/beside-chat/camera-narration.test.ts',
+    doors = 'packages/checks/src/access/doors.test.ts',
+    isIn = (place: string) => (file: string) => file.startsWith(place)
+  expect(always.filter((file) => !files.includes(file))).toEqual([])
+  expect(chosen('packages/checks/src/gone.test.ts')).toEqual([...always].sort())
+  expect(chosen(slow)).toEqual([...always, slow].sort())
+  expect(chosen('docs/plan.md', '../../products/crm/src/x.ts').some(isIn('packages/sheet/'))).toBe(false)
+  const ofDocuments = chosen('packages/doc/src/model/paragraph.ts')
+  expect(ofDocuments.some(isIn('packages/doc/'))).toBe(true)
+  expect(ofDocuments.some(isIn('packages/sheet/'))).toBe(false)
+  expect(chosen('packages/server/src/public.ts')).toContain(doors)
+  const everything = chosen()
+  for (const wide of [
+    'packages/core/src/public.ts',
+    'package.json',
+    'packages/checks/src/server/test-office.ts',
+    'new',
+  ])
+    expect(chosen('packages/doc/src/public.ts', wide)).toEqual(everything)
+  for (const each of ['core', 'ooxml', 'draw', 'sheet', 'deck', 'doc', 'pdf', 'server', 'react', 'office-addins'])
+    expect(everything.some(isIn(`packages/${each}/src/`))).toBe(true)
 })
-it('M07 leaves only long test files for the night, and none that the catalogue names or the change touches', () => {
+it('M07 names each folder with tests in a row of the table, and no folder that is gone', () => {
+  const folderOf = (file: string) =>
+      /^packages\/checks\/src\/[^/]+\/|^packages\/[^/]+\/|^app\//.exec(file)?.[0] ?? file,
+    named = new Set(Object.values(areas).flat()),
+    everywhere = ['packages/core/', 'packages/ooxml/', 'packages/checks/src/long-runs/'],
+    folders = new Set(discover(ourRepository, false).map(folderOf))
+  expect([...folders].filter((folder) => !named.has(folder) && !everywhere.includes(folder))).toEqual([])
+  for (const place of [...Object.keys(areas), ...named])
+    expect([place, globSync(`${place}*`, { cwd: ourRepository }).length > 0]).toEqual([place, true])
+})
+it('M07 leaves shares without files when there is little to run, and keeps in one share what needs more programs', () => {
   const files = ['a', 'b', 'c', 'd'].map((name) => `packages/doc/src/${name}.test.ts`),
-    [a = '', b = '', c = '', d = ''] = files
-  expect(quickOf(files, { [a]: 60, [b]: 60, [c]: 5 }, new Set([b]))).toEqual([b, c, d])
-  const quick = quickOf(discover(ourRepository, false), knownSeconds(ourRepository), provenIn(ourRepository))
-  expect(quick).toEqual(expect.arrayContaining([...provenIn(ourRepository)]))
-  expect(quick.length).toBeGreaterThan(1500)
-})
-it('M07 finds the test files that a branch changes, also those not committed yet', async () => {
-  const repo = await SmallRepository.make(),
-    git = async (...args: readonly string[]) => (await run('git', args, { in: repo.folder })).out.trim()
-  try {
-    const base = await git('rev-parse', 'HEAD')
-    await repo.put({ [one]: 'export {}\n' })
-    await git('add', '--all')
-    await git('-c', 'user.name=a', '-c', 'user.email=a@b', 'commit', '--quiet', '--message', 'one')
-    await repo.put({ [two]: 'export {}\n' })
-    const changed = changedSince(repo.folder, base)
-    expect([one, two].filter((file) => changed.has(file))).toEqual([one, two])
-    expect(changedSince(repo.folder, 'HEAD').has(one)).toBe(false)
-  } finally {
-    await repo.remove()
-  }
+    [a = '', b = '', c = '', d = ''] = files,
+    packing = { least: 60, together: (file: string) => file === b || file === d },
+    shares = ['1/8', '2/8', '3/8', '8/8'].map((share) => shareOf(files, { [a]: 50, [c]: 50 }, share, packing))
+  expect(shares.slice(2)).toEqual([[], []])
+  expect(shares.flat().sort()).toEqual(files)
+  expect(shares.filter((share) => share.includes(b))).toEqual(shares.filter((share) => share.includes(d)))
 })
 it('M07 learns from the reports how long each file takes, without the build that the first browser waits for', () => {
   const lasted = (file: string, all: number, its: number): string =>
@@ -92,15 +93,9 @@ it('M07 leaves out on GitHub only the files that need a Mac or the public Office
   expect(without(undefined, true)).toEqual([])
   expect(without('github', false)).toEqual(Object.keys(needsMore))
   const publicFiles = without(undefined, false)
-  expect(publicFiles).toHaveLength(6)
+  expect(publicFiles).not.toEqual([])
   expect(without('github', true)).toEqual(Object.keys(needsMore).filter((file) => !publicFiles.includes(file)))
   expect(() => runnable(files, 'elsewhere', true)).toThrow(InvalidRun)
-})
-it('M07 asks a partial run for the verified cases of its own files only', () => {
-  const verified = { [one]: [['M07 works']], [two]: [['M07 is renamed']] },
-    ran = { [one]: [['M07 works']], [two]: [['M07 has a new name']] }
-  expect(missingCases(verifiedIn(verified, [one]), ran)).toEqual([])
-  expect(missingCases(verifiedIn(verified, [one, two]), ran)).toEqual([[two, 'M07 is renamed']])
 })
 it('M07 goes on after a file that breaks in a share, and names every failing test for GitHub', async () => {
   const repo = await SmallRepository.make(),

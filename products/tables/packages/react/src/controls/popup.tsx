@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Icon, type IconName } from "./icon.tsx";
+import { Icon, type IconName } from "./press.ts";
 
 /** Opens beside the element it is in, and moves back onto the page where it would stick out. */
 function openBeside(popup: HTMLElement | null): void {

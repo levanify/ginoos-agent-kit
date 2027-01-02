@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { lstatSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { changedSince } from '../factory/runtime/changed.ts'
 
 const cwd = fileURLToPath(new URL('../../../', import.meta.url))
-const baseline = '571a0931a2cf488653086c0fe0ab1a39c2fefa8b'
 const roots = ['packages', 'app', 'plugin', 'packaging']
 // package.json says `oxfmt --check` and `oxfmt --write`, and the rest are the files and folders to look at.
 const words = process.argv.slice(2).filter((word) => word !== 'oxfmt'),
@@ -11,14 +11,9 @@ const words = process.argv.slice(2).filter((word) => word !== 'oxfmt'),
 const targets = words
   .filter((word) => !word.startsWith('--'))
   .map((name) => name.replace(/^\.\//, '').replace(/\/$/, ''))
-function git(...args) {
-  return execFileSync('git', [...args, '--', ...roots], { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-    .split('\0')
-    .filter(Boolean)
-}
-const changed = git('diff', '--relative', '--name-only', '--no-renames', '--diff-filter=ACMT', '-z', baseline)
-const added = git('ls-files', '--others', '--exclude-standard', '-z')
-const files = [...new Set([...changed, ...added])].filter((path) => /\.[cm]?[jt]sx?$/.test(path))
+const files = [...changedSince(cwd)].filter(
+  (path) => roots.some((root) => path.startsWith(root + '/')) && /\.[cm]?[jt]sx?$/.test(path) && existsSync(cwd + path),
+)
 for (const target of targets) {
   if (!files.some((path) => path === target || path.startsWith(target + '/')))
     throw Error('No changed source matches ' + target)

@@ -501,11 +501,9 @@ export const changesLayer = Layer.effect(
         after: number = 0,
         limit: number = 100,
       ): Effect.fn.Return<Trash, Fails> {
-        const open = yield* bases.openAll(
-            actor,
+        const open = yield* trail.caughtUp(
             base,
-            "viewer",
-            "you cannot look into its trash. Ask an owner",
+            bases.openAll(actor, base, "viewer", "you cannot look into its trash. Ask an owner"),
           ),
           { base: now } = open,
           reader = trail.reader(base),

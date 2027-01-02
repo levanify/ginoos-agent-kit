@@ -31,6 +31,11 @@
       "holds": "the checks of the contract, for the tests of a product"
     },
     {
+      "path": "packages/product/src/check-files.ts",
+      "kind": "script",
+      "holds": "compares the tools with the file that a product keeps, for its tests"
+    },
+    {
       "path": "packages/product/assets/",
       "kind": "pages",
       "holds": "the bridge between a panel and the chat"
@@ -126,6 +131,16 @@
       "holds": "requests that cannot reach private systems"
     },
     {
+      "path": "packages/product/src/programs.ts",
+      "kind": "services",
+      "holds": "programs of others that end with the one that started them"
+    },
+    {
+      "path": "packages/product/src/effect/web-server.ts",
+      "kind": "edge",
+      "holds": "a server on Node in front of one function"
+    },
+    {
       "path": "packages/product/src/effect/bridge.ts",
       "kind": "runtime",
       "holds": "from Effect to promises"
@@ -146,6 +161,11 @@
       "holds": "what every product tries on its own actions"
     },
     {
+      "path": "packages/controls/src/",
+      "kind": "pages",
+      "holds": "buttons, files and dialogs that the pages of several editors have"
+    },
+    {
       "path": "packages/testing/src/",
       "kind": "script",
       "holds": "the test kit: no internet, a clean environment, servers that misbehave, a browser"
@@ -154,6 +174,16 @@
       "path": "packages/database/src/",
       "kind": "services",
       "holds": "the database with promises: Postgres, migrations, large files, the move from SQLite"
+    },
+    {
+      "path": "packages/database/src/bucket.ts",
+      "kind": "data",
+      "holds": "storage for large files, and the settings that name it"
+    },
+    {
+      "path": "packages/database/src/failed.ts",
+      "kind": "data",
+      "holds": "how a statement that failed is known"
     },
     {
       "path": "packages/database/src/index.ts",
@@ -265,29 +295,5 @@
       "kind": "script",
       "holds": "examples of settings that meet the standard"
     }
-  ],
-  "old": [
-    "packages/product/src/contract.ts",
-    "packages/product/src/check.ts",
-    "packages/product/src/panel.ts",
-    "packages/product/src/page.ts",
-    "packages/product/src/testing.ts",
-    "packages/product/assets/",
-    "packages/database/src/database.ts",
-    "packages/database/src/driver.ts",
-    "packages/database/src/files.ts",
-    "packages/database/src/hold.ts",
-    "packages/database/src/index.ts",
-    "packages/database/src/sqlite.ts",
-    "packages/database/src/testing.ts"
-  ],
-  "wrongImports": [
-    "packages/database/src/effect/client.ts -> packages/database/src/database.ts",
-    "packages/database/src/effect/client.ts -> packages/database/src/driver.ts",
-    "packages/database/src/effect/database.ts -> packages/database/src/database.ts",
-    "packages/database/src/effect/database.ts -> packages/database/src/driver.ts",
-    "packages/database/src/effect/errors.ts -> packages/database/src/driver.ts",
-    "packages/database/src/effect/files.ts -> packages/database/src/files.ts",
-    "packages/database/src/effect/settings.ts -> packages/database/src/files.ts"
   ]
 }

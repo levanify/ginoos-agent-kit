@@ -7,7 +7,7 @@ import {
   placeText,
 } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 import { TextInput } from "./text-input.tsx";
 

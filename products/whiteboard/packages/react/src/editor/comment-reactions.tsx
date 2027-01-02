@@ -1,6 +1,6 @@
 import { reactions } from "@agent-whiteboard/engine";
 import { type ReactNode, useState } from "react";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Comment } from "./comments.tsx";
 

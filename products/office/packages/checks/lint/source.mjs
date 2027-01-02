@@ -6,9 +6,7 @@ export const root = fileURLToPath(new URL('../../../', import.meta.url))
 const folders = ['packages', 'app', 'plugin']
 const isOurs = (path) =>
   path !== 'app/dist-chat' &&
-  !/(^|\/)node_modules$|^(app|packages\/[^/]+)\/(dist|\.vite)$|^packages\/checks\/(lint|run|factory\/closed\/run)$/.test(
-    path,
-  )
+  !/(^|\/)node_modules$|^(app|packages\/[^/]+)\/(dist|\.vite)$|^packages\/checks\/(lint|run)$/.test(path)
 const filesIn = (folder) =>
   readdirSync(join(root, folder), { withFileTypes: true }).flatMap((f) => {
     const path = `${folder}/${f.name}`

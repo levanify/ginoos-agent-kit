@@ -1,3 +1,4 @@
+import { askBeside, ChooseFiles, FileField } from "@agent-kit/controls";
 import {
   type BoardReader,
   type FileHost,
@@ -6,11 +7,8 @@ import {
   shownPart,
 } from "@agent-whiteboard/engine";
 import { type ReactNode, useState } from "react";
-import { ChooseFiles, FileField } from "../controls/choose-files.tsx";
-import { askBeside } from "../controls/hooks/ask-beside.ts";
 import { useWork } from "../controls/hooks/use-work.ts";
-import { Icon } from "../controls/icon.tsx";
-import { Press } from "../controls/press.tsx";
+import { Icon, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Aim } from "./aiming.ts";
 import { pictureKinds } from "./any-picture.ts";
@@ -195,6 +193,7 @@ function SelectedPicture({
       <div className="ao-sides">
         <Press says={phrase("Crop")} look="plain" onPress={() => startCrop(id)} />
         <ChooseFiles
+          look="quiet"
           says={phrase("Replace picture")}
           shown={phrase("Replace")}
           accept={pictureKinds}

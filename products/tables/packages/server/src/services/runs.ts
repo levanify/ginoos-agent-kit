@@ -28,6 +28,11 @@ export interface Listed {
   readonly waiting: number;
   readonly steps: readonly Noted[];
 }
+/** What a run says that the server lost before anything of it was saved. */
+export const brokeOff = "Something went wrong on the server";
+/** Whether it was lost. Only then it has no steps, and another one may take its place. */
+export const isLost = ({ problem, steps }: Pick<Partial<Listed>, "problem" | "steps">): boolean =>
+  problem === brokeOff && steps?.length === 0;
 const notedIn = stored(Schema.Array(noted));
 const notesIn = (text: unknown): readonly Noted[] =>
   typeof text === "string" ? notedIn(fromJson(text)) : [];

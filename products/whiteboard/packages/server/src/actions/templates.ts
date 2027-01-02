@@ -11,6 +11,7 @@ import {
 } from "@agent-whiteboard/engine";
 import { DateTime, Effect, Schema } from "effect";
 import { orRefuse } from "../data/refusals.ts";
+import { madeId } from "../rules/changes.ts";
 import { madeBy } from "../rules/made.ts";
 import { Boards } from "../services/boards.ts";
 import { Changes } from "../services/changes.ts";
@@ -111,10 +112,13 @@ export const templateActions = [
           description: "IDs of frames, b_..., and of connectors attached to none, e_...",
         }),
       title,
+      changeId,
     },
     answer: Schema.Struct({ template: Schema.String }),
-    run: Effect.fnUntraced(function* ({ board, frames, title }, actor) {
-      return { template: yield* (yield* SavedTemplates).save(actor, board, frames, title) };
+    run: Effect.fnUntraced(function* (asked, actor) {
+      const { board, frames, title } = asked,
+        id = madeId("t_", actor.person.id, "save_template", asked);
+      return { template: yield* (yield* SavedTemplates).save(actor, board, frames, title, id) };
     }),
   }),
   act({

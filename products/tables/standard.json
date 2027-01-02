@@ -38,6 +38,11 @@
       "holds": "what a base is, and all that is worked out from one: edits, formulas, filters, undo, who sees what"
     },
     {
+      "path": "packages/engine/src/excel-effects.ts",
+      "kind": "services",
+      "holds": "Excel files for programs with Effect"
+    },
+    {
       "path": "packages/server/src/data/",
       "kind": "data",
       "holds": "the tables of the database, and why something is refused"
@@ -81,6 +86,11 @@
       "path": "packages/server/src/crash/",
       "kind": "tests",
       "holds": "what survives a stop in the middle"
+    },
+    {
+      "path": "packages/server/test/failures/",
+      "kind": "tests",
+      "holds": "what goes wrong with every server one day, tried with each action"
     },
     {
       "path": "packages/server/src/stock.ts",
@@ -178,9 +188,8 @@
       "holds": "packs a release, and tries the package and the image"
     }
   ],
-  "old": [
-    "packages/engine/src/clock.ts",
-    "packages/engine/src/excel.ts",
-    "packages/engine/src/zip.ts"
-  ]
+  "plain": {
+    "packages/engine/src/excel.ts": "Published functions that give a promise, because a browser unpacks only in streams.",
+    "packages/engine/src/zip.ts": "Published functions that give a promise, because a browser unpacks only in streams."
+  }
 }

@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import type { Act } from "../../cells/input.tsx";
 import { Confirm, Dialog } from "../../controls/dialog.tsx";
 import { PopupPress } from "../../controls/popup.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { Syncs } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";
 import { polled, Resource, tried, useAction, useResource } from "../../resource.ts";

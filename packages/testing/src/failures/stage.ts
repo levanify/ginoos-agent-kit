@@ -14,6 +14,8 @@ export const LONGEST_WORK = 60_000;
 const LATEST = 3000;
 /** How long a server is watched that nobody asks anything. Loops that look for work come round in this time. */
 const IDLE = 1500;
+/** With jobs of `@agent-kit/database`. They look for dead ones every five seconds. */
+const IDLE_WITH_JOBS = 6000;
 
 export const pause = (milliseconds: number) =>
   new Promise<void>((done) => {
@@ -47,10 +49,14 @@ export const readsOf = ({ actions }: Tried): Reading[] =>
 export class Stage {
   readonly #t: Ending;
   readonly #tried: Tried;
+  readonly #url: string;
   readonly tap: Tap;
   running: Running;
-  private constructor(t: Ending, tried: Tried, tap: Tap, running: Running) {
+  #knowsIdle = false;
+  #neighbour: Promise<World> | undefined;
+  private constructor(t: Ending, tried: Tried, url: string, tap: Tap, running: Running) {
     this.#t = t;
+    this.#url = url;
     this.#tried = tried;
     this.tap = tap;
     this.running = running;
@@ -61,18 +67,30 @@ export class Stage {
     const running = await started(t, {
       ...{ file: tried.program, database: tap.url, env: { ...tried.env, ...env } },
     });
-    const stage = new Stage(t, tried, tap, running);
+    const stage = new Stage(t, tried, url, tap, running);
     await tried.firstUse?.by(stage.world);
     return stage;
   }
   /** From now on, what the server does by itself is left out of what an action does. */
   async learnIdle() {
-    await this.tap.learnIdle(IDLE);
+    // It is still known after a restart.
+    const isLong = !this.#knowsIdle && (await hasJobs(this.#url));
+    await this.tap.learnIdle(isLong ? IDLE_WITH_JOBS : IDLE);
+    this.#knowsIdle = true;
   }
   /** Starts the program once more on the same database. */
   async restart() {
     const { program: file, env = {} } = this.#tried;
     this.running = await started(this.#t, { file, env, database: this.tap.url });
+  }
+
+  /** Another server on the same database, as when two of them run. Its statements are not held. */
+  neighbour(): Promise<World> {
+    const { program: file, env = {} } = this.#tried;
+    this.#neighbour ??= started(this.#t, { file, env, database: this.#url }).then((running) =>
+      worldOf(this.#tried, running),
+    );
+    return this.#neighbour;
   }
 
   get world(): World {
@@ -138,21 +156,33 @@ export class Stage {
 }
 
 /**
- * Until the statement comes that a trap waits for. Work in the background can come to it a while after the answer, and
+ * Whether the statement came that a trap waits for. Work in the background can come to it a while after the answer, and
  * then it is not too late.
  */
-export async function caught(trap: Armed, call: Promise<unknown>, name: string, place: Place) {
+export async function caught(trap: Armed, call: Promise<unknown>): Promise<boolean> {
   await Promise.race([trap.hit, call.then(() => pause(LATEST))]);
   trap.disarm();
-  assert(trap.isHit(), `${name} did not come to ${nameOf(place)} this time.`);
+  return trap.isHit();
 }
-/** Jobs of `@agent-kit/database`, if there are any. Each has to end, and well. */
-async function jobsEnd(url: string, longest = LONGEST_WORK) {
+async function asking<A>(url: string, work: (client: pg.Client) => Promise<A>): Promise<A> {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
-    const { rows } = await client.query("SELECT to_regclass('agent_jobs') IS NOT NULL AS is");
-    if (!rows[0]?.is) return;
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+/** Whether there is the table of the jobs of `@agent-kit/database`. */
+async function jobsIn(client: pg.Client): Promise<boolean> {
+  const { rows } = await client.query("SELECT to_regclass('agent_jobs') IS NOT NULL AS is");
+  return rows[0]?.is === true;
+}
+const hasJobs = (url: string) => asking(url, jobsIn);
+/** The jobs that there are have to end, and well. */
+const jobsEnd = (url: string, longest = LONGEST_WORK) =>
+  asking(url, async (client) => {
+    if (!(await jobsIn(client))) return;
     const left = async () => {
       const open = `SELECT count(*)::int AS n FROM agent_jobs WHERE state NOT IN ('completed', 'failed')`;
       return (await client.query(open)).rows[0]?.n === 0;
@@ -162,10 +192,7 @@ async function jobsEnd(url: string, longest = LONGEST_WORK) {
       "SELECT queue_name AS job FROM agent_jobs WHERE state = 'failed'",
     );
     assert.deepEqual(dead.rows, [], "These jobs gave up.");
-  } finally {
-    await client.end();
-  }
-}
+  });
 /** A new database on the server of the tests. */
 export async function databaseFor(t: Ending, { database }: Tried): Promise<string> {
   const { url, remove } = await database();

@@ -10,7 +10,7 @@ import {
 import { type DragEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { useMayBuild, useMayWrite } from "../../cells/base-now.ts";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { newId } from "../../host.ts";
 import { say } from "../../words/say.ts";
 import { NameDialog } from "../dialogs/name-dialog.tsx";

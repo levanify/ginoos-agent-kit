@@ -2,7 +2,7 @@
 import type { AccessFailure, Billing } from "@agent-access/client/effect";
 import type { Database, DatabaseError } from "@agent-kit/database/effect";
 import { Cause, Effect, Schema } from "effect";
-import { InBrain, inBrain } from "./db.js";
+import { InBrain, tending } from "./db.js";
 import { ModelFailed, UnusableAnswer, type Organiser, type Request, type Used } from "./models.js";
 import { newUuid } from "./random.js";
 import { paidFor, unlessEnding } from "./together.js";
@@ -73,7 +73,7 @@ const count = Effect.fn("usage.count")(function* (brainId: string, used: Used) {
     return yield* new ModelFailed({
       message: `The model said that it took ${used.inputTokens} and ${used.outputTokens} tokens, and these have to be whole numbers.`,
     });
-  yield* inBrain(
+  yield* tending(
     brainId,
     InBrain.use((sql) =>
       sql.run(
@@ -119,7 +119,7 @@ const hold = Effect.fn("usage.hold")(function* (
 });
 
 const spent = Effect.fn("usage.spent")(function* (brainId: string) {
-  const used = yield* inBrain(
+  const used = yield* tending(
     brainId,
     InBrain.use((sql) =>
       sql.one<{ n: number }>(

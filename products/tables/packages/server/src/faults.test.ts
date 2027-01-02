@@ -145,6 +145,24 @@ test.each(both)("a message goes out after %s before it was sent", async (kind) =
   expect(far.got).toHaveLength(1);
 });
 
+test.each(both)("a workflow that was lost to %s runs when it is asked for again", async (kind) => {
+  const { base, fail, program } = await office();
+  await base.edit(
+    posts("Count", "", { steps: [{ kind: "add", table: "Log", values: { Text: "Counted" } }] }),
+  );
+  const press = () =>
+    program("POST", `/v1/bases/${base.id}/workflows/run`, {
+      ...{ workflow: "Count", records: ["r_ada"], changeId: "count-1" },
+    });
+  const left = fail("INSERT INTO runs", kind);
+  expect(await press()).toMatchObject({ status: 500, body: { refused: "broken" } });
+  expect(left()).toBe(0);
+  const done = await press();
+  expect(done).toMatchObject({ status: 200, body: { problem: null } });
+  expect(await press()).toEqual(done);
+  expect(await base.texts("t_log")).toEqual(["Counted"]);
+});
+
 test("a message that goes wrong each time is given up, and holds up no other", async () => {
   const far = await receiver(),
     { base, clock, fail, press, run } = await office({ sendTo: [far.host] });

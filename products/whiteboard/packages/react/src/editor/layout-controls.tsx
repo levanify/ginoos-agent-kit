@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Controls, WorldFrame } from "./frame-properties.tsx";
 import { BranchControls } from "./mind-map.tsx";

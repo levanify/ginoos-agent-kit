@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { run } from '../../factory/closed/programs.ts'
+import { run } from '../../factory/runtime/programs.ts'
 import { ourRepository, SmallRepository } from './small-repository.ts'
 
 it('M07 gives a test no settings of the computer, and fails one that tries the internet in silence', async () => {

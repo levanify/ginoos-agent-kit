@@ -1,33 +1,25 @@
 # Contributing to Agent Office SDK
 
-Start with the [local setup](README.md#run-the-app-locally). For a small fix, include a minimal reproduction in your pull request. For a new API, breaking change, migration or substantial feature, open an issue first so maintainers can discuss the contract and compatibility impact.
+Start with the [local setup](README.md#run-the-app-locally). For a small fix, include a minimal reproduction in your pull request. For a new API, breaking change, migration or substantial feature, open an issue first.
 
 ## Prepare a change
 
 1. Fork this repository, clone your fork and branch from the latest `main`. Use a GitHub no-reply address if you want your email kept private.
-2. Read [AGENTS.md](AGENTS.md) for package boundaries and [the expanded standard](docs/coverage/standard.md) for behavioral changes. Public package entry points live in `public.ts`.
-3. Reproduce a bug before fixing it. Use a small synthetic fixture and test the observable result. Start test names with the relevant [capability](docs/capabilities.md) and include the registered marker for new cases.
-4. Keep specification, failing test, implementation and evidence in separate commits. The evidence checker uses commit ancestry. Avoid rebasing a referenced commit without refreshing its evidence, and merge with a merge commit. Evidence from before Office came into this repository names commits by their old IDs, and `packages/checks/factory/expanded/moved-commits.data.ts` has the new ones.
-5. Open a pull request against `main`. Explain how to reproduce the problem, the change, the checks you ran, what you could not verify and how to roll back. Highlight user-visible changes in [the changelog](CHANGELOG.md).
+2. Read [AGENTS.md](AGENTS.md) for where things go and the rules. What others may use stands in `public.ts` of each package.
+3. Reproduce a bug with a test before you fix it, and commit the test first. Use a small made-up file. The name of a test starts with a line of [capabilities.md](docs/capabilities.md).
+4. Run `pnpm check`. It takes the tests of the area that you changed. [docs/factory.md](docs/factory.md) says how they are chosen.
+5. Open a pull request against `main`. Say how to reproduce the problem, what changes, what you checked and what you could not check. Put what users notice into [the changelog](CHANGELOG.md).
 
-## Verification
-
-Use Node 26, pnpm 10.34.11 and the versions in [package.json](package.json). Every command runs in this folder. Start with the affected package, then run the broader checks.
+You need Node 26 and pnpm 10.34.11. Tests of the server need Docker. Every command runs in this folder.
 
 | Command | Scope |
 | --- | --- |
-| `pnpm test packages/core` | Example focused suite. Substitute the affected package or test path. The script applies repository discovery and per-file isolation. |
-| `pnpm typecheck` and `pnpm lint` | TypeScript checks the four strict projects. The [shared linter](../../docs/repository-standard.md#one-linter-one-formatter) runs in the parts that `standard.json` names, because one run over everything needs too much memory. `pnpm lint:own` runs the rules of Office, and `pnpm lint:files PATH` runs both on a file or folder. |
-| `pnpm check:format` and `pnpm format` | Check or write changed JavaScript and TypeScript under packages, app, plugin and packaging with oxfmt and the style in `.oxfmtrc.json`. Full history is required. Files untouched since `571a0931` retain their original formatting and evidence hashes. |
-| `pnpm evidence:renew` | Renew the digests of changed files in the coverage records, then run the check below. It stops where somebody has to judge whether an older measurement still holds. After a merge with conflicts in these records, take `claims.json`, `moved-out.json`, `exempt-from-proof.json` and `catalog-digests.data.ts` from main, add your own links in `claims.json` again, and run it. |
-| `node packages/checks/factory/expanded.ts` | Validate coverage records and commit references. Requires full Git history. |
-| `pnpm --filter @office/app build` then `node packaging/packages.mjs` | Browser build and all twelve SDK archives |
-| `pnpm check` | What a pull request has to pass: the standard, rules, types, lint, formats, evidence, and every test file that takes at most five seconds, that [always.json](packages/checks/factory/runtime/always.json) names or that your branch changes. |
-| `pnpm check:all` | The same with every test. GitHub does it each night. Set `OFFICE_CHECK_SERIAL=1` to run one stage and one test worker at a time. |
-
-Six test files need the public Office files in `reference/`, which Git ignores. Without that folder the runner leaves them out and says so. They and the tests that only a Mac can run are listed in `packages/checks/factory/runtime/needs-more.ts`. GitHub runs neither, so run `pnpm check:all` on a Mac with `reference/` before a release.
-
-[CI](../../.github/workflows/ci.yml) runs `pnpm check` in parts side by side, builds the engine, the app, the packages and the image, and asks a fresh server for its description. The job `gate` passes only when all of them did. [Nightly](../../.github/workflows/nightly.yml) runs every test, long random runs with new seeds and both calculation engines in our container. Each share of the tests leaves a report there for a week. `node packages/checks/factory/shares.ts --on=github FOLDER --keep-seconds` checks the downloaded reports of all shares, and renews how long each test file takes. Maintainers handle checks that require private inputs.
+| `pnpm test packages/core` | The tests of a folder or a file |
+| `pnpm typecheck` and `pnpm lint` | Types, and the shared linter in parts. `pnpm lint:own` runs our own rules, and `pnpm lint:files PATH` both on a file or folder |
+| `pnpm format` | Writes the format of the files that you changed |
+| `pnpm check` | What a pull request has to pass |
+| `pnpm check:all` | The same with every test. Run it on a Mac with the public Office files in `reference/` before a release |
+| `pnpm --filter @office/app build`, then `node packaging/packages.mjs` | The app and the SDK archives |
 
 ## Protect data
 

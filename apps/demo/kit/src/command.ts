@@ -62,7 +62,8 @@ const newKit = Effect.fn("newKit")(function* (folder: string, values: Values, is
       : `http://localhost:${yield* freePort(USUAL_PORTS.access, taken)}`,
     products: {},
   };
-  return yield* addProducts(empty, ids, taken, yield* readKnown(values.addresses));
+  const known = yield* readKnown(values.addresses);
+  return yield* addProducts(empty, ids, taken, known);
 });
 
 const changeKit = Effect.fn("changeKit")(function* (
@@ -112,12 +113,10 @@ export const command = Effect.fn("command")(function* (
 ) {
   if (values.stop && runs) return yield* Effect.as(stopRunning(folder, runs), true);
   const before = yield* chosenIn(folder);
-  const kit = yield* withApp(
-    folder,
-    yield* before ? changeKit(folder, before, values, isAsking) : newKit(folder, values, isAsking),
-    values,
-    typedIn,
-  );
+  const wanted = yield* before
+    ? changeKit(folder, before, values, isAsking)
+    : newKit(folder, values, isAsking);
+  const kit = yield* withApp(folder, wanted, values, typedIn);
   const addsChat = !before?.products.harness && kit.products.harness !== undefined;
   const keys = addsChat && isAsking && kit.runs === "here" ? yield* askModel(kit) : {};
   yield* keepChosen(folder, kit, keys);

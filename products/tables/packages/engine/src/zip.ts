@@ -1,4 +1,3 @@
-import { Effect, Schema, Stream } from "effect";
 import { type Refusal, refuse } from "./refusal.ts";
 
 const endSign = 0x06054b50,
@@ -7,26 +6,13 @@ const endSign = 0x06054b50,
 const mostFiles = 5_000;
 const damaged = () => refuse("invalid", "This file is damaged, or it is not what its name says");
 
-/** Bytes that do not unpack. */
-class Damaged extends Schema.TaggedError<Damaged, { readonly brand: unique symbol }>()(
-  "Damaged",
-  {},
-) {}
 /** More came out than may. */
-class TooMuch extends Schema.TaggedError<TooMuch, { readonly brand: unique symbol }>()(
-  "TooMuch",
-  {},
-) {}
+class TooMuch extends Error {}
 /** A place outside the file, or bytes that do not unpack. Anything else is a mistake of ours. */
-const damageIn = (error: unknown): Damaged => {
-  if (
-    error instanceof RangeError ||
-    error instanceof TypeError ||
-    (error instanceof Error && "code" in error && error.code !== undefined)
-  )
-    return new Damaged();
-  throw error;
-};
+const isDamage = (error: unknown) =>
+  error instanceof RangeError ||
+  error instanceof TypeError ||
+  (error instanceof Error && "code" in error && error.code !== undefined);
 const joined = (parts: readonly Uint8Array[], size: number): Uint8Array<ArrayBuffer> => {
   const all = new Uint8Array(size);
   let at = 0;
@@ -36,61 +22,60 @@ const joined = (parts: readonly Uint8Array[], size: number): Uint8Array<ArrayBuf
   }
   return all;
 };
-const through = Effect.fnUntraced(function* (
+async function through(
   bytes: Uint8Array<ArrayBuffer>,
   way: CompressionStream | DecompressionStream,
   most: number,
-): Effect.fn.Return<Uint8Array<ArrayBuffer>, Damaged | TooMuch> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const parts: Uint8Array[] = [];
   let size = 0;
-  // Whoever stops reading ends the stream, so a small file that would fill the memory gets no further than this.
-  yield* Stream.fromReadableStream({
-    evaluate: () => new Blob([bytes]).stream().pipeThrough(way),
-    onError: damageIn,
-  }).pipe(
-    Stream.runForEach((part) => {
-      size += part.length;
-      if (size > most) return Effect.fail(new TooMuch());
-      parts.push(part);
-      return Effect.void;
-    }),
-  );
-  return joined(parts, size);
-});
+  const reader = new Blob([bytes]).stream().pipeThrough(way).getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return joined(parts, size);
+    size += value.length;
+    if (size > most) {
+      // This ends the stream, so a small file that would fill the memory gets no further than this.
+      await reader.cancel();
+      throw new TooMuch();
+    }
+    parts.push(value);
+  }
+}
 
 type Unpacked = ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 /**
  * Unpacks the files of a zip that `wants` names. `most` is how many bytes may come out of all of them. It is
  * counted while they are unpacked, because what a zip says about its own sizes can be a lie.
  */
-export const unzip = (
+export async function unzip(
   bytes: Uint8Array<ArrayBuffer>,
   wants: (name: string) => boolean,
   most: number,
-): Effect.Effect<Unpacked | Refusal> =>
-  Effect.gen(function* () {
-    const files = new Map<string, Uint8Array<ArrayBuffer>>(),
-      packed = packedIn(bytes, wants);
-    let left = most;
+): Promise<Unpacked | Refusal> {
+  const files = new Map<string, Uint8Array<ArrayBuffer>>(),
+    packed = packedIn(bytes, wants);
+  let left = most;
+  try {
     for (;;) {
-      const next = yield* Effect.try({ try: () => packed.next(), catch: damageIn });
+      const next = packed.next();
       if (next.done === true) return next.value ?? files;
       const { name, method, content } = next.value;
-      if (method === 0 && content.length > left) return yield* new TooMuch();
+      if (method === 0 && content.length > left) throw new TooMuch();
       const file =
         method === 0
           ? content
-          : yield* through(content, new DecompressionStream("deflate-raw"), left);
+          : await through(content, new DecompressionStream("deflate-raw"), left);
       left -= file.length;
       files.set(name, file);
     }
-  }).pipe(
-    Effect.catchTags({
-      Damaged: () => Effect.succeed(damaged()),
-      TooMuch: () =>
-        Effect.succeed(refuse("too_large", "This file is too large once it is unpacked")),
-    }),
-  );
+  } catch (error) {
+    if (error instanceof TooMuch)
+      return refuse("too_large", "This file is too large once it is unpacked");
+    if (isDamage(error)) return damaged();
+    throw error;
+  }
+}
 interface Packed {
   readonly name: string;
   readonly method: number;
@@ -139,22 +124,16 @@ function checkOf(bytes: Uint8Array): number {
   for (const byte of bytes) check = (checks[(check ^ byte) & 0xff] ?? 0) ^ (check >>> 8);
   return (check ^ 0xffffffff) >>> 0;
 }
-/** Packing takes any bytes, and as many as there are. */
-const isOurs = () => Effect.die(new Error("A file could not be packed"));
 /** Packs text files. The same files always make the same zip. */
-export const zipped = Effect.fnUntraced(function* (
+export async function zipped(
   files: readonly { readonly name: string; readonly text: string }[],
-): Effect.fn.Return<Uint8Array<ArrayBuffer>> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const parts: Uint8Array[] = [],
     list: Uint8Array[] = [];
   let at = 0;
   for (const { name, text } of files) {
     const bytes = new TextEncoder().encode(text),
-      packed = yield* through(
-        bytes,
-        new CompressionStream("deflate-raw"),
-        Number.POSITIVE_INFINITY,
-      ).pipe(Effect.catchTags({ Damaged: isOurs, TooMuch: isOurs })),
+      packed = await through(bytes, new CompressionStream("deflate-raw"), Number.POSITIVE_INFINITY),
       title = new TextEncoder().encode(name);
     // What the head of a file and its line in the list have in common, from "version needed" on.
     const about = new DataView(new ArrayBuffer(26));
@@ -187,4 +166,4 @@ export const zipped = Effect.fnUntraced(function* (
   end.setUint32(12, size, true);
   end.setUint32(16, at, true);
   return joined([...parts, ...list, new Uint8Array(end.buffer)], at + size + 22);
-});
+}

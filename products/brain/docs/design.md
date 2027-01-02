@@ -288,7 +288,8 @@ For a few hundred files that one person holds, you may not need any of this. A g
 - **Planted instructions.** Everything an agent reads from the brain is wrapped and labelled as data, and cannot close its own wrapper. Agents can feed and correct, but not approve, share, erase or delete. This lowers the risk; no wording removes it.
 - **Signing in** is not ours, see above. No passwords or keys are stored. The owner key made on your own computer is in a file only you can read.
 - **Files are untrusted.** Archives have a limit on what they may unpack to. The parser runs apart and cannot reach the internet. An original is always saved and never shown in the browser.
-- **A link to a file** names one file and one person, is signed, and stops after 15 minutes. Until then it works for whoever holds it.
+- **A link to a file** names one file and one person, and stops after 15 minutes, or when the brain is no longer shared with that person. Until then it works for whoever holds it.
+- **Who may do what** is looked at twice: when a request comes in, and together with what it saves. So nothing is saved for somebody whose role ended in between.
 - **What is not shared with you** answers like what does not exist.
 - **The dashboard** refuses requests from other sites, and shows all text as text.
 - **Erasing** removes a source, all its versions, and every claim only it supported, and refuses to take it back. Copies in backups, and in agents' past conversations, are not reached.

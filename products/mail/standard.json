@@ -181,6 +181,5 @@
       "holds": "rules for the linter"
     }
   ],
-  "ownEdge": "src/http.ts",
-  "old": []
+  "ownEdge": "src/http.ts"
 }

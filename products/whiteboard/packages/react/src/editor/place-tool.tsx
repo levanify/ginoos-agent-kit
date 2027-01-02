@@ -1,7 +1,7 @@
 import { isRefusal, shapeIn, type Theme, type Viewport } from "@agent-whiteboard/engine";
 import { type PointerEvent, type ReactNode, type TouchEvent, useState } from "react";
 import { pointIn } from "../controls/hooks/place.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { nameIn, perLanguage, phrase } from "../language/phrase.ts";
 import type { Action } from "./actions.ts";
 import type { Ready } from "./aiming.ts";

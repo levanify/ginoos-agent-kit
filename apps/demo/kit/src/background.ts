@@ -110,7 +110,7 @@ export const changeRunning = Effect.fn("changeRunning")(function* (
       return yield* new Stop({ reason: "running", message: "It stopped meanwhile." });
     said = yield* store.load("answer");
   }
-  const answer = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Answer))(said).pipe(
+  const answer = yield* Schema.decodeEffect(Schema.fromJsonString(Answer))(said).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.succeed<Answer>({ problem: "It answers something else. Stop it with --stop." }),
     ),

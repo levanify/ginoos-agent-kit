@@ -160,6 +160,5 @@
       "kind": "script",
       "holds": "packs a release, and tries the package and the image"
     }
-  ],
-  "old": []
+  ]
 }

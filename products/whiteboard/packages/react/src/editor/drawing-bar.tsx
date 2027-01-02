@@ -1,6 +1,7 @@
+import { BarGap } from "@agent-kit/controls";
 import type { ReactNode } from "react";
 import { colourName } from "../controls/colour-name.ts";
-import { BarGap, IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { type Brush, penChoices, penOf, withPen } from "./pens.ts";
 

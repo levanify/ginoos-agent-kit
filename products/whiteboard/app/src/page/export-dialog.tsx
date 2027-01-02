@@ -5,7 +5,7 @@ import { begin, type Exported, type Format, idsOf, update } from "./export-model
 import { save, type Taken, takeFile, takePicture } from "./files.ts";
 import { LeftOut } from "./left-out.tsx";
 import { useModel } from "./model.ts";
-import { Dialog, useAction, Wrong } from "./parts.tsx";
+import { Dialog, useAction, Wrong } from "./parts.ts";
 
 const formats = perLanguage(
   () =>

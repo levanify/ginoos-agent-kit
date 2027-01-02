@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, Deferred, Effect, Exit, Fiber, Layer, Schedule, Schema, Scope } from "effect";
 import { SqlClient } from "effect/sql";
-import { Database, UniqueViolation } from "../src/effect/index.ts";
+import { asOwner, Database, UniqueViolation } from "../src/effect/index.ts";
 import { testLayer, testUrl } from "../src/effect/testing.ts";
 import {
   ADD,
@@ -323,6 +323,33 @@ test("Rules on rows hold inside, and a part cannot have other rights", async (t)
     /other rights/,
   );
   assert.equal((await app.runPromise(all)).length, 2);
+});
+
+test("A part of work as a role has the rights of the connection, and the rest does not, also after a failure", async (t) => {
+  const app = await opened(t, { migrations: [CARDS, RULES] });
+  const role = "agent_boards_app";
+  const orgs = use((db) =>
+    Effect.map(db.all<{ org: string }>("SELECT org FROM cards ORDER BY id"), (rows) =>
+      rows.map(({ org }) => org),
+    ),
+  );
+  await app.runPromise(
+    use((db) => db.run("INSERT INTO cards (org, title) VALUES ('a', 'x'), ('b', 'x')")),
+  );
+  const failed = Effect.match(asOwner(role)(Effect.fail("no")), {
+    onSuccess: () => "done",
+    onFailure: String,
+  });
+  const work = Effect.all([orgs, asOwner(role)(orgs), orgs, failed, orgs], { concurrency: 1 });
+  const as = { role, settings: { "app.org": "a" } };
+  assert.deepEqual(await app.runPromise(use((db) => db.transaction(work, { as }))), [
+    ["a"],
+    ["a", "b"],
+    ["a"],
+    "no",
+    ["a"],
+  ]);
+  assert.deepEqual(await app.runPromise(orgs), ["a", "b"]);
 });
 
 test("Work after a transaction runs only when it was saved", async (t) => {

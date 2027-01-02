@@ -6,7 +6,7 @@ import {
   type ReactNode,
   useState,
 } from "react";
-import { when } from "./parts.tsx";
+import { when } from "./parts.ts";
 import type { Folder, Listed } from "./server.ts";
 
 export type Change = (method: string, path: string, body?: unknown) => Promise<void>;

@@ -7,7 +7,7 @@ import {
   paletteOf,
 } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import type { Command, Controls, WorldFrame } from "./frame-properties.tsx";
 import { accents, Colours } from "./style-controls.tsx";
