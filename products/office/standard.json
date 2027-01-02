@@ -1,5 +1,5 @@
 {
-  "ownStyle": "Its checks of evidence name files and their digests, so a change of style would ask people to judge thousands of measurements again",
+  "ownStyle": "Its quotes, semicolons and width stand in about 4,500 files, and a new style would hide every other change in them",
   "lintsData": "People write its tables of data, and its linter has always read them",
   "lintParts": {
     "reason": "One run over all of it was stopped by the system at 4.4 GB",
@@ -40,8 +40,7 @@
     "packages/checks/lint/rules.mjs": 1014,
     "packages/checks/src/beside-chat/files-in-our-app.test.ts": 626,
     "packages/checks/src/engines/pivot-session.test.ts": 641,
-    "packages/draw/src/charts/draw-chart.test.ts": 781,
-    "packages/sheet/src/calculator/functions.test.ts": 642
+    "packages/draw/src/charts/draw-chart.test.ts": 781
   },
   "places": "packages/checks/lint/places.mjs",
   "map": [

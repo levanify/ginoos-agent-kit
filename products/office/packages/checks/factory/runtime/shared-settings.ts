@@ -22,7 +22,6 @@ export async function bringSharedSettings({ repository, commit }: From, folder: 
   await must('rm', [archive])
   for (const path of reaching) {
     const file = join(folder, path)
-    if (existsSync(file))
-      await writeFile(file, (await readFile(file, 'utf8')).replaceAll(`"${above}`, '"./.shared/'))
+    if (existsSync(file)) await writeFile(file, (await readFile(file, 'utf8')).replaceAll(`"${above}`, '"./.shared/'))
   }
 }

@@ -98,8 +98,7 @@ it('M04 checks untracked and staged sources without writing and formats changes 
     for (const name of ['packages/checks/run', 'app', 'reference']) await mkdir(join(folder, name), { recursive: true })
     const changed = 'packages/checks/factory/runtime/changed.ts'
     await mkdir(join(folder, 'packages/checks/factory/runtime'), { recursive: true })
-    for (const file of [location, changed, '.oxfmtrc.json'])
-      await cp(join(ourRepository, file), join(folder, file))
+    for (const file of [location, changed, '.oxfmtrc.json']) await cp(join(ourRepository, file), join(folder, file))
     await symlink(join(ourRepository, '../../node_modules'), join(clone, 'node_modules'))
     await writeFile(path, code)
     await writeFile(outside, code)

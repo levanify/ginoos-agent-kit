@@ -19,7 +19,7 @@ export function argumentsFor(
   files: readonly string[],
   workers: number,
   output: string,
-  { sharesModules = false, tools }: Options = {},
+  { sharesModules = false, tools = ownTools }: Options = {},
 ): readonly string[] {
   if (files.length === 0 || !Number.isInteger(workers) || workers < 1 || workers > 6)
     throw new InvalidRun('Choose test files and one to six workers')
@@ -30,7 +30,7 @@ export function argumentsFor(
     sharesModules ? '--no-isolate' : '--isolate',
     '--maxWorkers=' + String(Math.min(files.length, workers)),
     '--reporter=default',
-    '--reporter=' + join(tools ?? here('../closed/run'), 'reporter.ts'),
+    '--reporter=' + join(tools, 'reporter.ts'),
     '--outputFile=' + output,
     ...files,
   ]
