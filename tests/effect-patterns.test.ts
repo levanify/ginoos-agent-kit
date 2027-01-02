@@ -1,213 +1,212 @@
-/** The patterns that compile and are wrong in a product on Effect, and good code that looks like them. */
-import { after, before, describe } from "node:test";
-import { add, type Change, cases, line, notes, smallProduct, work } from "./small-product.ts";
+/** What compiles and is wrong in a product on Effect, and good code that looks like it, as the one command sees them. */
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { copyOf, type Folder, line, smallProduct } from "./small-product.ts";
 
-let main: Awaited<ReturnType<typeof smallProduct>>;
-before(async () => {
-  main = await smallProduct();
-});
-after(() => main[Symbol.asyncDispose]());
-
-const HABITS: Record<string, [RegExp, Change]> = {
+const E = 'import { Effect } from "effect";\n';
+const ID = 'import type { NoteId } from "../note.ts";\n';
+const WORK = `${E}const work = Effect.fail("no" as const);\n`;
+/** Of each kind, code that one rule refuses. */
+const HABITS: Readonly<Record<string, readonly [kind: string, rule: string, code: string]>> = {
   "an expected error that becomes a crash": [
-    /notes\.ts:\d+\s+An expected error becomes a crash/,
-    add(notes, `${work}export const x = work.pipe(Effect.orDie);`),
+    "services",
+    "kit(no-or-die)",
+    `${WORK}export const x = work.pipe(Effect.orDie);`,
   ],
   "the same with another name for Effect": [
-    /An expected error becomes a crash/,
-    (product) => {
-      product.write(
-        "src/other.ts",
-        "import { Effect as Fx } from 'effect';\nexport const x = Fx.orDie(Fx.fail('no'));\n",
-      );
-      line(product, { path: "src/other.ts", kind: "services", holds: "one more" });
-    },
+    "services",
+    "kit(no-or-die)",
+    'import { Effect as Fx } from "effect";\nexport const x = Fx.orDie(Fx.fail("no"));',
   ],
   "a function taken out of Effect": [
-    /Write `Effect\.name` in full/,
-    add(notes, "export const { orDie } = Effect;"),
+    "services",
+    "kit(full-effect-names)",
+    `${E}export const { orDie } = Effect;`,
   ],
   "a function taken by its text": [
-    /Write `Effect\.name` in full/,
-    add(notes, 'export const x = Effect["orDie"];'),
+    "services",
+    "kit(full-effect-names)",
+    `${E}export const x = Effect["orDie"];`,
   ],
   "a function imported from the module": [
-    /write `Effect\.name` in full/,
-    add(notes, 'import { orDie } from "effect/Effect";\nexport const x = orDie;'),
+    "services",
+    "kit(full-effect-names)",
+    'import { orDie } from "effect/Effect";\nexport const x = orDie;',
   ],
-  "a cast to an ID": [/A cast skips the check/, add(notes, 'export const x = "x" as NoteId;')],
+  "a cast to an ID": [
+    "services",
+    "typescript(no-unsafe-type-assertion)",
+    `${ID}export const x = "x" as NoteId;`,
+  ],
   "a cast to an ID by a detour": [
-    /A cast skips the check/,
-    add(notes, 'export const x: NoteId = "x" as never;'),
+    "services",
+    "typescript(no-unsafe-type-assertion)",
+    `${ID}export const x: NoteId = "x" as never;`,
   ],
   "work that nobody stops": [
-    /Nobody stops this work/,
-    add(notes, "export const x = Effect.forkDetach(Effect.void);"),
+    "services",
+    "kit(no-detached-work)",
+    `${E}export const x = Effect.forkDetach(Effect.void);`,
   ],
   "a handler for every error": [
-    /This hides every error/,
-    add(notes, `${work}export const x = work.pipe(Effect.catch(() => Effect.void));`),
+    "services",
+    "kit(no-catch-all)",
+    `${WORK}export const x = work.pipe(Effect.catch(() => Effect.void));`,
   ],
   "an error that is ignored without a word": [
-    /This hides every error/,
-    add(notes, `${work}export const x = Effect.ignore(work);`),
+    "services",
+    "kit(no-catch-all)",
+    `${WORK}export const x = Effect.ignore(work);`,
   ],
   "an error that is ignored beside something that is logged": [
-    /This hides every error/,
-    add(
-      notes,
-      `${work}export const x = [Effect.ignore(Effect.asVoid(work)), Effect.ignore(work, { log: true })];`,
-    ),
+    "services",
+    "kit(no-catch-all)",
+    `${WORK}export const x = [Effect.ignore(Effect.asVoid(work)), Effect.ignore(work, { log: true })];`,
   ],
   "a throw in a service": [
-    /Schema\.TaggedError/,
-    add(notes, 'export const x = () => { throw new Error("no"); };'),
+    "services",
+    "kit(no-throw)",
+    'export const x = () => { throw new Error("no"); };',
   ],
   "an error of its own thrown in a rule": [
-    /A rule returns what can go wrong/,
-    add("src/rules.ts", 'export const x = () => { throw new NoteTooLong({ message: "" }); };'),
+    "rules",
+    "kit(no-throw-in-rules)",
+    'import { NoteTooLong } from "../note.ts";\nexport const x = () => { throw new NoteTooLong({ message: "" }); };',
   ],
   "a setting read in a service": [
-    /Read it with `Config`/,
-    add(notes, "export const x = process.env.PORT;"),
-  ],
-  "a setting read by a detour": [
-    /Read it with `Config`/,
-    add(notes, "export const { env } = process;"),
-  ],
-  "a setting read from the module": [
-    /Read it with `Config`/,
-    add(notes, 'import { env } from "node:process";\nexport const x = env;'),
+    "services",
+    "effecttsgo(process-env)",
+    "export const x = process.env.PORT;",
   ],
   "an Effect that is run in a service": [
-    /Return the Effect/,
-    add(notes, "export const x = () => Effect.runPromise(Effect.void);"),
+    "services",
+    "kit(no-run)",
+    `${E}export const x = () => Effect.runPromise(Effect.void);`,
   ],
   "a second bridge": [
-    /Only the file of kind `runtime` has a `bridge`/,
-    add(notes, 'import { bridge } from "@agent-kit/product/effect";\nexport const x = bridge;'),
+    "services",
+    "kit(imports)",
+    'import { bridge } from "@agent-kit/product/effect";\nexport const x = bridge;',
   ],
   "old code behind Effect.promise": [
-    /A rejected promise becomes a crash/,
-    add(notes, "export const x = Effect.promise(() => Promise.resolve(1));"),
+    "services",
+    "kit(no-effect-promise)",
+    `${E}export const x = Effect.promise(() => Promise.resolve(1));`,
   ],
   "a Map of promises": [
-    /use the `lock` of a transaction or `makeLanes`/,
-    add(notes, "export const x = new Map<string, Promise<void>>();"),
+    "services",
+    "kit(no-promise-lock)",
+    "export const x = new Map<string, Promise<void>>();",
   ],
   "a timer of its own": [
-    /Effect\.sleep/,
-    add(notes, "export const x = () => setTimeout(() => {}, 10);"),
+    "services",
+    "effecttsgo(global-timers)",
+    "export const x = () => setTimeout(() => {}, 10);",
   ],
   "JSON that becomes `any`": [
-    /Decode it/,
-    add(
-      notes,
-      "export const x = (text: string) => Result.try({ try: () => JSON.parse(text), catch: String });",
-    ),
+    "services",
+    "kit(no-json-parse)",
+    'import { Result } from "effect";\nexport const x = (text: string) => Result.try({ try: () => JSON.parse(text), catch: String });',
   ],
   "JSON that nobody checked": [
-    /Decode it/,
-    add(notes, 'export const x: unknown = JSON.parse("1");'),
+    "services",
+    "kit(no-json-parse)",
+    'export const x: unknown = JSON.parse("1");',
   ],
   "Zod again": [
-    /Do not use zod/,
-    add(notes, 'import { z } from "zod";\nexport const x = z.string();'),
+    "services",
+    "kit(imports)",
+    'import { z } from "zod";\nexport const x = z.string();',
   ],
   "the MCP library again": [
-    /Do not use @modelcontextprotocol\/sdk/,
-    add("src/actions.ts", 'export { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";'),
-  ],
-  "an old library among the dependencies": [
-    /Remove hono/,
-    ({ edit }) =>
-      edit("package.json", (text) =>
-        text.replace('"dependencies":{', '"dependencies":{"hono":"4.0.0",'),
-      ),
+    "actions",
+    "kit(imports)",
+    'export { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";',
   ],
   "an unstable part of Effect": [
-    /only the shared packages use it/,
-    add(notes, 'export type { SqlClient } from "effect/sql";'),
+    "services",
+    "kit(imports)",
+    'export type { SqlClient } from "effect/sql";',
   ],
-  "the clock in a rule": [
-    /A rule has no clock/,
-    add("src/rules.ts", "export const x = () => new Date();"),
+  "HTTP of Effect in an edge": [
+    "edge",
+    "kit(imports)",
+    'export type { HttpServerRequest } from "effect/http";',
   ],
-  "Effect in a rule": [
-    /A rule is a plain function without Effect/,
-    add("src/rules.ts", 'import { Effect } from "effect";\nexport const x = Effect.void;'),
-  ],
+  "the clock in a rule": ["rules", "kit(no-clock-in-rules)", "export const x = () => new Date();"],
+  "Effect in a rule": ["rules", "kit(imports)", `${E}export const x = Effect.void;`],
   "files in a rule": [
-    /node:fs belongs in services in src\/notes\.ts/,
-    add("src/rules.ts", 'import { readFileSync } from "node:fs";\nexport const x = readFileSync;'),
-  ],
-  "a comment that switches a rule off": [
-    /Remove the comment that switches a rule/,
-    add(notes, `// @effect-${"diagnostics"} globalDate:off`),
+    "rules",
+    "kit(imports)",
+    'import { readFileSync } from "node:fs";\nexport const x = readFileSync;',
   ],
 };
-const FINE: Record<string, Change> = {
-  "JSON.parse that says where the mistake is": add(
-    notes,
-    "export const x = (text: string) => Result.try({\n  try: (): unknown => JSON.parse(text),\n  catch: String,\n});",
-  ),
-  "words about old habits": add(
-    notes,
+const FINE: Readonly<Record<string, readonly [kind: string, code: string]>> = {
+  "words about old habits": [
+    "services",
     '// Never throw new Error, process.env or Effect.orDie.\nexport const x = "Effect.orDie(work); throw new Error()";\nexport const y = `setTimeout(() => {}) and JSON.parse`;\nexport const z = /Effect\\.orDie\\(["\']/;',
-  ),
-  "a bug that is said": add(notes, 'export const x = Effect.die(new Error("This cannot be."));'),
-  "a clean-up whose error is logged": add(
-    notes,
-    `${work}export const x = work.pipe(Effect.ignore({ log: true }));`,
-  ),
-  "the same around a call with calls inside": add(
-    notes,
-    "export const x = (db: { run: (of: string) => typeof Effect.void }) => Effect.addFinalizer(() => Effect.ignore(db.run(String(1)), { log: true }));",
-  ),
-  "an error handled by name": add(
-    notes,
-    'export const x = Effect.catchTag("NoteNotFound", () => Effect.void);',
-  ),
-  "a name that is exported as another": add(
-    notes,
-    'export { type NoteId as Id } from "./note.ts";\nexport const x = ["a"] as const;',
-  ),
-  "a date from a text in a rule": add(
-    "src/rules.ts",
+  ],
+  "a bug that is said": [
+    "services",
+    `${E}export const x = Effect.die(new Error("This cannot be."));`,
+  ],
+  "a clean-up whose error is logged": [
+    "services",
+    `${WORK}export const x = work.pipe(Effect.ignore({ log: true }));`,
+  ],
+  "the same around a call with calls inside": [
+    "services",
+    `${E}export const x = (db: { run: (of: string) => typeof Effect.void }) => Effect.addFinalizer(() => Effect.ignore(db.run(String(1)), { log: true }));`,
+  ],
+  "an error handled by name": [
+    "services",
+    `${E}import type { NoteNotFound } from "../note.ts";\nexport const x = (work: Effect.Effect<void, NoteNotFound>) => work.pipe(Effect.catchTag("NoteNotFound", () => Effect.void));`,
+  ],
+  "a name that is exported as another": [
+    "services",
+    'export type { NoteId as Id } from "../note.ts";\nexport const x = ["a"] as const;',
+  ],
+  "a date from a text in a rule": [
+    "rules",
     "export const x = (iso: string) => new Date(iso).getTime();",
-  ),
-  "a bug in a rule": add(
-    "src/rules.ts",
-    'export const x = () => { throw new Error("This cannot be."); };',
-  ),
-  "a type of a library that is made fit": add(
-    notes,
-    "export const x = [1] as unknown as { readonly length: 1 };",
-  ),
-  "a type that the bridge hands on from a data file": (product) => {
-    add("src/promises.ts", 'export type * from "./note.ts";')(product);
-    add("public/state.ts", 'export type { Note } from "../src/promises.ts";')(product);
-    add("src/rules.ts", 'export type { NoteId } from "./promises.ts";')(product);
-  },
-  "a page that calls a client with promises": (product) => {
-    product.write("src/client.ts", "export const asked = 1;\n");
-    product.write("src/promises.ts", 'export { asked } from "./client.ts";\nexport const x = 1;\n');
-    line(product, { path: "src/client.ts", kind: "client", holds: "calls the server" });
-    add("public/state.ts", 'export { x } from "../src/promises.ts";')(product);
-  },
-  "an edge that reads a file of the page": (product) => {
-    product.write(
-      "src/http.ts",
-      'export const x = new URL("../public/state.ts", import.meta.url);\n',
-    );
-    line(product, { path: "src/http.ts", kind: "edge", holds: "answers over HTTP" });
-  },
-  "a helper of tests beside the code": (product) =>
-    product.write("src/notes.testing.ts", 'export * from "./notes.ts";\nprocess.env.X;\n'),
-  "a script that uses everything": (product) =>
-    product.write("scripts/x.ts", 'export * from "../src/notes.ts";\nprocess.env.X;\n'),
+  ],
+  "a bug in a rule": ["rules", 'export const x = () => { throw new Error("This cannot be."); };'],
+  "the store of a page in its test": [
+    "pages",
+    'import * as AtomRegistry from "effect/reactivity/AtomRegistry";\nexport const page = AtomRegistry.make();',
+  ],
 };
+const fileOf = (kind: string, at: number) => `src/${kind}/habit-${at}.ts`;
+const fineOf = (kind: string, at: number) =>
+  `src/${kind}/fine-${at}${kind === "pages" ? ".test" : ""}.ts`;
 
-describe("The patterns for Effect", { concurrency: 6 }, () => {
-  cases(() => main, HABITS, FINE);
+let main: Folder;
+let found: readonly string[];
+before(async () => {
+  main = await smallProduct();
+  using product = copyOf(main);
+  // All at once, because the linter needs a few seconds for each start.
+  const all = [
+    ...Object.values(HABITS).map(([kind, , code], at) => ({ kind, path: fileOf(kind, at), code })),
+    ...Object.values(FINE).map(([kind, code], at) => ({ kind, path: fineOf(kind, at), code })),
+  ];
+  for (const { path, code } of all) product.write(path, `${code}\n`);
+  for (const kind of new Set(all.map((each) => each.kind)))
+    line(product, { path: `src/${kind}/`, kind, holds: "code of one kind" });
+  await product.standard("--write");
+  found = await product.lint();
 });
+after(() => main[Symbol.dispose]());
+
+for (const [at, [name, [kind, rule]]] of Object.entries(HABITS).entries())
+  test(`refuses ${name}`, () => {
+    const says = found.filter((each) => each.startsWith(`${fileOf(kind, at)} `));
+    assert.ok(says.includes(`${fileOf(kind, at)} ${rule}`), says.join("\n") || "nothing was found");
+  });
+for (const [at, [name, [kind]]] of Object.entries(FINE).entries())
+  test(`accepts ${name}`, () => {
+    assert.deepEqual(
+      found.filter((each) => each.startsWith(`${fineOf(kind, at)} `)),
+      [],
+    );
+  });

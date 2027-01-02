@@ -33,10 +33,10 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | A reason behind every silenced rule, and no skipped test | Silence hides the next mistake |
 | At most 2,000 lines in a file. A longer one may only shrink | An agent reads all of it |
 | With Effect: a map of the folders, and imports only between kinds that may use each other | A new file has one right place, and the logic cannot leak into the edge or a page |
-| With Effect: one exact version, `effect-tsgo` as the type check, and `effect.json` as its settings | The compiler sees an effect that never runs and an error that nobody handles |
+| With Effect: one exact version, and the rules about Effect in the linter, with `effect.json` as the settings of the compiler | The linter sees an effect that never runs and an error that nobody handles |
 | With Effect: no pattern that hides an error or goes around a service, see [Effect in Agent Kit](effect.md) | They compile, and fail later |
 
-`standard.json` holds what a product cannot meet yet: `maxLines` for long files, and `exceptions` with a rule, a reason and an `until` date. The check fails when an exception ends.
+`standard.json` holds what a product cannot meet yet: `maxLines` for long files. There are no other exceptions.
 
 A product without Effect needs no map, and the rules for Effect do not look at it.
 
@@ -76,10 +76,6 @@ get other code through. A new version of `@effect/tsgo` can bring new rules. `te
 **Each run proves itself.** With versions that do not belong together the linter once left files out and said that all was fine. So the
 standard names the versions, and plants one mistake for each part of the linter in every `check`.
 
-**Products that have not changed yet** keep `biome.json`, `effect.json` and the catalogue with titles, and are judged as before. Who has
-changed cannot go back.
-`node scripts/join/tools.mjs products/mail` does the part of the change that needs no thought, and says what is left.
-
 ## The folder map
 
 `map` in `standard.json` gives each folder or file with code a kind and one sentence. The longest path counts, and a folder ends with `/`.
@@ -109,18 +105,15 @@ changed cannot go back.
 | `script`, `tests` | Tools and tests. Files in `tests/`, `*.test.ts` and `*.testing.ts` need no line | everything, and nothing that ships imports them |
 
 - `node scripts/standard.mjs --write` makes the settings of the linter from it, and a table of at most ten lines in `AGENTS.md`: where each
-  kind of code is, and what it may import. The check fails when they differ. A product on Biome gets the whole map and `effect.json`.
+  kind of code is, and what it may import. The check fails when they differ.
 - A file that fits no line is refused. Put it where its kind already is. Only a new part of the product gets a new line.
-- `wrongImports` lists imports that are wrong today, as `"src/a.ts -> src/b.ts"`.
 - `places` names a checker of the product itself, if it is stricter and `check` runs it. Agent Office has one.
 - `ownEdge` names the one edge file with `effect/http`, for a product that may not use `@agent-kit/product`.
 
-**Moved for good.** `old` lists folders and files that have not moved to Effect. The rules about Effect do not hold there, those about
-imports do. New code does not call old services. Once `main` has a map, it stays. `old` and `wrongImports` only get shorter, and a line
-cannot change to a kind with fewer rules. When `old` is empty, zod, hono and the
-MCP library have to be gone from the dependencies. Only `views` may keep hono, to draw pages.
+**Moved for good.** Once `main` has a map, it stays, and a line cannot change to a kind with fewer rules. Zod, hono and the MCP library
+are gone from the dependencies. Only `views` may keep hono, to draw pages.
 
-**Without Effect on purpose.** `plain` lists code that cannot use Effect, with the reason, and `AGENTS.md` shows both:
+**Without Effect on purpose.** `plain` lists code that cannot use Effect, with the reason:
 `"plain": { "src/hook.ts": "starts at every prompt, and Effect takes too long to load" }`. There are only three good reasons: it runs in a
 process that must not load Effect, it runs on a page without Effect, or it is a published function that gives a promise.
 
@@ -131,7 +124,7 @@ process that must not load Effect, it runs on a page without Effect, or it is a 
 - In `client` and `start` the rules about Effect do not hold. A rule may have `async`, promises, `JSON.parse` and error classes of its own,
   and nothing else changes for it: `Schema` and `Result`, but no `Effect`, fetch, clock, random value, environment or timer, and imports only from `rules` and `data`.
 - Services and start files may import such a rule. Around its promise they write `Effect.tryPromise` with an error of their own.
-- Once `main` has a map, `plain` only takes what was in `old`.
+- Once `main` has a map, `plain` only gets shorter.
 
 ## The catalogue
 
@@ -146,8 +139,6 @@ process that must not load Effect, it runs on a page without Effect, or it is a 
   "panels": ["read_base"]
 }
 ```
-
-A product on Biome names the tests behind each entry.
 
 - **Complete.** A test takes the names from the code itself, such as the answer of `tools/list`, the routes of the app and the
   exports of the package, and compares them with the file. Something new fails until it is listed, and something that
@@ -182,11 +173,11 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
 - **The guard.** `.github/workflows/guard.yml` calls `judge.yml` at `main`. That runs the standard of `main` over Kit and every product
   of the pull request. So a new rule comes in one pull request, with all that changes because of it. `check` holds the
   change to the new rules, and the guard to those of `main`.
-- **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
-  new exceptions. If a rule is wrong, change it here, for every product.
-- **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard
-  writes an `any`, a lost promise and a wrong type into each part of the code. `lint` and `typecheck` have to name each of them.
-  With Effect it adds one mistake of each kind, such as an effect that never runs, in every part that has moved.
+- **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, and the catalogue cannot be
+  switched off. If a rule is wrong, change it here, for every product.
+- **Planted mistakes.** Settings can look right and do nothing. So when scripts or settings change, the standard writes an
+  `any`, a lost promise and a wrong type into each part of the code, and `lint` has to name each of them.
+  With Effect it adds one mistake of each kind, such as an effect that never runs, for every line of the map.
   Run it yourself with `node scripts/standard.mjs --prove`.
 
 `tests/standard.test.ts`, `tests/new-tools.test.ts`, `tests/effect-standard.test.ts` and `tests/effect-patterns.test.ts` try each known way around. This is made for an agent that is stuck and

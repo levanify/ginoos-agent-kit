@@ -20,7 +20,6 @@
     // Started or read at their path in `node_modules`.
     "@effect/tsgo",
     "@openai/codex",
-    "old-biome",
     "oxlint",
     "oxlint-tsgolint",
     "tsc",

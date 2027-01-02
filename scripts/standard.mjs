@@ -3,10 +3,11 @@
  * What every Agent Kit repository must have so that an agent can work in it unsupervised.
  * A product in products/ or apps/ of that repository is judged alone, as if it were a repository: node ../../scripts/standard.mjs
  * What the whole repository has once stands at the top: the lockfile, the version of Node, the workflows and this file.
- * Run: node scripts/standard.mjs [folder] [--prove] [--write]. Exceptions live in standard.json, each with a reason and an end date.
- * `--write` makes effect.json and the table in AGENTS.md again from the map in standard.json.
+ * Run: node scripts/standard.mjs [folder] [--prove] [--write]. `--write` makes the settings of the linter and the table in AGENTS.md
+ * again from the map in standard.json.
  */
 import { importsIn, strip } from "./imports.ts";
+import * as linter from "./lint/settings.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
@@ -27,31 +28,14 @@ const files = tracked
   .filter((path) => path && existsSync(at(path)));
 
 /**
- * @type {{ catalogue?: string, skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[],
- *   map?: { path: string, kind: string, holds: string }[], old?: string[], plain?: Record<string, string>, wrongImports?: string[], places?: string, ownEdge?: string,
+ * @type {{ catalogue?: string, skip?: string[], maxLines?: Record<string, number>,
+ *   map?: { path: string, kind: string, holds: string }[], plain?: Record<string, string>, places?: string, ownEdge?: string,
  *   ownStyle?: string, lintsData?: string, lintParts?: { reason: string, parts: string[][] } }}
  */
 const settings = existsSync(at("standard.json")) ? JSON.parse(read("standard.json")) : {};
 const problems = [];
-for (const path of below) if (path.endsWith("/package.json") && !below.includes(path.replace("package.json", "standard.json"))) problems.push(["settings", dirname(path), "Add a standard.json with its map, and let its `check` run the standard. Nothing else looks at this folder."]);
-const today = new Date().toISOString().slice(0, 10);
-const DAY = 86_400_000;
-const latest = new Date(Date.now() + 92 * DAY).toISOString().slice(0, 10);
-for (const { rule, path, reason, until } of settings.exceptions ?? [])
-  if (["settings", "guard", "exceptions", "ci", "check", "lint", "proof", "map", "effect"].includes(rule))
-    problems.push(["exceptions", path, `There is no exception from "${rule}". It guards the other rules.`]);
-  else if (!rule || !path || !reason || !/^\d{4}-\d\d-\d\d$/.test(until ?? ""))
-    problems.push(["exceptions", path, "Give each exception in standard.json a rule, a path, a reason and an `until` date."]);
-  else if (until > latest)
-    problems.push(["exceptions", path, `The exception for ${rule} ends more than 90 days from now. Choose an earlier date, or fix the cause.`]);
-  else if (until < today)
-    problems.push(["exceptions", path, `The exception for ${rule} ended on ${until}. Fix the cause and remove it.`]);
-const report = (rule, path, fix) => {
-  const excused = settings.exceptions?.some(
-    (e) => e.rule === rule && e.path === path && e.until >= today,
-  );
-  if (!excused) problems.push([rule, path, fix]);
-};
+const report = (rule, path, fix) => problems.push([rule, path, fix]);
+for (const path of below) if (path.endsWith("/package.json") && !below.includes(path.replace("package.json", "standard.json"))) report("settings", dirname(path), "Add a standard.json with its map, and let its `check` run the standard. Nothing else looks at this folder.");
 
 // What loosens a rule is compared with `main`, because an agent that is stuck would change it here. It may only get stricter.
 const git = (...args) => {
@@ -62,7 +46,7 @@ const git = (...args) => {
   }
 };
 if (process.env.CI && git("rev-parse", "origin/main") === undefined) git("fetch", "--quiet", "--depth=1", "origin", "main:refs/remotes/origin/main");
-if (process.env.CI && git("rev-parse", "origin/main") === undefined) problems.push(["settings", "origin/main", "Fetch `main` first. What loosens a rule is compared with it."]);
+if (process.env.CI && git("rev-parse", "origin/main") === undefined) report("settings", "origin/main", "Fetch `main` first. What loosens a rule is compared with it.");
 const onMain = (path) => git("show", `origin/main:./${path}`);
 /** Whether what is on `main` met the standard already. */
 const isHeld = onMain(isInside ? "standard.json" : "scripts/standard.mjs") !== undefined;
@@ -73,21 +57,11 @@ if (isHeld) {
       report("settings", path, `Its limit in standard.json rose to ${limit}. Split the file by what changes together.`);
   for (const start of settings.skip ?? []) if (!before.skip?.includes(start)) report("settings", start, "Do not skip more files in standard.json. Meet the rule instead.");
   if (settings.catalogue !== undefined && before.catalogue === undefined) report("settings", "standard.json", "Do not switch the catalogue off. List what is new in catalogue.json.");
-  for (const { rule, path, until } of settings.exceptions ?? []) {
-    const old = before.exceptions?.find((e) => e.rule === rule && e.path === path);
-    if (!old) problems.push(["exceptions", path, `Meet the rule "${rule}" instead of adding an exception. If the rule is wrong, change it in agent-kit for everyone.`]);
-    else if (until > old.until) problems.push(["exceptions", path, `The exception for ${rule} was to end on ${old.until}. Fix the cause instead of extending it.`]);
-  }
 }
 
-// A product that has changed to the new tools extends the rules at the top. The others are judged as before, until the last one has changed.
-// Only then is the code for the new tools loaded, because an old repository has a copy of this file alone.
 const OXLINT = ".oxlintrc.json";
+/** The linter reads its settings here. They extend the rules at the top. */
 const lintSettings = isInside ? OXLINT : "kit.oxlintrc.json";
-const isNewWay = (text) => text !== undefined && (!isInside || /"\.\.\/\.\.\/\.oxlintrc\.json"/.test(text));
-const isNew = files.includes(lintSettings) && isNewWay(read(lintSettings));
-if (isHeld && !isNew && isNewWay(onMain(lintSettings))) problems.push(["lint", lintSettings, "Put it back. This folder has the new rules already."]);
-const newWay = isNew ? await import("./lint/settings.ts") : undefined;
 
 for (const line of tracked) if (line.startsWith("120000")) report("settings", line.split("\t")[1], "Put the file itself here, and not a link to it. The checks look at files.");
 
@@ -114,14 +88,14 @@ const scripts = manifest.scripts ?? {};
 /** What the whole repository has once. */
 const house = isInside ? JSON.parse(readFileSync(join(top, "package.json"), "utf8")) : manifest;
 const hasOnce = (path) => (isInside ? existsSync(join(top, path)) : files.includes(path));
-if (!scripts.check) report("check", "package.json", "Add a `check` script that runs the standard, format, lint, types, dead code and tests.");
+if (!scripts.check) report("check", "package.json", "Add a `check` script that runs the standard, format, lint, dead code and tests.");
 const reaches = (name, seen = new Set()) => {
   if (seen.has(name) || !scripts[name]) return "";
   seen.add(name);
   return scripts[name] + " " + Object.keys(scripts).filter((other) => new RegExp(`\\b(run |pnpm |npm run |bun run )${RegExp.escape(other)}(?![\\w:-])`).test(scripts[name])).map((other) => reaches(other, seen)).join(" ");
 };
 const everything = reaches("check").replace(/\becho\b[^&|;]*/g, "");
-for (const name of isNew ? ["lint"] : ["lint", "typecheck"]) if (scripts.check && !(scripts[name] && everything.includes(scripts[name].replace(/\becho\b[^&|;]*/g, "")))) report("check", "package.json", `Add a script \`${name}\` and let \`check\` run it. The standard runs it on code with a mistake, to see that it notices.`);
+if (scripts.check && !(scripts.lint && everything.includes(scripts.lint.replace(/\becho\b[^&|;]*/g, "")))) report("check", "package.json", "Add a script `lint` and let `check` run it. The standard runs it on code with a mistake, to see that it notices.");
 if (/\|\|\s*(true|:|exit 0|echo)|;\s*(true|:|exit 0)\s*($|&)/.test(everything)) report("check", "package.json", "Let a failing command fail. Remove `|| true` from what `check` runs.");
 // CI runs the parts of a long script side by side. So together they have to be that script.
 for (const [name, { split }] of Object.entries(manifest.ci ?? {})) {
@@ -214,7 +188,6 @@ if (!isInside) {
 const FLAGS = ["strict", "noUncheckedIndexedAccess", "exactOptionalPropertyTypes", "noImplicitOverride", "noImplicitReturns", "noFallthroughCasesInSwitch", "noUnusedLocals", "noUnusedParameters"];
 const jsonc = (text) => JSON.parse(text.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, string) => string ?? "").replace(/,(\s*[}\]])/g, "$1"));
 const options = (path) => {
-  // `--write` makes effect.json after this.
   if (!existsSync(at(path))) return {};
   const own = jsonc(read(path));
   const bases = [own.extends ?? []].flat().filter((base) => base.startsWith("."));
@@ -232,103 +205,50 @@ for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)
 // 5. The linter knows about promises, cycles, `any` and unhandled cases.
 const hasReason = (value) => typeof value === "string" && value.trim() !== "";
 /** For a product that is too big for one run: what each run looks at. */
-const lintParts = isNew && isInside ? settings.lintParts?.parts : undefined;
+const lintParts = isInside ? settings.lintParts?.parts : undefined;
 const LINT = lintParts ? "node ../../scripts/lint/parts.ts" : `effect-tsgo oxlint --type-aware --type-check${isInside ? "" : ` -c ${lintSettings}`}`;
 const STYLE = ".oxfmtrc.json";
 const topFile = join(top, OXLINT);
-const topRules = isNew && existsSync(topFile) ? jsonc(readFileSync(topFile, "utf8")) : {};
-if (isNew) {
-  if (!topRules.rules) report("lint", OXLINT, "Put the rules for all code back, at the top of the repository.");
-  if (scripts.lint !== LINT) report("lint", "package.json", `Let \`lint\` be \`${LINT}\`. It checks types, rules about Effect and all other rules at once. Give another check a script of its own.`);
-  if (!/\boxfmt --check\b/.test(everything)) report("lint", "package.json", "Let `check` run `oxfmt --check`. Its settings are at the top.");
-  // With versions that do not belong together the linter can leave files out, and say that all is fine.
-  for (const [name, version] of Object.entries(TOOLS)) if (house.devDependencies?.[name] !== version) report("toolchain", "package.json", `Use ${name} ${version} at the top of the repository, without a range.`);
-  for (const path of files.filter((path) => /(^|\/)(biome\.jsonc?|\.prettier(rc|ignore)[^/]*|prettier\.config\.[^/]*|\.oxfmtrc\.[^/]*|\.oxlintrc\.[^/]*)$/.test(path) && ![OXLINT, ...(isInside && settings.ownStyle === undefined ? [] : [STYLE])].includes(path))) report("lint", path, "Remove it. The rules and the format stand once, at the top of the repository.");
-  for (const [path, manifest] of manifests)
-    for (const name of ["@biomejs/biome", "prettier", "eslint"]) if ({ ...manifest.dependencies, ...manifest.devDependencies }[name]) report("lint", path, `Remove ${name}. oxlint and oxfmt at the top do its work.`);
-  if (isInside) {
-    for (const [name, reason] of Object.entries({ ownStyle: settings.ownStyle, lintsData: settings.lintsData, lintParts: settings.lintParts && (settings.lintParts.reason ?? "") }))
-      if (reason !== undefined && !hasReason(reason)) report("lint", "standard.json", `Say in \`${name}\` why this product needs it.`);
-    if (settings.ownStyle !== undefined && files.includes(STYLE))
-      for (const key of Object.keys(jsonc(read(STYLE)))) if (!["printWidth", "semi", "singleQuote"].includes(key)) report("lint", STYLE, `Remove \`${key}\`. Only the width, the semicolons and the quotes can be its own.`);
-  }
-  const now = jsonc(read(lintSettings));
-  for (const key of Object.keys(now)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "settings", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
-  for (const rule of newWay.looseIn(now, topRules)) report("lint", lintSettings, `Do not loosen ${rule}. Write another way, or silence one line with the reason.`);
-  if (!isInside) {
-    const before = onMain(lintSettings) === undefined ? {} : jsonc(onMain(OXLINT) ?? "{}");
-    const loose = newWay.loosened(before, topRules);
-    // So nobody loosens a rule to get a change of the product through.
-    const others = loose.length ? (git("diff", "--name-only", "origin/main") ?? "").split("\n").filter((path) => path && !/(^|\/)(\.oxlintrc\.json|kit\.oxlintrc\.json)$|^(scripts|docs|tests)\//.test(path)) : [];
-    if (others.length) report("lint", OXLINT, `Loosen ${loose.slice(0, 5).join(", ")} in a pull request of its own, that changes only the rules and says why. This one also changes ${others[0]}.`);
-  }
+const topRules = existsSync(topFile) ? jsonc(readFileSync(topFile, "utf8")) : {};
+if (!topRules.rules) report("lint", OXLINT, "Put the rules for all code back, at the top of the repository.");
+if (scripts.lint !== LINT) report("lint", "package.json", `Let \`lint\` be \`${LINT}\`. It checks types, rules about Effect and all other rules at once. Give another check a script of its own.`);
+if (!/\boxfmt --check\b/.test(everything)) report("lint", "package.json", "Let `check` run `oxfmt --check`. Its settings are at the top.");
+// With versions that do not belong together the linter can leave files out, and say that all is fine.
+for (const [name, version] of Object.entries(TOOLS)) if (house.devDependencies?.[name] !== version) report("toolchain", "package.json", `Use ${name} ${version} at the top of the repository, without a range.`);
+for (const path of files.filter((path) => /(^|\/)(biome\.jsonc?|\.prettier(rc|ignore)[^/]*|prettier\.config\.[^/]*|\.oxfmtrc\.[^/]*|\.oxlintrc\.[^/]*)$/.test(path) && ![OXLINT, ...(isInside && settings.ownStyle === undefined ? [] : [STYLE])].includes(path))) report("lint", path, "Remove it. The rules and the format stand once, at the top of the repository.");
+for (const [path, manifest] of manifests)
+  for (const name of ["@biomejs/biome", "prettier", "eslint"]) if ({ ...manifest.dependencies, ...manifest.devDependencies }[name]) report("lint", path, `Remove ${name}. oxlint and oxfmt at the top do its work.`);
+if (isInside) {
+  for (const [name, reason] of Object.entries({ ownStyle: settings.ownStyle, lintsData: settings.lintsData, lintParts: settings.lintParts && (settings.lintParts.reason ?? "") }))
+    if (reason !== undefined && !hasReason(reason)) report("lint", "standard.json", `Say in \`${name}\` why this product needs it.`);
+  if (settings.ownStyle !== undefined && files.includes(STYLE))
+    for (const key of Object.keys(jsonc(read(STYLE)))) if (!["printWidth", "semi", "singleQuote"].includes(key)) report("lint", STYLE, `Remove \`${key}\`. Only the width, the semicolons and the quotes can be its own.`);
 }
-const lintFile = ["biome.json", "biome.jsonc", ".oxlintrc.json"].find((path) => files.includes(path));
-/** What the linter leaves out. */
-const leftOut = (text) => {
-  const config = jsonc(text ?? "{}");
-  return [...(config.files?.includes ?? []), ...(config.linter?.includes ?? [])].filter((pattern) => pattern.startsWith("!")).concat(config.ignorePatterns ?? []);
-};
-/** The rules of a linter file with those of the files that it extends. */
-const withBase = (path) => {
-  const config = jsonc(readFileSync(at(path), "utf8"));
-  const bases = [config.extends ?? []].flat().filter((base) => base.startsWith(".")).map((base) => withBase(join(dirname(path), base)));
-  return { ...config, rules: Object.assign({}, ...bases.map((base) => base.rules), config.rules) };
-};
-const level = (value) => (Array.isArray(value) ? level(value[0]) : typeof value === "object" && value ? value.level : value);
-const isError = (value) => ["error", "deny", 2].includes(level(value));
-/** Every rule under `rules`, by its name without a group or plugin, in one spelling. */
-const rulesOf = (rules, found = new Map()) => {
-  for (const [name, value] of Object.entries(rules ?? {}))
-    if (typeof value === "object" && value && !Array.isArray(value) && !("level" in value)) rulesOf(value, found);
-    else found.set(name.split("/").at(-1).replaceAll("-", "").toLowerCase(), value);
-  return found;
-};
-if (isNew) {
-  // The new rules are looked at above, and the map decides the rest.
-} else if (!lintFile) report("lint", "biome.json", "Add a linter to `check`. Copy standard/lint.json from agent-kit.");
-else {
-  const config = withBase(lintFile);
-  if (isHeld)
-    for (const pattern of leftOut(read(lintFile)))
-      if (!leftOut(onMain(lintFile)).includes(pattern)) report("lint", lintFile, `Do not leave out ${pattern}. What a program wrote goes into a folder called generated.`);
-  const main = rulesOf(config.linter?.rules ?? config.rules);
-  // A repository can have rules of its own that do the same.
-  const own = files.filter((path) => path.startsWith("packages/checks/lint/")).map(read).join("\n");
-  for (const [names, title, alsoInTests] of [
-    [["nofloatingpromises"], "floating promises", true],
-    [["nomisusedpromises"], "misused promises", false],
-    [["noimportcycles", "nocycle"], "import cycles", true],
-    [["noexplicitany"], "explicit any", false],
-  ]) {
-    if (!names.some((name) => isError(main.get(name))) && !(own && !names.some((name) => main.has(name)) && /any/.test(title) && /explicit any|no-?explicit-?any/i.test(own)))
-      report("lint", lintFile, `Turn on the rule against ${title} as an error.`);
-    for (const { files: some, includes, rules, linter } of config.overrides ?? []) {
-      const changed = rulesOf(linter?.rules ?? rules);
-      const patterns = [some ?? includes ?? []].flat();
-      const onlyTests = patterns.length > 0 && patterns.every((pattern) => /test|spec|evals|e2e/.test(pattern));
-      if (names.some((name) => changed.has(name) && !isError(changed.get(name))) && (alsoInTests || !onlyTests))
-        report("lint", lintFile, `Do not switch off the rule against ${title} for ${patterns.join(", ")}.${alsoInTests ? " A test with a lost promise proves nothing." : ""}`);
-    }
-  }
+const lintNow = files.includes(lintSettings) ? jsonc(read(lintSettings)) : {};
+for (const key of Object.keys(lintNow)) if (!["$schema", "extends", "ignorePatterns", "jsPlugins", "settings", "rules", "overrides"].includes(key)) report("lint", lintSettings, `Remove \`${key}\`. It stands at the top.`);
+for (const rule of linter.looseIn(lintNow, topRules)) report("lint", lintSettings, `Do not loosen ${rule}. Write another way, or silence one line with the reason.`);
+if (!isInside) {
+  const before = onMain(lintSettings) === undefined ? {} : jsonc(onMain(OXLINT) ?? "{}");
+  const loose = linter.loosened(before, topRules);
+  // So nobody loosens a rule to get a change of the product through.
+  const others = loose.length ? (git("diff", "--name-only", "origin/main") ?? "").split("\n").filter((path) => path && !/(^|\/)(\.oxlintrc\.json|kit\.oxlintrc\.json)$|^(scripts|docs|tests)\//.test(path)) : [];
+  if (others.length) report("lint", OXLINT, `Loosen ${loose.slice(0, 5).join(", ")} in a pull request of its own, that changes only the rules and says why. This one also changes ${others[0]}.`);
 }
 
 // 6. Nothing is silenced without a reason, and no test is switched off.
 const LINES = 2000;
 /** Files of data have no limit and no kind. Where the linter reads them, a silenced line needs its reason too. */
-const lintedData = isNew && isInside && settings.lintsData !== undefined ? files.filter((path) => /\.data\.[cm]?[jt]sx?$/.test(path)) : [];
+const lintedData = isInside && settings.lintsData !== undefined ? files.filter((path) => /\.data\.[cm]?[jt]sx?$/.test(path)) : [];
 for (const path of [...code, ...lintedData]) {
   const text = read(path);
   text.split("\n").forEach((line, index) => {
     const place = `${path}:${index + 1}`;
     if (/@ts-(ignore|nocheck)\b/.test(line) || /@ts-expect-error\s*$/.test(line)) report("silenced", place, "Fix the type. If the library is wrong, use `@ts-expect-error` with the reason behind it.");
-    if (/biome-ignore-(all|start)|(eslint|oxlint)-disable(?!-(next-)?line)\b/.test(line)) report("silenced", place, "Silence one line, with the reason, and not a whole file.");
-    else if (/(biome-ignore|oxlint-disable|eslint-disable)[^:]*$|biome-ignore[^:]*:\s*(<explanation>)?\s*$/.test(line) && !/--\s*\S/.test(line)) report("silenced", place, "Say behind the rule why it does not apply here.");
-    if (isNew) {
-      if (/biome-ignore|eslint-disable|prettier-ignore/.test(line)) report("silenced", place, "This tool is gone. Repair the line, or write `oxlint-disable-next-line rule -- why`.");
-      else if (/oxlint-disable-(next-)?line\s*(--|\*\/|$)/.test(line)) report("silenced", place, "Name the one rule that does not hold here.");
-      if (/oxlint-disable.*\bkit\/no-database-die\b/.test(line)) report("silenced", place, "There is no exception. Leave the error of the database in the type.");
-    }
+    if (/biome-ignore|eslint-disable|prettier-ignore/.test(line)) report("silenced", place, "No tool reads this here. Repair the line, or write `oxlint-disable-next-line rule -- why`.");
+    else if (/oxlint-disable(?!-(next-)?line)\b/.test(line)) report("silenced", place, "Silence one line, with the reason, and not a whole file.");
+    else if (/oxlint-disable-(next-)?line\s*(--|\*\/|$)/.test(line)) report("silenced", place, "Name the one rule that does not hold here.");
+    else if (/oxlint-disable/.test(line) && !/--\s*\S/.test(line)) report("silenced", place, "Say behind the rule why it does not apply here.");
+    if (/oxlint-disable.*\bkit\/no-database-die\b/.test(line)) report("silenced", place, "There is no exception. Leave the error of the database in the type.");
     // What another function gets, such as `preview({ skip: true })`, switches no test off.
     const options = line.replace(/(?<![.\w])(?!(it|test|describe|suite)\()\w+\(\{[^{}]*\}/g, "");
     if (isTest(path) && (/\b(describe|it|test)\.(only|todo|fixme)\b|\b(describe|it|test)\.skip\(\s*["'`]/.test(line) || /\b(skip|todo): true\b/.test(options))) report("tests", place, "Run every test. Delete one that is wrong, and use a condition for one that needs something.");
@@ -338,47 +258,21 @@ for (const path of [...code, ...lintedData]) {
   const lines = text.split("\n").length - 1;
   const limit = settings.maxLines?.[path];
   if (lines > Math.max(limit ?? 0, LINES)) report("size", path, `${lines} lines, and at most ${Math.max(limit ?? 0, LINES)} are allowed. Split it by what changes together.`);
-  else if (limit !== undefined && lines < limit && (lines > LINES || isNew)) report("size", path, `Now ${lines} lines. Lower its limit in standard.json from ${limit}${lines <= LINES ? ": remove the entry" : ""}.`);
+  else if (limit !== undefined && lines < limit) report("size", path, `Now ${lines} lines. Lower its limit in standard.json from ${limit}${lines <= LINES ? ": remove the entry" : ""}.`);
 }
 for (const path of Object.keys(settings.maxLines ?? {})) if (!code.includes(path)) report("size", path, "This file is gone. Remove it from standard.json.");
 if (code.some((path) => !isTest(path)) && !code.some(isTest)) report("tests", "tests", "Add tests of what users can observe.");
 
-// 7. Everything that others can call is listed, with the tests that would fail if it broke.
+// 7. Everything that others can call is listed, so that nothing disappears unnoticed.
 const KINDS = ["tools", "endpoints", "functions", "commands", "panels"];
 if (settings.catalogue === undefined || typeof settings.catalogue !== "string") {
   const catalogue = files.includes("catalogue.json") ? JSON.parse(read("catalogue.json")) : undefined;
-  if (!catalogue) report("catalogue", "catalogue.json", "List every tool, endpoint, function, command and panel that others use, each with its tests. See `The catalogue` in the standard.");
+  if (!catalogue) report("catalogue", "catalogue.json", "List every tool, endpoint, function, command and panel that others use. See `The catalogue` in the standard.");
   else {
-    const texts = new Map();
-    /** Where the title stands as a text of the code, and not in a comment. */
-    const titleIn = (text, title) => {
-      if (!title) return -1;
-      for (let at = text.indexOf(title); at !== -1; at = text.indexOf(title, at + 1))
-        if (/["'`][^"'`\n]*$/.test(text.slice(text.lastIndexOf("\n", at) + 1, at)) && !/^\s*(\/\/|\*|\/\*)/.test(text.slice(text.lastIndexOf("\n", at) + 1, at))) return at;
-      return -1;
-    };
-    const textOf = (path) => texts.get(path) ?? texts.set(path, files.includes(path) ? read(path) : "").get(path);
-    for (const [kind, entries] of Object.entries(catalogue)) {
+    for (const [kind, names] of Object.entries(catalogue)) {
       if (!KINDS.includes(kind)) report("catalogue", kind, `Use ${KINDS.join(", ")}.`);
-      // Only the names. A test compares them with the code, so nothing disappears unnoticed.
-      if (Array.isArray(entries)) {
-        if (!entries.every((name) => typeof name === "string") || new Set(entries).size !== entries.length) report("catalogue", kind, "List each name once, as a text.");
-        continue;
-      }
-      if (isNew) report("catalogue", kind, 'List only the names: "tools": ["list_notes"]. The titles of tests are not needed any more.');
-      for (const [name, tests] of Object.entries(entries)) {
-        if (!Array.isArray(tests) || !tests.length) report("catalogue", `${kind}: ${name}`, 'Name at least one test: "tests/file.test.ts: its title".');
-        else for (const test of tests) {
-          const [, path, title] = /^([^:]+): (.+)$/.exec(test) ?? [];
-          if (!path || !isTest(path)) {
-            report("catalogue", `${kind}: ${name}`, `"${test}" does not name a test file.`);
-            continue;
-          }
-          const at = titleIn(textOf(path), title);
-          if (at === -1) report("catalogue", `${kind}: ${name}`, `There is no test "${test}".`);
-          else if (/^[^\n]*=>\s*\{\s*return;/.test(textOf(path).slice(at))) report("catalogue", `${kind}: ${name}`, `The test "${test}" returns before it checks anything.`);
-        }
-      }
+      if (!Array.isArray(names)) report("catalogue", kind, 'List only the names: "tools": ["list_notes"].');
+      else if (!names.every((name) => typeof name === "string") || new Set(names).size !== names.length) report("catalogue", kind, "List each name once, as a text.");
     }
     if (!code.some((path) => isTest(path) && /catalogue\.json/.test(read(path)))) report("catalogue", "tests", "Add a test that compares catalogue.json with what the code really offers.");
   }
@@ -404,16 +298,14 @@ const PLACES = {
 const LAYERS = Object.keys(PLACES).filter((kind) => PLACES[kind].uses);
 const mapBefore = JSON.parse(onMain("standard.json") ?? "{}");
 const map = (Array.isArray(settings.map) ? settings.map : []).filter((line) => typeof line?.path === "string");
-const oldCode = settings.old ?? [];
 /** Code that stays without Effect, and why. */
 const plain = settings.plain ?? {};
 const under = (start, path) => path === start || (start.endsWith("/") && path.startsWith(start));
-const isOld = (path) => oldCode.some((start) => under(start, path));
 /** An entry of `plain` belongs to one line of the map. What has a line of its own below it keeps its rules. */
 const kindOfEntry = (start) => byLength.find((each) => under(each.path, start))?.kind;
 const isPlain = (path) => Object.keys(plain).some((start) => under(start, path) && kindOf(path) === kindOfEntry(start));
 /** The rules about Effect do not hold here. A rule in `plain` keeps all but those that say to use Effect. */
-const isApart = (path) => isOld(path) || (isPlain(path) && kindOf(path) !== "rules");
+const isApart = (path) => isPlain(path) && kindOf(path) !== "rules";
 const byLength = [...map].sort((a, b) => b.path.length - a.path.length);
 /** A test is a test wherever it is. Everything else has the kind of the closest line. */
 /** Helpers of tests that stand beside the code, such as `start.testing.ts`, are tests too. */
@@ -506,11 +398,10 @@ const wrongImports = (path, kind, { imports, bare }) => {
       const line = `${path}:${lineAt(bare, at)}`;
       const isBridge = ["start", "runtime"].includes(other);
       if (kind === "pages" && isForPages(target)) continue;
-      if (["tests", "script"].includes(kind) || (isBridge && (isOld(path) || ["start", "runtime", "index"].includes(kind)))) continue;
+      if (["tests", "script"].includes(kind) || (isBridge && ["start", "runtime", "index"].includes(kind))) continue;
       if (other === "tests" || other === "script") wrong.push([target, line, `${target} is a ${other === "tests" ? "test" : "script"}, and nothing that ships may use it. Move what both need: ${home(path, "rules", "services", "data")}.`]);
       else if (isBridge) wrong.push([target, line, `${target} puts everything together, so nothing below it may use it. Return an Effect, and say what it needs with a service.`]);
       else if (PLACES[kind].uses && !PLACES[kind].uses.includes(other)) wrong.push([target, line, `${kind} cannot use ${target}, which is ${other}. ${PLACES[kind].instead}. Here: ${home(path, ...PLACES[kind].uses.filter((each) => each !== kind), other)}.`]);
-      else if (LAYERS.includes(kind) && !isOld(path) && isOld(target) && ["services", "actions", "edge"].includes(other)) wrong.push([target, line, `${target} is old code. Only the runtime file calls it. Move what you need first.`]);
     }
   }
   return wrong;
@@ -540,10 +431,6 @@ if (settings.map) {
     }
   for (const path of code) if (!kindOf(path)) report("map", path, `This file fits no line of the map in standard.json. Code has its place by its kind: ${home(path, ...LAYERS)}. Only a new part of the product gets a new line.`);
 }
-for (const start of oldCode) {
-  if (!code.some((path) => under(start, path))) report("map", start, "Nothing old is there any more. Remove it from `old` in standard.json.");
-  if (mapBefore.map && !mapBefore.old?.some((before) => under(before, start))) report("map", start, "`old` only gets shorter. Write this the new way: docs/effect.md of agent-kit shows it.");
-}
 /** The libraries that a program without Effect must not load. */
 const HEAVY = /^(effect|@effect\/[\w-]+|zod|hono|@hono\/[\w-]+|@modelcontextprotocol\/[\w-]+)(\/|$)|^@[\w-]+\/[\w-]+\/effect(\/|$)/;
 /** The way from a file to such a library, over everything that loads with it. */
@@ -561,7 +448,7 @@ for (const [start, why] of Object.entries(plain)) {
   if (typeof why !== "string" || !/\S\s+\S/.test(why)) report("map", start, `Say in \`plain\` in one sentence why this stays without Effect. ${WHEN_PLAIN}`);
   if (!code.some((path) => under(start, path))) report("map", start, "Nothing is there any more. Remove it from `plain` in standard.json.");
   if (!["client", "start", "rules"].includes(kindOfEntry(start))) report("map", start, `Only code of kind \`rules\`, \`client\` and \`start\` can be in \`plain\`, as a line of the map or a part of one. ${WHEN_PLAIN} Everything else is written with Effect.`);
-  if (mapBefore.map && ![...Object.keys(mapBefore.plain ?? {}), ...(mapBefore.old ?? [])].some((before) => under(before, start))) report("map", start, "`plain` only gets shorter. Write this with Effect: docs/effect.md of agent-kit shows it.");
+  if (mapBefore.map && !Object.keys(mapBefore.plain ?? {}).some((before) => under(before, start))) report("map", start, "`plain` only gets shorter. Write this with Effect: docs/effect.md of agent-kit shows it.");
 }
 for (const path of code.filter(isPlain)) {
   // A rule can use `Schema` and `Result` like any other. The start file of a process shows what that process loads.
@@ -577,194 +464,54 @@ if (hasOwnChecker) {
   if (mapBefore.map && mapBefore.places === undefined) report("map", settings.places, "Use the shared rules about imports, as before.");
 }
 
-// 9. The patterns: what the type check lets through, and old habits. Only in code that has moved to Effect.
-const SHARED = {
-  "@agent-kit/product": ["effect/ai", "effect/crypto", "effect/http", "effect/http-api", "effect/persistence", "effect/rpc", "effect/schema", "effect/sql", "effect/workflow", "effect/FileSystem", "effect/Path", "effect/PlatformError", "effect/Schema", "@effect/platform-node"],
-  "@agent-kit/database": ["effect/crypto", "effect/persistence", "effect/reactivity", "effect/sql", "@effect/sql-pg", "@effect/sql-pglite"],
-  "@agent-access/client": ["effect/crypto", "effect/http", "effect/http-api", "effect/jose", "effect/Schema"],
-};
-const isShared = (path) => Object.hasOwn(SHARED, packageOf(path)?.name ?? "");
-const STARTS = ["@effect/platform-node/NodeRuntime", "@effect/platform-node/NodeServices", "@effect/platform-bun/BunRuntime", "@effect/platform-bun/BunServices"];
-const ON_PAGES = ["effect/reactivity", "@effect/atom-react"];
-/** A product that may not take @agent-kit/product names one edge file in `ownEdge`, and only that file has these. */
-const IN_OWN_EDGE = ["effect/http", "@effect/platform-node"];
+// 9. What was given up. The linter has the rules about the code itself.
+/** They wrap unstable parts of Effect for the products. */
+const isShared = (path) => ["@agent-kit/product", "@agent-kit/database", "@agent-access/client"].includes(packageOf(path)?.name);
+/** A product that may not take @agent-kit/product names one edge file in `ownEdge`, and only that file has `effect/http`. */
 const ownEdge = typeof settings.ownEdge === "string" ? settings.ownEdge : undefined;
 if (settings.ownEdge !== undefined) {
   if (!ownEdge || !known.has(ownEdge) || kindOf(ownEdge) !== "edge") report("map", "standard.json", "`ownEdge` is the path of one file of kind `edge`. A second file is not allowed: let the first one serve all routes.");
   if (manifests.some(([, manifest]) => Object.hasOwn(usesOf(manifest), "@agent-kit/product"))) report("map", "standard.json", "Remove `ownEdge`. This repository has @agent-kit/product, which has the edges for MCP and HTTP.");
 }
-const IN_TESTS = ["effect/testing", "@effect/vitest", "@effect/platform-node", "@effect/platform-bun", ...ON_PAGES];
-const UNSTABLE = /^effect\/(ai|chat|cli|cluster|crypto|devtools|eventlog|graphql|http|http-api|jose|net|observability|persistence|process|protobuf|reactivity|rpc|schema|socket|sql|testing|ui|workers|workflow)(\/|$)/;
 const OUTSIDE = /^(node:)?(fs|child_process|cluster|dgram|dns|http|http2|https|net|readline|sqlite|timers|tls|worker_threads)(\/|$)|^(pg|postgres|@electric-sql\/pglite)(\/|$)|^bun:sqlite$/;
-const DATABASE = /^@agent-kit\/database(\/|$)/;
 const OLD_LIBRARIES = /^(zod|hono|@hono\/[\w-]+|@modelcontextprotocol\/(sdk|server|node|hono|express))(\/|$)/;
-const DRAWS = /^hono\/(jsx|html|css)(\/|$)/;
-/** The modules of Effect that do something, and are not data. */
-const RUNS = /^(Effect|Layer|LayerMap|Context|ManagedRuntime|Runtime|Scope|Fiber\w*|Stream|Sink|Channel|Schedule|Queue|PubSub|Deferred|Ref|SubscriptionRef|SynchronizedRef|Semaphore|Latch|Cache|ScopedCache|RcMap|RcRef|Pool|Clock|Random|Console|Config|ConfigProvider|Logger|Tracer|Metric)$/;
-/** The names that code has for the module `Effect`. */
-const effectNames = (imports) => ["Effect", ...imports.filter(({ wanted }) => /^effect(\/Effect)?$/.test(wanted)).flatMap(({ names }) => names.filter(([name, as]) => as && name === "Effect").map(([, as]) => as))];
-const brands = new Set(["Caller"]);
-for (const path of code) {
-  const { bare, spoken } = partsOf(path);
-  for (const [, name] of spoken.matchAll(/\bbrand\(\s*["'`]([A-Z]\w*)["'`]/g)) brands.add(name);
-  for (const [, name] of bare.matchAll(/\bconst\s+([A-Z]\w*)\s*=[^;=]*?\bbrand\(/g)) brands.add(name);
-}
-const inCode = LAYERS.filter((kind) => !["pages", "views"].includes(kind));
-const GUIDE = "docs/effect.md of agent-kit";
-/** `kinds`: where it holds. `shared`: also in the shared packages. `withEffect`: what it says to do loads Effect, so it does not hold in `plain`. `find` gets `E`, the names of Effect. `planted`: the mistake that `--prove` plants. `rule`: the rule of scripts/lint that stands in its place. */
-/** What stands between two brackets, with brackets in it up to six deep. */
-const INSIDE = Array.from({ length: 6 }).reduce((inner) => `(?:[^()]|\\(${inner}\\))*`, "[^()]*");
-const PATTERNS = [
-  { what: "orDie", rule: "no-or-die", kinds: LAYERS, find: (E) => `${E}\\.orDie\\b`, planted: "export const planted = Effect.orDie(work);", fix: "An expected error becomes a crash here. Handle it with `Effect.catchTag`, or let the caller see it in the type. Only the start and runtime files may use `Effect.orDie`" },
-  { what: "detach", rule: "no-detached-work", kinds: LAYERS, find: (E) => `${E}\\.forkDetach\\b`, planted: "export const planted = Effect.forkDetach(work);", fix: "Nobody stops this work or sees its error. Use `Effect.forkScoped` in the layer of a service, or a job if it must survive a restart" },
-  { what: "catch all", rule: "no-catch-all", kinds: ["services", "actions", "rules", "data", "settings", "client"], find: (E) => `${E}\\.(catch|catchEager|catchCause|catchDefect|orElseSucceed|option)\\b|${E}\\.ignore(Cause)?\\b(?!\\s*\\(${INSIDE}?\\blog\\s*:)`, planted: "export const planted = Effect.catch(work, () => Effect.succeed(1));", fix: "This hides every error, also those that come later. Name the one you mean: `Effect.catchTag(\"NoteNotFound\", ...)`. To drop the error of a clean-up, write `Effect.ignore({ log: true })`" },
-  { what: "run", rule: "no-run", kinds: inCode, find: (E) => `${E}\\.run(Promise|Sync|Fork|Callback)\\w*|\\bManagedRuntime\\.make\\b|(?<=[\\w)])\\.run(Promise|PromiseExit|Fork|Callback)\\(`, planted: "export const planted = Effect.runPromise(work);", fix: "Return the Effect. It is run in one file of each package, the one of kind `runtime` or `start`" },
-  { what: "promise", rule: "no-effect-promise", kinds: inCode, find: (E) => `${E}\\.promise\\b`, planted: "export const planted = Effect.promise(() => old());", fix: "A rejected promise becomes a crash here. For a library use `Effect.tryPromise({ try, catch })` with an error of your own. Old code of ours is moved, or called in the runtime file" },
-  { what: "names of Effect", rule: "full-effect-names", shared: true, kinds: LAYERS, find: (E) => `\\}\\s*=\\s*${E}\\s*[;\\n]|${E}\\s*\\[|${E}\\s*\\?\\.`, planted: "export const { orDie } = Effect;", fix: "Write `Effect.name` in full, so that people and checks see what is used" },
-  { what: "throw", rule: "no-throw", kinds: ["edge", "actions", "services", "settings"], find: () => "(?<![\\w$.])throw\\s+[\\w$(]|(?<!\\bdie\\(\\s*|\\bdieSync\\(\\s*\\(\\)\\s*=>\\s*)\\bnew\\s+(Error|TypeError|RangeError|AggregateError)\\s*\\(", planted: 'export const planted = () => { throw new Error("no"); };', fix: "Write `return yield* new NoteNotFound({ ... })`, a Schema.TaggedError with a status and `next`. For a bug of ours: `Effect.die(new Error(\"what broke\"))`" },
-  { what: "throw in a rule", rule: "no-throw-in-rules", withEffect: true, kinds: ["rules", "data"], find: () => "(?<![\\w$.])throw\\s+new\\s+(?!(Error|TypeError|RangeError)\\b)[\\w$]", planted: "export const planted = () => { throw new NotANote(); };", fix: "A rule returns what can go wrong: `Result.fail(new NotANote({ ... }))`. `throw new Error()` is only for a bug" },
-  { what: "environment", shared: true, kinds: inCode.filter((kind) => kind !== "settings").concat("start", "runtime"), find: () => "\\bprocess\\s*\\??\\.\\s*env\\b|\\bprocess\\s*\\[|\\benv\\b[^{};]*\\}\\s*=\\s*process\\b|\\b(Bun|Deno)\\s*\\.\\s*env\\b", planted: "export const planted = process.env.PORT;", fix: "Read it with `Config` in the file of kind `settings`, and take it from there" },
-  { what: "lock of promises", rule: "no-promise-lock", withEffect: true, kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use the `lock` of a transaction or `makeLanes` of @agent-kit/product, for something that is loaded once `Cache`, for something that is shared and closed `RcMap`, and for work that must end before the program does `FiberSet`" },
-  { what: "timer", kinds: inCode, find: () => "(?<![\\w$.])(setTimeout|setInterval|setImmediate)\\s*\\(", planted: "export const planted = () => setTimeout(() => {}, 10);", fix: "Use `Effect.sleep`, `Effect.timeout` or `Schedule`, so that a test moves the clock. Work that must happen later is a job" },
-  { what: "JSON.parse", rule: "no-json-parse", withEffect: true, kinds: inCode, find: () => "(?<!\\bResult\\s*\\.\\s*try\\s*\\(\\s*\\{\\s*try\\s*:\\s*\\(\\s*\\)\\s*:\\s*unknown\\s*=>\\s*)\\bJSON\\s*\\.\\s*parse\\b", planted: 'export const planted = JSON.parse("1");', fix: "Decode it: `Schema.decodeUnknownEffect(Schema.fromJsonString(Note))`, or `decodeUnknownResult` in a rule. If a person has to read where the mistake is: `Result.try({ try: (): unknown => JSON.parse(text), catch })`, and decode that" },
-  { what: "clock in a rule", rule: "no-clock-in-rules", shared: true, kinds: ["rules", "data"], find: () => "\\bDate\\s*\\.\\s*now\\b|\\bnew\\s+Date\\s*(\\(\\s*\\)|(?![\\s\\w(]))|\\bperformance\\s*\\.\\s*now\\b", planted: "export const planted = () => Date.now();", fix: "A rule has no clock. Take the time as a value from the service, which reads `Clock` or `DateTime.now`" },
-  { what: "cast", kinds: LAYERS, find: () => `(?<![\\w$.])as\\s+(${[...brands].join("|")})\\b(?!\\s*[,}])|(?<![\\w$.])as\\s+never\\b`, planted: 'export const planted = "x" as never;', fix: "A cast skips the check. Make the value with its schema: `NoteId.make(...)` for one of ours, `Schema.decodeUnknownEffect(NoteId)` for one from outside. If a library has a wrong type, decode what it gives, or check it with `Predicate`" },
-];
-const patternsFor = (path, kind) => PATTERNS.filter(({ kinds, shared, withEffect }) => kinds.includes(kind) && (shared || !isShared(path)) && !(withEffect && isPlain(path)));
-/** What the patterns say about one file, as `[line, message]`. */
-const habits = (path, kind, { bare, spoken, imports }) => {
-  const found = [];
-  const shared = isShared(path);
-  const E = `(?<![\\w$])(?:${effectNames(imports).map((name) => RegExp.escape(name)).join("|")})`;
-  for (const { find, fix } of patternsFor(path, kind))
-    for (const match of bare.matchAll(new RegExp(find(E), "g"))) found.push([lineAt(bare, match.index), `${fix}. See ${GUIDE}.`]);
-  for (const { wanted, names, at } of imports) {
-    const say = (text) => found.push([lineAt(bare, at), text]);
-    if (OLD_LIBRARIES.test(wanted) && !(kind === "views" && DRAWS.test(wanted)) && LAYERS.concat("start", "runtime").includes(kind)) say(`Do not use ${wanted}. Schemas are \`Schema\` of effect, and ${ownEdge ? `routes are in ${ownEdge}` : "tools and routes are made from an `action` of @agent-kit/product"}. See ${GUIDE}.`);
-    if (UNSTABLE.test(wanted) && !shared && kind !== "tests" && kind !== "script" && !(kind === "pages" && ON_PAGES.some((name) => under(`${name}/`, `${wanted}/`))) && !(path === ownEdge && /^effect\/http(\/|$)/.test(wanted))) say(`${wanted} is unstable, and only the shared packages use it${ownEdge ? ` and effect/http in ${ownEdge}` : ""}. Take what you need from ${ownEdge ? "" : "@agent-kit/product, "}@agent-kit/database or @agent-access/client. If it is missing there, add it there.`);
-    if ((OUTSIDE.test(wanted) || (DATABASE.test(wanted) && names.some(([name]) => /^(Database|Files|Jobs|openDatabase)$/.test(name)))) && ["rules", "data", "actions", "pages", "views"].includes(kind)) say(`${PLACES[kind].instead}. ${wanted} belongs in ${home(path, "services") || "a service"}.`);
-    if (/^effect\/Effect$/.test(wanted) && names.length && names.some(([name]) => name !== "Effect")) say('Import `{ Effect } from "effect"` and write `Effect.name` in full.');
-    if (kind === "rules" && (/^@effect\//.test(wanted) || (/^effect(\/|$)/.test(wanted) && [wanted.slice("effect/".length), ...names.map(([name]) => name)].some((name) => RUNS.test(name))))) say(`A rule is a plain function without Effect. Take only \`Schema\`, \`Result\` and other data from it. Return the value, or a \`Result\` if something can go wrong.${isPlain(path) ? " In `plain` it may give a promise too." : ""}`);
-    if (/^@agent-kit\/product\/effect/.test(wanted) && inCode.includes(kind) && names.some(([name]) => name === "bridge")) say("Return the Effect. Only the file of kind `runtime` has a `bridge` to promises.");
-    if (/^(node:)?process$/.test(wanted) && names.some(([name]) => name === "env") && kind !== "settings" && kind !== "tests" && kind !== "script") say("Read it with `Config` in the file of kind `settings`.");
-  }
-  return found;
-};
 if (settings.map) {
-  const allowed = new Set(settings.wrongImports);
-  for (const each of allowed) if (mapBefore.map && !mapBefore.wrongImports?.includes(each)) report("map", each, "`wrongImports` only gets shorter. Move the code to where it belongs.");
-  const seen = new Set();
   for (const path of code) {
     const kind = kindOf(path);
     if (!kind) continue;
     const parts = partsOf(path);
     if (kind === "index" && /\S/.test(parts.bare.replace(/\bexport\s+(type\s+)?(\{[^{}]*\}|\*(\s*as\s+[\w$]+)?)\s*from\s*(["'])[^"']*\4\s*;?|\bimport\s*(["'])[^"']*\5\s*;?|^#!.*/g, ""))) report("map", path, 'A file of kind `index` has only lines such as `export { Notes } from "./notes.ts"`. Move the rest into a file of its kind.');
     if (!hasOwnChecker)
-      for (const [target, place, fix] of wrongImports(path, kind, parts)) {
-        seen.add(`${path} -> ${target}`);
-        if (!allowed.has(`${path} -> ${target}`)) report("layer", place, fix);
-      }
-    // The linter has these rules for those who have changed.
-    if (!isNew && !isApart(path)) for (const [line, fix] of habits(path, kind, parts)) report("pattern", `${path}:${line}`, fix);
+      for (const [, place, fix] of wrongImports(path, kind, parts)) report("layer", place, fix);
   }
-  for (const each of allowed) if (!seen.has(each)) report("map", each, "This import is gone. Remove it from `wrongImports` in standard.json.");
-  if (!oldCode.length)
-    for (const [path, { dependencies }] of manifests)
-      for (const name of Object.keys(dependencies ?? {})) if (OLD_LIBRARIES.test(name) && !isOld(path) && !(name === "hono" && map.some(({ kind }) => kind === "views"))) report("pattern", path, `Remove ${name}. This repository has moved to Effect. A client that only tests use goes into devDependencies.`);
+  for (const [path, { dependencies }] of manifests)
+    for (const name of Object.keys(dependencies ?? {})) if (OLD_LIBRARIES.test(name) && !(name === "hono" && map.some(({ kind }) => kind === "views"))) report("pattern", path, `Remove ${name}. This repository has moved to Effect. A client that only tests use goes into devDependencies.`);
 }
 
-// 10. The type check knows Effect. The list of rules is here, and `--write` makes effect.json from it and from the map.
-const HOLD = {
-  // Wrong code.
-  always: ["classSelfMismatch", "duplicatePackage", "effectFnImplicitAny", "emptySchemaStructInTool", "errorPayloadShadowsName", "experimentalApiUsage", "floatingEffect", "floatingEffectInVitest", "genericEffectServices", "missingEffectContext", "missingEffectError", "missingLayerContext", "missingReturnYieldStar", "missingStarInYieldEffectGen", "nonObjectEffectServiceType", "obsoleteMatchImport", "obsoleteSchemaImport", "outdatedApi", "overriddenSchemaConstructor", "promiseInEffectSuccess", "schemaClassObjectLiteral", "schemaLiteralNonFinite", "schemaOpaqueInstanceMember", "unstableApiUsage", "catchUnfailableEffect", "effectFnIife", "effectGenUsesAdapter", "effectInFailure", "effectInVoidSuccess", "layerMergeAllWithDependencies", "lazyPromiseInEffectSync", "multipleEffectProvide", "returnEffectInGen", "scopeInLayerEffect", "serviceNotAsClass"],
-  // What a product must not do, and a test or a script may.
-  product: ["anyUnknownInErrorContext", "schemaClassMissingBrand", "unsafeEffectTypeAssertion", "effectTryWithoutCatch", "globalErrorInEffectCatch", "globalErrorInEffectFailure", "leakingRequirements", "preferUnsafeConstructor", "runEffectInsideEffect", "schemaSyncInEffect", "tryCatchInEffectGen", "unknownInEffectCatch", "abortControllerInEffect", "promiseAllInEffect", "promiseRaceInEffect", "missingConcurrencyOption", "effectFnOpportunity", "preferSchemaTaggedError", "processEnvInEffect", "globalConsoleInEffect", "globalFetchInEffect", "globalTimersInEffect", "globalRandomInEffect", "globalDateInEffect", "cryptoRandomUUIDInEffect", "strictEffectProvide", "extendsNativeError", "asyncFunction", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalFetch", "globalRandom", "globalTimers", "processEnv", "schemaSync"],
-};
-/** The rules that do not hold for a kind. */
-const LOOSE = {
-  start: ["strictEffectProvide", "schemaSync"],
-  // HttpClient of Effect is unstable. Inside `Effect.tryPromise` a request has a typed error and a signal that stops it. Outside it is refused.
-  services: ["globalFetchInEffect"],
-  client: ["globalFetchInEffect"],
-  runtime: ["strictEffectProvide", "extendsNativeError"],
-  settings: ["processEnv", "processEnvInEffect"],
-  // A date from a text is a value. The clock is refused by the patterns.
-  rules: ["globalDate"],
-  data: ["globalDate"],
-  views: ["globalDate"],
-  // A browser may get a page without Effect.
-  pages: ["asyncFunction", "extendsNativeError", "newPromise", "cryptoRandomUUID", "globalConsole", "globalDate", "globalFetch", "globalFetchInEffect", "globalRandom", "globalTimers", "schemaSync", "strictEffectProvide", "missingConcurrencyOption"],
-  script: HOLD.product,
-  tests: HOLD.product,
-};
-/** What a rule in `plain` may have: it gives promises, and its errors are classes of JavaScript. */
-const PLAIN_RULE = ["asyncFunction", "newPromise", "extendsNativeError"];
-/** The shared packages wrap these for the products, so they use them. */
-const WRAPPED = ["asyncFunction", "cryptoRandomUUID", "cryptoRandomUUIDInEffect", "effectFnOpportunity", "extendsNativeError", "globalConsole", "globalConsoleInEffect", "globalFetch", "globalFetchInEffect", "globalTimers", "globalTimersInEffect", "leakingRequirements", "newPromise", "preferSchemaTaggedError", "strictEffectProvide"];
-const severities = (rules, level) => Object.fromEntries(rules.map((rule) => [rule, level]));
-const globs = (path) => (path.endsWith("/") ? `${path}**/*` : path);
-/** The settings of the type check for this repository. */
-const effectSettings = () => {
-  const overrides = [];
-  const loosen = (include, rules, allowed) => include.length && overrides.push({ include, options: { ...(rules.length && { diagnosticSeverity: severities(rules, "off") }), ...(allowed && { allowedUnstableApis: allowed }) } });
-  const allowed = { start: STARTS, runtime: STARTS, pages: ON_PAGES, script: IN_TESTS, tests: IN_TESTS };
-  // The last entry counts, and the closest line has to. So a line inside one of another kind comes after it, and says what is different.
-  const around = (line) => byLength.find((each) => each !== line && each.path !== line.path && under(each.path, line.path));
-  const isInside = (line) => (around(line)?.kind ?? line.kind) !== line.kind;
-  for (const [kind, rules] of Object.entries(LOOSE)) loosen(map.filter((line) => line.kind === kind && !isInside(line)).map((line) => globs(line.path)), rules, allowed[kind]);
-  for (const line of byLength.filter(isInside).reverse()) {
-    const [here, there] = [line.kind, around(line).kind].map((kind) => ({ off: LOOSE[kind] ?? [], unstable: allowed[kind] ?? [] }));
-    const changes = { ...severities(there.off.filter((rule) => !here.off.includes(rule)), "error"), ...severities(here.off.filter((rule) => !there.off.includes(rule)), "off") };
-    const options = { ...(Object.keys(changes).length && { diagnosticSeverity: changes }), ...(here.unstable !== there.unstable && (here.unstable.length || there.unstable.length) && { allowedUnstableApis: here.unstable }) };
-    if (Object.keys(options).length) overrides.push({ include: [globs(line.path)], options });
-  }
-  if (ownEdge) loosen([ownEdge], [], IN_OWN_EDGE);
-  // From the widest entry to the closest, and inside each from the widest line to the closest, because the last one counts.
-  for (const start of Object.keys(plain).sort((a, b) => a.length - b.length)) {
-    const mine = kindOfEntry(start);
-    const off = mine === "rules" ? PLAIN_RULE : HOLD.product;
-    loosen([globs(start)], off);
-    for (const line of byLength.filter((each) => each.path !== start && under(start, each.path) && !isOld(each.path)).reverse()) {
-      const on = off.filter((rule) => !LOOSE[line.kind]?.includes(rule));
-      if (line.kind !== mine) on.length && overrides.push({ include: [globs(line.path)], options: { diagnosticSeverity: severities(on, "error") } });
-      else if (around(line)?.kind !== mine) loosen([globs(line.path)], off);
-    }
-  }
-  const folders = ["test", "tests", "e2e", "evals", "checks", "pilot"].map((name) => `**/${name}/**/*`);
-  loosen([...folders, "**/*.test.*", "**/*.spec.*", "**/*.testing.*", "**/*.config.*", "**/generated/**/*", "**/vendor/**/*", ...(settings.skip ?? []).map(globs), ...oldCode.map(globs)], HOLD.product, IN_TESTS);
-  // After the line for tests, because the last list of unstable modules counts, and their tests use the same ones.
-  for (const { name, folder } of packages) if (Object.hasOwn(SHARED, name ?? "")) loosen([`${folder}**/*`], WRAPPED, [...SHARED[name], ...IN_TESTS.filter((each) => !SHARED[name].includes(each))]);
-  // The name of a folder with code of the product can look like one of tests.
-  const strict = map.filter((line) => line.path.endsWith("/") && isTest(line.path) && LAYERS.includes(line.kind) && !isApart(line.path));
-  for (const { path, kind } of strict) overrides.push({ include: [globs(path)], options: { diagnosticSeverity: severities(HOLD.product.filter((rule) => !LOOSE[kind]?.includes(rule) && !(isPlain(path) && PLAIN_RULE.includes(rule))), "error") } });
-  return { compilerOptions: { plugins: [{ name: "@effect/language-service", includeSuggestionsInTsc: false, diagnosticSeverity: severities([...HOLD.always, ...HOLD.product], "error"), allowedUnstableApis: [], overrides }] } };
-};
+// 10. What is made from the map: the settings of the linter, and the table in the guide.
 /** What a product calls this file, from its own folder. */
 const SELF = `${isInside ? "../../" : ""}scripts/standard.mjs`;
 const TABLE = [`<!-- map: made from standard.json by \`node ${SELF} --write\` -->`, "<!-- /map -->"];
 /** How many paths the guide shows of each kind. */
 const SHOWN = 4;
 /** At most ten lines, because every agent reads the guide in every session. */
-const shortTable = () => {
+const table = () => {
   const rows = [...LAYERS, "start"].map((kind) => {
     const paths = map.filter((line) => line.kind === kind || (kind === "start" && line.kind === "runtime")).map(({ path }) => `\`${path}\``);
     return paths.length && `| ${kind === "start" ? "start, runtime" : kind} | ${paths.slice(0, SHOWN).join(", ")}${paths.length > SHOWN ? ` and ${paths.length - SHOWN} more` : ""} | ${PLACES[kind].says} | ${PLACES[kind].uses?.join(", ") ?? "everything"} |`;
   }).filter(Boolean);
   return [TABLE[0], "", "| Kind | Where | What it is | May import |", "| --- | --- | --- | --- |", ...rows, "", "What each file holds stands in `map` of `standard.json`.", "", TABLE[1]].join("\n");
 };
-const table = () => {
-  if (isNew) return shortTable();
-  const kinds = [...new Set(map.map(({ kind }) => kind))];
-  const rows = map.map(({ path, kind, holds }) => `| \`${path}\` | ${kind} | ${holds.replaceAll("|", "\\|")} |`);
-  const uses = kinds.filter((kind) => PLACES[kind]).map((kind) => `| ${kind} | ${PLACES[kind].says} | ${PLACES[kind].uses?.join(", ") ?? (kind === "index" ? "what it shows" : "everything")} |`);
-  const apart = Object.entries(plain).map(([path, why]) => `| \`${path}\` | ${String(why).replaceAll("|", "\\|")} |`);
-  if (apart.length) rows.push("", "| Stays without Effect | Why |", "| --- | --- |", ...apart);
-  return [TABLE[0], "", "| Path | Kind | Holds |", "| --- | --- | --- |", ...rows, "", "| Kind | What it is | May import |", "| --- | --- | --- |", ...uses, "", TABLE[1]].join("\n");
-};
 const flat = (text) => text.replace(/-{3,}/g, "---").replace(/[ \t]+/g, " ").replace(/\n\s*\n/g, "\n").trim();
 /** What the new tools read: the linter, and the compiler for the unstable parts of Effect. Each with what has to be in it. */
-const places = isNew && topRules.rules ? { map, old: oldCode, plain: Object.keys(plain), isPlain, skip: settings.skip ?? [], shared: isInside ? [] : newWay.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))), wrapping: isInside ? newWay.wrappingIn(relative(top, root).replaceAll("\\", "/")) : [], ownEdge, lintsData: isInside && hasReason(settings.lintsData), isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))) } : undefined;
-const made = places ? [[lintSettings, newWay.settingsFor(topRules, places, jsonc(read(lintSettings)), !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", newWay.EFFECT]])] : [];
+const places = {
+  map, plain: Object.keys(plain), isPlain, skip: settings.skip ?? [], ownEdge,
+  shared: isInside ? [] : linter.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))),
+  wrapping: isInside ? linter.wrappingIn(relative(top, root).replaceAll("\\", "/")) : [],
+  lintsData: isInside && hasReason(settings.lintsData),
+  isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@agent-kit\/product\/html"/.test(read(path))),
+};
+const made = topRules.rules ? [[lintSettings, linter.settingsFor(topRules, places, lintNow, !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", linter.EFFECT]])] : [];
 if (lintParts && made.length) {
   const isIn = (part, path) => path === part || path.startsWith(`${part.replace(/\/$/, "")}/`);
   const linted = files.filter((path) => /\.[cm]?[jt]sx?$/i.test(path) && !made[0][1].ignorePatterns.some((pattern) => posix.matchesGlob(path, pattern)));
@@ -772,12 +519,11 @@ if (lintParts && made.length) {
   for (const part of lintParts.flat()) if (!linted.some((path) => isIn(part, path))) report("lint", "standard.json", `Remove "${part}" from \`lintParts\`. It is no folder or file with code.`);
   for (const path of linted) if (!lintParts.flat().some((part) => isIn(part, path))) report("lint", path, "Add its folder to `lintParts` in standard.json. No part of `lint` looks at it.");
 }
-if (process.argv.includes("--write") && settings.map && !problems.some(([rule]) => rule === "map")) {
+if (process.argv.includes("--write") && !problems.some(([rule]) => rule === "map")) {
   // A short list stands on one line, as formatters write it.
   const short = (text) => text.replace(/^(.*)\[\n([^[\]{}]*?)\n\s*\](,?)$/gm, (long, start, items, end) => [`${start}[${items.trim().replace(/\n\s*/g, " ")}]${end}`].map((line) => (line.length > 100 ? long : line))[0]);
   for (const [path, value] of made) writeFileSync(at(path), `${short(JSON.stringify(value, null, 2))}\n`);
-  if (usesEffect && !isNew) writeFileSync(at("effect.json"), `${short(JSON.stringify(effectSettings(), null, 2))}\n`);
-  if (!hasOwnChecker && files.includes("AGENTS.md")) {
+  if (settings.map && !hasOwnChecker && files.includes("AGENTS.md")) {
     const guide = read("AGENTS.md");
     const [from, to] = TABLE.map((mark) => guide.indexOf(mark));
     const heading = /^#+ where things go.*$/im.exec(guide);
@@ -798,53 +544,23 @@ if (usesEffect) {
       const wanted = name === "@effect/tsgo" ? TSGO : EFFECT;
       if (isEffect(name) && versionOf(name, given) !== wanted) report("effect", path, `Use ${name} ${wanted}, without a range. All repositories have the same version.`);
     }
-  if (!isNew && !manifests.some(([, manifest]) => usesOf(manifest)["@effect/tsgo"])) report("effect", "package.json", `Add @effect/tsgo ${TSGO} to devDependencies.`);
-  const typecheck = reaches("typecheck");
-  const started = [...typecheck.matchAll(/[\w./-]+\.[cm]?[jt]s\b/g)].map(([path]) => posix.normalize(path)).filter((path) => known.has(path)).map((path) => partsOf(path).spoken);
-  if (!isNew && !/\beffect-tsgo\b/.test([typecheck, ...started].join("\n")) || /(?<!effect-tsgo\s+)\btsc\b/.test(scripts.typecheck ?? "")) report("effect", "package.json", "Let `typecheck` run `effect-tsgo tsc` in place of `tsc`. It is the same compiler, and it knows Effect.");
-  if (isNew) {
-    if (isInside && files.includes("effect.json")) report("effect", "effect.json", `Remove it, and let tsconfig.json extend \`../../effect.json\`.`);
-    /** The file that says something to the compiler about Effect. */
-    const source = (path) => {
-      const own = jsonc(readFileSync(path, "utf8"));
-      const bases = [own.extends ?? []].flat().filter((each) => each.startsWith(".")).map((each) => join(dirname(path), each.endsWith(".json") ? each : `${each}.json`));
-      return own.compilerOptions?.plugins ? path : bases.filter((each) => existsSync(each)).map(source).findLast(Boolean);
-    };
-    for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)))
-      if (source(at(path)) !== join(top, "effect.json")) report("effect", path, "Let it extend `effect.json` at the top of the repository, by itself or through another tsconfig, and set no `plugins` of its own.");
-  }
-  const wanted = effectSettings().compilerOptions.plugins[0];
-  const isLoose = ({ options: { diagnosticSeverity, ...more } = {} }) => Object.keys(more).length > 0 || !Object.values(diagnosticSeverity ?? {}).every(isError);
-  const plugin = (path) => {
-    const own = jsonc(read(path));
-    const base = [own.extends ?? []].flat().filter((each) => each.startsWith(".")).map((each) => posix.join(posix.dirname(path), each.endsWith(".json") ? each : `${each}.json`));
-    const mine = own.compilerOptions?.plugins;
-    return mine ? { folder: posix.dirname(path), ...[mine].flat().find(({ name }) => name === "@effect/language-service") } : base.filter((each) => known.has(each)).map(plugin).findLast(Boolean);
+  if (isInside && files.includes("effect.json")) report("effect", "effect.json", `Remove it, and let tsconfig.json extend \`../../effect.json\`.`);
+  /** The file that says something to the compiler about Effect. */
+  const source = (path) => {
+    const own = jsonc(readFileSync(path, "utf8"));
+    const bases = [own.extends ?? []].flat().filter((each) => each.startsWith(".")).map((each) => join(dirname(path), each.endsWith(".json") ? each : `${each}.json`));
+    return own.compilerOptions?.plugins ? path : bases.filter((each) => existsSync(each)).map(source).findLast(Boolean);
   };
-  const isUnknown = !known.has("effect.json") && existsSync(at("effect.json"));
-  if (isUnknown && !isNew) report("effect", "effect.json", "Add it to git: `git add effect.json`. The standard reads only files that git knows.");
-  for (const path of isUnknown || isNew ? [] : ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path))) {
-    const found = plugin(path);
-    const same = (one) => (each) => JSON.stringify(each) === JSON.stringify(one);
-    const isStrict =
-      found?.folder === "." &&
-      found.diagnostics !== false &&
-      !found.ignoreEffectErrorsInTscExitCode &&
-      Object.keys(wanted.diagnosticSeverity).every((rule) => isError(found.diagnosticSeverity?.[rule])) &&
-      !found.allowedUnstableApis?.length &&
-      !found.allowedExperimentalApis?.length &&
-      (found.overrides ?? []).every((one) => !isLoose(one) || wanted.overrides.some(same(one))) &&
-      wanted.overrides.every((one) => isLoose(one) || found.overrides?.some(same(one)));
-    if (!isStrict) report("effect", path, 'Let it extend `effect.json` at the root, by itself or through another tsconfig, and set no `plugins` of its own. `node scripts/standard.mjs --write` makes that file from the map.');
-  }
+  for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)))
+    if (source(at(path)) !== join(top, "effect.json")) report("effect", path, "Let it extend `effect.json` at the top of the repository, by itself or through another tsconfig, and set no `plugins` of its own.");
   for (const path of code) if (/@effect-(diagnostics|expect-leaking)/.test(read(path))) report("silenced", path, "Remove the comment that switches a rule of Effect off. Where a rule does not hold follows from the kind of the file.");
 }
 
-// 11. Settings can look right and still do nothing. So when they change, lint and the compiler get code with a mistake, and have to notice.
+// 11. Settings can look right and still do nothing. So when they change, the linter gets code with a mistake, and has to notice.
 const MISTAKES = [
-  { by: "lint", code: "export const planted = (value: any): unknown => value;\n", says: /no-?explicit-?any/i, what: "an `any`" },
-  { by: "lint", code: "Promise.resolve(1);\nexport const planted = 1;\n", says: /no-?floating-?promises/i, what: "a lost promise" },
-  { by: "typecheck", code: "export const planted: number = true;\n", says: /TS2322/, what: "a wrong type" },
+  { code: "export const planted = (value: any): unknown => value;\n", says: /no-?explicit-?any/i, what: "an `any`" },
+  { code: "Promise.resolve(1);\nexport const planted = 1;\n", says: /no-?floating-?promises/i, what: "a lost promise" },
+  { code: "export const planted: number = true;\n", says: /TS2322/, what: "a wrong type" },
 ];
 const NEEDS = 'import { Effect } from "effect";\n';
 const WORK = `${NEEDS}declare const work: Effect.Effect<number, "no">;\n`;
@@ -865,7 +581,7 @@ const EFFECT_MISTAKES = [
 ];
 // With versions that do not belong together the linter can leave out a part of its work, and still say that all is fine.
 // So each run shows that every part of it works here. The judge does not run it, because it runs nothing of a change.
-if (isNew && resolve(import.meta.dirname, "..") === top && !problems.length) {
+if (resolve(import.meta.dirname, "..") === top && !problems.length) {
   const planted = `scripts/lint/planted-${process.pid}.ts`;
   const wanted = { "no-floating-promises": "rules with types", "floating-effect": "rules about Effect", "no-endless-retry": "our own rules", TS2322: "the types" };
   let output = "";
@@ -877,11 +593,23 @@ if (isNew && resolve(import.meta.dirname, "..") === top && !problems.length) {
     rmSync(join(top, planted), { force: true });
   }
   const missed = Object.entries(wanted).filter(([rule]) => !output.includes(rule)).map(([, what]) => what);
-  if (missed.length) problems.push(["proof", "package.json", `The linter does not run ${missed.join(", ")}. Run \`pnpm install\`, and keep the versions that the standard names. It says: ${output.trim().slice(0, 300) || "nothing"}`]);
+  if (missed.length) report("proof", "package.json", `The linter does not run ${missed.join(", ")}. Run \`pnpm install\`, and keep the versions that the standard names. It says: ${output.trim().slice(0, 300) || "nothing"}`);
 }
 const kebab = (rule) => rule.replace(/([a-z])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").toLowerCase();
 /** One mistake for each of our own rules that holds in code of a product. */
-const KIT_MISTAKES = PATTERNS.filter(({ rule }) => rule).map(({ rule, planted, what }) => [`kit/${rule}`, `${WORK}${planted}\n`, what]).concat([
+const KIT_MISTAKES = [
+  ["kit/no-or-die", "export const planted = Effect.orDie(work);", "an error that becomes a crash"],
+  ["kit/no-detached-work", "export const planted = Effect.forkDetach(work);", "work that nobody stops"],
+  ["kit/no-catch-all", "export const planted = Effect.catch(work, () => Effect.succeed(0));", "an error that is hidden"],
+  ["kit/no-run", "export const planted = Effect.runPromise(work);", "an Effect that is run here"],
+  ["kit/no-effect-promise", "export const planted = Effect.promise(() => old());", "a promise that can crash"],
+  ["kit/full-effect-names", "export const { orDie } = Effect;", "a function taken out of Effect"],
+  ["kit/no-throw", 'export const planted = () => { throw new Error("no"); };', "a throw"],
+  ["kit/no-throw-in-rules", "export const planted = () => { throw new NotANote(); };", "a throw in a rule"],
+  ["kit/no-promise-lock", "export const planted = new Map<string, Promise<void>>();", "a lock of promises"],
+  ["kit/no-json-parse", 'export const planted = JSON.parse("1");', "JSON that nobody checked"],
+  ["kit/no-clock-in-rules", "export const planted = () => Date.now();", "the clock in a rule"],
+].map(([rule, code, what]) => [rule, `${WORK}${code}\n`, what]).concat([
   ["kit/no-database-die", `${NEEDS}declare const read: Effect.Effect<number, { readonly _tag: "DatabaseBusy" }>;\nexport const planted = read.pipe(Effect.catchTag("DatabaseBusy", Effect.die));\n`, "an error of the database that becomes a crash"],
   ["kit/no-dying-loop", `${NEEDS}export const planted = Effect.forever(Effect.sleep("1 second"));\n`, "a loop that an error ends for good"],
   ["kit/no-endless-retry", `${WORK}export const planted = Effect.retry(work, {});\n`, "a retry without an end"],
@@ -895,81 +623,69 @@ const isOtherTop = () =>
   Object.keys(TOOLS).some((name) => JSON.parse(git("show", "origin/main:package.json") ?? "{}").devDependencies?.[name] !== house.devDependencies?.[name]);
 const changed =
   JSON.stringify(scriptsOnMain) !== JSON.stringify(scripts) ||
-  (isNew && isOtherTop()) ||
-  files.some((path) => /(^|\/)(tsconfig[^/]*\.json|biome\.jsonc?|(\.|kit\.)oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
+  isOtherTop() ||
+  files.some((path) => /(^|\/)(tsconfig[^/]*\.json|(\.|kit\.)oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
 if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === top && !problems.length && changed)) {
   /** One folder of each part that has code of the product. */
   const places = new Map();
   for (const path of code.filter((each) => /\.tsx?$/.test(each) && !/\.d\.ts$/.test(each) && !isTest(each) && !/^(scripts|examples?)\//.test(each) && each.includes("/")))
     if (!/\.config\./.test(path)) places.set(/^(.*?\bsrc)\//.exec(path)?.[1] ?? path.split("/").slice(0, path.startsWith("packages/") ? 2 : 1).join("/"), dirname(path));
-  /** One folder for each line of the map with code that has moved to Effect. A new file beside files with lines of their own has no line, and all rules hold. */
+  /** One folder for each line of the map with code on Effect. A new file beside files with lines of their own has no line, and all rules hold. */
   const moved = new Map();
   if (usesEffect && settings.map)
     for (const path of code.filter((each) => /\.tsx?$/.test(each) && LAYERS.includes(kindOf(each)) && !isApart(each) && Object.keys(usesOf(packageOf(each) ?? {})).includes("effect"))) {
       const planted = join(dirname(path), "planted-by-standard.ts");
       const line = byLength.find((each) => under(each.path, planted));
-      if (!isApart(planted) && (!line || LAYERS.includes(kindOf(planted)))) moved.set(line?.path ?? dirname(path), { folder: dirname(path), kind: line?.kind });
+      if (!isApart(planted) && (!line || LAYERS.includes(kindOf(planted)))) moved.set(line?.path ?? dirname(path), dirname(path));
     }
   for (const { path, kind } of map.filter((line) => PLACES[line.kind]?.uses)) {
     const file = path.endsWith("/") ? `${path}planted-by-standard.ts` : path;
-    const texts = isNew ? [] : patternsFor(file, kind);
-    for (const { what, planted } of texts) if (!isApart(file) && !habits(file, kindOf(file), (({ bare, spoken }) => ({ bare, spoken, imports: importsIn({ bare, spoken }) }))(strip(WORK + planted))).length) problems.push(["proof", path, `The standard does not notice "${what}" here. Tell the owner of agent-kit.`]);
-    const wrong = !hasOwnChecker && map.find((line) => ["services", "actions"].includes(line.kind) || (line.kind === "start" && !isOld(file)));
+    const wrong = !hasOwnChecker && map.find((line) => ["services", "actions"].includes(line.kind) || line.kind === "start");
     if (wrong && !PLACES[kind].uses.includes(wrong.kind)) {
       const target = code.find((each) => under(wrong.path, each) && kindOf(each) === wrong.kind);
       const text = strip(`import { planted } from "./${posix.relative(posix.dirname(file), target ?? file)}";\n`);
-      if (target && !wrongImports(file, kind, { ...text, imports: importsIn(text) }).length) problems.push(["proof", path, `The standard does not notice an import of ${target} here. Tell the owner of agent-kit.`]);
+      if (target && !wrongImports(file, kind, { ...text, imports: importsIn(text) }).length) report("proof", path, `The standard does not notice an import of ${target} here. Tell the owner of agent-kit.`);
     }
   }
   const manager = (house.packageManager ?? "npm").split("@")[0];
-  for (const by of (isNew ? ["lint"] : ["lint", "typecheck"]).filter((name) => scripts[name])) {
-    let left = [...places].flatMap(([part, folder], at) =>
-      MISTAKES.filter((one) => one.by === by || isNew).map((one, index) => ({ ...one, part, path: join(folder, `planted-by-standard-${at}-${index}.ts`) })),
-    );
-    if (by === "typecheck" && !isNew)
-      left.push(...[...moved].flatMap(([part, { folder, kind }], at) => {
-        const off = [...(LOOSE[kind] ?? []), ...(isPlain(join(folder, "planted-by-standard.ts")) ? PLAIN_RULE : []), ...(isShared(join(folder, "x")) ? ["unstableApiUsage", ...WRAPPED] : [])];
-        return EFFECT_MISTAKES.filter(([rule]) => !off.includes(rule)).map(([rule, text, what, name], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`\\(${rule}(InEffect)?\\)${name ? `|Cannot find name '${name}'` : ""}`), path: join(folder, `planted-effect-${at}-${index}.ts`) }));
-      }));
-    if (isNew)
-      left.push(...[...moved].flatMap(([part, { folder }], at) => {
-        const path = (index) => join(folder, `planted-effect-${at}-${index}.ts`);
-        const off = newWay.looseAt(topRules, made[0][1], path(0));
-        // `effect.json` allows some unstable parts for all code, and our own rule says for which.
-        const ofEffect = EFFECT_MISTAKES.filter(([rule]) => rule !== "unstableApiUsage" || !isShared(path(0))).map(([rule, ...rest]) => [rule === "unstableApiUsage" ? "kit/imports" : `effecttsgo/${kebab(rule)}`, ...rest]);
-        return [...ofEffect, ...KIT_MISTAKES]
-          .filter(([rule]) => !off.includes(rule))
-          .map(([rule, text, what, name], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`/${rule.replace("/", "\\(")}(-in-effect)?\\)${name ? `|Cannot find name '${name}'` : ""}`), path: path(index) }));
-      }));
-    const all = left.length;
-    // One command can hide the next, so what was noticed is taken out and the rest is tried again.
-    while (left.length) {
-      let output = "";
-      let failed = false;
-      try {
-        for (const { path, code: text } of left) writeFileSync(at(path), text);
-        const { status, stdout, stderr } = spawnSync(manager, ["run", by, ...(isNew ? ["--format", "unix"] : [])], { cwd: root, encoding: "utf8", maxBuffer: 1e9, timeout: 300_000 * (lintParts?.length ?? 1), env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
-        output = stdout + stderr;
-        failed = status !== 0;
-      } finally {
-        for (const { path } of left) rmSync(at(path), { force: true });
-      }
-      const missed = left.filter(({ path, says, line }) => {
-        const name = path.split("/").at(-1);
-        if (line) return !output.split("\n").some((each) => each.includes(name) && says.test(each));
-        for (let at = output.indexOf(name); at !== -1; at = output.indexOf(name, at + 1)) if (says.test(output.slice(Math.max(0, at - 300), at + 300))) return false;
-        return true;
-      });
-      if (failed && missed.length < left.length) {
-        left = missed;
-        continue;
-      }
-      // It never got to the code.
-      const why = failed && left.length === all && /^.*\b(error|cannot|not found)\b.*$/im.exec(output)?.[0].trim();
-      if (why && !output.includes("planted-")) problems.push(["proof", "package.json", `\`${manager} run ${by}\` ends before it looks at the code: ${why.slice(0, 200)}`]);
-      else for (const { part, what } of left) problems.push(["proof", part, `\`${manager} run ${by}\` does not notice ${what} here${failed ? "" : ", and ends well"}. Let it look at all code, and fail.`]);
-      break;
+  let left = [...places].flatMap(([part, folder], at) => MISTAKES.map((one, index) => ({ ...one, part, path: join(folder, `planted-by-standard-${at}-${index}.ts`) })));
+  left.push(...[...moved].flatMap(([part, folder], at) => {
+    const path = (index) => join(folder, `planted-effect-${at}-${index}.ts`);
+    const off = linter.looseAt(topRules, made[0][1], path(0));
+    // `effect.json` allows some unstable parts for all code, and our own rule says for which.
+    const ofEffect = EFFECT_MISTAKES.filter(([rule]) => rule !== "unstableApiUsage" || !isShared(path(0))).map(([rule, ...rest]) => [rule === "unstableApiUsage" ? "kit/imports" : `effecttsgo/${kebab(rule)}`, ...rest]);
+    return [...ofEffect, ...KIT_MISTAKES]
+      .filter(([rule]) => !off.includes(rule))
+      .map(([rule, text, what, name], index) => ({ part, what, code: text, line: true, says: new RegExp(`/${rule.replace("/", "\\(")}(-in-effect)?\\)${name ? `|Cannot find name '${name}'` : ""}`), path: path(index) }));
+  }));
+  const all = left.length;
+  // One command can hide the next, so what was noticed is taken out and the rest is tried again.
+  while (scripts.lint && left.length) {
+    let output = "";
+    let failed = false;
+    try {
+      for (const { path, code: text } of left) writeFileSync(at(path), text);
+      const { status, stdout, stderr } = spawnSync(manager, ["run", "lint", "--format", "unix"], { cwd: root, encoding: "utf8", maxBuffer: 1e9, timeout: 300_000 * (lintParts?.length ?? 1), env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
+      output = stdout + stderr;
+      failed = status !== 0;
+    } finally {
+      for (const { path } of left) rmSync(at(path), { force: true });
     }
+    const missed = left.filter(({ path, says, line }) => {
+      const name = path.split("/").at(-1);
+      if (line) return !output.split("\n").some((each) => each.includes(name) && says.test(each));
+      for (let at = output.indexOf(name); at !== -1; at = output.indexOf(name, at + 1)) if (says.test(output.slice(Math.max(0, at - 300), at + 300))) return false;
+      return true;
+    });
+    if (failed && missed.length < left.length) {
+      left = missed;
+      continue;
+    }
+    // It never got to the code.
+    const why = failed && left.length === all && /^.*\b(error|cannot|not found)\b.*$/im.exec(output)?.[0].trim();
+    if (why && !output.includes("planted-")) report("proof", "package.json", `\`${manager} run lint\` ends before it looks at the code: ${why.slice(0, 200)}`);
+    else for (const { part, what } of left) report("proof", part, `\`${manager} run lint\` does not notice ${what} here${failed ? "" : ", and ends well"}. Let it look at all code, and fail.`);
+    break;
   }
 }
 

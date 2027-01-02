@@ -1,13 +1,12 @@
 /** Code that stays without Effect, with its reason: hooks, pages, and the engine that a worker runs. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import {
   add,
   type Change,
   cases,
   copyOf,
+  type Folder,
   judged,
   line,
   MAP,
@@ -16,11 +15,11 @@ import {
   smallProduct,
 } from "./small-product.ts";
 
-let main: Awaited<ReturnType<typeof smallProduct>>;
+let main: Folder;
 before(async () => {
   main = await smallProduct();
 });
-after(() => main[Symbol.asyncDispose]());
+after(() => main[Symbol.dispose]());
 
 /** A hook that every prompt of an agent starts. It reads JSON, the environment and the clock by itself. */
 const hook =
@@ -53,7 +52,7 @@ const engine =
     }));
   };
 /** Before it had a map, so that `plain` may begin. */
-let without: Awaited<ReturnType<typeof smallProduct>>;
+let without: Folder;
 describe("Code that stays without Effect", () => {
   before(async () => {
     without = copyOf(main);
@@ -61,7 +60,7 @@ describe("Code that stays without Effect", () => {
     without.merge();
     settings(without, (now) => ({ ...now, map: MAP }));
   });
-  after(() => without[Symbol.asyncDispose]());
+  after(() => without[Symbol.dispose]());
   cases(
     () => without,
     {
@@ -110,23 +109,16 @@ describe("Code that stays without Effect", () => {
       "a start file": hook("", "src/hook.ts", "start"),
     },
   );
-  test("switches the rules off only there, and shows the reason", async () => {
-    await using product = copyOf(without);
+  test("switches the rules off only there", async () => {
+    using product = copyOf(without);
     hook()(product);
     product.write("src/other.ts", "export const read = async () => 1;\n");
     line(product, { path: "src/other.ts", kind: "client", holds: "another client file" });
-    const written = await product.standard("--write");
-    assert.ok(written.passed, written.says);
-    const found = await product.typecheck();
-    assert.equal(found.length, 1, found.join("\n"));
-    assert.match(found[0] ?? "", /^src\/other\.ts.*asyncFunction/);
-    assert.match(
-      readFileSync(join(product.folder, "AGENTS.md"), "utf8"),
-      /\| `src\/hook\.ts` \| Effect takes too long to load \|/,
-    );
+    assert.equal(await product.standard("--write"), "");
+    assert.deepEqual(await product.lint(), ["src/other.ts effecttsgo(async-function)"]);
   });
   test("follows the lines inside each other, whatever comes first in the list", async () => {
-    await using product = copyOf(without);
+    using product = copyOf(without);
     const inside: [string, string][] = [
       ["src/engine/", "rules"],
       ["src/engine/define/", "data"],
@@ -147,52 +139,25 @@ describe("Code that stays without Effect", () => {
       ...now,
       plain: { "src/hooks/words/": why, "src/hooks/": why, "src/engine/": why },
     }));
-    // The patterns find the timers in the rules as well. This is about the type check.
     await product.standard("--write");
-    const found = (await product.typecheck()).map((each) => each.replace(/\(.*\((\w+)\)$/, " $1"));
-    assert.deepEqual(found.sort(), [
-      "src/engine/define/kept/slow.ts globalTimers",
-      "src/engine/define/slow.ts asyncFunction",
-      "src/engine/define/slow.ts globalTimers",
-      "src/engine/slow.ts globalTimers",
-      "src/hooks/start.ts asyncFunction",
-      "src/hooks/start.ts globalTimers",
-      "src/hooks/words/slow.ts globalTimers",
+    assert.deepEqual(await product.lint(), [
+      "src/engine/define/kept/slow.ts effecttsgo(global-timers)",
+      "src/engine/define/slow.ts effecttsgo(async-function)",
+      "src/engine/define/slow.ts effecttsgo(global-timers)",
+      "src/engine/slow.ts effecttsgo(global-timers)",
+      "src/hooks/start.ts effecttsgo(async-function)",
+      "src/hooks/start.ts effecttsgo(global-timers)",
+      "src/hooks/words/slow.ts effecttsgo(global-timers)",
     ]);
   });
   describe("in an engine", () => {
-    const refused = (code: string, expected: RegExp): [RegExp, Change] => [expected, engine(code)];
     cases(
       () => without,
       {
-        "a clock": refused("export const now = () => Date.now();", /A rule has no clock/),
-        "a setting": refused("export const x = process.env.FONT;", /Read it with `Config`/),
-        "a timer": refused(
-          "export const x = () => setTimeout(() => {}, 1);",
-          /Use `Effect\.sleep`/,
-        ),
-        "a cast": refused('export const x = "x" as never;', /A cast skips the check/),
-        "a service": refused(
-          'import type { Notes } from "../notes.ts";',
+        "a service": [
           /rules cannot use src\/notes\.ts/,
-        ),
-        "files of the computer": refused('import "node:fs";', /node:fs belongs in services/),
-        "Effect itself": refused(
-          'import { Effect } from "effect";\nexport const x = Effect.succeed(1);',
-          /A rule is a plain function without Effect/,
-        ),
-        "a stream": refused(
-          'import { Stream } from "effect";\nexport const x = Stream.empty;',
-          /Take only `Schema`, `Result` and other data from it.* In `plain` it may give a promise too/,
-        ),
-        "a module of its own": refused(
-          'import * as Queue from "effect/Queue";\nexport const x = Queue.unbounded;',
-          /A rule is a plain function without Effect/,
-        ),
-        "the platform": refused(
-          'import { NodeServices } from "@effect/platform-node";\nexport const x = NodeServices;',
-          /A rule is a plain function without Effect/,
-        ),
+          engine('import type { Notes } from "../notes.ts";'),
+        ],
         "a worker that loads Effect through its engine": [
           /src\/worker\.ts:1\s+.*loads .*effect through src\/(engine\/fonts|rules|note)\.ts/,
           all(engine('export { append } from "../rules.ts";'), (product) => {
@@ -229,7 +194,7 @@ describe("Code that stays without Effect", () => {
       },
     );
     test("leaves what has a line of its own below it as it was", async () => {
-      await using product = copyOf(without);
+      using product = copyOf(without);
       engine()(product);
       const slow = "export const slow = async () => 1;\n";
       for (const [path, kind] of [
@@ -241,53 +206,61 @@ describe("Code that stays without Effect", () => {
       product.write("src/engine/store.test.ts", slow);
       product.write("src/engine/editor/draw.ts", slow);
       product.write("src/engine/editor/draw.test.ts", slow);
-      const { passed, says } = await product.standard("--write");
-      assert.ok(passed, says);
-      const found = await product.typecheck();
-      assert.equal(found.length, 1, found.join("\n"));
-      assert.match(found[0] ?? "", /^src\/engine\/store\.ts.*asyncFunction/);
       add("src/engine/store.ts", 'export const x: unknown = JSON.parse("1");')(product);
-      assert.match(
-        (await product.standard("--write")).says,
-        /src\/engine\/store\.ts:\d+\s+Decode it/,
-      );
+      assert.equal(await product.standard("--write"), "");
+      assert.deepEqual(await product.lint(), [
+        "src/engine/store.ts effecttsgo(async-function)",
+        "src/engine/store.ts kit(no-json-parse)",
+      ]);
     });
     test("holds all other rules, and proves it", async () => {
-      await using product = copyOf(without);
+      using product = copyOf(without);
       engine()(product);
-      const written = await product.standard("--write");
-      assert.ok(written.passed, written.says);
-      assert.deepEqual(await product.typecheck(), []);
-      const { passed, says } = await product.standard("--prove");
-      assert.ok(passed, says);
-      product.write(
-        "src/engine/more.ts",
-        'export const a = () => fetch("https://example.com");\nexport const b = () => Math.random();\nexport const c = () => crypto.randomUUID();\n',
-      );
+      assert.equal(await product.standard("--write", "--prove"), "");
+      assert.deepEqual(await product.lint(), []);
+      // Each refused code has a file of its own, so that each is seen by itself.
+      const refused: Readonly<Record<string, readonly [code: string, rule: string]>> = {
+        fetch: ['export const x = () => fetch("https://example.com");', "effecttsgo(global-fetch)"],
+        random: ["export const x = () => Math.random();", "effecttsgo(global-random)"],
+        uuid: ["export const x = () => crypto.randomUUID();", "effecttsgo(crypto-random-uuid)"],
+        clock: ["export const x = () => Date.now();", "kit(no-clock-in-rules)"],
+        setting: ["export const x = process.env.FONT;", "effecttsgo(process-env)"],
+        timer: ["export const x = () => setTimeout(() => {}, 1);", "effecttsgo(global-timers)"],
+        cast: ['export const x = "x" as never;', "typescript(no-unsafe-type-assertion)"],
+        files: ['import "node:fs";', "kit(imports)"],
+        effect: [
+          'import { Effect } from "effect";\nexport const x = Effect.succeed(1);',
+          "kit(imports)",
+        ],
+        stream: [
+          'import { Stream } from "effect";\nexport const x = Stream.empty;',
+          "kit(imports)",
+        ],
+        queue: [
+          'import * as Queue from "effect/Queue";\nexport const x = Queue.unbounded;',
+          "kit(imports)",
+        ],
+        platform: [
+          'import { NodeServices } from "@effect/platform-node";\nexport const x = NodeServices;',
+          "kit(imports)",
+        ],
+      };
+      for (const [name, [code]] of Object.entries(refused))
+        product.write(`src/engine/${name}.ts`, `${code}\n`);
       product.write("src/later.ts", "export const read = async () => 1;\n");
       line(product, { path: "src/later.ts", kind: "rules", holds: "a rule that is not in plain" });
       await product.standard("--write");
-      const found = (await product.typecheck()).join("\n");
-      for (const each of [
-        /more\.ts\(1.*globalFetch/,
-        /more\.ts\(2.*globalRandom/,
-        /more\.ts\(3.*cryptoRandomUUID/,
-        /later\.ts\(1.*asyncFunction/,
-      ])
-        assert.match(found, each);
+      const found = await product.lint();
+      for (const [name, [, rule]] of Object.entries(refused))
+        assert.ok(found.includes(`src/engine/${name}.ts ${rule}`), `${name}: ${found.join("\n")}`);
+      assert.ok(found.includes("src/later.ts effecttsgo(async-function)"));
     });
   });
-  test("takes only what was old once there is a map", async () => {
-    assert.match((await judged(main, hook())).says, /`plain` only gets shorter/);
-    await using product = copyOf(main);
+  test("only gets shorter once there is a map", async () => {
+    assert.match(await judged(main, hook()), /`plain` only gets shorter/);
+    using product = copyOf(main);
     hook()(product);
-    settings(product, ({ plain, ...now }) => ({ ...now, old: ["src/hook.ts"] }));
     product.merge();
-    settings(product, ({ old, ...now }) => ({
-      ...now,
-      plain: { "src/hook.ts": "Effect takes too long to load" },
-    }));
-    const { passed, says } = await product.standard("--write");
-    assert.ok(passed, says);
+    assert.equal(await product.standard("--write"), "");
   });
 });
