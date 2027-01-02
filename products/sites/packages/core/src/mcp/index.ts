@@ -39,7 +39,8 @@ export const sites = product({
 
 export const handleMcp = Effect.fn("mcp")(function* (request: Request) {
   const origin = request.headers.get("origin");
-  if (origin !== null && !originAllowed(yield* Settings, origin))
+  const config = yield* Settings;
+  if (origin !== null && !originAllowed(config, origin))
     return Response.json(
       { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Origin not allowed" } },
       { status: 403 },

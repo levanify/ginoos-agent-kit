@@ -20,16 +20,24 @@ export const folder = (prefix: string) =>
     using("disk", () => mkdtemp(join(tmpdir(), prefix))),
     (path) =>
       using("disk", () => rm(path, { recursive: true, force: true })).pipe(
-        Effect.catchTag("ToolFailed", (error) => Effect.logWarning("A temporary folder stays", error)),
+        Effect.catchTag("ToolFailed", (error) =>
+          Effect.logWarning("A temporary folder stays", error),
+        ),
       ),
   );
 
 /** Runs a program to its end. One that is not wanted any more, or takes too long, is killed, and is gone when this ends. */
-export const run = (program: "ffmpeg" | "ffprobe", args: readonly string[], longest: Duration.Input) =>
+export const run = (
+  program: "ffmpeg" | "ffprobe",
+  args: readonly string[],
+  longest: Duration.Input,
+) =>
   Effect.callback<{ readonly stdout: string; readonly stderr: string }, ToolFailed>((resume) => {
     const child = execFile(program, args, { maxBuffer: 2 * 1024 * 1024 }, (cause, stdout, stderr) =>
       resume(
-        cause ? Effect.fail(new ToolFailed({ tool: program, cause })) : Effect.succeed({ stdout, stderr }),
+        cause
+          ? Effect.fail(new ToolFailed({ tool: program, cause }))
+          : Effect.succeed({ stdout, stderr }),
       ),
     );
     return Effect.callback<void>((gone) => {

@@ -10,7 +10,7 @@ import type {
   UncheckedSites,
 } from "../contracts.ts";
 import { withinLimits } from "../data/limits.ts";
-import { all, chunks, run, sql } from "../db/sql.ts";
+import { all, chunks, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { Control, SiteData, type Statement } from "../ports.ts";
@@ -49,12 +49,16 @@ interface ReportRow extends ActivityRow {
   slug: string;
 }
 
-const fromRow = (row: ActivityRow) => ({
-  at: row.at,
-  by: storedBy(row.attribution),
-  action: row.action,
-  detail: stored(row.detail, isRecord),
-});
+const fromRow = <Found extends ActivityEntry | Omit<Report, "site">>(row: ActivityRow) => {
+  const entry = {
+    at: row.at,
+    by: storedBy(row.attribution),
+    action: row.action,
+    detail: stored(row.detail, isRecord),
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `logged` let in only the detail that belongs to the action
+  return entry as Found;
+};
 
 type Activity = Pick<SitesService, "activity" | "reports"> &
   Pick<UncheckedSites, "record" | "report">;
@@ -68,7 +72,8 @@ export const makeActivity = Effect.gen(function* () {
     function* (siteId, actor, action, detail) {
       const site = yield* access.find(siteId);
       const role = site && roleIn(site, actor);
-      yield* run(control, [logged(siteId, yield* nowText, attribute(actor, role), action, detail)]);
+      const at = yield* nowText;
+      yield* run(control, [logged(siteId, at, attribute(actor, role), action, detail)]);
     },
   );
 
@@ -82,7 +87,7 @@ export const makeActivity = Effect.gen(function* () {
           WHERE site_id = ${site.id} AND action <> 'reported'
           ORDER BY at DESC, id DESC LIMIT 200`,
       );
-      return rows.map((row) => fromRow(row) as ActivityEntry);
+      return rows.map((row) => fromRow<ActivityEntry>(row));
     }),
 
     reports: Effect.fn("Sites.reports")(function* (actor) {
@@ -103,10 +108,10 @@ export const makeActivity = Effect.gen(function* () {
           params: some.map(({ id }) => id),
         })),
       );
-      const rows = found.flatMap((result) => result.rows as unknown as ReportRow[]);
+      const rows = found.flatMap((result) => rowsOf<ReportRow>(result));
       rows.sort((a, b) => (a.at > b.at ? -1 : 1));
       return rows.slice(0, REPORTS).map((row) => ({
-        ...(fromRow(row) as Omit<Report, "site">),
+        ...fromRow<Omit<Report, "site">>(row),
         site: { id: row.site_id, name: row.name, slug: row.slug },
       }));
     }),

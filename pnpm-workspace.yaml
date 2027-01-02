@@ -24,3 +24,7 @@ overrides:
   unpdf>pdfjs-dist: "-"
   # Sign-in can do without it. Otherwise pnpm gives it the one of the documentation, also in images.
   better-auth>vue: "-"
+  # HyperFrames, which films for Video, asks for versions whose domutils and css-what `pnpm audit` refuses. These draw
+  # the same. Both lines go when it asks for linkedom 0.18.14 or later and for an htmlparser2 with domutils 4.1.
+  linkedom@0.18.12: 0.18.15
+  htmlparser2@10.1.0>domutils: 4.1.2

@@ -8,6 +8,8 @@ import {
   Layer,
   ManagedRuntime,
   Redacted,
+  Result,
+  Schema,
   Scope,
   type Context as Services_,
   Stream,
@@ -16,8 +18,8 @@ import { handleConsole as consoleDoor } from "../src/console/index.tsx";
 import * as contracts from "../src/contracts.ts";
 import { dataLayer, purgeSiteData as purgeSite } from "../src/data/index.ts";
 import { limitStrangers as limit, withinLimits as within } from "../src/data/limits.ts";
-import { MIGRATIONS, migrate as migrateSteps, type Schema } from "../src/db/schema.ts";
-import { isSiteError, type SiteError } from "../src/errors.ts";
+import { MIGRATIONS, migrate as migrateSteps, type Schema as DbSchema } from "../src/db/schema.ts";
+import { isSiteError, type SiteError, Unavailable } from "../src/errors.ts";
 import { handle } from "../src/http/index.ts";
 import { hashToken as hash, hashBytes as hashOf } from "../src/ids.ts";
 import { logs } from "../src/log.ts";
@@ -38,12 +40,12 @@ import {
   type Statement,
 } from "../src/ports.ts";
 import { sessionsLayer } from "../src/sessions.ts";
-import { SiteAccess } from "../src/sites/access.ts";
+import { SiteAccess, siteAccessLayer } from "../src/sites/access.ts";
 import { makeActivity } from "../src/sites/activity.ts";
 import { openArchive as openTar } from "../src/sites/archive.ts";
 import { transferLayer } from "../src/sites/transfer.ts";
-import { Trash } from "../src/sites/trash.ts";
-import { Versions } from "../src/sites/versions.ts";
+import { Trash, trashLayer } from "../src/sites/trash.ts";
+import { versionsLayer } from "../src/sites/versions.ts";
 import { sourcesLayer } from "../src/sources/index.ts";
 import { mapRows as mapToRows } from "../src/sources/map.ts";
 
@@ -106,9 +108,19 @@ export interface Context {
 
 /** Waits for a stand-in, which refuses with our errors. Whatever else goes wrong in it is a defect. */
 const attempt = <A>(work: () => PromiseLike<A>): Effect.Effect<A, SiteError> =>
-  Effect.tryPromise({ try: work, catch: (error) => error }).pipe(
-    Effect.catch((error) => (isSiteError(error) ? Effect.fail(error) : Effect.die(error))),
-  );
+  expecting(work, isSiteError);
+const expecting = <A, E>(
+  work: () => PromiseLike<A>,
+  isExpected: (error: unknown) => error is E,
+): Effect.Effect<A, E> =>
+  Effect.promise(async () => {
+    try {
+      return Result.succeed(await work());
+    } catch (error) {
+      if (isExpected(error)) return Result.fail(error);
+      throw error;
+    }
+  }).pipe(Effect.flatMap(Effect.fromResult));
 
 type Runs = <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
 
@@ -180,11 +192,7 @@ const lateSql = (find: () => Sql): SqlService => ({
     return find().dialect;
   },
   batch: (statements) =>
-    Effect.tryPromise({ try: () => find().batch(statements), catch: (error) => error }).pipe(
-      Effect.catch((error) =>
-        error instanceof GuardFailed ? Effect.fail(error) : Effect.die(error),
-      ),
-    ),
+    expecting(() => find().batch(statements), Schema.is(Schema.Union([GuardFailed, Unavailable]))),
 });
 
 /** The other way round: the driver of a cloud, for tests that wait for promises. */
@@ -292,9 +300,9 @@ function one<Id, S extends object>(
 function doors(context: Context) {
   const run: Runs = (effect) => runtime.runPromise(effect);
   const runtime = ManagedRuntime.make(
-    Trash.layer.pipe(
-      Layer.provideMerge(Versions.layer),
-      Layer.provideMerge(SiteAccess.layer),
+    trashLayer.pipe(
+      Layer.provideMerge(versionsLayer),
+      Layer.provideMerge(siteAccessLayer),
       Layer.provideMerge(Layer.merge(others(context, run), supplied(context))),
     ),
   );
@@ -316,9 +324,9 @@ export const createTransfer = (context: Context) =>
   one(
     contracts.Transfer,
     transferLayer.pipe(
-      Layer.provide(Trash.layer),
-      Layer.provide(Versions.layer),
-      Layer.provide(SiteAccess.layer),
+      Layer.provide(trashLayer),
+      Layer.provide(versionsLayer),
+      Layer.provide(siteAccessLayer),
     ) as never,
     context,
   );
@@ -360,12 +368,12 @@ export const purgeTrash = (context: Context): Promise<number> =>
 export const createActivity = (context: Context) =>
   promised(
     Effect.runSync(
-      makeActivity.pipe(Effect.provide(Layer.provideMerge(SiteAccess.layer, supplied(context)))),
+      makeActivity.pipe(Effect.provide(Layer.provideMerge(siteAccessLayer, supplied(context)))),
     ),
     (effect) => Effect.runPromise(Effect.provide(effect, supplied(context))),
   );
 
-export const migrate = (db: Sql, schema: Schema, migrations: string[][] = MIGRATIONS[schema]) =>
+export const migrate = (db: Sql, schema: DbSchema, migrations: string[][] = MIGRATIONS[schema]) =>
   Effect.runPromise(
     migrateSteps(
       lateSql(() => db),
@@ -417,7 +425,7 @@ export const moveToTrash = (context: Context, actor: contracts.Actor, siteId: st
 /** Who may open the pages of a site, as the services decide it. */
 export const createAccess = (context: Omit<Context, "services">) =>
   promised(
-    Effect.runSync(Effect.provide(SiteAccess, Layer.provide(SiteAccess.layer, supplied(context)))),
+    Effect.runSync(Effect.provide(SiteAccess, Layer.provide(siteAccessLayer, supplied(context)))),
     (effect) => Effect.runPromise(Effect.provide(effect, supplied(context))),
   );
 

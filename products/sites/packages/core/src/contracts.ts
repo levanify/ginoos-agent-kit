@@ -389,7 +389,7 @@ export interface SourcesService {
   /** Editors and up. */
   status(actor: Actor, siteId: string): Answer<SourceStatus[]>;
   /** One tick. Claims due sources with a lease, so two servers never run the same one at once. */
-  runDue(): Effect.Effect<number>;
+  runDue(): Answer<number>;
 
   // Secrets. Owner only, people only. There is no way to read a value back.
   listSecrets(actor: Actor, siteId: string): Answer<SecretSummary[]>;
@@ -449,15 +449,19 @@ export interface SiteSessions {
 // ---------------------------------------------------------------------------------------------
 
 export class Sessions extends Context.Service<Sessions, SiteSessions>()(
-  "@agent-sites/core/Sessions",
+  "@agent-sites/core/contracts/Sessions",
 ) {}
-export class Sites extends Context.Service<Sites, SitesService>()("@agent-sites/core/Sites") {}
-export class Data extends Context.Service<Data, DataService>()("@agent-sites/core/Data") {}
+export class Sites extends Context.Service<Sites, SitesService>()(
+  "@agent-sites/core/contracts/Sites",
+) {}
+export class Data extends Context.Service<Data, DataService>()(
+  "@agent-sites/core/contracts/Data",
+) {}
 export class Sources extends Context.Service<Sources, SourcesService>()(
-  "@agent-sites/core/Sources",
+  "@agent-sites/core/contracts/Sources",
 ) {}
 export class Transfer extends Context.Service<Transfer, TransferService>()(
-  "@agent-sites/core/Transfer",
+  "@agent-sites/core/contracts/Transfer",
 ) {}
 
 export type Services = Sessions | Sites | Data | Sources | Transfer;

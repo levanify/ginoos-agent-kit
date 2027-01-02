@@ -2,7 +2,7 @@
   box-sizing: border-box;
 }
 [hidden] {
-  /* biome-ignore lint/complexity/noImportantStyles: `hidden` wins over the display of any other rule. */
+  /* `hidden` wins over the display of any other rule. */
   display: none !important;
 }
 :root {
@@ -444,8 +444,8 @@ textarea {
 #ruler {
   position: relative;
   height: 32px;
-  background:
-    repeating-linear-gradient(to right, #5b5c69 0 1px, transparent 1px 2%) left bottom / 100% 6px no-repeat;
+  background: repeating-linear-gradient(to right, #5b5c69 0 1px, transparent 1px 2%) left bottom /
+    100% 6px no-repeat;
   cursor: crosshair;
 }
 #ruler span {

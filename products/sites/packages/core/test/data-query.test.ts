@@ -1,6 +1,8 @@
 import { LIMITS } from "@agent-sites/format";
+import { Effect } from "effect";
 import { expect, test } from "vitest";
 import type { Query } from "../src/contracts.ts";
+import { compileQuery } from "../src/data/query.ts";
 import { dataFixture, visitor } from "./data-fixture.ts";
 import { compareWithReference } from "./data-reference.ts";
 import { memorySql } from "./support.ts";
@@ -162,10 +164,19 @@ test("sorting a large collection does not compare every document with every othe
       params: [siteId],
     },
   ]);
-  const start = performance.now();
-  const page = await data.query(editor, "items", { orderBy: "n", where: { n: { ne: "7" } } });
+  const query: Query = { orderBy: "n", where: { n: { ne: "7" } } };
+  const compiled = await Effect.runPromise(compileQuery(siteId, "items", query, null));
+  const [plan] = await sql.batch([
+    { ...compiled.page, sql: `EXPLAIN QUERY PLAN ${compiled.page.sql}` },
+  ]);
+  const lookups = plan?.rows.map(({ detail }) => String(detail)).filter((of) => / f /.test(of));
+  // Each finds its document by the id, and walks no others.
+  expect(lookups).toEqual([
+    expect.stringMatching(/document_fields_by_id \(.* AND \(?id\b/),
+    expect.stringMatching(/document_fields_by_id \(.* AND \(?id\b/),
+  ]);
+  const page = await data.query(editor, "items", query);
   expect(page.total).toBe(19_999);
-  expect(performance.now() - start).toBeLessThan(10_000);
 });
 
 test("at read level author, a page and its total hold only the reader's own documents", async () => {

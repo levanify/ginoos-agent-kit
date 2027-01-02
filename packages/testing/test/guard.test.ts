@@ -5,6 +5,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { isThisComputer } from "../src/internet.ts";
 
 const here = join(import.meta.dirname, "fixtures");
 const env = {
@@ -50,12 +51,40 @@ interface Result {
   readonly why: string;
 }
 function judge(results: Result[], said: string) {
-  assert.equal(results.length, 16, said);
+  assert.equal(results.length, 18, said);
   for (const { name, why } of results)
     if (name.startsWith("good: ")) assert.equal(why, "", name);
-    else assert.match(why, /This tried to reach (service\.example|203\.0\.113\.9)[: ]/, name);
+    else
+      assert.match(
+        why,
+        /This tried to reach (service\.example|203\.0\.113\.9|::ffff:cb00:7109)[: ]/,
+        name,
+      );
 }
 
+test("this computer is known however it is written, and nobody else is taken for it", () => {
+  const here = [
+    ...["localhost", "LocalHost", "app.localhost", "127.0.0.1", "127.9.9.9", "0.0.0.0"],
+    ...["127.1", "127.0.1", "0177.0.0.1", "0x7f.1", "0x7f000001", "2130706433", "0"],
+    ...["::1", "0:0:0:0:0:0:0:1", "0000::0001", "::", "::1%lo"],
+    ...["::ffff:127.0.0.1", "::ffff:7f00:1", "::FFFF:7F00:0001", "0:0:0:0:0:ffff:7f00:1"],
+    ...["::ffff:7fff:ffff", "::ffff:0.0.0.0", "::ffff:0:0"],
+  ];
+  const elsewhere = [
+    ...["", "service.example", "localhost.example", "notlocalhost", "127.0.0.1.example", "[::1]"],
+    // Names with a dot at the end are asked of a server for names, and so is what is no number.
+    ...["localhost.", "127.0.0.1.", "0x", "127.0.0.08", "127.0.0.256", "127..1", "4294967296"],
+    ...["126.255.255.255", "128.0.0.1", "0.0.0.1", "1", "1.127", "2147483648", "0x80000000"],
+    ...["10.0.0.1", "169.254.169.254", "192.168.0.1", "203.0.113.9"],
+    ...["::2", "::1:0", "fe80::1", "fc00::1", "::ffff:8.8.8.8", "::ffff:8000:1", "::ffff:7eff:1"],
+    // Older ways to write IPv4 in IPv6, which lead out of this computer.
+    ...["::127.0.0.1", "::7f00:1", "::ffff:0:7f00:1", "64:ff9b::7f00:1", "2002:7f00:1::"],
+    // Digits of another script. `URL` would read them, and the system would not.
+    "１２７.0.0.1",
+  ];
+  for (const host of here) assert.equal(isThisComputer(host), true, host);
+  for (const host of elsewhere) assert.equal(isThisComputer(host), false, host);
+});
 test("with Node, whoever reaches out fails, also if it hides the error", async () => {
   const said = await run(
     `--import=${join(here, "../../src/node.ts")}`,

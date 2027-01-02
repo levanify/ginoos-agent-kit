@@ -1,5 +1,5 @@
-import { report, select } from "../src/select.js";
 import type { Column, Project, Task } from "../src/model.js";
+import { report, select } from "../src/select.js";
 import { btn, options, small, taskButton } from "./controls.ts";
 import { type Html, html } from "./html.ts";
 import { type Icon, icon } from "./icons.ts";
@@ -27,12 +27,8 @@ const initials = (name: string) =>
     .toUpperCase();
 const avatar = (id: string | null) =>
   id
-    ? html`<span class="avatar" title="${nameOf(id)}"
-        >${initials(nameOf(id))}</span
-      >`
-    : html`<span class="avatar empty" title="Unassigned"
-        >${icon("UserRound")}</span
-      >`;
+    ? html`<span class="avatar" title="${nameOf(id)}">${initials(nameOf(id))}</span>`
+    : html`<span class="avatar empty" title="Unassigned">${icon("UserRound")}</span>`;
 function label(text: string) {
   const color = ["blue", "green", "gold", "purple", "rose"][
     Array.from(text).reduce((a, c) => a + c.charCodeAt(0), 0) % 5
@@ -125,9 +121,7 @@ function schedule(p: Project, tasks: Task[]) {
         html`<header><b>${day}</b></header>
           ${list.map(card)}`,
     );
-  return html`<div class="rows">
-    ${orElse(days, "No upcoming deadlines.")}
-  </div>`;
+  return html`<div class="rows">${orElse(days, "No upcoming deadlines.")}</div>`;
 }
 function insights(p: Project) {
   const r = report(p, now().filter, today());
@@ -157,19 +151,17 @@ function insights(p: Project) {
     )}`;
 }
 const cycles = (p: Project, tasks: Task[]) =>
-  html`${btn("cycle", "New cycle", "Plus", "", "outline")}${p.cycles.map(
-    (c) => {
-      const list = tasks.filter((t) => t.cycle === c.id);
-      return html`<article>
-        <header>
-          <b>${c.name}</b> ${c.start} – ${c.end}<span class="push"></span
-          >${list.filter((t) => t.completed).length} / ${list.length} complete
-          ${small("cycle", "Edit cycle", "Settings", c.id)}
-        </header>
-        <div class="rows">${list.map(card)}</div>
-      </article>`;
-    },
-  )}`;
+  html`${btn("cycle", "New cycle", "Plus", "", "outline")}${p.cycles.map((c) => {
+    const list = tasks.filter((t) => t.cycle === c.id);
+    return html`<article>
+      <header>
+        <b>${c.name}</b> ${c.start} – ${c.end}<span class="push"></span
+        >${list.filter((t) => t.completed).length} / ${list.length} complete
+        ${small("cycle", "Edit cycle", "Settings", c.id)}
+      </header>
+      <div class="rows">${list.map(card)}</div>
+    </article>`;
+  })}`;
 function rows(p: Project, tasks: Task[], backlog: boolean) {
   const sections = p.columns
     .filter((c) => !backlog || c.stage === "backlog")
@@ -178,16 +170,13 @@ function rows(p: Project, tasks: Task[], backlog: boolean) {
       return list.length || backlog
         ? html`<section data-column="${c.id}">
             <header>
-              <b>${c.name}</b>${list.length}
-              ${small("add", "Add task", "Plus", c.id)}
+              <b>${c.name}</b>${list.length} ${small("add", "Add task", "Plus", c.id)}
             </header>
             ${list.map(card)}
           </section>`
         : [];
     });
-  return html`<div class="rows">
-    ${orElse(sections, "No matching tasks.")}
-  </div>`;
+  return html`<div class="rows">${orElse(sections, "No matching tasks.")}</div>`;
 }
 function content(p: Project, tasks: Task[]) {
   const { tab } = now();
@@ -216,20 +205,10 @@ function sidebar(p: Project | undefined) {
       ${options(me.organizations, organization)}
     </select>
     ${btn("inbox", "Inbox" + (space.unread ? " · " + space.unread : ""), "Bell")}${btn("mine", "My tasks", "UserRoundCheck")}${btn("activity", "Activity", "History")}
-    <header>
-      Projects<span class="push"></span>${small("new", "New project", "Plus")}
-    </header>
+    <header>Projects<span class="push"></span>${small("new", "New project", "Plus")}</header>
     ${space.projects
       .filter((x) => !x.archived)
-      .map((x) =>
-        btn(
-          "project",
-          x.name,
-          "Folder",
-          x.key,
-          current === x.key ? "selected" : "",
-        ),
-      )}
+      .map((x) => btn("project", x.name, "Folder", x.key, current === x.key ? "selected" : ""))}
     ${
       p &&
       p.views.length > 0 &&
@@ -256,9 +235,7 @@ function work(p: Project) {
       <header>
         <span class="mark">${icon("SquareKanban")}</span>
         <h1>${p.name}${p.archived && " · Archived"}</h1>
-        ${small("settings", "Project settings", "Settings")}<span
-          class="push"
-        ></span
+        ${small("settings", "Project settings", "Settings")}<span class="push"></span
         >${p.archived ? btn("restoreProject", "Restore project", "RefreshCw", "", "primary") : btn("add", "New task", "Plus", "", "primary")}
       </header>
       <nav>
@@ -270,10 +247,7 @@ function work(p: Project) {
     <section class="work">
       <header class="tools">
         <label class="search"
-          >${icon("Search")}<input
-            id="search"
-            placeholder="Search tasks"
-            value="${filter.text}"
+          >${icon("Search")}<input id="search" placeholder="Search tasks" value="${filter.text}"
         /></label>
         ${btn("filters", "Filter", "SlidersHorizontal", "", "outline")}${Object.keys(filter).length > 0 && [btn("reset", "Clear", "X"), small("saveView", "Save view", "Save")]}
         <span class="push"></span
@@ -297,14 +271,13 @@ export function page({ stage, ended, project: p }: Model) {
   // Whoever is here after the session ended may not see this workspace.
   if (ended || stage === "blank") return html``;
   if (stage === "starting") return html`Loading projects…`;
-  if (stage === "nowhere")
-    return html`Join an organization in Agent Access to start.`;
+  if (stage === "nowhere") return html`Join an organization in Agent Access to start.`;
   if (stage === "failed") return html`Could not open this workspace.`;
   return html`${sidebar(p)}
     <main>
       <div class="top">
-        ${small("menu", "Toggle navigation", "Menu")}Projects
-        ${icon("ChevronDown")} <b>${p?.name || "Workspace"}</b
+        ${small("menu", "Toggle navigation", "Menu")}Projects ${icon("ChevronDown")}
+        <b>${p?.name || "Workspace"}</b
         ><span class="push"></span>${small("refresh", "Refresh", "RefreshCw")}
       </div>
       ${p ? work(p) : welcome()}

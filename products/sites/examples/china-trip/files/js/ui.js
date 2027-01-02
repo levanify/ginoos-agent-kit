@@ -8,7 +8,9 @@ export function h(tag, props = {}, ...children) {
     else element.setAttribute(key, value === true ? "" : value);
   }
   if (props.class) element.className = props.class;
-  element.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  element.append(
+    ...children.flat().filter((child) => child !== null && child !== undefined && child !== false),
+  );
   return element;
 }
 
@@ -100,7 +102,7 @@ export function openForm({ title, fields, values = {}, save, remove }) {
             return [name, type === "number" ? Number(input.value) : input.value.trim()];
           }),
         );
-        run(submit, () => save(result));
+        void run(submit, () => save(result));
       },
     },
     h("h2", {}, title),

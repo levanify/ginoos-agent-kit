@@ -1,11 +1,10 @@
-import { defineConfig } from "vitest/config";
+import { tests } from "@agent-kit/testing/vitest";
 
-export default defineConfig({
-  test: {
+export default tests({
+  unit: {
     include: ["packages/*/test/**/*.test.ts", "targets/*/test/**/*.test.ts"],
-    globalSetup: ["packages/cli/test/build.ts"],
-    testTimeout: 20_000,
-    // Starting a browser takes long on a busy machine.
-    hookTimeout: 60_000,
+    globalSetup: "packages/cli/test/build.ts",
+    // Another Node for the commands, as `nightly:oldest-node` gives it.
+    keep: ["CLI_NODE"],
   },
 });

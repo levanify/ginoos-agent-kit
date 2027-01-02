@@ -48,7 +48,8 @@ export function withManifest(files: Files, name: string): Files {
 
 /** Declares the collection if it is new. Only editors can use it until someone decides otherwise. */
 export function withCollection(files: Files, collection: string): { files: Files; added: boolean } {
-  const manifest = parseObject(decode(files.get(MANIFEST_PATH) as Uint8Array));
+  const json = files.get(MANIFEST_PATH);
+  const manifest = json ? parseObject(decode(json)) : null;
   const declared = manifest?.collections ?? {};
   // Anything wrong with site.json is reported with its other problems.
   if (!isObject(declared) || !manifest || Object.hasOwn(declared, collection))
@@ -77,7 +78,9 @@ export function toDocuments(
     return Result.fail(
       usage(`${fileName} has ${rows.length} rows; a site can hold ${LIMITS.documentsPerSite}.`),
     );
-  const ids = rows.map((row) => String(row.id ?? ""));
+  const ids = rows.map(({ id }) =>
+    typeof id === "string" || typeof id === "number" || typeof id === "boolean" ? String(id) : "",
+  );
   const keepIds = ids.every((id) => VALID_ID.test(id)) && new Set(ids).size === ids.length;
   const lines = rows.map((data, index) => {
     // Padded, so documents made in the same instant keep the order of the file.
@@ -102,8 +105,9 @@ function fromJson(fileName: string, text: string): Result.Result<Rows, CliError>
   if (Result.isFailure(read)) return Result.fail(read.failure);
   const json = read.success;
   if (Array.isArray(json) && json.every(isObject)) return Result.succeed(json);
-  if (isObject(json) && Object.keys(json).length && Object.values(json).every(isObject))
-    return Result.succeed(Object.entries(json).map(([id, data]) => ({ id, ...(data as object) })));
+  const entries = isObject(json) ? Object.entries(json) : [];
+  const rows = entries.flatMap(([id, data]) => (isObject(data) ? [{ id, ...data }] : []));
+  if (rows.length > 0 && rows.length === entries.length) return Result.succeed(rows);
   return Result.fail(
     usage(
       `${fileName} must hold an array of objects, like [{"title": "…"}], or an object of objects.`,
@@ -146,7 +150,7 @@ function parseCsv(text: string, separator: string): string[][] {
     value = "";
   };
   for (let i = 0; i < text.length; i++) {
-    const char = text[i] as string;
+    const char = text.charAt(i);
     if (quoted) {
       if (char !== '"') value += char;
       else if (text[i + 1] === '"') value += text[++i];

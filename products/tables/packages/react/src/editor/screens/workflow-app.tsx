@@ -1,12 +1,13 @@
-import { type AppName, appNames, apps, type Scope, type Step } from '@agent-tables/engine'
-import { type ReactNode, useState } from 'react'
-import { Press } from '../../controls/press.tsx'
-import type { BaseHost, Connection, Secrets } from '../../host.ts'
-import { attempt, type Resource, useResource } from '../../resource.ts'
-import { say, sayHeard } from '../../words/say.ts'
-import { MixedText, type StepNames } from './workflow-mixed.tsx'
+import { type AppName, appNames, apps, type Scope, type Step } from "@agent-tables/engine";
+import { type ReactNode, useState } from "react";
+import { Press } from "../../controls/press.tsx";
+import { whenChosen } from "../../controls/when-chosen.ts";
+import type { BaseHost, Connection, Secrets } from "../../host.ts";
+import { attempt, type Resource, useResource } from "../../resource.ts";
+import { say, sayHeard } from "../../words/say.ts";
+import { MixedText, type StepNames } from "./workflow-mixed.tsx";
 
-type AppStep = Step & { readonly kind: 'app' }
+type AppStep = Step & { readonly kind: "app" };
 export function AppEditor({
   host,
   kept,
@@ -15,30 +16,30 @@ export function AppEditor({
   step,
   change,
 }: {
-  readonly host: BaseHost
+  readonly host: BaseHost;
   /** What the server keeps for this base. */
-  readonly kept: Resource<Secrets>
-  readonly scope: Scope
-  readonly names: StepNames
-  readonly step: AppStep
-  readonly change: (step: AppStep) => void
+  readonly kept: Resource<Secrets>;
+  readonly scope: Scope;
+  readonly names: StepNames;
+  readonly step: AppStep;
+  readonly change: (step: AppStep) => void;
 }): ReactNode {
   const { value, error } = useResource(kept),
-    { sendTo = [] } = host
+    { sendTo = [] } = host;
   const app = apps[step.app],
     fitting = value?.connections.filter((one) => one.app === step.app) ?? [],
-    chosen = fitting.find(({ name }) => name.toLowerCase() === step.connection.toLowerCase())
+    chosen = fitting.find(({ name }) => name.toLowerCase() === step.connection.toLowerCase());
   return (
     <>
       <div className="ao-pair">
         <label className="ao-field">
-          {say('Service')}
+          {say("Service")}
           <select
             className="ao-input"
             value={step.app}
-            onChange={(event) =>
-              change({ ...step, app: event.currentTarget.value as AppName, connection: '', fields: {} })
-            }
+            onChange={whenChosen(appNames, (name) =>
+              change({ ...step, app: name, connection: "", fields: {} }),
+            )}
           >
             {appNames.map((name) => (
               <option key={name} value={name}>
@@ -48,17 +49,17 @@ export function AppEditor({
           </select>
         </label>
         <label className="ao-field">
-          {say('Connection')}
+          {say("Connection")}
           <select
             className="ao-input"
             value={chosen?.name ?? step.connection}
             onChange={(event) => change({ ...step, connection: event.currentTarget.value })}
           >
-            {chosen !== undefined ? null : step.connection === '' ? (
-              <option value="">{say('Choose one')}</option>
+            {chosen !== undefined ? null : step.connection === "" ? (
+              <option value="">{say("Choose one")}</option>
             ) : (
               <option value={step.connection}>
-                {say('{connection} (not there)', { connection: step.connection })}
+                {say("{connection} (not there)", { connection: step.connection })}
               </option>
             )}
             {fitting.map(({ name }) => (
@@ -70,23 +71,28 @@ export function AppEditor({
       {error === undefined ? null : <p className="ao-wrong">{error}</p>}
       {chosen === undefined || sendTo.includes(chosen.host) ? null : (
         <p className="ao-wrong">
-          {say('The server does not send to {host} yet. Whoever runs it can add {host} to SEND_TO.', {
-            host: chosen.host,
-          })}
+          {say(
+            "The server does not send to {host} yet. Whoever runs it can add {host} to SEND_TO.",
+            {
+              host: chosen.host,
+            },
+          )}
         </p>
       )}
       {app.fields.map(({ key, name, hint, needed, isLong }) => (
         <MixedText
           key={`${step.app} ${key}`}
-          says={needed === true ? sayHeard(name) : say('{name}, if you like', { name: sayHeard(name) })}
-          value={step.fields[key] ?? ''}
+          says={
+            needed === true ? sayHeard(name) : say("{name}, if you like", { name: sayHeard(name) })
+          }
+          value={step.fields[key] ?? ""}
           scope={scope}
           names={names}
           {...(isLong === true ? { rows: 3 } : {})}
           {...(hint === undefined ? {} : { hint: sayHeard(hint) })}
           save={(text) => {
-            const { [key]: _old, ...rest } = step.fields
-            change({ ...step, fields: text === '' ? rest : { ...rest, [key]: text } })
+            const { [key]: _old, ...rest } = step.fields;
+            change({ ...step, fields: text === "" ? rest : { ...rest, [key]: text } });
           }}
         />
       ))}
@@ -99,7 +105,7 @@ export function AppEditor({
         added={(connection) => change({ ...step, connection })}
       />
     </>
-  )
+  );
 }
 /** Connections to one service. What is secret in them is typed here and never shown again. */
 function Connections({
@@ -109,56 +115,58 @@ function Connections({
   fitting,
   added,
 }: {
-  readonly host: BaseHost
-  readonly kept: Resource<Secrets>
-  readonly app: AppName
-  readonly fitting: readonly Connection[]
-  readonly added: (name: string) => void
+  readonly host: BaseHost;
+  readonly kept: Resource<Secrets>;
+  readonly app: AppName;
+  readonly fitting: readonly Connection[];
+  readonly added: (name: string) => void;
 }): ReactNode {
   const app = apps[appName],
     parts = [
-      { key: 'address', says: sayHeard(app.address.name), usual: app.address.usual },
-      { key: 'account', says: app.account && sayHeard(app.account) },
-      { key: 'token', says: app.token && sayHeard(app.token) },
-    ] as const
+      { key: "address", says: sayHeard(app.address.name), usual: app.address.usual },
+      { key: "account", says: app.account && sayHeard(app.account) },
+      { key: "token", says: app.token && sayHeard(app.token) },
+    ] as const;
   const [given, setGiven] = useState<Readonly<Record<string, string>>>({}),
-    [problem, setProblem] = useState<string>()
-  if (setConnection === undefined || removeConnection === undefined) return null
-  const name = (given.name ?? '').trim(),
-    isWhole = parts.every((part) => part.says === undefined || 'usual' in part || (given[part.key] ?? '').trim() !== '')
+    [problem, setProblem] = useState<string>();
+  if (setConnection === undefined || removeConnection === undefined) return null;
+  const name = (given.name ?? "").trim(),
+    isWhole = parts.every(
+      (part) => part.says === undefined || "usual" in part || (given[part.key] ?? "").trim() !== "",
+    );
   const work = (what: () => Promise<void>, done: () => void) =>
     attempt(
       what,
       () => {
-        setProblem(undefined)
-        done()
-        void kept.refresh()
+        setProblem(undefined);
+        done();
+        void kept.refresh();
       },
       setProblem,
-    )
+    );
   const type = (key: string, says: string, isSecret: boolean, hint?: string) => (
     <label key={key} className="ao-field">
       {says}
       <input
         className="ao-input"
-        type={isSecret ? 'password' : 'text'}
-        autoComplete={isSecret ? 'new-password' : 'off'}
+        type={isSecret ? "password" : "text"}
+        autoComplete={isSecret ? "new-password" : "off"}
         placeholder={hint}
-        value={given[key] ?? ''}
+        value={given[key] ?? ""}
         onChange={(event) => setGiven({ ...given, [key]: event.currentTarget.value })}
       />
     </label>
-  )
+  );
   return (
     <details className="at-secrets">
-      <summary>{say('Connections to {title}', { title: app.title })}</summary>
+      <summary>{say("Connections to {title}", { title: app.title })}</summary>
       {fitting.length === 0 ? null : (
         <ul className="ao-list">
           {fitting.map((one) => (
             <li key={one.name} className="ao-row">
-              <span>{say('{name}, over {host}', { name: one.name, host: one.host })}</span>
+              <span>{say("{name}, over {host}", { name: one.name, host: one.host })}</span>
               <Press
-                says={say('Remove {name}', { name: one.name })}
+                says={say("Remove {name}", { name: one.name })}
                 onPress={() =>
                   work(
                     () => removeConnection(one.name),
@@ -171,19 +179,21 @@ function Connections({
         </ul>
       )}
       <p className="ao-quiet">{sayHeard(app.how)}</p>
-      {type('name', say('What to call it here'), false, say('Sales channel'))}
+      {type("name", say("What to call it here"), false, say("Sales channel"))}
       {parts.map((part) =>
         part.says === undefined
           ? null
           : type(
               part.key,
               part.says,
-              part.key === 'token' || (part.key === 'address' && app.token === undefined),
-              'usual' in part ? part.usual : undefined,
+              part.key === "token" || (part.key === "address" && app.token === undefined),
+              "usual" in part ? part.usual : undefined,
             ),
       )}
       <p className="ao-quiet">
-        {say('Nobody can read this again, not even you. The same name replaces the connection that has it.')}
+        {say(
+          "Nobody can read this again, not even you. The same name replaces the connection that has it.",
+        )}
       </p>
       {problem === undefined ? null : (
         <p className="ao-wrong" role="alert">
@@ -193,8 +203,8 @@ function Connections({
       <div>
         <Press
           look="plain"
-          says={say('Keep this connection')}
-          off={name === '' || !isWhole}
+          says={say("Keep this connection")}
+          off={name === "" || !isWhole}
           onPress={() =>
             work(
               () =>
@@ -202,17 +212,19 @@ function Connections({
                   name,
                   app: appName,
                   ...Object.fromEntries(
-                    parts.flatMap(({ key }) => ((given[key] ?? '').trim() === '' ? [] : [[key, given[key] ?? '']])),
+                    parts.flatMap(({ key }) =>
+                      (given[key] ?? "").trim() === "" ? [] : [[key, given[key] ?? ""]],
+                    ),
                   ),
                 }),
               () => {
-                setGiven({})
-                added(name)
+                setGiven({});
+                added(name);
               },
             )
           }
         />
       </div>
     </details>
-  )
+  );
 }

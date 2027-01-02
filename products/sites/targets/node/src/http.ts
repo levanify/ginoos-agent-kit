@@ -1,5 +1,4 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebStream } from "node:stream/web";
@@ -45,7 +44,8 @@ export const serveHttp = Effect.fnUntraced(function* <R>(
     }),
     () => close(server),
   );
-  return { port: (server.address() as AddressInfo).port, server };
+  const address = server.address();
+  return { port: typeof address === "object" && address ? address.port : options.port, server };
 });
 
 /** Stops accepting, and waits for the requests under way. */
@@ -129,6 +129,7 @@ function toRequest(
     method,
     headers,
     signal,
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same class, for which Node and the web have a type each
     body: hasBody ? (Readable.toWeb(incoming) as ReadableStream) : null,
     duplex: "half",
   } as RequestInit);
@@ -151,5 +152,7 @@ const send = Effect.fnUntraced(function* (
     return;
   }
   outgoing.flushHeaders();
-  yield* certain(() => pipeline(Readable.fromWeb(body as WebStream), outgoing));
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same class, for which Node and the web have a type each
+  const sent = Readable.fromWeb(body as WebStream);
+  yield* certain(() => pipeline(sent, outgoing));
 });

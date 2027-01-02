@@ -24,7 +24,9 @@ function rowFor(city) {
 
 export function weatherNow(city) {
   const current = rowFor(city)?.current;
-  return current && { temperature: degrees(current.temperature_2m), words: words(current.weather_code) };
+  return (
+    current && { temperature: degrees(current.temperature_2m), words: words(current.weather_code) }
+  );
 }
 
 /** Null when the day is outside the 16-day forecast. */

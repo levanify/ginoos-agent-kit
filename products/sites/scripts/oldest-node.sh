@@ -9,4 +9,4 @@ trap 'rm -rf "$old"' EXIT
 npm install --prefix "$old" --no-save --no-audit --no-fund "node@$version"
 export CLI_NODE="$old/node_modules/node/bin/node"
 test "$("$CLI_NODE" --version)" = "v$version"
-pnpm exec vitest run packages/cli
+pnpm exec vitest run --project unit packages/cli

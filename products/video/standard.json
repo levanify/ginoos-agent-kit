@@ -204,6 +204,11 @@
       "path": "evals/",
       "kind": "script",
       "holds": "how well agents edit a film"
+    },
+    {
+      "path": "lint/",
+      "kind": "script",
+      "holds": "rules for the linter"
     }
   ]
 }

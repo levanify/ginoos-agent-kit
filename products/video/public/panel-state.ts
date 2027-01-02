@@ -76,7 +76,12 @@ export type Message =
   | { readonly is: "typed"; readonly draft: Draft }
   | { readonly is: "noted"; readonly text: string }
   | { readonly is: "cut"; readonly command: Cut; readonly project: Video }
-  | { readonly is: "status"; readonly asked: number; readonly revision: number; readonly status: string }
+  | {
+      readonly is: "status";
+      readonly asked: number;
+      readonly revision: number;
+      readonly status: string;
+    }
   | { readonly is: "framed"; readonly command: Frame; readonly picture: string }
   | { readonly is: "commented"; readonly body: string }
   | { readonly is: "failed"; readonly text: string };
@@ -105,7 +110,12 @@ export function fields({ opened, index, drafts }: Model) {
 function moveTo(model: Model, to: number): Model {
   const shots = model.opened?.project.scenes ?? [];
   const time = Math.max(0, Math.min(to, begin(shots, shots.length) - 0.001));
-  return { ...model, time, index: shots.findIndex((_, i) => time < begin(shots, i + 1)), picture: null };
+  return {
+    ...model,
+    time,
+    index: shots.findIndex((_, i) => time < begin(shots, i + 1)),
+    picture: null,
+  };
 }
 /** Where a shot is in the next cut, or null if nobody can say. */
 function placeOf(own: Own, shot: number) {
@@ -117,7 +127,11 @@ function placeOf(own: Own, shot: number) {
  * Takes a newer state of the project. The playhead and what is typed go with their shots. If a typed text would lose
  * its shot, the cut stays as it is until somebody presses Refresh.
  */
-function take(model: Model, now: Opened, { own, isAsked = false }: { own?: Own; isAsked?: boolean }): Model {
+function take(
+  model: Model,
+  now: Opened,
+  { own, isAsked = false }: { own?: Own; isAsked?: boolean },
+): Model {
   const old = model.opened?.project;
   if (old?.id !== now.project.id) return moveTo({ ...model, opened: now, drafts: new Map() }, 0);
   if (now.project.revision < old.revision) return model;
@@ -132,7 +146,8 @@ function take(model: Model, now: Opened, { own, isAsked = false }: { own?: Own; 
   const { time, index } = model;
   const to = place(index);
   const next = { ...model, opened: now, drafts };
-  if (to === null || (time >= begin(scenes, to) && time < begin(scenes, to + 1))) return moveTo(next, time);
+  if (to === null || (time >= begin(scenes, to) && time < begin(scenes, to + 1)))
+    return moveTo(next, time);
   const offset = time - begin(old.scenes, index);
   return moveTo(next, Math.min(begin(scenes, to) + offset, begin(scenes, to + 1) - 0.001));
 }
@@ -178,7 +193,10 @@ export function update(model: Model, message: Message): Next {
     case "chosen":
       return [moveTo(model, begin(scenes, message.index)), [preview(project)]];
     case "typed": {
-      const drafts = new Map(model.drafts).set(index, { ...model.drafts.get(index), ...message.draft });
+      const drafts = new Map(model.drafts).set(index, {
+        ...model.drafts.get(index),
+        ...message.draft,
+      });
       return [{ ...model, drafts }, []];
     }
     case "moved": {

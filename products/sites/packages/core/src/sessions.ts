@@ -40,7 +40,8 @@ const make = Effect.gen(function* () {
 
   return Sessions.of({
     createCode: Effect.fn("Sessions.createCode")(function* (user, siteId) {
-      return yield* issue("code", siteId, keep(people, user.identity, yield* now));
+      const at = yield* now;
+      return yield* issue("code", siteId, keep(people, user.identity, at));
     }),
 
     redeem: Effect.fn("Sessions.redeem")(function* (siteId, code) {
@@ -54,8 +55,10 @@ const make = Effect.gen(function* () {
     }),
 
     user: Effect.fn("Sessions.user")(function* (siteId, token) {
-      const row = yield* first<{ person: string }>(control, yield* find("session", siteId, token));
-      const identity = row && (yield* recall(people, row.person, yield* now));
+      const session = yield* find("session", siteId, token);
+      const row = yield* first<{ person: string }>(control, session);
+      const at = yield* now;
+      const identity = row && (yield* recall(people, row.person, at));
       return identity && asUser(identity);
     }),
 

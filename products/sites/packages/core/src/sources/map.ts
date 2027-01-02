@@ -67,13 +67,15 @@ export function mapSnapshot(
   return Result.succeed(new Map([["latest", data]]));
 }
 
+/** An object or an array. */
+const hasKeys = (value: unknown): value is Data => typeof value === "object" && value !== null;
+
 /** Follow a dot path through objects and arrays. Undefined when it leads nowhere. */
 function pick(value: unknown, path: string): unknown {
   let current = value;
   for (const part of path ? path.split(".") : []) {
-    if (typeof current !== "object" || current === null || !Object.hasOwn(current, part))
-      return undefined;
-    current = (current as Data)[part];
+    if (!hasKeys(current) || !Object.hasOwn(current, part)) return undefined;
+    current = current[part];
   }
   return current;
 }

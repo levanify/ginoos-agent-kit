@@ -144,6 +144,13 @@ export function pretendSetup(t: TestContext) {
         await new Promise((ready) => setTimeout(ready, 50));
       }
     },
+    /** Waits until the setup that goes on in the background has said this. */
+    async says(line: string) {
+      for (let tries = 0; !read("kit/.agent-kit/logs/kit.log").includes(`${line}\n`); tries++) {
+        if (tries === 1200) throw new Error(`It never said: ${line}`);
+        await new Promise((ready) => setTimeout(ready, 50));
+      }
+    },
     /** What was told to stop takes a moment. */
     async ends() {
       for (let tries = 0; isRunning(); tries++) {

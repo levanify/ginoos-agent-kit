@@ -255,7 +255,7 @@ try {
   /** Every file, exactly as it is stored. A long answer goes on in the next. */
   const stored = async (site: string): Promise<Map<string, string>> => {
     const lines = new Map<string, string[]>();
-    for (let offset: number | null = 0; offset !== null; ) {
+    for (let offset: number | null = 0; offset !== null;) {
       const answer: Answers["read_files"] = await look("read_files", { site, offset });
       for (const { path, content } of answer.files)
         lines.set(path, [...(lines.get(path) ?? []), ...content.split("\n")]);

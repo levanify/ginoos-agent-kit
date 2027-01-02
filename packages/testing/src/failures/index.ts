@@ -16,6 +16,7 @@ import { databaseFor, worked } from "./stage.ts";
 import { badNeighbour, manyServers, refuse, twoAtOnce } from "./together.ts";
 
 export { STUBBORN } from "./ending.ts";
+export { FAILURES } from "./product.ts";
 export type {
   Changes,
   Example,
@@ -57,6 +58,10 @@ function reasonsOf({
     ...Object.entries(actions).map(([name, example]): [string, unknown] => [
       `losing the right to ${name}`,
       typeof example === "object" ? example.keeps : undefined,
+    ]),
+    ...Object.entries(actions).map(([name, example]): [string, unknown] => [
+      `refusing ${name} to another organization`,
+      typeof example === "object" ? example.apart : undefined,
     ]),
     ...Object.entries(actions).map(([name, example]): [string, unknown] => [
       `a fresh server that is asked ${name}`,

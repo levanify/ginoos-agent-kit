@@ -6,7 +6,12 @@ const folder = process.argv[2] ?? ".";
 const { sdk, close } = await local();
 try {
   const { id, revision } = await sdk.create({ title: "Motion Lab • Pendulum waves" });
-  const master = await sdk.upload(id, "master.mp4", "video/mp4", await readFile(join(folder, "master.mp4")));
+  const master = await sdk.upload(
+    id,
+    "master.mp4",
+    "video/mp4",
+    await readFile(join(folder, "master.mp4")),
+  );
   const voice = await sdk.upload(
     id,
     "narration.wav",
@@ -18,7 +23,10 @@ try {
     join(folder, "source.jpg"),
     Buffer.from((await sdk.inspect(id, master.id, 11.15)).image, "base64"),
   );
-  const picture = await sdk.edit(id, { revision, scenes: [{ asset: master.id, seconds: 21.5, volume: 0 }] });
+  const picture = await sdk.edit(id, {
+    revision,
+    scenes: [{ asset: master.id, seconds: 21.5, volume: 0 }],
+  });
   const mix = await sdk.addVoiceover(id, picture.revision, {
     asset: voice.id,
     start: 0,

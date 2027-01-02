@@ -63,9 +63,8 @@ export const readConfig = Effect.fnUntraced(function* (options: { production: bo
           `APP_ORIGIN=https://sites.example.com with SITES_HOST=example-sites.com.`,
       );
   }
-  const masterKey = Redacted.make(
-    yield* need("MASTER_KEY", "32 random bytes in base64: openssl rand -base64 32"),
-  );
+  const secret = yield* need("MASTER_KEY", "32 random bytes in base64: openssl rand -base64 32");
+  const masterKey = Redacted.make(secret);
   if (keyBytes(Redacted.value(masterKey)) < 32)
     return yield* wrong(
       "MASTER_KEY must be at least 32 random bytes in base64. Make one with: openssl rand -base64 32",

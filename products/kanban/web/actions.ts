@@ -1,4 +1,4 @@
-/** What a button can do. app.ts has a handler for each, and test/browser/page.browser.ts tries it. */
+/** What a button can do. app.ts has a handler for each, and test/browser/page.test.ts tries it. */
 export const actions = [
   "activity",
   "add",

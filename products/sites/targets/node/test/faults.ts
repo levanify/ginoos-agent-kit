@@ -2,7 +2,7 @@
 import { once } from "node:events";
 import { createServer, type RequestListener } from "node:http";
 import { type AddressInfo, connect, createServer as listen, type Socket } from "node:net";
-import { setTimeout as sleep } from "node:timers/promises";
+import { until } from "@agent-kit/testing";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 
@@ -78,10 +78,8 @@ export async function wire(to: string) {
 }
 
 /** Moves the clock of the test until `done` holds. What goes over the network needs a moment of the real one. */
-export const moveUntil = Effect.fnUntraced(function* (done: () => boolean, step = "10 seconds") {
-  for (let moves = 0; !done(); moves++) {
-    if (moves === 100) return yield* Effect.die(new Error("It never happened"));
-    yield* Effect.promise(() => sleep(20));
-    yield* TestClock.adjust(step as "10 seconds");
-  }
+export const moveUntil = Effect.fnUntraced(function* (done: () => boolean) {
+  const context = yield* Effect.context();
+  const move = () => Effect.runPromiseWith(context)(TestClock.adjust("5 seconds"));
+  yield* Effect.promise(() => until(async () => done() || (await move()), { what: String(done) }));
 });

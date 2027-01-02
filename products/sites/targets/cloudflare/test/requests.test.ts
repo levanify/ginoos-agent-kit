@@ -2,8 +2,8 @@
  * Requests on one Worker that have just started, or that go away. In workerd a request may not wait
  * for the work of another one: it hangs, and is ended with "code had hung".
  */
+import { once } from "node:events";
 import { get } from "node:http";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestHarness, unstable_readConfig } from "wrangler";
@@ -69,7 +69,8 @@ test("requests that are given up leave the others and the next ones alone", asyn
     const headers = { cookie, host: new URL(APP).host };
     const request = get({ host: "127.0.0.1", port, path: "/", headers });
     request.on("error", () => {});
-    await sleep(3);
+    // It is on its way, and nobody has answered yet.
+    await once(request, "finish");
     request.destroy();
   };
   await Promise.all(Array.from({ length: 10 }, leave));

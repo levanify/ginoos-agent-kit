@@ -90,7 +90,8 @@ const openBlobs = Effect.fnUntraced(function* ({ blobs, dataDir }: Settings) {
       return fileBlobs(join(dataDir, "blobs"));
     case "s3": {
       const { awsCredentials, s3Blobs } = yield* certain(() => import("./blobs/s3.ts"));
-      return s3Blobs(blobs, yield* awsCredentials(blobs.account));
+      const credentials = yield* awsCredentials(blobs.account);
+      return s3Blobs(blobs, credentials);
     }
     case "azure": {
       const { azureBlobs } = yield* certain(() => import("./blobs/azure.ts"));

@@ -249,6 +249,34 @@ describe("REST", () => {
     expect((await distil()).status).toBe(200);
   });
 
+  it("says that an import may be saved when the database fails halfway, and it can be sent again", async (test) => {
+    const p = await t.person();
+    const send = () =>
+      app.send("/v1/import", {
+        method: "POST",
+        headers: { cookie: p.cookie, origin, "content-type": "application/json" },
+        body: JSON.stringify({
+          platform: "chatgpt",
+          facts: [{ text: "Plays the oboe" }, { text: "Lives by the sea" }],
+        }),
+      });
+    failOnce(test, /insert into facts/, { nth: 2 });
+    const answer = await send();
+    expect([answer.status, await answer.json()]).toEqual([
+      503,
+      {
+        error: {
+          code: "unavailable",
+          message: "The database stopped answering. The change may have been saved.",
+        },
+      },
+    ]);
+    app.logs.length = 0;
+    expect((await send()).status).toBe(200);
+    const listed = await app.send("/v1/facts", { headers: { cookie: p.cookie } });
+    expect(await listed.json()).toMatchObject({ total: 2 });
+  });
+
   it("takes whole turns from the holder of a key, and not from an app that signed in", async () => {
     const p = await t.person();
     const chat = sdk((await p.connect("chatgpt", { channel: "mcp" })).token);

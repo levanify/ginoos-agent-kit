@@ -34,7 +34,8 @@ const roll = () => {
   return seed / 2147483647;
 };
 const upTo = (most: number) => Math.floor(roll() * (most + 1));
-const text = (count: number) => Array.from({ length: count }, () => words[upTo(words.length - 1)]).join(" ");
+const text = (count: number) =>
+  Array.from({ length: count }, () => words[upTo(words.length - 1)]).join(" ");
 
 /** A minute of a tone, as a WAV file. */
 function tone() {
@@ -79,7 +80,11 @@ function madeUp(asset: string) {
   const of = (kind: Piece["kind"]) =>
     pieces
       .filter((piece) => piece.kind === kind)
-      .map(({ key, shot, offset, seconds }) => ({ key, start: (starts[shot] ?? 0) + offset, seconds }));
+      .map(({ key, shot, offset, seconds }) => ({
+        key,
+        start: (starts[shot] ?? 0) + offset,
+        seconds,
+      }));
   const total = shots.reduce((sum, seconds) => sum + seconds, 0);
   return {
     shots,
@@ -87,7 +92,11 @@ function madeUp(asset: string) {
     cut: {
       scenes: shots.map((seconds, shot) => ({ text: `Shot ${shot}`, seconds })),
       subtitles: of("caption").map(({ key, ...time }) => ({ text: key, ...time })),
-      overlays: of("label").map(({ key, ...time }) => ({ text: key, position: "top" as const, ...time })),
+      overlays: of("label").map(({ key, ...time }) => ({
+        text: key,
+        position: "top" as const,
+        ...time,
+      })),
       audio: [
         { kind: "music" as const, asset, start: 0, seconds: total, volume: 0.2 },
         ...of("voice").map(({ key, ...time }) => ({
@@ -159,7 +168,9 @@ function judged({ pieces }: Made, shots: Shot[], now: Changed) {
     return about(is.start, start) && about(is.seconds, Math.min(piece.seconds, left));
   });
   const isMusicRight = music?.start === 0 && music.seconds <= end + 0.05;
-  const named = new Set<unknown>((now.misplaced ?? []).map(({ track, index }) => now[track][index]));
+  const named = new Set<unknown>(
+    (now.misplaced ?? []).map(({ track, index }) => now[track][index]),
+  );
   const known = pieces.filter((piece) => right.includes(piece) || named.has(found(piece)));
   const share = (list: Piece[], isMusicIn: boolean) =>
     (list.length + (isMusicIn ? 1 : 0)) / (pieces.length + 1);
@@ -172,9 +183,17 @@ function judged({ pieces }: Made, shots: Shot[], now: Changed) {
 
 /** Texts that are there at the same time, with only what an agent has to give. */
 const together: Record<string, () => { scene: string; labels: string[]; caption?: string }> = {
-  "a label and a caption": () => ({ scene: "One", labels: [text(1 + upTo(3))], caption: text(3 + upTo(12)) }),
+  "a label and a caption": () => ({
+    scene: "One",
+    labels: [text(1 + upTo(3))],
+    caption: text(3 + upTo(12)),
+  }),
   "two labels": () => ({ scene: "One", labels: [text(1 + upTo(3)), text(1 + upTo(3))] }),
-  "a title and a caption": () => ({ scene: text(2 + upTo(8)), labels: [], caption: text(3 + upTo(12)) }),
+  "a title and a caption": () => ({
+    scene: text(2 + upTo(8)),
+    labels: [],
+    caption: text(3 + upTo(12)),
+  }),
   "a title and a label": () => ({ scene: text(2 + upTo(8)), labels: [text(1 + upTo(3))] }),
 };
 /** Runs in the page of the film. The share of the letters of each text on which something else lies. */
@@ -193,7 +212,9 @@ function coveredIn() {
     );
     // Containers of other texts are as large as the film and show nothing, so only what paints counts.
     const top = ({ x, y }: { x: number; y: number }) =>
-      document.elementsFromPoint(x, y).find(({ tagName }) => tagName === "SPAN" || tagName === "SECTION");
+      document
+        .elementsFromPoint(x, y)
+        .find(({ tagName }) => tagName === "SPAN" || tagName === "SECTION");
     // Its own shot shows where a space hangs over the end of a line. Outside the picture there is nothing.
     const isCovered = (over: Element | undefined) => over !== span && !over?.contains(span);
     return points.filter((point) => isCovered(top(point))).length / Math.max(1, points.length);
@@ -206,8 +227,14 @@ const { app, close } = await createVideo({ origin, people, database: "memory:" }
 const me = await people.identity("me");
 const token = me && (await people.connecting(me)).key;
 if (!token) throw Error("The owner has no agent token");
-const sdk = createClient({ origin, token, fetch: async (url, init) => app.request(url.toString(), init) });
-const browser = await chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : { channel: "chrome" });
+const sdk = createClient({
+  origin,
+  token,
+  fetch: async (url, init) => app.request(url.toString(), init),
+});
+const browser = await chromium.launch(
+  CHROMIUM ? { executablePath: CHROMIUM } : { channel: "chrome" },
+);
 try {
   const cases = [];
   const sound = tone();
@@ -216,7 +243,8 @@ try {
     const made = madeUp((await sdk.upload(id, "tone.wav", "audio/wav", sound)).id);
     const first = await sdk.edit(id, { revision, ...made.cut });
     const shots = made.shots.map((seconds, shot) => ({ shot, seconds }));
-    if (judged(made, shots, first).right !== 1) throw Error("Before a change everything has to be right");
+    if (judged(made, shots, first).right !== 1)
+      throw Error("Before a change everything has to be right");
     const middle = 1 + upTo(shots.length - 3);
     for (const [group, change] of Object.entries(changes)) {
       const [operation, after] = change(shots, middle);
@@ -231,7 +259,10 @@ try {
         from: `cut ${cut}`,
         ...(cut % 3 === 0 && { held: true }),
         // An agent that is refused has not changed anything yet, and has to do all of it in another way.
-        values: { ...(changed ? judged(made, after, changed) : { right: 0 }), refused: changed ? 0 : 1 },
+        values: {
+          ...(changed ? judged(made, after, changed) : { right: 0 }),
+          refused: changed ? 0 : 1,
+        },
       });
       if (changed) await sdk.restore(id, changed.revision, first.revision);
     }
@@ -251,13 +282,17 @@ try {
       if (!film) throw Error("The source has no page");
       await page.setContent(strFromU8(film));
       const covered = await page.evaluate(coveredIn);
-      if (covered.length !== 1 + labels.length + (caption ? 1 : 0)) throw Error("A text is missing");
+      if (covered.length !== 1 + labels.length + (caption ? 1 : 0))
+        throw Error("A text is missing");
       const mean = covered.reduce((sum, one) => sum + one, 0) / covered.length;
       cases.push({
         id: `${group} ${i}`,
         group,
         ...(i % 3 === 0 && { held: true }),
-        values: { right: covered.filter((share) => share < 0.05).length / covered.length, covered: mean },
+        values: {
+          right: covered.filter((share) => share < 0.05).length / covered.length,
+          covered: mean,
+        },
       });
     }
   const result = {
@@ -266,7 +301,12 @@ try {
     question: "After one ordinary change, is everything where people want it?",
     data: { source: "evals/edits.ts", version: "1, seed 7", licence: "Apache-2.0" },
     subject: { name: "agent-video-sdk", version: BENCH_VERSION },
-    run: { command: "pnpm bench", machine: BENCH_MACHINE, at: new Date().toISOString(), model: null },
+    run: {
+      command: "pnpm bench",
+      machine: BENCH_MACHINE,
+      at: new Date().toISOString(),
+      model: null,
+    },
     metrics: {
       right: { unit: "share", better: "higher" },
       known: { unit: "share", better: "higher" },

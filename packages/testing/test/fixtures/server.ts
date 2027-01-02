@@ -76,7 +76,7 @@ const CALLERS: Readonly<Record<string, Who>> = {
 };
 const gone = new Set<string>();
 const isHere = ({ name }: Who) => {
-  if (gone.has(name)) throw new Refused("forbidden");
+  if (gone.has(name) && fault !== "forgets who left") throw new Refused("forbidden");
 };
 
 interface Input {

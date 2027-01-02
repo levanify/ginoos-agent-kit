@@ -1,5 +1,5 @@
 {
-  "extends": "./effect.json",
+  "extends": "../../effect.json",
   "compilerOptions": {
     "target": "ES2024",
     "module": "NodeNext",
@@ -18,5 +18,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src", "public", "tests", "examples", "evals"]
+  "include": ["src", "public", "tests", "examples", "evals", "lint", "vitest.config.ts"]
 }

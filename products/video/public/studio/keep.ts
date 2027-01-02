@@ -4,12 +4,18 @@
  * Where a clip is after somebody else changed its list, or null if nobody can say. A clip has no ID, so the same clip
  * is the one with the same content, as long as there is only one of them.
  */
-export function follow(before: readonly object[], after: readonly object[], index: number): number | null {
+export function follow(
+  before: readonly object[],
+  after: readonly object[],
+  index: number,
+): number | null {
   const [old, now] = [before, after].map((clips) => clips.map((clip) => JSON.stringify(clip)));
   const clip = old?.[index];
   if (!old || !now || clip === undefined) return null;
   if (old.length === now.length && old.every((same, i) => same === now[i])) return index;
-  const isOnlyOne = [old, now].every((clips) => clips.filter((other) => other === clip).length === 1);
+  const isOnlyOne = [old, now].every(
+    (clips) => clips.filter((other) => other === clip).length === 1,
+  );
   return isOnlyOne ? now.indexOf(clip) : null;
 }
 

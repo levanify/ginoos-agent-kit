@@ -6,8 +6,7 @@ export type Space = Answer<"workspace">;
 export type Found = Answer<"search">[number];
 export type Person = Space["members"][number];
 
-export type Tab =
-  "Board" | "List" | "Backlog" | "Schedule" | "Cycles" | "Insights";
+export type Tab = "Board" | "List" | "Backlog" | "Schedule" | "Cycles" | "Insights";
 
 /** What can be changed in each form. The names are those of its controls. */
 export type Fields = {

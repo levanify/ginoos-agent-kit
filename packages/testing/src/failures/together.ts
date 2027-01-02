@@ -150,7 +150,8 @@ export async function refuse(t: Ending, tried: Tried) {
     );
     needs.set(name, needed);
     const stranger = await as(callers.elsewhere);
-    if (action.on) isRefused(name, "somebody of another organization, with our IDs", stranger);
+    if (action.on && !action.apart)
+      isRefused(name, "somebody of another organization, with our IDs", stranger);
     else assert(!stranger.isBroken, `${name}, in another organization. ${said(stranger)}`);
     worked(name, await stage.send(name, stage.input(action, await stage.thing(action), newText())));
   }
@@ -170,15 +171,17 @@ interface Ready {
 }
 /**
  * Where an action waits for others in real life: at its first statement, and where the transaction begins that saves. A
- * right that is gone by then may not count any more.
+ * right that is gone by then may not count any more. With `asksOnce` also where a read ends, because its first statement can
+ * come before the question.
  */
-function waitsIn(statements: readonly Statement[]): Place[] {
+function waitsIn(statements: readonly Statement[], asksOnce: boolean): Place[] {
   const places = placesOf(statements);
   const saves = statements.findIndex(({ rows }) => rows > 0);
   const edge = statements.slice(0, saves + 1).findLastIndex(({ text }) => EDGES.test(text));
   // What is not in a transaction is one of its own.
   const begins = /^(COMMIT|ROLLBACK)/i.test(statements[edge]?.text ?? "COMMIT") ? saves : edge;
-  const at = new Set(saves < 0 ? [0] : [0, begins]);
+  const last = asksOnce ? places.length - 1 : 0;
+  const at = new Set([0, saves < 0 ? last : begins]);
   return [...at].flatMap((index) => places[index] ?? []);
 }
 /** Each action waits at these places. Meanwhile the right is taken away. */
@@ -198,26 +201,10 @@ async function loses(tried: Tried, stage: Stage, actions: readonly (Reading | Ch
     const usual = await ready();
     const { answer, statements } = await stage.tap.watch(usual.call);
     worked(`${name}, as \`losing\`,`, answer);
-    const places = waitsIn(statements);
-    assert(
-      places.length > 0,
-      `${name} asked the database for nothing. Say in \`keeps\` why that is right.`,
-    );
-    for (const place of places) {
-      const { thing, text, call } = await ready();
-      await stage.tap.quiet();
-      const { first: late } = await meanwhile(
-        (act) => stage.tap.arm(place, act),
-        call,
-        async () => {
-          await losing.take(stage.world, thing);
-        },
-        () => pause(TAKING),
-      );
-      await losing.restore?.(stage.world);
+    const isGone = async (late: Answer, { thing, text }: Ready, when: string) => {
       assert(
         !late.ok && !late.isBroken,
-        `${name} works for somebody who lost the right while it waited at ${nameOf(place)}. ${said(late)}`,
+        `${name} works for somebody who lost the right ${when}. ${said(late)}`,
       );
       if (changes(action))
         assert.equal(
@@ -225,6 +212,47 @@ async function loses(tried: Tried, stage: Stage, actions: readonly (Reading | Ch
           0,
           `${name} was refused, and it happened.`,
         );
+    };
+    /** It was refused until the other service had been asked, and is answered from there on. */
+    let isIn = false;
+    const isLetIn = async (first: Answer, ready: Ready, when: string, isLast: boolean) => {
+      if (!first.ok && !isIn && !isLast) return isGone(first, ready, when);
+      assert(
+        first.ok,
+        `${name} was let in before the right ended ${when}, and has to be answered. ${said(first)}`,
+      );
+      isIn = true;
+      // What is `apart` is about what whoever asked has themselves, and `happened` looks at what somebody else has.
+      if (changes(action) && !action.apart)
+        assert.equal(await stage.count(action, ready.thing, ready.text, { when }), 1);
+    };
+    const places = waitsIn(statements, losing.underWay !== undefined);
+    assert(
+      losing.underWay || places.length > 0,
+      `${name} asked the database for nothing. Say in \`keeps\` why that is right.`,
+    );
+    for (const [at, place] of places.entries()) {
+      const late = await ready();
+      await stage.tap.quiet();
+      const { first } = await meanwhile(
+        (act) => stage.tap.arm(place, act),
+        late.call,
+        async () => {
+          await losing.take(stage.world, late.thing);
+        },
+        () => pause(TAKING),
+      );
+      await losing.restore?.(stage.world);
+      const when = `while it waited at ${nameOf(place)}`;
+      if (losing.underWay) await isLetIn(first, late, when, at === places.length - 1);
+      else await isGone(first, late, when);
+    }
+    if (losing.underWay) {
+      const next = await ready();
+      await losing.take(stage.world, next.thing);
+      const answer = await next.call();
+      await losing.restore?.(stage.world);
+      await isGone(answer, next, "before it was asked");
     }
   }
 }

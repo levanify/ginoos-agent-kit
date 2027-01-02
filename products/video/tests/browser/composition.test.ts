@@ -1,12 +1,13 @@
 /** What a cut looks like, measured in the browser that renders it. */
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { must } from "@agent-kit/testing";
 import { Effect } from "effect";
 import * as fc from "fast-check";
+import { type TestContext, test } from "vitest";
 import { video } from "../../src/cut.ts";
 import { compose } from "../../src/film.ts";
 import { made } from "../services.ts";
-import { must, NIGHT } from "../support.ts";
+import { runs } from "../support.ts";
 import { openBrowser } from "./support.ts";
 
 type Clip = { text: string; start: number; seconds: number; size?: number; position?: string };
@@ -40,7 +41,10 @@ test("a caption does not cover a text layer that is on the screen with it", asyn
   for (const captions of [[caption], [long], [caption, long], [long, { ...caption, start: 4 }]]) {
     const at = await place([layer], captions);
     for (const { text } of captions)
-      assert.ok(at(layer.text).bottom <= at(text).top, `${JSON.stringify(at(text))} covers the layer`);
+      assert.ok(
+        at(layer.text).bottom <= at(text).top,
+        `${JSON.stringify(at(text))} covers the layer`,
+      );
     assert.ok(at(layer.text).top >= 0);
   }
 });
@@ -105,12 +109,16 @@ test("no two texts at one place cover each other, whenever they come and go", as
       const all = [...overlays, ...subtitles.map((cue) => ({ ...cue, position: "bottom" }))];
       for (const [i, a] of all.entries())
         for (const b of all.slice(i + 1))
-          if (a.position === b.position && a.start < b.start + b.seconds && b.start < a.start + a.seconds)
+          if (
+            a.position === b.position &&
+            a.start < b.start + b.seconds &&
+            b.start < a.start + a.seconds
+          )
             assert.ok(
               at(a.text).bottom <= at(b.text).top || at(b.text).bottom <= at(a.text).top,
               `${a.text} and ${b.text}`,
             );
     }),
-    { numRuns: NIGHT ? 1000 : 40 },
+    runs(40),
   );
 });

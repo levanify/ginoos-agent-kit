@@ -16,7 +16,6 @@ import {
   type DatabaseTrouble,
   type DoorShut,
 } from './trouble.ts'
-import { inTime } from './running.ts'
 import type { Ask, Query, Tell, Value, Values } from './table.ts'
 
 export interface Addresses {
@@ -318,7 +317,10 @@ export class Database {
             return done
           }).pipe(
             Effect.onError(() =>
-              inTime(client.query('rollback'), secondsToTakeBack, notTakenBack).pipe(
+              Effect.timeoutOrElse(client.query('rollback'), {
+                duration: secondsToTakeBack * 1_000,
+                orElse: () => notTakenBack,
+              }).pipe(
                 Effect.onError(() =>
                   Effect.sync(() => {
                     broken = true

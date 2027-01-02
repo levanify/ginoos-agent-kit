@@ -12,7 +12,13 @@ function editBooking(booking) {
       { name: "title", label: "What", required: true, maxLength: 120 },
       { name: "kind", label: "Kind", options: KINDS },
       { name: "date", label: "Date", type: "date", required: true },
-      { name: "reference", label: "Reference", maxLength: 80, autocapitalize: "characters", autocomplete: "off" },
+      {
+        name: "reference",
+        label: "Reference",
+        maxLength: 80,
+        autocapitalize: "characters",
+        autocomplete: "off",
+      },
       { name: "notes", label: "Notes", type: "textarea", maxLength: 2000 },
     ],
     save: (values) => (booking ? update("bookings", booking, values) : add("bookings", values)),
@@ -35,7 +41,11 @@ export function bookingsView() {
     "div",
     {},
     h("div", { class: "heading" }, h("h2", {}, "Bookings")),
-    h("p", { class: "hint" }, "Only people who can edit the trip see this page. A copy is kept on this device for when there is no signal."),
+    h(
+      "p",
+      { class: "hint" },
+      "Only people who can edit the trip see this page. A copy is kept on this device for when there is no signal.",
+    ),
     list.length
       ? h(
           "ul",
@@ -44,7 +54,11 @@ export function bookingsView() {
             h(
               "li",
               { class: "booking" },
-              h("p", { class: "booking-when" }, `${shortDate(booking.date)}, ${booking.kind.toLowerCase()}`),
+              h(
+                "p",
+                { class: "booking-when" },
+                `${shortDate(booking.date)}, ${booking.kind.toLowerCase()}`,
+              ),
               h("p", { class: "booking-title" }, booking.title),
               booking.notes && h("p", { class: "booking-notes" }, booking.notes),
               h(
@@ -56,12 +70,29 @@ export function bookingsView() {
                     { class: "button reference", onclick: () => copy(booking.reference) },
                     `Copy ${booking.reference}`,
                   ),
-                h("button", { class: "button", "data-key": `edit-${booking.id}`, ariaLabel: `Edit ${booking.title}`, onclick: () => editBooking(booking) }, "Edit"),
+                h(
+                  "button",
+                  {
+                    class: "button",
+                    "data-key": `edit-${booking.id}`,
+                    ariaLabel: `Edit ${booking.title}`,
+                    onclick: () => editBooking(booking),
+                  },
+                  "Edit",
+                ),
               ),
             ),
           ),
         )
-      : h("p", { class: "empty" }, "No bookings yet. Add the first one so the reference is here at check-in."),
-    h("button", { class: "button wide", "data-key": "add-booking", onclick: () => editBooking() }, "Add a booking"),
+      : h(
+          "p",
+          { class: "empty" },
+          "No bookings yet. Add the first one so the reference is here at check-in.",
+        ),
+    h(
+      "button",
+      { class: "button wide", "data-key": "add-booking", onclick: () => editBooking() },
+      "Add a booking",
+    ),
   );
 }

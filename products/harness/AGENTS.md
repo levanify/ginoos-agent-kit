@@ -14,6 +14,7 @@ Read `docs/design.md` for the reasons, and `docs/extending.md` before you add a 
 | `pnpm bench`              | After a change to the handoff: what does the next model still know? No model is called          |
 | `pnpm format`             | Formats                                                                                         |
 | `pnpm test:sandbox`       | Builds the image and runs the real harness programs in Docker                                   |
+| `pnpm test:failures`      | What goes wrong with every server one day, with each endpoint. Needs `TEST_DATABASE_URL`        |
 | `pnpm start`, `pnpm chat` | The server, and the example chat in front of it                                                 |
 | `pnpm test:image`         | Builds the server as an image and starts it. Never publish it: it has Claude Code in it         |
 | `pnpm test:package`       | Makes the files of a release, installs them and starts the server once                          |
@@ -56,7 +57,7 @@ What each file holds stands in `map` of `standard.json`.
 | What one lab's program says or does wrong | its adapter and `*-protocol.ts` in `harnesses/src` | `packages/harnesses/test/conformance.ts`                     |
 | What may leave through the gateway        | `packages/harnesses/src/gateway.ts`                | `packages/harnesses/test/gateway.test.ts`                    |
 | The sandbox                               | `packages/harnesses/src/sandbox/`, `sandbox/`      | `packages/harnesses/test/sandbox/`                           |
-| An endpoint                               | `packages/server/src/app.ts`, `actions.ts`         | an example in `packages/server/test/endpoints.test.ts`       |
+| An endpoint                               | `packages/server/src/app.ts`, `endpoints.ts`       | an example in `endpoints.test.ts` and in `test/failures`     |
 | Who may open what                         | `packages/server/src/people.ts`                    | `packages/server/test/endpoints.test.ts`, `people.test.ts`   |
 | Agent Kit and other products              | `packages/server/src/products.ts`                  | `packages/server/test/products.test.ts`                      |
 | The database                              | a new step in `packages/server/src/database.ts`    | `packages/server/test/store.test.ts`, `store-contract.ts`    |

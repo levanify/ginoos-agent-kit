@@ -3,4 +3,5 @@
  * anything of whoever is signed in, or a site could trick people into pressing something of theirs. A form and
  * a shared view are such pages, and what they show at these paths is nothing else.
  */
-export const mayBeFramed = (path: string): boolean => /^\/(form\/[^/]+\/[^/]+|embed\/?)$/.test(path)
+export const mayBeFramed = (path: string): boolean =>
+  /^\/(form\/[^/]+\/[^/]+|embed\/?)$/.test(path);

@@ -3,6 +3,7 @@
  * packages/core/src/mcp/guide.ts:
  *
  *   node scripts/build-plugin.ts [https://your-server]
+ *   pnpm format
  */
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";

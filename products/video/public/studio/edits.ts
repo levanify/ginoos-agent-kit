@@ -27,7 +27,10 @@ function save(
   changes: object,
   more: Partial<Pick<Save, "route" | "next" | "sent" | "isRemoval">> = {},
 ): Save {
-  return { ...{ do: "save", video, route: "/edits", body: { revision, ...changes }, was }, ...more };
+  return {
+    ...{ do: "save", video, route: "/edits", body: { revision, ...changes }, was },
+    ...more,
+  };
 }
 /** A clip with the fields of the inspector. */
 type Changed = { readonly start?: string | number; readonly seconds?: string | number };
@@ -42,14 +45,22 @@ function put(
   const clips: Changed[] = [...cut[track]];
   clips[index] = clip;
   if (track === "subtitles") clips.sort((a, b) => Number(a.start) - Number(b.start));
-  return save(model, cut, { [track]: clips }, { next: { track, index: clips.indexOf(clip) }, sent });
+  return save(
+    model,
+    cut,
+    { [track]: clips },
+    { next: { track, index: clips.indexOf(clip) }, sent },
+  );
 }
 
 /** Adds a clip at the playhead, or a shot at the end. */
 function add(model: Model, cut: Video, track: Track, clip: Loose): Next {
   const index = cut[track].length;
   if (track === "scenes")
-    return [model, [save(model, cut, { scenes: [...cut.scenes, clip] }, { next: { track, index } }), REVEAL]];
+    return [
+      model,
+      [save(model, cut, { scenes: [...cut.scenes, clip] }, { next: { track, index } }), REVEAL],
+    ];
   const length = duration(cut);
   const at = model.playhead >= length - 0.125 ? 0 : round(model.playhead);
   const seconds = Math.min(clip.seconds, round(length - at));
@@ -75,7 +86,8 @@ function split(model: Model, cut: Video): Next {
   const index = scenes.findIndex((shot, i) => playhead < beginning(i) + shot.seconds);
   const at = round(playhead - beginning(index));
   const shot = scenes[index];
-  if (!shot || at < 0.125 || shot.seconds - at < 0.125) return "Position the playhead inside a shot.";
+  if (!shot || at < 0.125 || shot.seconds - at < 0.125)
+    return "Position the playhead inside a shot.";
   const operations = [{ op: "split", index, at }];
   const next: Selection = { track: "scenes", index: index + 1 };
   return [model, [save(model, cut, { operations }, { route: "/cuts", next }), REVEAL]];
@@ -93,7 +105,9 @@ function duplicate(model: Model, cut: Video, clip: Clip, next: Selection): Next 
 }
 function drop(model: Model, cut: Video, { track, index }: Selection, at: number): Next {
   if (track === "scenes") {
-    const after = cut.scenes.findIndex((shot, i) => at < start(cut, { track, index: i }) + shot.seconds);
+    const after = cut.scenes.findIndex(
+      (shot, i) => at < start(cut, { track, index: i }) + shot.seconds,
+    );
     const to = after < 0 ? cut.scenes.length - 1 : after;
     const operations = [{ op: "move", index, to }];
     return [
@@ -143,7 +157,12 @@ type Edit = Extract<
 /** Before these, somebody who typed something is asked whether to give it up. */
 const LEAVES = ["chosen", "dropped", "split", "duplicate", "remove", "add", "restore"];
 const CHANGES = ["split", "duplicate", "remove", "add"];
-export function edit(model: Model, cut: Video, ask: Edit, mayLeave: (yes: Message) => Command): Next {
+export function edit(
+  model: Model,
+  cut: Video,
+  ask: Edit,
+  mayLeave: (yes: Message) => Command,
+): Next {
   if (CHANGES.includes(ask.is) && !mayEdit(model)) return [model, []];
   if (LEAVES.includes(ask.is) && typedClip(model)) return [model, [mayLeave({ is: "ask", ask })]];
   const { selection } = model;

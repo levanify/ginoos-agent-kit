@@ -3,8 +3,7 @@ import type { Change, Edit, Task } from "./model.js";
 
 /** `today` in milliseconds. */
 export function demoBoard(today: number, person = "me"): Change {
-  const date = (offset: number) =>
-    new Date(today + 86400000 * offset).toISOString().slice(0, 10);
+  const date = (offset: number) => new Date(today + 86400000 * offset).toISOString().slice(0, 10);
   const edits: Edit[] = [
     {
       type: "createProject",
@@ -68,19 +67,8 @@ export function demoBoard(today: number, person = "me"): Change {
   ]);
   card("doing", "Refine the product tour", "Design", "high", 4);
   card("doing", "Invite the first beta cohort", "Research", "medium", 5);
-  card(
-    "review",
-    "Fix expired invite links",
-    "Engineering",
-    "high",
-    2,
-    [],
-    "bug",
-  );
-  card("review", "Update brand guidelines", "Design", "medium", 3, [
-    "Logo use",
-    "Color contrast",
-  ]);
+  card("review", "Fix expired invite links", "Engineering", "high", 2, [], "bug");
+  card("review", "Update brand guidelines", "Design", "medium", 3, ["Logo use", "Color contrast"]);
   card("done", "Publish the waitlist page", "Marketing", "high", -2);
   card("done", "Interview early adopters", "Research", "medium", -3, [
     "Schedule calls",

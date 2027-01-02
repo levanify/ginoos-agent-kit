@@ -33,6 +33,8 @@ export interface Reads {
   readonly at?: string;
   /** Why nobody can lose the right to it while it waits. */
   readonly keeps?: Reason;
+  /** Why somebody of another organization is not refused with our IDs, such as that it only looks at their own things. */
+  readonly apart?: Reason;
   /** Why a fresh server asks the database for more the first time, such as for a list that it keeps for a minute. */
   readonly remembers?: Reason;
 }
@@ -58,6 +60,11 @@ export interface Losing {
   readonly take: (world: World, thing: Thing) => Promise<unknown>;
   /** Puts back what `take` took, if the next test needs that. */
   readonly restore?: (world: World) => Promise<unknown>;
+  /**
+   * For a product that asks another service once per request, such as Agent Access: who is asked. Once it
+   * has asked, the request has to be answered, and the next one to be refused.
+   */
+  readonly underWay?: Reason;
 }
 export interface Queue {
   /** Puts something in. `unreadable` cannot be understood, and `silent` waits for an answer that never comes. */

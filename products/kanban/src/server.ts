@@ -29,9 +29,7 @@ const services = Layer.unwrap(
       resource: origin + "/mcp",
       scopes: ["read", "write"],
     } as const;
-    const people = settings.needsKey
-      ? yield* forWhoStarted(options)
-      : layer(options);
+    const people = settings.needsKey ? yield* forWhoStarted(options) : layer(options);
     const url = Option.getOrElse(
       Option.orElse(databaseUrl, () => file),
       () => (isDemo ? "demo.sqlite" : "kanban.sqlite"),
@@ -55,7 +53,8 @@ const seed = Effect.gen(function* () {
     members: [me],
   });
   if ((yield* own.list).length) return;
-  yield* own.commit(demoBoard(yield* Clock.currentTimeMillis));
+  const time = yield* Clock.currentTimeMillis;
+  yield* own.commit(demoBoard(time));
 });
 const main = Effect.gen(function* () {
   const { port, host, origin } = yield* readSettings(isDemo);

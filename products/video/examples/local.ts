@@ -11,6 +11,10 @@ export async function local() {
   const me = await people.identity("me");
   const token = me && (await people.connecting(me)).key;
   if (!token) throw Error("The owner has no agent token.");
-  const sdk = createClient({ origin, token, fetch: async (url, init) => app.request(url.toString(), init) });
+  const sdk = createClient({
+    origin,
+    token,
+    fetch: async (url, init) => app.request(url.toString(), init),
+  });
   return { sdk, close };
 }

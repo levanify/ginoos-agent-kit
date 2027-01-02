@@ -48,7 +48,7 @@ export type EngineSetup = {
   readonly limits?: Partial<Limits> | undefined;
 };
 
-/** How long a message waits for the end of the turn before it to be saved, which goes on without it. */
+/** How long a message waits until the end of the turn before it, or a change of the settings, is saved. */
 const LAST_TURN = "15 seconds";
 /** Conversations in one page of a list. */
 const PAGE = 200;
@@ -57,6 +57,12 @@ const together = { concurrency: "unbounded" } as const;
 /** Why a conversation takes no message now: its turn runs, or something is being changed. */
 type Work = {
   readonly turn?: Turn;
+  /** Only the settings are changed, which is soon over. */
+  readonly isShort?: true;
+  /** The message that it is about, when whoever sent it gave it an ID. */
+  readonly message?: string | undefined;
+  /** Done when the message of the turn is saved. */
+  readonly accepted?: Effect.Effect<void, PartFailed>;
   /** The user pressed stop before there was a turn. */
   isStopped?: true;
   readonly done: Deferred.Deferred<void>;
@@ -98,15 +104,16 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
   const alone = <A, E, R>(
     conversationId: string,
     body: (reserved: Work) => Effect.Effect<A, E, R>,
+    about: Pick<Work, "message" | "isShort"> = {},
   ) =>
     Effect.gen(function* () {
       // Whoever has just read that a turn ended may go on, though what its session has seen is still being saved.
-      for (let last = work.get(conversationId); last?.turn?.isEnded();) {
+      for (let last = work.get(conversationId); last?.turn?.isEnded() || last?.isShort;) {
         yield* Effect.timeoutOrElse(Deferred.await(last.done), {
           duration: LAST_TURN,
           orElse: () =>
             new Upstream({
-              message: "The end of the last turn could not be saved yet. Try again shortly.",
+              message: "What happened last could not be saved yet. Try again shortly.",
             }),
         });
         last = work.get(conversationId);
@@ -116,7 +123,7 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
           return new Conflict({
             message: "A turn is running. Wait for it, or stop it first.",
           });
-        const reserved: Work = { done: Deferred.makeUnsafe() };
+        const reserved: Work = { ...about, done: Deferred.makeUnsafe() };
         work.set(conversationId, reserved);
         return Effect.succeed(reserved);
       });
@@ -128,15 +135,21 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     if (!conversation) return yield* new NotFound({ message: "There is no such conversation." });
     return conversation;
   });
+  /** What is there already for whoever asks to make one with this ID. */
+  const madeBefore = Effect.fnUntraced(function* (id: string, { owner, person }: Owner) {
+    const found = yield* store.getConversation(id);
+    if (found && (found.owner !== owner || found.person !== person))
+      return yield* new Conflict({ message: "This ID is taken. Use a new one." });
+    return found;
+  });
   const image = Effect.fn("Engine.image")(function* (conversationId: string, id: string) {
     const found = yield* store.getImage(conversationId, id);
     if (!found) return yield* new NotFound({ message: "There is no such image." });
     return found;
   });
-  const runner = yield* makeRunner({ limits, sessions, image }).pipe(
-    Scope.provide(own),
-    Effect.provideContext(context),
-  );
+  const runner = yield* makeRunner({
+    ...{ limits, sessions, image, closing: Deferred.await(closing) },
+  }).pipe(Scope.provide(own), Effect.provideContext(context));
   /** Also stops a turn that is still being prepared. Does nothing when there is none. */
   const interrupt = (conversationId: string) =>
     Effect.sync(() => {
@@ -222,7 +235,10 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
       accepted,
     };
     if (reserved.isStopped) turn.stop("user");
-    const running: Work = { turn, done: Deferred.makeUnsafe() };
+    const running: Work = {
+      ...{ turn, message: message.id, accepted: Deferred.await(accepted) },
+      done: Deferred.makeUnsafe(),
+    };
     work.set(conversation.id, running);
     yield* FiberMap.run(
       turns,
@@ -237,6 +253,28 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     );
     return { turnId: id, accepted: Deferred.await(accepted) };
   }, Effect.uninterruptible);
+
+  /** The turn of a message that is in the log. */
+  const turnOf = Effect.fnUntraced(function* (conversationId: string, message: string) {
+    const log = yield* store.readLog(conversationId, 0);
+    const said = log.find(
+      ({ type, ...event }) =>
+        type === "item.completed" && "item" in event && event.item.id === message,
+    );
+    return said && { turnId: said.turnId, accepted: Effect.void };
+  });
+  /** The same, also while the message is on its way there. */
+  const sentBefore = Effect.fnUntraced(function* (conversationId: string, message: string) {
+    for (
+      let one = work.get(conversationId);
+      one?.message === message;
+      one = work.get(conversationId)
+    ) {
+      if (one.turn && one.accepted) return { turnId: one.turn.id, accepted: one.accepted };
+      yield* Deferred.await(one.done);
+    }
+    return yield* turnOf(conversationId, message);
+  });
 
   const close = Effect.gen(function* () {
     yield* Deferred.succeed(closing, undefined);
@@ -260,14 +298,18 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     /** Ends turns that a stopped server left open. Call once, before serving. */
     recover: Effect.provideService(endUnfinishedTurns, Store, store),
 
+    /** With an `id`, a UUID of your own, you can ask again when you got no answer: it makes one, and gives you that. */
     createConversation: Effect.fn("Engine.createConversation")(function* (
       owner: Owner,
       settings: Partial<ConversationSettings> = {},
+      id?: string,
     ) {
       yield* checkTools(settings.tools);
+      const before = id ? yield* madeBefore(id, owner) : undefined;
+      if (before) return before;
       const time = yield* now;
       const conversation: Conversation = {
-        id: yield* newId,
+        id: id ?? (yield* newId),
         ...owner,
         title: settings.title ?? "",
         createdAt: time,
@@ -278,8 +320,14 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
         approval: settings.approval ?? "ask",
         connections: settings.connections ?? null,
       };
-      yield* store.createConversation(conversation);
-      return conversation;
+      const made = Effect.as(store.createConversation(conversation), conversation);
+      return yield* Effect.catchTag(made, "PartFailed", (failed) =>
+        Effect.gen(function* () {
+          // Perhaps only the answer got lost, or the same one was asked for twice at once.
+          const found = yield* madeBefore(conversation.id, owner);
+          return found ?? (yield* failed);
+        }),
+      );
     }),
 
     /** The ones used last come first. For more, pass the last one of the page before. */
@@ -289,19 +337,22 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
     /** Takes effect with the next turn. */
     updateConversation: Effect.fn("Engine.updateConversation")(
       (id: string, change: Partial<ConversationSettings>) =>
-        alone(id, () =>
-          Effect.gen(function* () {
-            yield* checkTools(change.tools);
-            yield* getConversation(id);
-            // What was allowed under the old settings may mean something else under the new ones.
-            const forget = change.connections !== undefined || change.tools || change.approval;
-            yield* store.updateConversation(id, {
-              ...change,
-              ...(forget && { allowed: [] }),
-              updatedAt: yield* now,
-            });
-            return yield* getConversation(id);
-          }),
+        alone(
+          id,
+          () =>
+            Effect.gen(function* () {
+              yield* checkTools(change.tools);
+              yield* getConversation(id);
+              // What was allowed under the old settings may mean something else under the new ones.
+              const forget = change.connections !== undefined || change.tools || change.approval;
+              yield* store.updateConversation(id, {
+                ...change,
+                ...(forget && { allowed: [] }),
+                updatedAt: yield* now,
+              });
+              return yield* getConversation(id);
+            }),
+          { isShort: true },
         ),
     ),
 
@@ -323,13 +374,26 @@ export const makeEngine = Effect.fnUntraced(function* (setup: EngineSetup) {
 
     /**
      * Starts a turn and returns as soon as the message is saved. When it fails, the message was not accepted. Follow
-     * it with `events`. Nothing starts it a second time.
+     * it with `events`. Nothing starts it a second time: one that has an `id` can be sent again when no answer came.
      */
     send: Effect.fn("Engine.send")(function* (conversationId: string, message: Message) {
-      const { turnId, accepted } = yield* alone(conversationId, (reserved) =>
-        Effect.flatMap(prepare(conversationId, message), (ready) =>
-          begin(message, ready, reserved),
-        ),
+      const { id } = message;
+      const sending = alone(
+        conversationId,
+        Effect.fnUntraced(function* (reserved) {
+          const before = id ? yield* turnOf(conversationId, id) : undefined;
+          if (before) return before;
+          const ready = yield* prepare(conversationId, message);
+          return yield* begin(message, ready, reserved);
+        }),
+        { message: id },
+      );
+      const { turnId, accepted } = yield* Effect.catchTag(sending, "Conflict", (busy) =>
+        Effect.gen(function* () {
+          // Perhaps with this very message.
+          const before = id ? yield* sentBefore(conversationId, id) : undefined;
+          return before ?? (yield* busy);
+        }),
       );
       yield* accepted;
       return { turnId };

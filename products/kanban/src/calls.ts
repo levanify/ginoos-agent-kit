@@ -3,13 +3,11 @@ import { int, nothing, withDefault } from "@agent-kit/product/effect";
 import { Schema, Struct } from "effect";
 import { change, event, filters, key, notice, project, task } from "./model.js";
 
-const words = (most: number) =>
-  Schema.optional(Schema.String.check(Schema.isMaxCodePoints(most)));
+const words = (most: number) => Schema.optional(Schema.String.check(Schema.isMaxCodePoints(most)));
 const place = int.check(Schema.isGreaterThanOrEqualTo(0)).pipe(withDefault(0));
 const number = int.check(Schema.isGreaterThan(0));
 const next = Schema.optionalKey(int);
-const list = <S extends Schema.Constraint>(item: S) =>
-  Schema.mutable(Schema.Array(item));
+const list = <S extends Schema.Constraint>(item: S) => Schema.mutable(Schema.Array(item));
 
 const person = Schema.Struct({ id: Schema.String, name: Schema.String });
 const listed = Schema.Struct({
@@ -31,10 +29,7 @@ export const calls = {
   task: {
     input: {
       project: key,
-      task: Schema.String.check(
-        Schema.isMinCodePoints(1),
-        Schema.isMaxCodePoints(160),
-      ),
+      task: Schema.String.check(Schema.isMinCodePoints(1), Schema.isMaxCodePoints(160)),
     },
     answer: Schema.Struct({ project: key, revision: int, task }),
   },
@@ -107,14 +102,13 @@ export const calls = {
 };
 export type Calls = typeof calls;
 /** As a caller sends it. */
-export type Sent<Name extends keyof Calls> =
-  Calls[Name]["input"] extends infer Input
-    ? Input extends Schema.Constraint
-      ? Input["Encoded"]
-      : Input extends Schema.Struct.Fields
-        ? Schema.Struct<Input>["Encoded"]
-        : never
-    : never;
+export type Sent<Name extends keyof Calls> = Calls[Name]["input"] extends infer Input
+  ? Input extends Schema.Constraint
+    ? Input["Encoded"]
+    : Input extends Schema.Struct.Fields
+      ? Schema.Struct<Input>["Encoded"]
+      : never
+  : never;
 export type Answer<Name extends keyof Calls> = Calls[Name]["answer"]["Type"];
 
 /** What the page asks for first. */

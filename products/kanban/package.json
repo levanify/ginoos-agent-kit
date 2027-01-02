@@ -28,23 +28,23 @@
     "agent-kanban": "dist/server.js"
   },
   "scripts": {
-    "build": "rm -rf dist && effect-tsgo tsc && node build.mjs",
+    "build": "rm -rf dist && effect-tsgo tsc -p tsconfig.build.json && node build.mjs",
     "start": "node dist/server.js",
     "dev": "pnpm build && node dist/server.js --demo",
     "standard": "node ../../scripts/standard.mjs",
-    "lint": "prettier --check . && biome lint --error-on-warnings .",
-    "format": "prettier --write . && biome lint --write .",
-    "typecheck": "pnpm build && effect-tsgo tsc -p web && effect-tsgo tsc -p test",
+    "lint": "effect-tsgo oxlint --type-aware --type-check",
+    "format": "oxfmt",
     "test": "pnpm build && pnpm unit",
-    "unit": "node --test --test-timeout=120000 test/*.test.ts",
-    "test:browser": "pnpm build && node --test --test-timeout=120000 test/browser/*.browser.ts",
+    "unit": "vitest run --project unit",
+    "test:failures": "pnpm build && vitest run --project failures",
+    "test:browser": "pnpm build && vitest run --project browser",
     "bench": "node ../../scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/reading.ts'",
-    "check": "pnpm standard && node ../../scripts/bench.mjs --check && pnpm lint && pnpm typecheck && pnpm unit",
+    "check": "pnpm standard && node ../../scripts/bench.mjs --check && pnpm build && oxfmt --check && pnpm lint && pnpm unit",
     "prepack": "pnpm build",
-    "test:postgres": "RUNS=15 pnpm test",
+    "test:postgres": "RUNS=0.3 pnpm test",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-kanban ../.. && scripts/image.sh agent-kanban",
-    "test:nightly": "pnpm build && RUNS=3000 node --test test/properties.test.ts"
+    "test:nightly": "pnpm build && RUNS=60 pnpm unit test/properties.test.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.3",
@@ -56,14 +56,13 @@
     "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
     "@agent-kit/product": "workspace:*",
-    "@biomejs/biome": "2.6.12",
-    "@effect/tsgo": "0.81.1",
+    "@agent-kit/testing": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "fast-check": "^5.0.1",
     "lucide": "^1.96.0",
-    "prettier": "^3.10.3",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }
