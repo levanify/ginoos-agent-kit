@@ -1,4 +1,4 @@
-# Unreleased
+# v0.8.0 · Answers in time, also when something else is slow (2 January 2027)
 
 Agent Sites is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/sites`. New releases are there, under names such as `sites-v1.2.3`. Older ones stay where they are.

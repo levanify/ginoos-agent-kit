@@ -1,4 +1,4 @@
-# Unreleased
+# v0.7.0 · Nothing is lost when an answer is (2 January 2027)
 
 Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/harness`. New releases are there, under names such as `harness-v1.2.3`. Older ones stay where they are.
