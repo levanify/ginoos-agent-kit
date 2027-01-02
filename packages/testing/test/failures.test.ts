@@ -6,7 +6,7 @@ import { describe, test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { asked } from "../src/failures/answer.ts";
 import { failureTests } from "../src/failures/index.ts";
-import { FAILURES, type FailureName } from "../src/failures/product.ts";
+import { FAILURES, type FailureName, type Losing, type Tried } from "../src/failures/product.ts";
 import { atEnd, type Ending, listening } from "../src/index.ts";
 import { tried } from "./fixtures/tried.ts";
 
@@ -15,13 +15,15 @@ const options = {
 };
 
 /** Runs one of them, with a mistake or without one. */
-async function run(name: FailureName, fault?: string) {
+async function run(name: FailureName, fault?: string, more: Partial<Tried> = {}) {
   const works: (() => unknown)[] = [];
   const t: Ending = { after: (work: () => unknown) => works.push(work) };
   atEnd(t, () => {});
-  const [found] = failureTests({ ...tried, ...(fault && { env: { FAULT: fault } }) }).filter(
-    (each) => each.name === FAILURES[name],
-  );
+  const [found] = failureTests({
+    ...tried,
+    ...more,
+    ...(fault && { env: { FAULT: fault } }),
+  }).filter((each) => each.name === FAILURES[name]);
   assert(found);
   try {
     await found.run(t);
@@ -69,6 +71,17 @@ describe("a good server passes, and each mistake is found", { ...options, concur
     for (const [fault, says] of Object.entries(mistakes))
       test(`${name}, with one that ${fault}`, () => assert.rejects(run(name, fault), says));
   }
+  const underWay = "Another service says who may come in, and is asked once.";
+  const losing = { ...(tried.losing as Losing), underWay };
+  test("refuse, when another service is asked once per request", async () => {
+    await run("refuse", "looks at rights too early", { losing });
+    await assert.rejects(run("refuse", undefined, { losing }), {
+      message: /was let in before the right ended/,
+    });
+    await assert.rejects(run("refuse", "forgets who left", { losing }), {
+      message: /read works for somebody who lost the right before it was asked/,
+    });
+  });
 });
 
 test("what is left out has a reason, in the name of the test", () => {
