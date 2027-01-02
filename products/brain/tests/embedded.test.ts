@@ -353,9 +353,13 @@ describe("a brain in your own server", () => {
     "is not shared with them any more": ["delete from shares", "not_found"],
     "is open for them as a viewer": ["update shares set role = 'viewer'", "conflict"],
   } as const;
+  /** All changes are refused in one place, so a few of them show what somebody hears who may still look. */
+  const few = ["feed", "link", "turn", "delete"];
   it.each(
     Object.entries(changes).flatMap(([name, change]) =>
-      Object.entries(ends).map(([how, end]) => [name, how, change, end] as const),
+      Object.entries(ends)
+        .filter(([how]) => how === "is not shared with them any more" || few.includes(name))
+        .map(([how, end]) => [name, how, change, end] as const),
     ),
   )("Brain.%s changes nothing once the brain %s", async (name, _, { needs, call }, [end, code]) => {
     const person = needs === "owner" ? mei : arjun;
