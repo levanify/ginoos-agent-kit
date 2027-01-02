@@ -14,6 +14,9 @@ If you build the image yourself, do it at the top of that repository: `docker bu
 - `createMail` of `agent-mail-sdk` says "The answer is not from Agent Mail." when a proxy in front of Mail answered with an error of its own. The error is a `MailError` with an empty code. Before, it had no message, or was a `TypeError`.
 - A sync ends after 30 minutes, and the next one goes on where it stopped.
 - Messages that you tick on the page while an earlier change is still being saved stay ticked. Before, the ticks went away when that change was done.
+- A server that is told to stop ends within nine seconds, before Docker ends it. It could take a minute. A message that is being sent has six seconds to end. If Gmail or Outlook did not answer by then, the page says that it is not clear whether it was sent, and it is not sent a second time, also not after the restart. A save without an answer says that it could not be confirmed.
+- Whoever still waits for a busy mailbox when the server stops gets `busy` with status 409. Nothing was done then.
+- An idle connection to the server stays open for 250 seconds, which is longer than load balancers keep one. It was 5 seconds, and then a load balancer in front of Mail answered 502 now and then. When the server stops, they close at once.
 
 The database does not change.
 

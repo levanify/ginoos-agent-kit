@@ -53,8 +53,12 @@ afterAll(() => {
 });
 const raw = await mime(input);
 
-const refuse = Symbol();
-/** Gmail or Outlook with the draft `d`, over HTTP. `arrives` hears of every request before it is answered, and can `refuse` it. */
+const refuse = Symbol(),
+  silent = Symbol();
+/**
+ * Gmail or Outlook with the draft `d`, over HTTP. `arrives` hears of every request before it is answered, and can
+ * `refuse` it or keep `silent` about it.
+ */
 async function standIn(provider: Provider) {
   const box = {
     sends: 0,
@@ -90,7 +94,12 @@ async function standIn(provider: Provider) {
     const own = path.replace(/^\/[^/]+\/(gmail\/v1\/users|v1\.0)\/me/, "");
     if (own === "/drafts/send" || own === "/messages/d/send") {
       box.sends++;
-      if (box.arrives?.("send") === refuse) return undefined;
+      const wish = box.arrives?.("send");
+      if (wish === refuse) return undefined;
+      if (wish === silent) {
+        await box.slow;
+        return undefined;
+      }
       box.deliveries++;
       box.delivered?.();
       await box.slow;
@@ -277,3 +286,65 @@ for (const provider of ["gmail", "outlook"] as const)
       await next.ended;
     },
   );
+
+/** As Docker does it: whoever has not ended after ten seconds is killed, and then it has no `exitCode`. */
+function stop(child: ChildProcess) {
+  child.kill("SIGTERM");
+  const late = setTimeout(() => child.kill("SIGKILL"), 10_000);
+  child.once("exit", () => clearTimeout(late));
+}
+for (const provider of ["gmail", "outlook"] as const)
+  for (const delivered of [true, false])
+    test.concurrent(`${provider}: a stop does not wait for a provider that says nothing, and a send that ${delivered ? "went out" : "got lost"} stays unclear`, async () => {
+      const cwd = join(folder, `${provider} silent ${delivered}`),
+        { box, url } = await standIn(provider);
+      cpSync(must(connected[provider]), cwd, { recursive: true });
+      const first = await start(cwd, url);
+      const id = must((await first.mail.overview()).accounts[0]).id;
+      box.arrives = (what) => {
+        if (what !== "send") return undefined;
+        stop(first.child);
+        return delivered ? undefined : silent;
+      };
+      box.slow = first.ended;
+      // The person hears it now, and not that the message was not sent.
+      assert.equal((await first.mail.account(id).send("d", "v1", "first")).state, "checking");
+      await first.ended;
+      assert.equal(first.child.exitCode, 0);
+
+      Object.assign(box, { arrives: undefined, slow: undefined });
+      const { mail, end, ended } = await start(cwd, url),
+        mailbox = mail.account(id);
+      await mailbox.sync();
+      const pending = (await mail.overview()).pending?.map((each) => [each.id, each.state]);
+      assert.deepEqual(pending, [["first", "checking"]]);
+      assert.equal((await mailbox.send("d", "v1", "first")).state, "checking");
+      await assert.rejects(mailbox.send("d", "v1", "second"), {
+        code: delivered ? "missing" : "duplicate",
+      });
+      assert.deepEqual([box.sends, box.deliveries], [1, delivered ? 1 : 0]);
+      end();
+      await ended;
+    });
+
+test("a database that says nothing does not hold up the stop", async () => {
+  const cwd = join(folder, "no database");
+  mkdirSync(cwd);
+  let asked = () => {};
+  const reached = new Promise<void>((done) => (asked = done));
+  const database = listener(() => asked()).listen(0, "127.0.0.1");
+  await once(database, "listening");
+  const { port } = database.address() as AddressInfo;
+  const env = {
+    ...{ PATH: process.env.PATH, PORT: String(await freePort()), ...settings },
+    DATABASE_URL: `postgres://mail:mail@127.0.0.1:${port}/mail`,
+  };
+  const child = spawn(process.execPath, [resolve("src/main.ts")], { cwd, env, stdio: "ignore" });
+  running.add(child);
+  await reached;
+  stop(child);
+  await once(child, "exit");
+  running.delete(child);
+  database.close();
+  assert.equal(child.signalCode, null, "It did not end by itself.");
+});
