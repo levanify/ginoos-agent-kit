@@ -6,6 +6,7 @@
 pnpm dev             # http://localhost:4500
 pnpm check           # standard, lint, types and tests
 TEST_DATABASE_URL=postgres://postgres:test@localhost:5432/postgres pnpm test  # on a server and not the built-in database
+pnpm test:failures   # what goes wrong with every server one day, with each tool. Needs TEST_DATABASE_URL
 pnpm test:browser    # the built page and the panel, in the Chrome of this computer or the browser in CHROMIUM
 pnpm test:package    # packs what a release attaches, and starts it
 pnpm test:image      # builds the image and uses it. Needs Docker
@@ -41,7 +42,7 @@ What each file holds stands in `map` of `standard.json`.
 | A kind of field | `packages/engine/src/model.ts` and `values.ts`, then `packages/react/src/cells` |
 | An edit | `packages/engine/src/edits`, listed in `packages/engine/src/edits/all.ts` |
 | A function for formulas | `packages/engine/src/functions` |
-| Something an agent or a program can do | `packages/server/src/actions/`, by what it is about. MCP, HTTP and OpenAPI are made from that list |
+| Something an agent or a program can do | `packages/server/src/actions/`, by what it is about. MCP, HTTP and OpenAPI are made from that list. `packages/server/test/failures` needs an example of it |
 | Something only a page asks | `packages/server/src/actions/page`, and `visitors.ts` there for forms and links without an account |
 | Who may do what | `services/bases.ts` with `rules/people.ts` in the server. What of a base they see: `sight.ts` and `access.ts` in the engine |
 | Whether somebody may share or sync from a base | `packages/server/src/services/passing-on.ts` |

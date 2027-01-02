@@ -1635,6 +1635,9 @@ importers:
         specifier: 0.32.0
         version: 0.32.0
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../../../packages/testing
       '@modelcontextprotocol/client':
         specifier: 2.6.0
         version: 2.6.0
