@@ -41,7 +41,7 @@ Agent Access, or on your own computer a single owner key, says who is calling: w
 
 A person has one memory of their own and one in each organization they belong to. Each is a row in `users`, found by the pair of person and organization, and everything below is about one of them. An agent that was allowed for an organization reaches that memory only, and one that was allowed for "only me" the person's own. In the dashboard the person chooses.
 
-An agent's row in `clients` holds what the person decided about it here: its spaces, its name, whether it is muted. It is found by the agent's id in Agent Access. Taking access away happens there; the row stays, because what the agent wrote still says where it came from.
+An agent's row in `clients` holds what the person decided about it here: its spaces, its name, whether it is muted. It is found by the agent's id in Agent Access. A request is checked against it when it comes in, and again together with what it saves. Taking access away happens there; the row stays, because what the agent wrote still says where it came from.
 
 How an agent identified itself decides its channel. Somebody made a key by hand and put it on a computer, where a hook reports whole turns with it. An app that signed in is a chat app, and can only save what it chose to.
 

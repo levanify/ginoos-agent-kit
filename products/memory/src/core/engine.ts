@@ -31,7 +31,7 @@ import {
   type SessionSummary,
 } from "../types.js";
 import { visible, wordPrefix, type View } from "./access.js";
-import type { Principal } from "./connections.js";
+import { type Principal, stillAllowed } from "./connections.js";
 import { asUser, type InOneMemory, oneWriter, query } from "./db.js";
 import { closeFacts, factVector, insertFact, newId } from "./facts.js";
 import { SAME_WORDS, factIsGone, mark, markFacts, markSession, turnIsGone } from "./gone.js";
@@ -117,17 +117,18 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
   /** Every way of reading starts here, and every change goes through `write`. */
   const reading = Effect.andThen(must("read"), seen);
   /** What a muted connection wrote is hidden, so it must not be able to hide what others wrote. */
-  const mustBeHeard = Effect.flatMap(seen, ({ muted }) =>
-    refuseUnless(!muted.includes(who.clientId), "The user has muted this connection."),
-  );
+  const mustBeHeard = ({ muted }: View) =>
+    refuseUnless(!muted.includes(who.clientId), "The user has muted this connection.");
   const run = <A, E>(work: Effect.Effect<A, E, InOneMemory>) => asUser(who.userId)(work).pipe(here);
-  const write = <A, E>(work: Effect.Effect<A, E, InOneMemory>) =>
+  /** Gives what this connection may see now, which holds until all is saved. */
+  const write = <A, E>(work: (view: View) => Effect.Effect<A, E, InOneMemory>) =>
     Effect.andThen(
       must("write"),
       run(
         Effect.gen(function* () {
           yield* oneWriter;
-          const done = yield* work;
+          const view = yield* stillAllowed(who);
+          const done = yield* work(view);
           if (models.embedder.instant)
             yield* embedRows(query, models.embedder, 200, who.userId).pipe(
               // oxlint-disable-next-line kit/no-or-die -- the built-in table asks nobody, so nothing can fail but what we wrote
@@ -143,7 +144,8 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
       [who.userId, who.clientId, action, ids.length, ids],
     );
   /** Every way of reading ends here, so that a receipt can later name who has seen what is erased. The user's own reading is nobody's business. */
-  const shown = (ids: string[]) => (!isOwner && ids.length ? audit(READ, ids) : Effect.void);
+  const shown = (ids: string[]) =>
+    !isOwner && ids.length ? Effect.andThen(stillAllowed(who), audit(READ, ids)) : Effect.void;
 
   // -- writing
 
@@ -159,7 +161,7 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
       });
     const events = yield* Effect.forEach(input, taken.EventInput, { concurrency: 1 });
     const result: IngestResult = { stored: 0, duplicates: 0, erased: 0 };
-    yield* write(
+    yield* write(() =>
       Effect.gen(function* () {
         const stored: string[] = [];
         let now = 0;
@@ -272,17 +274,14 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
     if (imported) yield* mustBeOwner;
     const f = yield* taken.FactInput(input);
     const trust = imported || !isOwner ? TRUST.agent : TRUST.confirmed;
-    const view = yield* seen;
     // Whoever cannot read here learns from the answer only what they sent.
     const blind =
       !who.scopes.includes("read") ||
-      (view.spaces !== null && !view.spaces.includes(who.writeSpace));
-    if (f.replaces.length) {
-      if (blind) yield* must("read");
-      yield* mustBeHeard;
-    }
-    return yield* write(
+      (who.readSpaces !== null && !who.readSpaces.includes(who.writeSpace));
+    if (f.replaces.length && blind) yield* must("read");
+    return yield* write((view) =>
       Effect.gen(function* () {
+        if (f.replaces.length) yield* mustBeHeard(view);
         const space = imported?.space ?? who.writeSpace;
         if (
           imported &&
@@ -339,10 +338,9 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
   /** Hide a fact; the user can undo it. An agent may do this too, except to what the user confirmed in person. */
   const archive = Effect.fn("Memory.archive")(function* (id: string) {
     yield* must("read");
-    const view = yield* seen;
-    yield* mustBeHeard;
-    return yield* write(
+    return yield* write((view) =>
       Effect.gen(function* () {
+        yield* mustBeHeard(view);
         if (
           !isOwner &&
           (yield* query(
@@ -381,8 +379,7 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
     yield* mustBeOwner;
     const change = yield* taken.FactChange(input);
     if (change.status === "archived") return yield* archive(id);
-    const view = yield* seen;
-    return yield* write(
+    return yield* write((view) =>
       Effect.gen(function* () {
         const old = yield* factRow(id);
         const text = change.text === undefined ? old.text : factText(change.text);
@@ -700,7 +697,7 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
   /** Remove a fact for good. With `sources`, also the turns it came from and everything else drawn from them. */
   const eraseFact = Effect.fn("Memory.eraseFact")(function* (id: string, sources: boolean) {
     yield* mustBeOwner;
-    return yield* write(
+    return yield* write(() =>
       Effect.gen(function* () {
         const fact = yield* factRow(id);
         // Every copy of its words, hidden ones too, and what they replaced. Otherwise the thing being forgotten stays in its history.
@@ -732,7 +729,7 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
     which: { ids: string[] } | { platform: string; session: string },
   ) {
     yield* mustBeOwner;
-    return yield* write(
+    return yield* write(() =>
       Effect.gen(function* () {
         const { rows } =
           "ids" in which
@@ -831,7 +828,7 @@ export function memoryOf(db: Database["Service"], models: Models, who: Principal
   const restore = Effect.fn("Memory.restore")(function* (input: Given<SavedRecord[]>) {
     yield* mustBeOwner;
     const records = yield* Effect.forEach(input, taken.SavedRecord, { concurrency: 1 });
-    return yield* write(
+    return yield* write(() =>
       Effect.gen(function* () {
         const { result, added } = yield* putBack(who.userId, records);
         if (added.length) yield* audit("import", added);
