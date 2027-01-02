@@ -39,7 +39,7 @@ for (const file of await readdir("dist")) {
   if (!file.endsWith(".d.ts")) continue;
   const text = await readFile("dist/" + file, "utf8");
   const next = text.replace(
-    /(from |import\()"(@agent-[^"]+)"/g,
+    /(from |import\()"(@(?:agent|miso-agent)-[^"]+)"/g,
     (_, before, name) => `${before}"${places.get(name).replace(/\.d\.ts$/, ".js")}"`,
   );
   await writeFile("dist/" + file, next);

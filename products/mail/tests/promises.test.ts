@@ -107,7 +107,7 @@ function given(lock: Lock, start: string) {
   return { names: [...names], folders: [...folders] };
 }
 const forbidden =
-  /mcp|modelcontextprotocol|^@miso-agent-stack\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/;
+  /mcp|modelcontextprotocol|^@miso-agent-stack\/|^agent-kit|^miso-agent-stack|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/;
 test("there is no MCP address, and no package for MCP or for models", async () => {
   const { app, one } = await setup();
   assert.equal((await app.request(origin + "/mcp", post({}, { cookie: one.cookie }))).status, 404);
