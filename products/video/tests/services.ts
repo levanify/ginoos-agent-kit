@@ -22,6 +22,13 @@ import { Store as Projects } from "../src/store.ts";
 /** For tests of what goes wrong under the services. */
 export { DatabaseUnavailable, Files };
 
+/** Brings an empty database to where a release with so many steps left it. */
+export async function leftBy(url: string, steps: number) {
+  const migrations = MIGRATIONS.slice(0, steps);
+  const db = await openDatabase({ url, name: "video", migrations });
+  await db.close();
+}
+
 export const cutOf = Schema.decodeUnknownSync(cut);
 
 /** Work as if it were this time. */
