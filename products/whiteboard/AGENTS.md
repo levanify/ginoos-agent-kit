@@ -15,8 +15,8 @@ pnpm format         # fixes what it can
 pnpm texts          # which words a language still needs
 ```
 
-The tests of the server run on Postgres in memory. `TEST_DATABASE_URL=postgres://… pnpm test packages/server app` runs
-them on a server, as CI does too.
+The tests of the server run on Postgres in memory. With `TEST_DATABASE_URL=postgres://…` all tests
+use that server. `pnpm test:postgres` runs those that could end otherwise there, as CI does too.
 
 One file: `pnpm vitest run packages/engine/src/edits/frames/group-frame.test.ts`. The browser tests use Chrome, or the
 browser that `CHROMIUM` names. `PAIRS=all pnpm vitest run packages/engine/src/pairs` tries every edit after every other
@@ -55,31 +55,26 @@ What each file holds stands in `map` of `standard.json`.
 | A column or a table | a new step at the end of `packages/server/src/store.ts` |
 | A tool or panel in the editor | `packages/react/src/editor` |
 | A page | `app/src/page` |
-| Anything others can use | `catalogue.json`, with the test that fails when it breaks |
 
 ## Rules
 
 | Rule | Enforced by |
 | --- | --- |
 | The same edit gives the same board everywhere, also after another one, and undo brings all of it back | `packages/engine/src/pairs` |
-| What every edit and action takes, refuses and saves stays as it is, and so do the words | `packages/server/src/schemas.test.ts` |
-| Every tool, address and answer to a wrong request stays as it is | `packages/server/src/surface.test.ts` |
 | What an edit does stays as it is | the snapshot of `every-effect.test.ts` |
 | The engine knows no page and no server, and the editor no server | `no-restricted-imports` and `no-nodejs-modules` in `.oxlintrc.json` |
-| Everything on offer is in `catalogue.json` | `app/src/catalogue.test.ts` |
-| All packages have the version that `CHANGELOG.md` begins with | `app/src/catalogue.test.ts` |
 | Every action works over MCP and HTTP, and a request that is sent again happens once | `packages/server/src/actions.test.ts` |
 | Every route, action and edit has a rule about who may use it | `packages/server/src/access.test.ts` |
 | Agent Access hears once of each action, and nothing that somebody wrote | `packages/server/src/actions.test.ts` |
 | Agent Access does not hear of reads that only a panel can make | `packages/server/src/only-panel.test.ts` |
-| A released tool keeps its name and its input | `packages/server/src/kit.test.ts`, with `kit-contract.json` |
-| A step of the database that was released never changes, and one file writes each table | `packages/server/src/architecture.test.ts` |
-| Boards and databases of earlier versions open, and their changes go forward and back | `packages/engine/src/pairs/earlier-saves.test.ts`, `packages/server/src/earlier-rows.test.ts` and `architecture.test.ts` |
+| A released tool keeps its name and its input, and a wrong request is refused with a reason | `packages/server/src/kit.test.ts`, with `kit-contract.json`, and `refused.test.ts` |
+| A step of the database that was released never changes | `packages/server/src/earlier-databases.test.ts` |
+| Boards and databases of earlier versions open, and their changes go forward and back | `packages/engine/src/pairs/earlier-saves.test.ts`, `packages/server/src/earlier-rows.test.ts` and `earlier-databases.test.ts` |
 | All data goes through `@agent-kit/database`. SQLite is only read, to take over the file of an earlier version | `no-restricted-imports` |
 | Changes at the same moment are saved in order, and memory never says what the database does not | `packages/server/src/saving.test.ts` |
 | An organization cannot see or change anything of another | `packages/server/src/access.test.ts` |
+| Pressing and dragging draw only what changes, so the React compiler keeps every component | `app/src/page/renders.test.ts` |
 | No `useEffect`. Load data through `app/src/page/resource.ts` | `no-restricted-imports` |
-| The React compiler takes every component | `app/src/page/compiled.test.ts` |
 | Every text of the interface goes through `phrase` and is there in every language | `pnpm texts --check` |
 
 These need judgment:

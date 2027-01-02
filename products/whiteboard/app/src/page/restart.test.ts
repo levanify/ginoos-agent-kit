@@ -155,7 +155,7 @@ test("a line that drops between a change and the news of it tells it when it is 
   expect(labels(theirs)).toEqual(["one"]);
   expect(theirs.view().connected).toBe(false);
   // Meanwhile the other one works too, on the board as they know it.
-  theirs.edit([box("three", 600)], "Add three");
+  await as(bob, async () => theirs.edit([box("three", 600)], "Add three"));
   await as(bob, async () => bobs?.connect());
   await as(bob, () => settled(theirs));
   await vi.waitFor(() => expect(labels(theirs)).toEqual(["uno", "two", "three"]), 20_000);

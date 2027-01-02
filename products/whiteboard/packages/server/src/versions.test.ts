@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, expect, test } from "vitest";
+import { afterAll, afterEach, expect, test } from "vitest";
 import { crew, type Reply, type Said, said } from "./crew.ts";
 import { opened } from "./opened.testing.ts";
 
@@ -13,7 +13,11 @@ afterEach(async () => {
 });
 type App = Awaited<ReturnType<typeof opened>>["app"];
 const staff = crew(origin);
+/** One server for all tests. Each has people and boards of its own. */
+const common = await opened({ origin, people: staff.people });
+afterAll(common.close);
 async function start(database?: string): Promise<App> {
+  if (database === undefined) return common.app;
   const whiteboard = await opened({ database, origin, people: staff.people });
   closing.push(whiteboard.close);
   return whiteboard.app;

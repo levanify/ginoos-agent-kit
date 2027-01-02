@@ -9,7 +9,7 @@ import {
   type RawEdit,
   type Role,
 } from "@agent-whiteboard/engine";
-import { afterEach, expect, vi } from "vitest";
+import { afterAll, afterEach, expect, vi } from "vitest";
 import { crew, type Reply, said } from "./crew.ts";
 import { opened } from "./opened.testing.ts";
 
@@ -20,7 +20,12 @@ afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });
 export const staff = crew(origin);
-export async function start(database?: string, checkEvery = 50) {
+let common: ReturnType<typeof opened> | undefined;
+afterAll(async () => (await common)?.close());
+/** The server of this file, where each test has people and boards of its own, or another one with these settings. */
+export async function start(database?: string, checkEvery?: number) {
+  if (database === undefined && checkEvery === undefined)
+    return (await (common ??= opened({ origin, people: staff.people, checkEvery: 50 }))).app;
   const { app, close } = await opened({ database, origin, people: staff.people, checkEvery });
   closing.push(close);
   return app;

@@ -2,12 +2,12 @@ import { Context, Deferred, Effect, Exit, Fiber, Layer, Logger, Scope } from "ef
 import { TestClock } from "effect/testing";
 import { expect, test } from "vitest";
 import { NotThere } from "../data/refusals.ts";
-import { DrawingProgram } from "./drawing-process.ts";
+import { DrawingProgram, MostMemory } from "./drawing-process.ts";
 import { Looks, looksLayer } from "./looks.ts";
 
 const misbehaving = new URL("../process/misbehaving.testing.ts", import.meta.url);
 /** The service with a process that does what a job says, on a clock that the test moves. `stop` ends the server. */
-const opened = Effect.gen(function* () {
+const openedWith = Effect.fnUntraced(function* (memory?: number) {
   const logged: string[] = [],
     // The clock of the test says that it stands still.
     heard = (said: string): void => {
@@ -15,7 +15,11 @@ const opened = Effect.gen(function* () {
     },
     logs = Logger.layer([Logger.make(({ message }) => heard(String(message)))]),
     scope = yield* Effect.acquireRelease(Scope.make(), (one) => Scope.close(one, Exit.void)),
-    given = Layer.mergeAll(Layer.succeed(DrawingProgram, misbehaving), logs),
+    given = Layer.mergeAll(
+      Layer.succeed(DrawingProgram, misbehaving),
+      memory === undefined ? Layer.empty : Layer.succeed(MostMemory, memory),
+      logs,
+    ),
     looks = Context.get(
       yield* Layer.buildWithScope(Layer.provide(looksLayer, given), scope),
       Looks,
@@ -33,6 +37,7 @@ const opened = Effect.gen(function* () {
   const about = Effect.map(cut("u_about", "about"), ({ alt }) => JSON.parse(alt ?? ""));
   return { looks, cut, about, fetched, logged, stop: Scope.close(scope, Exit.void) };
 });
+const opened = openedWith();
 const run = (work: Effect.Effect<unknown, unknown, Scope.Scope>) =>
   Effect.runPromise(Effect.scoped(work).pipe(Effect.provide(TestClock.layer())));
 const isThere = (pid: number): boolean => {
@@ -83,7 +88,7 @@ test("a process that hangs is ended after 20 seconds, and the next job gets anot
 test("whoever asks too much of the memory hears so, and the others get their pictures", () =>
   run(
     Effect.gen(function* () {
-      const { cut, about } = yield* opened,
+      const { cut, about } = yield* openedWith(64),
         full = yield* Effect.forkChild(Effect.flip(cut("u_1", "is full")), {
           startImmediately: true,
         }),

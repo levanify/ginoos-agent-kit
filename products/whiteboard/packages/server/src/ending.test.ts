@@ -78,9 +78,20 @@ test("everybody who waits for a turn when the server ends is saved and answered,
   expect((await Promise.all(sent)).map(({ status }) => status)).toEqual(names.map(() => 200));
   expect((await framesOn(board)).toSorted()).toEqual(names.toSorted());
 });
-test("neither half a request nor an open line holds up the end, which comes once", async () => {
-  const { app, close } = await opened({ database, origin, people: staff.people }),
-    { board } = (await asked(app, "/boards", { title: "Plan" })).said;
+test("neither half a request, an open line nor storage that is silent holds up the end, and whoever waited hears why", async () => {
+  const later = globalThis.setTimeout,
+    bucket = await startBucket(),
+    { wait, open } = gate();
+  onTestFinished(bucket.close);
+  onTestFinished(open);
+  const { app, close } = await opened({
+      database,
+      origin,
+      people: staff.people,
+      bucket: bucket.settings,
+    }),
+    { board } = (await asked(app, "/boards", { title: "Plan" })).said,
+    message = "The server stopped before this was done. It may have been saved.";
   const body = new ReadableStream({
       start: (half) => half.enqueue(new TextEncoder().encode('{"title":')),
     }),
@@ -101,41 +112,30 @@ test("neither half a request nor an open line holds up the end, which comes once
   const read = (async () => {
     while ((await reader?.read())?.done === false);
   })();
-  await Promise.all([close(), close()]);
-  await close();
-  expect((await never).status).toBe(503);
-  await read;
-});
-test("whoever sent a change that the end cuts off hears that it may have been saved, also over MCP", async () => {
-  const bucket = await startBucket(),
-    { wait, open } = gate();
-  onTestFinished(bucket.close);
-  onTestFinished(open);
-  const { app, close } = await opened({
-      database,
-      origin,
-      people: staff.people,
-      bucket: bucket.settings,
-    }),
-    tool = { name: "create_board", arguments: { title: "Late" } },
-    message = "The server stopped before this was done. It may have been saved.";
   // The storage does not answer any more, so neither board gets done.
   const before = bucket.asked;
   bucket.onUpload = () => wait;
-  const sent = asked(app, "/boards", { title: "Late" }),
+  const tool = { name: "create_board", arguments: { title: "Late" } },
+    sent = asked(app, "/boards", { title: "Late" }),
     called = app.request("/mcp", {
       ...{ method: "POST", headers: { ...headers, Accept: "application/json, text/event-stream" } },
       body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: tool }),
     });
   await vi.waitFor(() => expect(bucket.asked).toBe(before + 2), 10_000);
+  // The end gives them eight seconds. Here these take less than one.
+  vi.stubGlobal("setTimeout", (work: () => void, time = 0) =>
+    later(work, time > 5_000 ? time / 10 : time),
+  );
+  await Promise.all([close(), close()]);
   await close();
+  expect((await never).status).toBe(503);
+  await read;
   expect(await sent).toEqual({ status: 503, said: { refused: "stopped", message } });
   const answer = await called;
   expect([answer.status, await answer.json()]).toMatchObject([
     200,
     { id: 7, result: { isError: true, structuredContent: { refused: "stopped", message } } },
   ]);
-  // The end gives them ten seconds.
 });
 test("a program that never closes it still ends by itself, also after something was drawn", async () => {
   const program = fileURLToPath(new URL("never-closed.testing.ts", import.meta.url)),

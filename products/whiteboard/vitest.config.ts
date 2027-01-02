@@ -3,8 +3,8 @@ import { tests } from "@agent-kit/testing/vitest";
 export default tests({
   unit: {
     include: ["packages/*/src/**/*.test.ts", "app/src/**/*.test.ts"],
-    // Set for the tests of each night, and to write down anew what the schemas are.
-    keep: ["PAIRS", "RECORD"],
+    // Set for the tests of each night.
+    keep: ["PAIRS"],
   },
   failures: ["packages/server/test/failures/*.test.ts"],
   // On the page that `pnpm build` made.

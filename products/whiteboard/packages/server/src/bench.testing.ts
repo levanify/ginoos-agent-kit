@@ -7,7 +7,7 @@ import {
   LocalCopy,
   type RawEdit,
 } from "@agent-whiteboard/engine";
-import { afterEach, expect } from "vitest";
+import { afterAll, afterEach, expect } from "vitest";
 import { crew, type Reply, type Said, said } from "./crew.ts";
 import { opened } from "./opened.testing.ts";
 
@@ -18,7 +18,11 @@ afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });
 export const staff = crew(origin);
+let common: ReturnType<typeof opened> | undefined;
+afterAll(async () => (await common)?.close());
+/** The server of this file, where each test has people and boards of its own, or another one on this database. */
 export async function start(database?: string) {
+  if (database === undefined) return (common ??= opened({ origin, people: staff.people }));
   const whiteboard = await opened({ database, origin, people: staff.people });
   closing.push(whiteboard.close);
   return whiteboard;

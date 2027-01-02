@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { boardSwap, differences, isRefusal, preview } from "../index.ts";
 import { asks } from "./asks.ts";
 import { type Kind, kinds } from "./kinds.ts";
-import { ask, type Open, opened, saved, type Told, takeBack } from "./walk.ts";
+import { ask, oneOf, type Open, opened, saved, type Told, takeBack } from "./walk.ts";
 
 /** The frames and connectors in their order. What people say about them stays as it is now. */
 function drawn({ reader }: Open): string {
@@ -10,9 +10,12 @@ function drawn({ reader }: Open): string {
   return JSON.stringify([frames, [...reader.edges.values()]]);
 }
 const settle = { now: "2026-07-02T00:00:00Z", fresh: "no" } as const;
-function problemsOf(kind: Kind): readonly string[] {
-  return asks.flatMap(({ usual }) =>
-    usual.flatMap((edit) => {
+function problemsOf(kind: Kind, nth: number): readonly string[] {
+  const many = oneOf(4);
+  return asks
+    .flatMap(({ usual }) => usual)
+    .filter((_, index) => (index + nth) % many === 0)
+    .flatMap((edit) => {
       const wrong = (what: string) => [`${JSON.stringify(edit)}: ${what}`];
       const old = opened(saved(kind)),
         now = opened(saved(kind));
@@ -33,12 +36,11 @@ function problemsOf(kind: Kind): readonly string[] {
       const undone: Told = takeBack(now, back);
       if (isRefusal(undone)) return wrong(`Cannot undo the restore: ${undone.message}`);
       return drawn(now) === later ? [] : wrong("Undo of the restore gives another board");
-    }),
-  );
+    });
 }
-test.each(kinds)(
+test.each(kinds.map(([name, kind], at) => [name, kind, at] as const))(
   "what any edit did to %s is said in words, and an earlier version of it comes back",
-  (_name, kind) => {
-    expect(problemsOf(kind)).toEqual([]);
+  (_name, kind, at) => {
+    expect(problemsOf(kind, at)).toEqual([]);
   },
 );

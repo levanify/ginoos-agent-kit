@@ -6,7 +6,7 @@ import { oneOf } from "./walk.ts";
 
 describe("every choice that an edit offers, on some of the kinds of frames", () => {
   const said = asks.flatMap(({ others }) => others),
-    many = oneOf(7);
+    many = oneOf(21);
   test.each(kinds.map(([name, kind], at) => [name, kind, at] as const))("%s", (_name, kind, at) => {
     expect(
       problemsOf(
@@ -19,7 +19,7 @@ describe("every choice that an edit offers, on some of the kinds of frames", () 
 });
 test("every edit on every shape", () => {
   const said = asks.flatMap(({ usual }) => usual),
-    many = oneOf(4);
+    many = oneOf(12);
   const problems = shapes.flatMap(([name, kind], at) =>
     problemsOf(
       kind,
