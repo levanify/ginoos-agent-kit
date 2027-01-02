@@ -21,7 +21,7 @@ import { type Base, emptyBase, fieldsOf, recordsOf } from "./model.ts";
 import { type Outlined, outlineOf } from "./outline.ts";
 import { planOf, wouldLoop } from "./plan.ts";
 import { isRefusal, type Refusal } from "./refusal.ts";
-import { readZip, writeZip } from "./zip.testing.ts";
+import { unzip, zipped } from "./zip.ts";
 
 function good<Value>(value: Value | Refusal): Value {
   if (isRefusal(value)) throw new Error(value.message);
@@ -399,7 +399,7 @@ test("an Excel file comes back as it went out, with dates, numbers, checks and o
   ]);
 });
 test("text never goes into Excel as a formula", async () => {
-  const files = good(await readZip(await bytesOf(filled), () => true, 1_000_000)),
+  const files = good(await unzip(await bytesOf(filled), () => true, 1_000_000)),
     sheet = new TextDecoder().decode(files.get("xl/worksheets/sheet1.xml"));
   expect(sheet).not.toMatch(/<f[ >]/);
   // The mark that keeps it text when somebody edits the cell.
@@ -424,7 +424,7 @@ test("each table is a sheet with a name of its own, and an empty base still make
 const page = (rows: string) =>
   `<?xml version="1.0"?><x:worksheet xmlns:x="m"><x:sheetData>${rows}</x:sheetData></x:worksheet>`;
 const workbook = (sheet: string, more: Readonly<Record<string, string>> = {}, properties = "") =>
-  writeZip(
+  zipped(
     Object.entries({
       "xl/workbook.xml": `<workbook><workbookPr ${properties}/><sheets><sheet name="A &amp; B" sheetId="1" r:id="rId7"/></sheets></workbook>`,
       "xl/_rels/workbook.xml.rels":
@@ -472,7 +472,7 @@ test("files that are damaged, not Excel, or made to fill the memory are refused"
   expect(said(await readExcel(text("Name,Stage\nAda,Lead")))).toContain("damaged");
   expect(said(await readExcel(new Uint8Array()))).toContain("damaged");
   expect(
-    said(await readExcel(await writeZip([{ name: "word/document.xml", text: "<a/>" }]))),
+    said(await readExcel(await zipped([{ name: "word/document.xml", text: "<a/>" }]))),
   ).toContain("not an Excel");
   expect(said(await readExcel(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])))).toContain("old .xls");
   const fine = await bytesOf(filled);
@@ -484,14 +484,14 @@ test("files that are damaged, not Excel, or made to fill the memory are refused"
     wrong[at] = (wrong[at] ?? 0) ^ 0xff;
     await readExcel(wrong);
   }
-  const bomb = await writeZip([{ name: "xl/workbook.xml", text: " ".repeat(5_000_000) }]);
+  const bomb = await zipped([{ name: "xl/workbook.xml", text: " ".repeat(5_000_000) }]);
   expect(bomb.length).toBeLessThan(10_000);
-  expect(said(await readZip(bomb, () => true, 1_000_000))).toContain("too large");
+  expect(said(await unzip(bomb, () => true, 1_000_000))).toContain("too large");
   // The sizes a zip states do not count: here they say that it is empty.
   const lying = bomb.slice(),
     at = lying.length - 22 - 46 - "xl/workbook.xml".length;
   new DataView(lying.buffer).setUint32(at + 24, 0, true);
-  expect(said(await readZip(lying, () => true, 1_000_000))).toContain("too large");
+  expect(said(await unzip(lying, () => true, 1_000_000))).toContain("too large");
   const shared = await workbook(
     page(`<x:row>${'<x:c t="s"><x:v>0</x:v></x:c>'.repeat(90)}</x:row>`.repeat(30)),
     {

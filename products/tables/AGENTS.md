@@ -26,7 +26,7 @@ with Effect 4: how, is in [`docs/effect.md`](../../docs/effect.md), and `pnpm st
 | data | `packages/engine/src/refusal.ts`, `packages/server/src/data/` | schemas, IDs and errors | data |
 | rules | `packages/engine/src/`, `packages/server/src/rules/` | product logic and calculations, as plain functions | rules, data |
 | settings | `app/src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
-| services | `packages/server/src/services/` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| services | `packages/engine/src/excel-effects.ts`, `packages/server/src/services/` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
 | actions | `packages/server/src/actions/` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
 | edge | `packages/server/src/edge/` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | pages | `packages/server/panel/`, `packages/react/src/`, `app/src/page/`, `app/src/extensions/` | what runs in a browser | pages, client, rules, data |
@@ -100,7 +100,7 @@ These need judgment:
   either.
 - The engine reads the clock in one place, `packages/engine/src/clock.ts`, because NOW() and "today" are needed deep
   inside what about 300 places call. That is not work left over. New code gets the time as a value where it can.
-  `excel.ts` and `zip.ts` are effects among plain functions, because browsers unpack only in streams.
+  `excel.ts` and `zip.ts` give promises, because browsers unpack only in streams.
 - What a person can do on the page, an agent can do too. Only giving people access, deleting a base, signing in and
   connecting agents stay on the page. An agent acts as its person, never with more rights, and its changes carry its
   name.
