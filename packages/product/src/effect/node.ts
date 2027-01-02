@@ -306,7 +306,8 @@ export function runProduct<R, E, E2>(
 
 /**
  * The secret in this file, for the eyes of this user only. The first time it is made, with its folder. So a server on
- * somebody's own computer starts without any setting, and has the same key after a restart. Throws what `node:fs` throws.
+ * somebody's own computer starts without any setting, and has the same key after a restart. Throws what `node:fs` throws,
+ * and for an empty file, because nobody may get in without a secret.
  */
 export function secretIn(file: string): string {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -316,5 +317,7 @@ export function secretIn(file: string): string {
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
   }
-  return readFileSync(file, "utf8").trim();
+  const secret = readFileSync(file, "utf8").trim();
+  if (!secret) throw new Error(`${file} is empty. Delete it, and the next start makes a new one.`);
+  return secret;
 }

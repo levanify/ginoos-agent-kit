@@ -22,6 +22,11 @@ test("a secret is made once, with its folder, and only its owner can read it", (
   writeFileSync(mine, "my own words\n");
   assert.equal(secretIn(mine), "my own words");
   assert.throws(() => secretIn(join(mine, "below-a-file")), /file already exists/);
+
+  // The computer went off while it was written, or another server is writing it right now.
+  const empty = join(folder, "empty");
+  writeFileSync(empty, "\n");
+  assert.throws(() => secretIn(empty), /empty is empty/);
 });
 
 test("only these names are this computer", () => {
