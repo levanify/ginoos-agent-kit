@@ -30,6 +30,8 @@ export function discover(repository: string, speed: boolean): readonly string[] 
 export function parallelism(speed: boolean, requested?: string): number {
   if (requested !== undefined && !/^[1-6]$/.test(requested)) throw new Error('Choose one to six workers')
   if (speed || process.env['OFFICE_CHECK_SERIAL'] === '1') return 1
-  const free = Math.round(availableParallelism() - (loadavg()[0] ?? 0))
-  return requested === undefined ? Math.min(6, Math.max(2, free)) : Number(requested)
+  if (requested !== undefined) return Number(requested)
+  const isComputerOurs = process.env['CI'] !== undefined,
+    others = isComputerOurs ? 0 : (loadavg()[0] ?? 0)
+  return Math.min(6, Math.max(2, Math.round(availableParallelism() - others)))
 }
