@@ -84,6 +84,9 @@ const JUDGES =
   /^scripts\/((standard|imports|borders|parts|bench)\.\w+$|lint\/)|^\.ox(lint|fmt)rc\.json$/;
 /** The same for one part. */
 const OWN_JUDGES = /^(standard|\.oxlintrc|\.oxfmtrc)\.json$/;
+/** What decides which jobs run, and not how. Jobs run as `parts.yml` and `actions/` say, and those count for everybody. */
+const PLANS =
+  /^\.github\/(workflows\/(?!parts\.yml)|ISSUE_TEMPLATE\/|[^/]+$)|^scripts\/changed\.ts$/;
 /** Words and pictures about the code. `check` reads some of them. In these folders they are part of the program. */
 const WORDS =
   /^(?!(.*\/)?(src|assets|skills|plugins?|web|app|public)\/).*(\.(md|png|jpe?g|svg|gif)|(^|\/)LICENSE)$/;
@@ -171,6 +174,7 @@ export function affected({ files, now, before = now, locks, manifests, workspace
       else add(".", path);
     } else if (KITS.test(path))
       add(".", path, WORDS.test(path) ? "check" : PACKING.test(path) ? "packed" : "own");
+    else if (PLANS.test(path)) add(".", path, "rules");
     else {
       everyone(path, JUDGES.test(path) ? "check" : "tests");
       add(".", path, "rules");

@@ -152,22 +152,31 @@ test("a change in Kit checks Kit", () => {
 });
 test("a change in what runs everything runs everything, also in a file that nobody thought of", () => {
   for (const path of [
-    ".github/workflows/ci.yml",
+    ".github/workflows/parts.yml",
+    ".github/actions/prepare/action.yml",
     ".node-version",
     "pnpm-workspace.yaml",
     "pnpm-lock.yaml",
     "package.json",
     "tsconfig.json",
-    "scripts/changed.ts",
     "scripts/deploy.mjs",
     "lint/rules.js",
     ".npmrc",
   ])
     assert.deepEqual(hit([path]), EVERYTHING, path);
-  assert.deepEqual(why(".github/workflows/ci.yml"), {
+  assert.deepEqual(why(".github/workflows/parts.yml"), {
     ...Object.fromEntries(EVERYTHING.map((part) => [part, "tests"])),
     ".": "rules",
   });
+});
+test("a change in the plan of the jobs checks Kit, whose tests read it, and no product", () => {
+  for (const path of [
+    ".github/workflows/ci.yml",
+    ".github/workflows/nightly.yml",
+    ".github/dependabot.yml",
+    "scripts/changed.ts",
+  ])
+    assert.deepEqual(why(path), { ".": "rules" }, path);
 });
 test("a change in what judges the code runs only `check` of everything", () => {
   for (const path of [
