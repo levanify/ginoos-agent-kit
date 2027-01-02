@@ -20,6 +20,9 @@ Fixed: a film that did not go on any more, such as when Chromium hangs, kept the
 else heard that it is busy. Now it has failed when HyperFrames did not go on for 10 to 20 minutes. A film that is only slow
 still takes as long as it needs. Who serves Video with a renderer of their own has to end that one themselves.
 
+Fixed: when the server stopped while FFmpeg worked, FFmpeg could go on without it. Now it ends with the server, and so does
+everything that it started itself.
+
 ## 0.5.1 (1 January 2027)
 
 Fixed: when a program that serves Video itself closes it while a change is under way, whoever sent the change now
