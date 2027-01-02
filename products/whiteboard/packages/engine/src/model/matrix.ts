@@ -273,8 +273,6 @@ export function badTable(unread: Unread): string {
 }
 export type Matrix = typeof matrix.Type;
 export type MatrixInput = typeof matrix.Encoded;
-/** What a cell holds: words, a number, nothing, or a formula. */
-export type Cell = Matrix["rows"][number]["cells"][number];
 
 export const headingOf = (table: Pick<Matrix, "heading">): number =>
   table.heading === false ? 0 : headingHeight;
