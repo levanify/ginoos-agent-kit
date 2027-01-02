@@ -226,7 +226,6 @@
       "holds": "packs a release, and tries the package and the image"
     }
   ],
-  "old": [],
   "plain": {
     "packages/client/src/requests.ts": "pages load it, and they should not have to load Effect for a few requests"
   }
