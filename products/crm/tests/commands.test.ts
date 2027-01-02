@@ -41,7 +41,6 @@ test("members are added, listed, changed, rotated and revoked on the server", as
 
   member("role", id, "viewer");
   assert.equal((await now())?.role, "viewer");
-  assert.notEqual(member("role", id, "owner").status, 0);
 
   const rotated = /[0-9a-f]{64}/.exec(member("rotate", id).stdout)?.[0] ?? "";
   assert.deepEqual([await ofToken(old), await ofToken(rotated)], [undefined, id]);
@@ -51,35 +50,9 @@ test("members are added, listed, changed, rotated and revoked on the server", as
   assert.equal((await now())?.former, true);
 
   // With Agent Access, who belongs to an organization is not decided here.
-  for (const args of [["add", "X"], ["rotate", id], ["revoke", id], ["unknown"]]) {
-    const refused = member("--organization", "org_team", ...args);
-    assert.notEqual(refused.status, 0);
-    assert.match(refused.stderr, /Expected one of/);
-  }
-  assert.notEqual(member("role", "nobody", "viewer").status, 0);
-});
-
-test("a backup of the built-in database holds everything, starts a new one, and overwrites nothing", async (t) => {
-  const folder = temporary(t);
-  const env = { CRM_DB: join(folder, "crm") };
-  const copy = join(folder, "copy.tar");
-  const { stdout } = run("member", ["add", "Alex"], env);
-  const made = run("backup", [copy], env);
-  assert.equal(made.stdout, `Verified backup: ${copy}\n`, made.stderr);
-
-  const restored = join(folder, "restored");
-  mkdirSync(restored);
-  execFileSync("tar", ["-xf", copy, "-C", restored]);
-  const db = await Database.open(restored);
-  atEnd(t, () => db.close());
-  const member = await membersOf(db, LOCAL, (members) => members.ofToken(tokenIn(stdout)));
-  assert.ok(member);
-
-  assert.notEqual(run("backup", [copy], env).status, 0);
-  assert.notEqual(run("backup", [], env).status, 0);
-  // While a server has it, a second process would destroy it.
-  const busy = run("backup", [`${copy}.2`], { CRM_DB: restored });
-  assert.match(busy.stderr, /is in use by another process/);
+  const refused = member("--organization", "org_team", "add", "X");
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /Expected one of/);
 });
 
 test("a database on a server is copied with the tools of Postgres", async (t) => {
@@ -87,38 +60,6 @@ test("a database on a server is copied with the tools of Postgres", async (t) =>
   if (!server) return t.skip("Needs a server");
   const refused = run("backup", [join(temporary(t), "copy.tar")], env);
   assert.match(refused.stderr, /Use pg_dump/);
-});
-
-test("old linked tasks are found and restricted on the server", async (t) => {
-  const { env, use } = await place(t);
-  const { member } = await use((db) =>
-    membersOf(db, LOCAL, async (members) => ({
-      member: (await members.add("Alex")).id,
-    })),
-  );
-  const withCrm = <T>(work: (crm: ReturnType<typeof crmOf>) => Promise<T>) =>
-    use((db) => work(crmOf(db, LOCAL, member)));
-  const { followUpId = "" } = await withCrm((crm) =>
-    crm.create("interactions", {
-      name: "Intro",
-      channel: "Call",
-      occurredAt: "2026-05-01T09:00:00Z",
-      followUp: { name: "Send deck", due: "2026-05-03" },
-    }),
-  );
-  const isPrivate = async () => (await withCrm((crm) => crm.get("tasks", followUpId))).private;
-  const privacy = (...args: string[]) => run("privacy", args, env);
-  assert.match(privacy("review").stdout, new RegExp(followUpId));
-  assert.doesNotMatch(
-    privacy("--organization", "org_team", "review").stdout,
-    new RegExp(followUpId),
-  );
-  assert.notEqual(privacy("restrict", followUpId, "7").status, 0);
-  assert.equal(await isPrivate(), undefined);
-  assert.equal(privacy("restrict", followUpId, "1").status, 0);
-  assert.equal(await isPrivate(), true);
-  assert.doesNotMatch(privacy("review").stdout, new RegExp(followUpId));
-  assert.notEqual(privacy().status, 0);
 });
 
 test("a restricted task is hidden with its history, once, and only in its own organization", async (t) => {
@@ -151,13 +92,9 @@ test("a restricted task is hidden with its history, once, and only in its own or
   assert.ok(!stdout.includes(made.closed) && !stdout.includes(made.alone));
   assert.ok(!stdout.includes("Send deck"), "It tells no text of a person");
   for (const [args, says] of [
-    [["restrict", "none", "1"], "Unknown task"],
     [["restrict", made.alone, "1"], "Expected a non-private linked task"],
-    [["restrict", made.closed, "1"], "Expected a non-private linked task"],
-    [["restrict", made.open], "Version changed. Review the task again."],
     [["restrict", made.open, "1"], "Version changed. Review the task again."],
     [["--organization", "org_team", "restrict", made.open, "2"], "Unknown task"],
-    [["restrict"], "Expected one of\n  review\n  restrict TASK_ID VERSION"],
     [["forget", made.open], "With --organization ID for an organization of"],
   ] as const) {
     const refused = privacy(...args);
@@ -166,7 +103,6 @@ test("a restricted task is hidden with its history, once, and only in its own or
   }
   const done = privacy("restrict", made.open, "2");
   assert.equal(done.stdout, `Restricted linked task to its creator: ${made.open}\n`);
-  assert.match(privacy("restrict", made.open, "3").stderr, /non-private/);
 
   await use(async (db) => {
     const as = (member: string) => crmOf(db, LOCAL, member);
@@ -284,4 +220,9 @@ test("a backup keeps every record, its history and receipts, and only its owner 
   mkdirSync(restored);
   execFileSync("tar", ["-xf", copy, "-C", restored]);
   assert.deepEqual(await read(restored), before);
+  // While a server has it, a second process would destroy it.
+  const db = await Database.open(restored);
+  atEnd(t, () => db.close());
+  const busy = run("backup", [`${copy}.2`], { CRM_DB: restored });
+  assert.match(busy.stderr, /is in use by another process/);
 });

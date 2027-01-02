@@ -9,8 +9,8 @@ pnpm build && pnpm test:browser     # run it after a change of the page. CHROMIU
 pnpm build && pnpm demo             # http://localhost:4620 with sample data
 ```
 
-`pnpm test tests/organizations.test.ts` runs one file, and needs no build. Each test gets a new database: one in
-memory, or one on the server that `TEST_DATABASE_URL=postgres://...` names. CI does both.
+`pnpm test tests/organizations.test.ts` runs one file, and needs no build. A file of tests has one
+database, which is emptied for each test. `TEST_DATABASE_URL=postgres://... pnpm test:postgres` runs what may differ on a server.
 `pnpm test:failures` tries what goes wrong with every server one day, with every tool. It needs a real Postgres there.
 `pnpm test:nightly` looks for rare cases, as `../../.github/workflows/nightly.yml` does.
 
@@ -44,7 +44,7 @@ What each file holds stands in `map` of `standard.json`.
 | Who gets in, with Agent Access and without     | `src/people.ts`. What it asks about others is in `src/directory.ts`                                                                            |
 | Who belongs to an organization, roles, tokens  | `src/members.ts`, and `src/member.ts` for its commands                                                                                         |
 | What is stored                                 | A new step at the end of `src/migrations.ts`. `src/sqlite.ts` only takes over files of old versions                                            |
-| A tool or a route                              | `src/actions.ts`: one action has its tool, its route and its place in OpenAPI. Then its example in `tests/tools.test.ts`, and `catalogue.json` |
+| A tool or a route                              | `src/actions.ts`: one action has its tool, its route and its place in OpenAPI. Then its example in `tests/tools.test.ts` |
 | A reason to refuse                             | `src/codes.ts` and `src/errors.ts`, then the table in `docs/integrations.md`                                                                   |
 | A setting                                      | `src/settings.ts`, then README                                                                                                                 |
 | Which services a program gets                  | `src/live.ts`                                                                                                                                  |
@@ -71,7 +71,6 @@ What each file holds stands in `map` of `standard.json`.
 | A request asks Agent Access about its own person and the members it names. Only `workspace` and `settings` read everybody, once a minute                                                                                           | `tests/directory.test.ts`                                                     |
 | Each action of an agent is reported once, through every door, and never with something that somebody wrote. A request reaches `Crm` only through `act` of its `Caller`                                                             | The type `Entered` in `src/people.ts`, `tests/actions.test.ts`                |
 | Every tool has an example that runs as every role, twice and with old state                                                                                                                                                        | The type `Record<ToolName, Example>` in `tests/tools.test.ts`                 |
-| `catalogue.json` has every tool, endpoint, export, command and panel                                                                                                                                                              | `tests/catalogue.test.ts`, `../../scripts/standard.mjs`                       |
 | `version` in `src/version.ts` and `package.json` is the same                                                                                                                                                                       | `tests/contract.test.ts`                                                      |
 | No `any`, no `!`, no forgotten promise, no import cycle, at most 500 lines a file                                                                                                                                                  | Lint, `../../scripts/standard.mjs`                                            |
 
