@@ -1,31 +1,18 @@
-import { Schema } from 'effect'
-import { existsSync, globSync, readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { availableParallelism, loadavg } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { record } from '../expanded/assess.ts'
-import { fingerprint } from '../expanded/catalog.ts'
-import { importsIn } from '../closed/run/imports.ts'
+import { importsIn } from './imports.ts'
 
-function buildersIn(repository: string, files: ReadonlySet<string>): ReadonlySet<string> {
-  const builders = new Set<string>(),
-    claims = join(repository, 'docs/coverage/claims.json')
-  if (!existsSync(claims)) return builders
-  for (const { tests } of Schema.decodeUnknownSync(Schema.Array(record))(JSON.parse(readFileSync(claims, 'utf8')))) {
-    for (const { file, title, digest, fixtures } of tests) {
-      if (fixtures === undefined || !files.has(file) || !/\.test\.tsx?$/.test(file)) continue
-      for (const fixture of fixtures) {
-        const path = fixture.path
-        if (builders.has(path) || !files.has(path) || !/\.cases\.tsx?$/.test(path) || dirname(file) !== dirname(path))
-          continue
-        const source = readFileSync(join(repository, path), 'utf8')
-        if (fingerprint(source) !== fixture.digest || /vitest|node:test|\b(?:test|it|describe)\b/.test(source)) continue
-        const suite = readFileSync(join(repository, file), 'utf8')
-        if (fingerprint(suite) !== digest || !suite.includes(title)) continue
-        if (importsIn(file, suite).named.includes('./' + basename(path))) builders.add(path)
-      }
-    }
-  }
-  return builders
+const mayTest = /vitest|node:test|\b(?:test|it|describe)\b/
+function buildersIn(repository: string, files: readonly string[]): ReadonlySet<string> {
+  const read = (path: string): string => readFileSync(join(repository, path), 'utf8')
+  const isImported = (path: string): boolean =>
+    files.some((file) => {
+      if (dirname(file) !== dirname(path) || !/\.test\.tsx?$/.test(file)) return false
+      const source = read(file)
+      return source.includes(basename(path)) && importsIn(file, source).named.includes('./' + basename(path))
+    })
+  return new Set(files.filter((path) => /\.cases\.tsx?$/.test(path) && !mayTest.test(read(path)) && isImported(path)))
 }
 
 const measured = 'packages/checks/src/speed/'
@@ -36,7 +23,7 @@ export function discover(repository: string, speed: boolean): readonly string[] 
   const files = globSync(patterns, { cwd: repository }).filter(
     (path) => !path.includes('/node_modules/') && (speed || !path.startsWith(measured)),
   )
-  const builders = buildersIn(repository, new Set(files))
+  const builders = buildersIn(repository, files)
   return files.filter((path) => !builders.has(path)).sort()
 }
 

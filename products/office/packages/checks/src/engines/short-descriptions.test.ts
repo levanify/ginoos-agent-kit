@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { commands } from '../../factory/expanded/commands.ts'
+import { commands } from './commands.ts'
 
 const described = new Map(commands().map(({ id, purpose }) => [id, purpose]))
 const lengthOf = (id: string): number => described.get(id)?.length ?? Infinity

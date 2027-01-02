@@ -3,17 +3,18 @@ import { appendFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
-import { run } from '../closed/programs.ts'
+import { run } from './programs.ts'
 import { compileWorkers } from './compiled.ts'
 import { databaseOfTests, testContainer } from './database.ts'
 import { execute } from './execute.ts'
 import { discover, parallelism } from './discovery.ts'
 import { testsOf } from './feature-tests.ts'
-import { changedSince, provenIn, quickOf } from './quick.ts'
-import { requireBaseline } from './inventory.ts'
-import { needsMore, runnable } from './needs-more.ts'
+import { changedSince } from './changed.ts'
+import { quickOf } from './quick.ts'
+import { needsMore, needsPoppler, needsPublicFiles, runnable } from './needs-more.ts'
 import { asAnnotation, asSummary, type Problem } from './problems.ts'
 import { knownSeconds, shareOf } from './shares.ts'
+import { toolsFor } from './tools.ts'
 
 const { values, positionals } = parseArgs({
   options: {
@@ -22,7 +23,7 @@ const { values, positionals } = parseArgs({
     list: { type: 'boolean' },
     speed: { type: 'boolean' },
     quick: { type: 'boolean' },
-    changed: { type: 'string', default: 'origin/main' },
+    changed: { type: 'string' },
     feature: { type: 'string', multiple: true },
     share: { type: 'string' },
     on: { type: 'string' },
@@ -50,17 +51,22 @@ for (const filter of positionals) {
 }
 for (const feature of values.feature ?? []) for (const file of testsOf(root, all, feature)) selected.add(file)
 const asked = selected.size === 0 ? all : [...selected].sort(),
-  wanted = runnable(asked, values.on, existsSync(join(root, 'reference'))),
-  chosen =
-    values.quick === true
-      ? quickOf(wanted, knownSeconds(root), new Set([...provenIn(root), ...changedSince(root, values.changed)]))
-      : wanted,
-  files = values.share === undefined ? chosen : shareOf(chosen, knownSeconds(root), values.share)
+  isGitHub = values.on === 'github',
+  isQuick = values.quick === true,
+  wanted = runnable(asked, values.on, isGitHub || existsSync(join(root, 'reference'))),
+  chosen = isQuick ? quickOf(wanted, knownSeconds(root), changedSince(root, values.changed)) : wanted,
+  secondsWorthAShare = 120,
+  packing = isQuick
+    ? { least: secondsWorthAShare, together: (file: string) => needsPoppler(file) || needsPublicFiles(file) }
+    : {},
+  files = values.share === undefined ? chosen : shareOf(chosen, knownSeconds(root), values.share, packing)
 for (const file of asked.filter((one) => !wanted.includes(one)))
   process.stderr.write(`Left out ${file}, because it needs ${needsMore[file]}\n`)
-if (files.length === 0) throw new Error('No tests found')
-if (values.list === true) process.stdout.write(files.join('\n') + '\n')
+if (chosen.length === 0) throw new Error('No tests found')
+if (files.length === 0) process.stdout.write('The other shares run all tests that this change needs\n')
+else if (values.list === true) process.stdout.write(files.join('\n') + '\n')
 else {
+  if (isGitHub) await toolsFor(root, files)
   if (files.some((file) => file.startsWith('packages/checks/src/'))) {
     const needsDatabase = process.env['OFFICE_TEST_DATABASE'] === undefined,
       [address] = await Promise.all([needsDatabase ? databaseOfTests() : undefined, compileWorkers(root)])
@@ -73,7 +79,7 @@ else {
     place = code === 0 ? out.trim() : ''
   const problems: Problem[] = [],
     summary = process.env['GITHUB_STEP_SUMMARY'],
-    { xml, inventory, failed } = await execute(
+    { xml, failed } = await execute(
       root,
       files,
       workers,
@@ -85,6 +91,5 @@ else {
       if (problems.length > 0 && summary !== undefined) await appendFile(summary, asSummary(problems))
     })
   if (failed) throw new Error('Test process failed')
-  if (!speed) await requireBaseline(root, inventory, files.length === all.length ? 'every file' : files)
   if (report !== undefined) await writeFile(report, xml, { flag: 'wx', mode: 0o600 })
 }

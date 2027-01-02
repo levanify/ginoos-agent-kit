@@ -1,5 +1,5 @@
 import { scheduler } from 'node:timers/promises'
-import { must, run } from '../closed/programs.ts'
+import { must, run } from './programs.ts'
 
 export const testContainer = 'agent-office-tests'
 const user = 'office_owner',

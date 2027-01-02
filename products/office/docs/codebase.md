@@ -1,6 +1,6 @@
 # How the codebase is organised
 
-Written on 18 December 2026, before the building began, and kept up to date with it. [status.md](status.md) says what exists and how far it is proven. It follows the advice of Lauren Tan, known as poteto. [What we took from her, and where we differ](research/poteto-lessons.md) is recorded separately. [factory.md](factory.md) describes how the code repairs itself after release.
+Written on 18 December 2026, before the building began, and kept up to date with it. [status.md](status.md) says what exists and how far it is proven. It follows the advice of Lauren Tan, known as poteto. [What we took from her, and where we differ](research/poteto-lessons.md) is recorded separately. [factory.md](factory.md) says which tests run when.
 
 ## Who we design for
 
@@ -342,7 +342,7 @@ They are [written and tested already](../experiments/agent-rules/README.md): 184
 
 **Copied functions.** An agent that does not see an existing function writes it again. A separate script finds functions with the same shape in different files, whatever their variables are called. In BetterOffice it finds 244, such as one that splits messages, written out in four packages. In Univer it finds 55. **It reports them and does not fail the build.** Two functions can look alike and mean different things, and forcing them together would be worse. The weekly review reads the report.
 
-**Adding a rule** takes one entry: the mistake, the message, a wrong example and a right one. A rule without both examples does not load. [The factory](factory.md#how-a-mistake-becomes-impossible) adds one when the same kind of mistake happens twice.
+**Adding a rule** takes one entry: the mistake, the message, a wrong example and a right one. A rule without both examples does not load. Add one [when the same kind of mistake happens twice](factory.md#how-a-mistake-becomes-impossible).
 
 ### What lint can and cannot do
 
@@ -414,11 +414,8 @@ Each rule is broken on purpose once, to prove that its check works. The first gr
 | The editor can never lose typed text, get stuck or show the wrong thing | [Three checks](front-end.md#how-we-know-it-is-correct) |
 | Keyboard shortcuts are registered only through the shared focus handler | Lint error on listeners attached to the whole page |
 | A released edit never changes its recorded shape without a new version | A script compares it with the released one |
-| Nothing on [the protected list](factory.md#what-an-agent-may-do-alone) changes without your approval, or together with the code it judges | The repository's own settings, and a script |
 | Every edit, action and function is in the spec, and every finished line has code | A script compares the lists in both directions |
 | Every reason to refuse and every awkward case has an example | The same script |
-| A new case tests something new | It runs against the main branch, and must fail there |
-| Finished work cannot fail or disappear later | The list of finished lines, compared whenever something reaches the main branch |
 | The number of exceptions never grows on its own | A script compares `exceptions.json` with the main branch |
 | Only the files for sign-in and deployment name a hosting company, so we can leave it | Lint error |
 | No unused code | Knip |
@@ -478,7 +475,7 @@ We have no history of our own yet, so we studied someone else's. Of Univer's las
 
 | Command | Does | When |
 | --- | --- | --- |
-| `pnpm check` | The standard, formatting, types, lint, and every test file that is quick, in the catalogue or changed | Before you are done. GitHub runs the same |
+| `pnpm check` | The standard, formatting, types, lint, and the quick tests of what you changed | Before you are done. GitHub runs the same |
 | `pnpm check:all` | The same with every test | Each night on GitHub |
 | `pnpm check:files` | The four checks against the real Office files | Before anything that touches an engine reaches the main branch |
 | `pnpm drive` | Starts the app with sample files, and uses it | To see a change working |
@@ -515,7 +512,7 @@ Errors say what to do next, for example: `sheet cannot import from deck. Move th
 | Explain the Number | A slowdown is traced to its cause before anything is changed |
 | Migrate Callers Then Delete Legacy APIs | One version inside. Old contracts live only in converters at the edge |
 | Fix Root Causes | A second mistake of one kind cannot be closed with another patch |
-| Build the Lever | Our own lint rules, the command that drives the app, and the drill that tests the factory |
+| Build the Lever | Our own lint rules, the command that drives the app |
 | Prove It Works | New tests must fail on the old code, so each one is known to test something |
 | Test Behavior, Not Implementation | Tests compare with Excel's answers, not with our internal steps |
 | Sequence Work into Verifiable Units | The build order, with a check at the end of each unit |

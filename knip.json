@@ -6,7 +6,7 @@
   "ignoreExportsUsedInFile": true,
   // JSX wants one function under three names.
   "exclude": ["duplicates"],
-  // The evidence of Office holds the checksum of each file, so exports are taken out there when the file changes anyway.
+  // Office has many that only its own folder uses. They are taken out when a file changes anyway.
   "ignoreIssues": { "products/office/**": ["exports", "types"] },
   // Trials from before Office was built, which nothing runs.
   "ignore": ["products/office/experiments/**"],
