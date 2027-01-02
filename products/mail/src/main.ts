@@ -5,6 +5,7 @@ import { Cause, Console, Effect, Exit, Layer, Option, Redacted, References } fro
 import { backgroundLayer, backgroundOfSamples, clock } from "./background.ts";
 import { listen } from "./http.ts";
 import { mail } from "./layers.ts";
+import { TooLate } from "./outside.ts";
 import { makeServer } from "./server.ts";
 import { settings } from "./settings.ts";
 import { placeInFolder, storeLayer } from "./store.ts";
@@ -14,7 +15,9 @@ type Given = Effect.Success<typeof settings>;
 const serve = ({ port, host, live, setup }: Given, people?: People["Service"]) =>
   Effect.gen(function* () {
     const { answer } = yield* makeServer(people);
-    yield* listen({ port, host }, answer);
+    yield* listen({ port, host }, (request, tooLate) =>
+      Effect.provideService(answer(request), TooLate, tooLate),
+    );
     yield* Console.log("Agent Mail · " + (live ? "private" : "demo") + " · " + setup.origin);
     return yield* Effect.never;
     // It has a scope of its own, so that the requests that still run end before the database closes.
@@ -51,6 +54,20 @@ const why = (cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   return error instanceof Error && error.message ? error.message : Cause.pretty(cause);
 };
+/** Docker kills the process ten seconds after SIGTERM, and other hosts later. */
+const longestStop = "9 seconds";
+const told = Effect.callback<void>((resume) => {
+  for (const signal of ["SIGTERM", "SIGINT"] as const)
+    process.once(signal, () => resume(Effect.void));
+});
+/** For a database that does not answer. A send noted before it was asked for stays unclear, and is not repeated. */
+const giveUp = Effect.gen(function* () {
+  yield* told;
+  yield* Effect.sleep(longestStop);
+  yield* Console.error("Agent Mail did not stop in time, so it ended in the middle.");
+  process.exit(1);
+});
+Effect.runFork(giveUp);
 NodeRuntime.runMain(program.pipe(Effect.provideService(References.LogToStderr, true)), {
   disableErrorReporting: true,
   teardown: (exit, end) => {
