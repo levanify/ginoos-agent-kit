@@ -104,6 +104,9 @@ interface Tool {
   run(input: Input, who: Who, signal: AbortSignal): Promise<object>;
 }
 let isWarm = false;
+/** Work from before that is done while the next action runs, once. */
+let hasWorkLeft = fault === "has work left from before";
+let hasMoreLeft = false;
 let isSwapped = false;
 const noteAt = async (ask: Ask, { id }: Input, who: Who, more = "") => {
   const isFree = fault === "knows no organizations";
@@ -138,6 +141,8 @@ const TOOLS: Readonly<Record<string, Tool>> = {
       isWarm = true;
       if (fault === "writes when it reads")
         await ask("UPDATE notes SET change = change WHERE id = $1", [input.id]);
+      if (hasMoreLeft) await ask("SELECT 'left over'");
+      hasMoreLeft = false;
       return { body: await noteAt(ask, input, who) };
     },
   },
@@ -164,12 +169,15 @@ const TOOLS: Readonly<Record<string, Tool>> = {
         if (fault === "saves a half") signal.throwIfAborted();
         const later = "INSERT INTO agent_jobs(home, queue_name, body) VALUES($1, 'good', $2)";
         await ask(later, [who.home, text]);
+        hasMoreLeft = fault === "has work left from before";
         return { id: made.rows[0].id };
       }),
   },
   append: {
     right: "write",
     async run(input, who) {
+      if (hasWorkLeft) await ask("SELECT 'left over'");
+      hasWorkLeft = false;
       if (fault === "looks at rights before the change") {
         await ask("SELECT 1");
         isHere(who);

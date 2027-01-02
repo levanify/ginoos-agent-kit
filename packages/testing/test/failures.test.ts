@@ -89,6 +89,11 @@ test("refuse, with a good server that gives turns to changes and to rights", opt
   run("refuse", "gives turns"),
 );
 
+for (const name of ["interrupt", "coldRead"] as const)
+  test(`${name}, with a good server that has work left from before`, options, () =>
+    run(name, "has work left from before"),
+  );
+
 test("what is left out has a reason, in the name of the test", () => {
   const all = failureTests(tried).map(({ name }) => name);
   assert.match(all[0] ?? "", /put \(The queue below is filled with it\.\)/);

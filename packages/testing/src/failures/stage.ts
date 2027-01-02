@@ -156,13 +156,13 @@ export class Stage {
 }
 
 /**
- * Until the statement comes that a trap waits for. Work in the background can come to it a while after the answer, and
+ * Whether the statement came that a trap waits for. Work in the background can come to it a while after the answer, and
  * then it is not too late.
  */
-export async function caught(trap: Armed, call: Promise<unknown>, name: string, place: Place) {
+export async function caught(trap: Armed, call: Promise<unknown>): Promise<boolean> {
   await Promise.race([trap.hit, call.then(() => pause(LATEST))]);
   trap.disarm();
-  assert(trap.isHit(), `${name} did not come to ${nameOf(place)} this time.`);
+  return trap.isHit();
 }
 async function asking<A>(url: string, work: (client: pg.Client) => Promise<A>): Promise<A> {
   const client = new pg.Client({ connectionString: url });
