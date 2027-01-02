@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import { test, vi } from "vitest";
 import type { Provider } from "../src/sdk.ts";
-import { fake, must, origin, post, setup, store, whoOf } from "./helpers.ts";
+import { client, fake, input, must, origin, post, setup, store, whoOf } from "./helpers.ts";
 
 const push = {
   google: { topic: "t", subscription: "sub", serviceAccount: "push@example.com" },
@@ -268,4 +268,37 @@ test("GET /oauth/:provider connects nothing without the state that this browser 
   assert.equal((await db.accounts()).length, before);
   assert.equal(await finish(await start(), one.cookie + "; mailBrowser=mine"), "/?connected=1");
   assert.equal((await db.accounts()).length, before + 1);
+});
+
+/** What the client of version 0.2.0 sends to each address, with no more than it has to. `:id` is an account. */
+const sent: [path: string, body: object][] = [
+  ["connect", { provider: "gmail" }],
+  ["find", { term: "retreat" }],
+  ["search", { folder: "inbox" }],
+  [":id/settings", { name: "Work", signature: "Alex" }],
+  [":id/open", { messageId: "none" }],
+  [":id/thread", { thread: "none" }],
+  [":id/draft", input],
+  [":id/discard", { draftId: "none", revision: "r" }],
+  [":id/send", { draftId: "none", revision: "r", key: "k" }],
+  [":id/status", { key: "none" }],
+  [":id/update", { ids: ["none"], action: { type: "archive" } }],
+];
+test("a released client still finds every address, and is asked for nothing more", async () => {
+  const { app, a, one } = await setup({ gmail: client });
+  const ask = async (path: string, body: unknown) => {
+    const cookie = one.cookie + "; mailBrowser=b";
+    const url = origin + "/api/" + path.replace(":id", a.id);
+    const answer = await app.request(url, post(body, { cookie }));
+    const { code } = await answer.json();
+    return { status: answer.status, code };
+  };
+  for (const [path, body] of sent) {
+    const wrong = await ask(path, null);
+    assert.deepEqual(wrong, { status: 400, code: "invalid" }, path);
+    assert.notEqual((await ask(path, body)).code, "invalid", path);
+  }
+  // These take nothing. The last one ends the account.
+  for (const path of [":id/sync", ":id/disconnect"])
+    assert.equal((await ask(path, {})).status, 200, path);
 });
