@@ -28,3 +28,37 @@ test("what a server does once after its start is not what it always does", { ski
   clearInterval(looking);
   assert(tap.isIdle(LOOKS));
 });
+
+test("what a server looks for by itself is no part of what an action does", { skip }, async (t) => {
+  const tap = await tapped(t, url ?? "");
+  const [own, other] = [tap.url, tap.url].map((connectionString) => {
+    const client = new pg.Client({ connectionString });
+    // The line closes first, and the client hears of it.
+    client.on("error", () => {});
+    atEnd(t, () => client.end());
+    return client;
+  });
+  assert(own && other);
+  await Promise.all([own.connect(), other.connect()]);
+  /** As the jobs of `@agent-kit/database` do: each time with another ID in the statement, and in a transaction. */
+  const look = async () => {
+    await own.query("BEGIN");
+    await own.query(`SELECT '${crypto.randomUUID()}' AS looks`);
+    await own.query("COMMIT");
+  };
+  const learning = tap.learnIdle(400);
+  for (let at = 0; at < 8; at += 1) {
+    await look();
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  await learning;
+  const { statements } = await tap.watch(async () => {
+    await look();
+    for (const text of ["BEGIN", "SELECT 'an action' AS asks", "COMMIT"]) await other.query(text);
+    await look();
+  });
+  assert.deepEqual(
+    statements.map(({ text }) => text),
+    ["BEGIN", "SELECT 'an action' AS asks", "COMMIT"],
+  );
+});
