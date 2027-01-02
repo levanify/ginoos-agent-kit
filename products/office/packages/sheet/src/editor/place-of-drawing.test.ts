@@ -23,7 +23,7 @@ it('U05 a chart has an address that people read, and the address leads back to t
       done(file.request([{ edit: 'placeOnSheet', shape: id, name }], contextOf('u_1', `${name}x`), atNine))
     return id
   }
-  const address = (id: string): string | undefined => reader.addressOf(Schema.decodeUnknownSync(UserText)(id)),
+  const address = (id: string): string | undefined => reader.addressOf(Schema.decodeSync(UserText)(id)),
     one = add("'Own plan'!C4", 'Sales'),
     two = add('Plan!C4', 'Q1')
   expect(address(one)).toBe("'Own plan'!Sales")

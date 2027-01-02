@@ -18,4 +18,4 @@ export const requested = (
     catch: outsideFailed,
   })
 export const itself = (error: unknown): unknown =>
-  error instanceof OutsideFailed || error instanceof DiskRefused ? error.cause : error
+  Schema.is(OutsideFailed)(error) || Schema.is(DiskRefused)(error) ? error.cause : error

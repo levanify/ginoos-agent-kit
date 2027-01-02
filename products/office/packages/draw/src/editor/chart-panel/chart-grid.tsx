@@ -71,7 +71,7 @@ export function ChartGrid({ grid, links, off, onSave }: GridProps): ReactNode {
   }
   return (
     <div className="ao-chart-data">
-      <div className="ao-chart-grid" onKeyDown={keys}>
+      <div className="ao-chart-grid" role="presentation" onKeyDown={keys}>
         <table>
           <thead>
             <tr>

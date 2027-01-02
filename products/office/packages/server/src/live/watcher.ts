@@ -41,11 +41,11 @@ const look = Effect.fn('look')(function* (
     spaces.size !== before.spaces.size
   )
     return { now, changed: [] }
-  let changed: readonly string[] = []
+  const changed: string[] = []
   for (const [workspace, { revision }] of spaces) {
     const since = before.spaces.get(workspace)?.revision ?? revision
     if (revision !== since && (yield* tx.one(watching.seen, { workspace, since }))?.seen === true)
-      changed = [...changed, workspace]
+      changed.push(workspace)
   }
   return { now, changed: changed.length === 0 ? undefined : changed }
 })

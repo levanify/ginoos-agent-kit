@@ -114,8 +114,7 @@ export class Store {
   }
   current(specimen: Specimen, input: string): Capture | undefined {
     const one = this.found(specimen, input)
-    return one !== undefined &&
-      one.input === input &&
+    return one?.input === input &&
       one.script === scriptOf(specimen) &&
       ['saved', 'refused', 'dialog'].includes(one.outcome.kind)
       ? one

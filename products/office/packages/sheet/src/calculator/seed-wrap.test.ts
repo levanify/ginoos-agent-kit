@@ -9,8 +9,8 @@ it('N05 wraps fresh random settlement to the first reproducible seed without tou
     E1: '=RANDARRAY(3,2)',
     H1: '=SEQUENCE(2,2,10,-1)',
   }
-  const last = worked(inputs, { calculation: { random: Schema.decodeUnknownSync(Amount)(4294967295) } })
-  const zero = worked(inputs, { calculation: { random: Schema.decodeUnknownSync(Amount)(0) } })
+  const last = worked(inputs, { calculation: { random: Schema.decodeSync(Amount)(4294967295) } })
+  const zero = worked(inputs, { calculation: { random: Schema.decodeSync(Amount)(0) } })
   const addresses = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2', 'E1', 'F1', 'E2', 'F2', 'E3', 'F3']
   const before = last.values(...addresses)
   expect(before).not.toEqual(zero.values(...addresses))

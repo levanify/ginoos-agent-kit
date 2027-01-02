@@ -27,9 +27,8 @@ const inLine = (line: string): readonly (readonly [string, string])[] => {
 }
 
 export const ownList = Effect.fn('ownList')(function* () {
-  return yield* ours(
-    readAnnounced(yield* onDisk(() => readFile(new URL('../contract/announced.json', import.meta.url), 'utf8'))),
-  )
+  const text = yield* onDisk(() => readFile(new URL('../contract/announced.json', import.meta.url), 'utf8'))
+  return yield* ours(readAnnounced(text))
 })
 const inDatabase = (owner: string): Effect.Effect<Promises, DatabaseTrouble> =>
   onceConnected(owner, (client) =>

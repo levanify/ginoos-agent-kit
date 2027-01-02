@@ -4,7 +4,7 @@ import type { Content } from './step.ts'
 
 type LastingScalar = NonNullable<Content['typed']> | null
 type LastingResult = NonNullable<Content['result']>
-export const amount: (n: number) => typeof Amount.Type = trusted(Amount)
+export const amount: (n: number) => Amount = trusted(Amount)
 export const words = (text: string): UserText => UserText.make(text)
 export const lastingScalar = (value: Typed): LastingScalar =>
   typeof value === 'number' ? amount(value) : typeof value === 'string' ? words(value) : value

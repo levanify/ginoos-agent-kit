@@ -16,21 +16,21 @@ export const kinds = {
     ],
     shows: '200',
     instead: [{ edit: 'setCells', at: 'B2', values: [[170]] }],
-    then: '250',
+    afterwards: '250',
     part: 'xl/workbook.xml',
   },
   deck: {
     edits: [{ edit: 'addSlide', layout: 'Title and Content', where: 'end', title: 'Outlook', texts: ['Margins held'] }],
     shows: 'Margins held',
     instead: [{ edit: 'replaceText', find: 'Margins', replacement: 'Profits' }],
-    then: 'Profits held',
+    afterwards: 'Profits held',
     part: 'ppt/presentation.xml',
   },
   document: {
     edits: [{ edit: 'insertBlocks', where: 'end', blocks: [{ paragraph: 'Margins held' }] }],
     shows: 'Margins held',
     instead: [{ edit: 'replaceText', find: 'Margins', replacement: 'Profits' }],
-    then: 'Profits held',
+    afterwards: 'Profits held',
     part: 'word/document.xml',
   },
 }
@@ -118,7 +118,7 @@ export function talkTo(server) {
     })
   }
   async function file(its, id, format) {
-    let { url } = await its.overHttp('download', { id, format })
+    const { url } = await its.overHttp('download', { id, format })
     return url === undefined ? Buffer.alloc(0) : (await good(url)).bytes
   }
   return { call, good, agent, changes, file }

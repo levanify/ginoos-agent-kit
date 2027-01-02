@@ -237,7 +237,16 @@ const moved = [
   { until: 1, names: ['outdent', 'indent', 'paragraph'] },
 ] as const
 export type InsertDialog =
-  'code' | 'equation' | 'bookmark' | 'subject' | 'control' | 'form' | 'fields' | 'fragments' | 'slots' | 'merge'
+  | 'code'
+  | 'equation'
+  | 'bookmark'
+  | 'subject'
+  | 'control'
+  | 'form'
+  | 'fields'
+  | 'fragments'
+  | 'slots'
+  | 'merge'
 export function Toolbar({ view, onInsert }: Open & { readonly onInsert: (name: InsertDialog) => void }): ReactNode {
   const look = usePart(view.followers, 'state', () => view.lookShown),
     outsideParagraph =
@@ -252,6 +261,7 @@ export function Toolbar({ view, onInsert }: Open & { readonly onInsert: (name: I
         event.preventDefault()
     }
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the buttons inside take the keyboard, and the bar moves it between them
     <div data-round="bar" className="ao-bar ao-doc-bar" role="toolbar" aria-label="Editing" onMouseDown={keep}>
       {look.canEdit ? (
         <>

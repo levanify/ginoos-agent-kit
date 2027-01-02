@@ -14,12 +14,12 @@ describe('what a chat app sends', () => {
       expect(Result.isSuccess(readAs(Message, message))).toBe(true)
     for (const other of [undefined, 'hello', { method: 'ping' }, { jsonrpc: '1.0', method: 'ping' }])
       expect(Result.isSuccess(readAs(Message, other))).toBe(false)
-    expect(Schema.decodeUnknownSync(Greeting)({})).toEqual({})
-    expect(Schema.decodeUnknownSync(ToolResult)({ content: [] })).toEqual({ content: [] })
+    expect(Schema.decodeSync(Greeting)({})).toEqual({})
+    expect(Schema.decodeSync(ToolResult)({ content: [] })).toEqual({ content: [] })
   })
   it('T22 loses only the part that it cannot read', () => {
     expect(
-      Schema.decodeUnknownSync(HostContext)({
+      Schema.decodeSync(HostContext)({
         theme: 'sepia',
         displayMode: 'inline',
         safeAreaInsets: { top: 'x', left: 4 },

@@ -22,7 +22,6 @@ export interface Config {
 /** What standard.json says, and the folders of the shared packages. */
 export interface Places {
   readonly map: readonly { readonly path: string; readonly kind: string }[];
-  readonly old: readonly string[];
   readonly plain: readonly string[];
   /** Whether an entry of `plain` holds for this path. The standard says it, so that both read it in the same way. */
   readonly isPlain: (path: string) => boolean;
@@ -143,7 +142,7 @@ const rulesFor = (top: Config, places: Places, path: string): Rules => {
   const loose = Object.keys(inTests).filter((rule) => isOff(inTests[rule]));
   if (kind === "script") return off(loose);
   const isPlain = places.isPlain(path);
-  if (places.old.some((start) => under(start, path)) || (isPlain && kind !== "rules"))
+  if (isPlain && kind !== "rules")
     return off(loose.filter((rule) => /^(effecttsgo|kit)\//.test(rule)));
   const isShared = places.shared.some((start) => under(start, path));
   const isWrapping = places.wrapping?.some((start) => under(start, path));
@@ -171,7 +170,6 @@ export const overridesFor = (top: Config, places: Places): readonly Override[] =
       ...(places.wrapping ?? []),
       ...places.map.map((line) => line.path),
       ...places.plain,
-      ...places.old,
     ]),
   ].map((path) => ({ path }));
   const tests = forTests(top);

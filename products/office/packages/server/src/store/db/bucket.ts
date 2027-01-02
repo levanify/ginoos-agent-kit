@@ -92,7 +92,8 @@ export function openBucket({ bucket, endpoint, ...keys }: BucketAt): Bucket {
         }),
       catch: failed,
     })
-    const its = new Uint8Array(yield* Effect.tryPromise({ try: () => reply.arrayBuffer(), catch: failed }))
+    const buffer = yield* Effect.tryPromise({ try: () => reply.arrayBuffer(), catch: failed })
+    const its = new Uint8Array(buffer)
     if (reply.ok) return its
     const code = within(Buffer.from(its).toString('utf8'), 'Code') ?? ''
     if (reply.status === 404 && code !== 'NoSuchBucket') return undefined

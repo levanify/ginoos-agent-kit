@@ -112,16 +112,15 @@ export const sizeToArrive = Effect.fn('sizeToArrive')(function* (
   id: string,
   key: string,
 ): Effect.fn.Return<number | Refusal, WorkTrouble> {
-  return orEnded(
-    yield* unlessShut(() =>
-      desk.database.withAddress(key, (tx, who) =>
-        Effect.gen(function* () {
-          const its = yield* tx.one(upload.byKey, { id, print: printOf(key) })
-          return its?.usable === true ? (mayArrive(desk, who) ?? its.size) : ended()
-        }),
-      ),
+  const answer = yield* unlessShut(() =>
+    desk.database.withAddress(key, (tx, who) =>
+      Effect.gen(function* () {
+        const its = yield* tx.one(upload.byKey, { id, print: printOf(key) })
+        return its?.usable === true ? (mayArrive(desk, who) ?? its.size) : ended()
+      }),
     ),
   )
+  return orEnded(answer)
 })
 export const takeUpload = Effect.fn('takeUpload')(function* (
   desk: Desk,
@@ -129,25 +128,24 @@ export const takeUpload = Effect.fn('takeUpload')(function* (
   key: string,
   bytes: Uint8Array,
 ): Effect.fn.Return<true | Refusal, WorkTrouble> {
-  return orEnded(
-    yield* unlessShut(() =>
-      desk.database.withAddress(key, (tx, who): Effect.Effect<true | Refusal, DatabaseTrouble> =>
-        Effect.gen(function* () {
-          const its = yield* tx.one(upload.byKey, { id, print: printOf(key) })
-          if (its?.usable !== true) return ended()
-          const no = mayArrive(desk, who)
-          if (no !== undefined) return no
-          if (its.size !== bytes.length)
-            return refuse('invalid', `This file has ${bytes.length} bytes, and ${its.size} were announced`)
-          yield* tx.tell(upload.arrived, {
-            id,
-            path: yield* desk.keeper.world.files.put(who.organisation_id, 'uploads', bytes),
-          })
-          return true
-        }),
-      ),
+  const answer = yield* unlessShut(() =>
+    desk.database.withAddress(key, (tx, who): Effect.Effect<true | Refusal, DatabaseTrouble> =>
+      Effect.gen(function* () {
+        const its = yield* tx.one(upload.byKey, { id, print: printOf(key) })
+        if (its?.usable !== true) return ended()
+        const no = mayArrive(desk, who)
+        if (no !== undefined) return no
+        if (its.size !== bytes.length)
+          return refuse('invalid', `This file has ${bytes.length} bytes, and ${its.size} were announced`)
+        yield* tx.tell(upload.arrived, {
+          id,
+          path: yield* desk.keeper.world.files.put(who.organisation_id, 'uploads', bytes),
+        })
+        return true
+      }),
     ),
   )
+  return orEnded(answer)
 })
 export const giveExport = (desk: Desk, id: string, key: string): Effect.Effect<FileSent | Refusal, WorkTrouble> =>
   exportAt(desk, id, key, 'take')
@@ -160,31 +158,30 @@ export const exportAt = Effect.fn('exportAt')(function* (
   key: string,
   how: 'look' | 'take',
 ): Effect.fn.Return<ExportSent | Refusal, WorkTrouble> {
-  return orEnded(
-    yield* unlessShut(() =>
-      desk.database.withAddress(key, (tx, who): Effect.Effect<ExportSent | Refusal, DatabaseTrouble> =>
-        Effect.gen(function* () {
-          const its = yield* tx.one(export_.byKey, { id, print: printOf(key) })
-          if (its?.usable !== true) return ended()
-          if (
-            !(yield* stillStands(tx, [
-              restOf({
-                row: { id: its.artifact_id },
-                role: roleFrom(its.role),
-                draft: its.draft_id === null ? undefined : { draft_id: its.draft_id },
-              }),
-            ]))
-          )
-            return notThere()
-          if (how === 'take' && (yield* tx.tell(export_.used, { id })) !== 1) return ended()
-          return {
-            bytes: yield* desk.keeper.world.files.get(who.organisation_id, its.path),
-            name: its.name,
-            type: its.type,
-            organisation: who.organisation_id,
-          }
-        }),
-      ),
+  const answer = yield* unlessShut(() =>
+    desk.database.withAddress(key, (tx, who): Effect.Effect<ExportSent | Refusal, DatabaseTrouble> =>
+      Effect.gen(function* () {
+        const its = yield* tx.one(export_.byKey, { id, print: printOf(key) })
+        if (its?.usable !== true) return ended()
+        if (
+          !(yield* stillStands(tx, [
+            restOf({
+              row: { id: its.artifact_id },
+              role: roleFrom(its.role),
+              draft: its.draft_id === null ? undefined : { draft_id: its.draft_id },
+            }),
+          ]))
+        )
+          return notThere()
+        if (how === 'take' && (yield* tx.tell(export_.used, { id })) !== 1) return ended()
+        return {
+          bytes: yield* desk.keeper.world.files.get(who.organisation_id, its.path),
+          name: its.name,
+          type: its.type,
+          organisation: who.organisation_id,
+        }
+      }),
     ),
   )
+  return orEnded(answer)
 })

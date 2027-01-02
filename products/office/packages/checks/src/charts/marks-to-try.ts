@@ -37,13 +37,13 @@ export class Source {
         .map((row) => row.slice(a.charCodeAt(0) - 65, b.charCodeAt(0) - 64))
     const value = (c: Cell): LinkedValue =>
       typeof c === 'number'
-        ? { kind: 'number', number: Schema.decodeUnknownSync(Amount)(c) }
+        ? { kind: 'number', number: Schema.decodeSync(Amount)(c) }
         : c === null
           ? { kind: 'missing' }
-          : { kind: 'text', text: Schema.decodeUnknownSync(UserText)(c) }
+          : { kind: 'text', text: Schema.decodeSync(UserText)(c) }
     return {
-      artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-      address: Schema.decodeUnknownSync(Address)(address),
+      artifact: Schema.decodeSync(ArtifactId)(artifact),
+      address: Schema.decodeSync(Address)(address),
       revision: 1,
       mark: JSON.stringify(rows),
       format: undefined,

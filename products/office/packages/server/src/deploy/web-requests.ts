@@ -56,12 +56,12 @@ const written = (outgoing: ServerResponse, part: Uint8Array): Effect.Effect<void
     })
   })
 const isThere = (next: ReturnType<Reader['read']>): Effect.Effect<boolean, DiskRefused> =>
-  Effect.raceFirst(
+  Effect.timeoutOrElse(
     Effect.as(
       onDisk(() => next),
       true,
     ),
-    Effect.as(Effect.sleep(1), false),
+    { duration: 1, orElse: () => Effect.succeed(false) },
   )
 const leaving = (cancel: () => Promise<void>): Effect.Effect<void> =>
   Effect.catchTag(onDisk(cancel), 'DiskRefused', () => Effect.void)

@@ -1,5 +1,11 @@
 export type CellPlaces =
-  'first' | 'second' | 'firstAndThird' | 'everyOther' | 'firstThenEveryOther' | 'allButFirst' | 'fromFifth'
+  | 'first'
+  | 'second'
+  | 'firstAndThird'
+  | 'everyOther'
+  | 'firstThenEveryOther'
+  | 'allButFirst'
+  | 'fromFifth'
 export const cellInputs: ReadonlyMap<string, CellPlaces> = new Map([
   ['AGGREGATE', 'fromFifth'],
   ['AREAS', 'first'],

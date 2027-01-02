@@ -12,7 +12,7 @@ const kinds = { missing: [], input: [], output: [], accepts: [], refuses: [], va
 const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v !== null && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v
 const said = (v) => { try { return JSON.stringify(v, (_, x) => x === undefined ? '~undefined' : typeof x === 'number' && !Number.isFinite(x) ? `~${x}` : typeof x === 'function' ? '~fn' : x)?.slice(0, 260) } catch { return '?' } }
 const firstDiff = (a, b, at = '') => { if (isDeepStrictEqual(a, b)) return; if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return `${at}: ${said(a)} => ${said(b)}`; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { if (!isDeepStrictEqual(a[k], b[k])) return firstDiff(a[k], b[k], `${at}/${k}`) } return `${at}: order or kind` }
-const noReadOnly = (v) => { if (v !== null && typeof v === 'object') { if (v.readOnly === true) { delete v.readOnly; readOnlys++ } Object.values(v).forEach(noReadOnly) } }; let readOnlys = 0
+const noReadOnly = (v) => { if (v !== null && typeof v === 'object') { if (v.readOnly === true) delete v.readOnly; Object.values(v).forEach(noReadOnly) } }
 let compared = 0, same = 0, order = 0
 for (const { key, as, input, output, samples } of old) {
   if (only && !key.includes(only)) continue

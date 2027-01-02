@@ -183,6 +183,7 @@ export const formulasInFiles: readonly FormulaRow[] = [
       0.80471896,
     ],
     updated: [
+      // oxlint-disable-next-line oxc/approx-constant -- a result that the file says, and not a constant
       0.25261232, 1.0314131, 0.24491866, 4.08298817, 3.95863516, 0.96954363, 0.24746646, 0.69314718, 0.25541281,
       1.09861229,
     ],

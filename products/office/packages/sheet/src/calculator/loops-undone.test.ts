@@ -15,8 +15,8 @@ type Values = ReadonlyMap<string, Scalar>
 const now = { now: '2026-12-19T11:00:00', fresh: 'no' } as const,
   calculation = {
     loops: true,
-    loopCount: Schema.decodeUnknownSync(Amount)(400),
-    loopChange: Schema.decodeUnknownSync(Amount)(1e-9),
+    loopCount: Schema.decodeSync(Amount)(400),
+    loopChange: Schema.decodeSync(Amount)(1e-9),
   },
   pairs = 6,
   seeds = 60

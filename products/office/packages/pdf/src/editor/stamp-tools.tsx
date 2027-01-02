@@ -13,7 +13,7 @@ const fresh = ({ width: across, height: down }: Pick<Sheet, 'width' | 'height'>)
   return {
     template: 'RECEIVED',
     date: '',
-    box: Schema.decodeUnknownSync(stampBox)({
+    box: Schema.decodeSync(stampBox)({
       x: inset,
       y: inset,
       width,

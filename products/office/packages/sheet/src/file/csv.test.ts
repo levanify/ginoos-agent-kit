@@ -87,9 +87,9 @@ describe('a file with separated values', () => {
   })
   it('T14 writes dates so that everybody reads the same day, and numbers in full', () => {
     const book = emptyWorkbook('Data'),
-      date = book.numberOfStyle({ ...plainStyle(), numberFormat: Schema.decodeUnknownSync(UserText)('d/m/yy') }),
-      rounded = book.numberOfStyle({ ...plainStyle(), numberFormat: Schema.decodeUnknownSync(UserText)('0.0') }),
-      hours = book.numberOfStyle({ ...plainStyle(), numberFormat: Schema.decodeUnknownSync(UserText)('[h]:mm') })
+      date = book.numberOfStyle({ ...plainStyle(), numberFormat: Schema.decodeSync(UserText)('d/m/yy') }),
+      rounded = book.numberOfStyle({ ...plainStyle(), numberFormat: Schema.decodeSync(UserText)('0.0') }),
+      hours = book.numberOfStyle({ ...plainStyle(), numberFormat: Schema.decodeSync(UserText)('[h]:mm') })
     put(book, 'A1', { typed: 46_375, style: date })
     put(book, 'B1', { typed: 46_375.25, style: date })
     put(book, 'C1', { typed: 1.23456, style: rounded })
@@ -120,7 +120,7 @@ describe('what we write, read again', () => {
     return one
   }
   const twice = (book: ReturnType<typeof emptyWorkbook>): ReturnType<typeof emptyWorkbook> => {
-    const left = leaveAsCsv(book, book.sheets[0]?.id ?? Schema.decodeUnknownSync(SheetId)('w_0'))
+    const left = leaveAsCsv(book, book.sheets[0]?.id ?? Schema.decodeSync(SheetId)('w_0'))
     if ('refused' in left) throw new Error(left.message)
     return readCsv(left.bytes, 'Data')
   }
@@ -208,7 +208,7 @@ describe('what we write, read again', () => {
               typed: value(),
               style: book.numberOfStyle({
                 ...plainStyle(),
-                numberFormat: Schema.decodeUnknownSync(UserText)(pick(random, formats)),
+                numberFormat: Schema.decodeSync(UserText)(pick(random, formats)),
               }),
             })
       const again = twice(book)
@@ -230,7 +230,7 @@ describe('what we write, read again', () => {
         }
       expect(
         was,
-        `${seed}: ${JSON.stringify(Result.getOrThrow(writeCsv(book, book.sheets[0]?.id ?? Schema.decodeUnknownSync(SheetId)('w_0'))))}`,
+        `${seed}: ${JSON.stringify(Result.getOrThrow(writeCsv(book, book.sheets[0]?.id ?? Schema.decodeSync(SheetId)('w_0'))))}`,
       ).toEqual([])
     }
   })
@@ -259,7 +259,7 @@ describe('what we write, read again', () => {
   })
   it('T14 refuses a CSV whose filled cells lie too far apart [cap:SH-76]', () => {
     const book = emptyWorkbook('Data'),
-      sheet = book.sheets[0]?.id ?? Schema.decodeUnknownSync(SheetId)('w_0'),
+      sheet = book.sheets[0]?.id ?? Schema.decodeSync(SheetId)('w_0'),
       message =
         'The filled cells of this sheet lie too far apart for a CSV. It would have 1000000 rows of 16384 fields. Move the far cells closer, or download the Excel file'
     put(book, 'XFD1000000', { typed: 1 })

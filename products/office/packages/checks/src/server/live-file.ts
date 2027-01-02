@@ -9,6 +9,7 @@ import { Wire } from '../../../react/src/connection/wire.ts'
 import type { Turns } from '../long-runs/turns.ts'
 import { FaultyDoor, noFaults, pause, type Faults, type Planned } from './faulty-door.ts'
 import { company, idIn, joins, makePlace, openOffice, type Caller, type Company, type Place } from './test-office.ts'
+import { ageOf } from '../speed/since.ts'
 
 export interface Played<Reader extends HasMargin, Writer extends Reader> {
   readonly kind: FileKind
@@ -235,7 +236,7 @@ export class LiveFile<Reader extends HasMargin, Writer extends Reader> {
         late = this.#restless()
       if (late.length === 0 && this.tabs.every(({ open }) => open.view().revision === revision))
         return { revision, wrong: undefined }
-      if (Date.now() - from > longestWait)
+      if (ageOf(from) > longestWait)
         return {
           revision,
           wrong: `After ${longestWait / 1_000} s without faults the server is at ${revision}, and ${[...late, ...this.tabs.map(({ name, open }) => `${name} at ${open.view().revision}`)].join('; ')}. The servers told of ${this.#servers.reported.length - this.#before} faults. ${this.#servers.reported.slice(this.#before).join('\n').slice(0, 1_500)}`,

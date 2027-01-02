@@ -1,7 +1,7 @@
 import { Result } from 'effect'
 import { readAs, frozen, UserText, type Recorded, type StoredEdit } from '@office/core'
 import { changeMargin, Margin, MarginChange } from '@office/draw'
-import { elementsOf, type Element } from '@office/ooxml'
+import { elementsOf, withChildren, type Element } from '@office/ooxml'
 import type { ShownDoc } from '../file/shown-doc.ts'
 import { readSpot } from '../model/address.ts'
 import { applySteps, checkSteps } from '../model/apply-steps.ts'
@@ -143,13 +143,22 @@ function slotsCompared(path: PartPath, before: Element, after: Element): readonl
   for (const [key, e] of old)
     if (!now.has(key)) {
       steps.push({ kind: 'slot', path, key, xml: null })
-      made = { ...made, children: made.children.filter((c) => c !== e) }
+      made = withChildren(
+        made,
+        made.children.filter((c) => c !== e),
+      )
     }
   for (const [key, e] of now) {
     const was = old.get(key)
     if (was !== undefined && sameTree(was, e)) continue
     steps.push({ kind: 'slot', path, key, xml: keptXml(e) })
-    made = was === undefined ? add(made, e) : { ...made, children: made.children.map((c) => (c === was ? e : c)) }
+    made =
+      was === undefined
+        ? add(made, e)
+        : withChildren(
+            made,
+            made.children.map((c) => (c === was ? e : c)),
+          )
   }
   return sameTree(made, after) ? steps : undefined
 }

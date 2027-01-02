@@ -3,6 +3,7 @@ import { Schema } from 'effect'
 import { giving } from '@office/core'
 import { given, openFiles, sent, type Files } from './changed-in-office.ts'
 import { agentOf, idIn, joins, listIn, type Caller } from './test-office.ts'
+import { ageOf } from '../speed/since.ts'
 
 const Step = giving({
   place: Schema.String,
@@ -71,7 +72,7 @@ describe('where a number without a source comes from', () => {
       from: 'Typed here by mia, without a source',
       state: 'no_source',
     })
-    expect(Math.abs(Date.parse(first?.when ?? '') - Date.now())).toBeLessThan(600_000)
+    expect(Math.abs(ageOf(Date.parse(first?.when ?? '')))).toBeLessThan(600_000)
     expect(JSON.stringify(await typed(id))).not.toMatch(/"at":/)
     const viewer = await joins(files.office, files.acme, 'vera', 'viewer')
     expect((await typed(id, viewer)).map((s) => s.by)).toEqual([undefined, undefined, undefined])

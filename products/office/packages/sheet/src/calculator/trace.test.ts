@@ -69,8 +69,8 @@ describe('what a formula reads, and what reads it', () => {
     if (place !== undefined)
       made.book.putPart(place.sheet.id, 'tables', [
         {
-          id: Schema.decodeUnknownSync(TableId)('b_1'),
-          name: Schema.decodeUnknownSync(UserText)('Prices'),
+          id: Schema.decodeSync(TableId)('b_1'),
+          name: Schema.decodeSync(UserText)('Prices'),
           area: place.area,
           columns: [],
           headings: true,
@@ -116,12 +116,12 @@ describe('names, other sheets and typed values', () => {
       third = sheet?.rows.keyAt(3)
     if (sheet === undefined || second === undefined || third === undefined) throw new Error('A sheet has rows')
     made.book.insertRows(sheet.id, third, [
-      { first: Schema.decodeUnknownSync(RowKey)(2_000_000), count: Schema.decodeUnknownSync(RowKey)(1) },
+      { first: Schema.decodeSync(RowKey)(2_000_000), count: Schema.decodeSync(RowKey)(1) },
     ])
     made.type({ A3: 40 })
     expect(made.value('C1')).toBe(43)
     made.book.insertRows(sheet.id, second, [
-      { first: Schema.decodeUnknownSync(RowKey)(2_000_001), count: Schema.decodeUnknownSync(RowKey)(1) },
+      { first: Schema.decodeSync(RowKey)(2_000_001), count: Schema.decodeSync(RowKey)(1) },
     ])
     made.type({ A2: 500 })
     expect(made.value('C1')).toBe(43)

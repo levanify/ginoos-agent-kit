@@ -5,7 +5,7 @@ import { FormulaShapes } from './formula-shape.ts'
 import { columnKey, rowKey, SheetId } from './ids.ts'
 
 const cellAt = (row: number, column: number, still: boolean, sheet?: string): Reference => ({
-  sheet: sheet === undefined ? undefined : Schema.decodeUnknownSync(SheetId)(sheet),
+  sheet: sheet === undefined ? undefined : Schema.decodeSync(SheetId)(sheet),
   lastSheet: undefined,
   shape: 'cell',
   area: { fromRow: rowKey(row), fromColumn: columnKey(column), toRow: rowKey(row), toColumn: columnKey(column) },

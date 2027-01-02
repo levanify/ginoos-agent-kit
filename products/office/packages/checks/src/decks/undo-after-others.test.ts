@@ -150,9 +150,8 @@ function isWhole(deck: DeckReader): boolean {
       e.name === 'a:hlinkClick' ? [/^in\|[^|]*\/slide\|(.*)$/.exec(e.attributes['r:id'] ?? '')?.[1]] : [],
     )
   return (
-    [...comments, ...sources, ...links].every(
-      (x) => deck.addressOf(Schema.decodeUnknownSync(UserText)(x.at)) !== undefined,
-    ) && leads.every((to) => to === undefined || here.has(to))
+    [...comments, ...sources, ...links].every((x) => deck.addressOf(Schema.decodeSync(UserText)(x.at)) !== undefined) &&
+    leads.every((to) => to === undefined || here.has(to))
   )
 }
 interface Undone {

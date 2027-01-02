@@ -22,7 +22,7 @@ function ground(
   const merged = readSpot(more.merged ?? 'A1')?.box,
     parts = emptyParts()
   const sheet = new Sheet(
-    Schema.decodeUnknownSync(SheetId)('w_1'),
+    Schema.decodeSync(SheetId)('w_1'),
     'One',
     merged === undefined || more.merged === undefined
       ? parts
@@ -44,7 +44,7 @@ function ground(
       for (let r = box.fromRow; r <= box.toRow; r++)
         for (let c = box.fromColumn; c <= box.toColumn; c++)
           sheet.putCell(rowKey(r), columnKey(c), {
-            typed: Schema.decodeUnknownSync(UserText)('x'),
+            typed: Schema.decodeSync(UserText)('x'),
             rich: undefined,
             formula: undefined,
             result: undefined,
@@ -53,7 +53,7 @@ function ground(
           })
   }
   for (const row of more.hidden ?? [])
-    sheet.putRowSize(rowKey(row), { hidden: true, level: Schema.decodeUnknownSync(Amount)(0), folded: false })
+    sheet.putRowSize(rowKey(row), { hidden: true, level: Schema.decodeSync(Amount)(0), folded: false })
   return groundOf(sheet)
 }
 it('E12 jumps with Ctrl and an arrow as Excel does', () => {

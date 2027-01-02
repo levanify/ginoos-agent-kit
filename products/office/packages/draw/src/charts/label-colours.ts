@@ -3,7 +3,15 @@ import { child, type Element } from '@office/ooxml'
 import { drawnAs, type Chart } from './chart.ts'
 import type { Drawn } from './chart-rules.data.ts'
 import { changedSeries } from './change-series-look.ts'
-import { labelTints, type Dots, type LabelTint, type Labels, type Line, type PointLabel } from './chart-spec.ts'
+import {
+  labelTints,
+  type Dots,
+  type LabelTint,
+  type Labels,
+  type Line,
+  type Plot,
+  type PointLabel,
+} from './chart-spec.ts'
 import { settled } from './derived.ts'
 import { quiet, type House } from './defaults.ts'
 import { solid, withWords, type ThemeColour } from './looks.ts'
@@ -174,10 +182,9 @@ export function withReadableLabels(next: Chart, before: Chart | undefined, house
   if (changed.length === 0) return next
   const theme = house.theme(),
     behind = flatFill(next.spec.look, theme, undefined) ?? themeShade('bg1', theme)
-  const plot = changed.reduce(
-    (spec, seen) => ({
-      ...spec,
-      plot: changedSeries(spec, seen.series.number, (s) =>
+  const plot = changed.reduce<Plot>(
+    (last, seen) =>
+      changedSeries({ ...next.spec, plot: last }, seen.series.number, (s) =>
         s.labels === undefined
           ? s
           : {
@@ -190,9 +197,8 @@ export function withReadableLabels(next: Chart, before: Chart | undefined, house
               ),
             },
       ),
-    }),
-    next.spec,
+    next.spec.plot,
   )
-  const done = settled(plot)
+  const done = settled({ ...next.spec, plot })
   return 'spec' in done ? done : next
 }

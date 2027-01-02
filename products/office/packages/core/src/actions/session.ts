@@ -179,10 +179,7 @@ export function sessionFor(installed: Pick<ReadonlySet<string>, 'has'>) {
       reply: Schema.Never,
     }
   if (available.length === 1) return first.offer
-  const states = available.reduce<Readonly<Record<string, readonly string[]>>>(
-      (all, p) => ({ ...all, ...p.states }),
-      {},
-    ),
+  const states = Object.fromEntries(available.flatMap((p) => Object.entries(p.states))),
     others = Object.keys(states).filter((status) => status !== 'active')
   return {
     does: available.map(({ offer }) => offer.does).join(' or '),
@@ -196,7 +193,7 @@ export function sessionFor(installed: Pick<ReadonlySet<string>, 'has'>) {
       ...opened,
       status: word(['active', ...others]),
       screen: Schema.optional(Schema.Union(available.map((p) => p.screen))),
-      ...available.reduce<Schema.Struct.Fields>((all, { also }) => ({ ...all, ...also }), {}),
+      ...Object.fromEntries(available.flatMap(({ also }) => Object.entries(also))),
       ...answer,
     })
       .check(Schema.makeFilter(fits, { message: unfit }))

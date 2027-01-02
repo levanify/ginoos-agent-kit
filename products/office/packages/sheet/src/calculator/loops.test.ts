@@ -18,9 +18,7 @@ describe('circular formulas', () => {
     expect(worked({ A1: '=A1/2+1' }, loops).value('A1')).toBeCloseTo(2, 2)
     expect(worked({ A1: '=A1+1' }, loops).value('A1')).toBe(100)
     expect(
-      worked({ A1: '=A1+1' }, { calculation: { loops: true, loopCount: Schema.decodeUnknownSync(Amount)(7) } }).value(
-        'A1',
-      ),
+      worked({ A1: '=A1+1' }, { calculation: { loops: true, loopCount: Schema.decodeSync(Amount)(7) } }).value('A1'),
     ).toBe(7)
   })
   it('N10 goes on from the last results when a new formula closes the loop', () => {
@@ -40,7 +38,7 @@ describe('circular formulas', () => {
       ),
       made = worked(
         { A1: 10, B1: 0, ...chain, C1: '=B201*0.0001' },
-        { calculation: { loops: true, loopCount: Schema.decodeUnknownSync(Amount)(5) } },
+        { calculation: { loops: true, loopCount: Schema.decodeSync(Amount)(5) } },
       ),
       end = (input: number): number => input * ((1 - 0.99 ** 200) / 0.01)
     expect(made.value('B201')).toBeCloseTo(end(10), 6)

@@ -39,7 +39,7 @@ it('F11 a page that only follows the server finds the old number that a person m
   if ('refusal' in waiting) throw new Error(waiting.refusal.message)
   const taken = (revision: number, changeId: string, recorded: Change['recorded']): void => {
     copy.take(
-      Schema.decodeUnknownSync(Change)({
+      Schema.decodeSync(Change)({
         id: `h_${revision}`,
         revision,
         changeId,

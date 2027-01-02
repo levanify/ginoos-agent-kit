@@ -5,6 +5,7 @@ import { LivePerson, overTheWire } from './live-person.ts'
 import { SilentWire } from './silent-wire.ts'
 import { company, joins, listIn, makePlace, openOffice, type Caller, type Company, type Place } from './test-office.ts'
 import { Schema } from 'effect'
+import { ageOf } from '../speed/since.ts'
 
 describe('a connection that dies without a word', () => {
   let place: Place, office: Office, acme: Company, ben: Caller, port: number
@@ -41,7 +42,7 @@ describe('a connection that dies without a word', () => {
       free = await other.untilHeard((heard) =>
         heard.find((m) => m.kind === 'holding' && m.place === a && m.by === undefined),
       )
-    expect([free.kind, Date.now() - began < 10_000, Date.now() - began > 5_000]).toEqual(['holding', true, true])
+    expect([free.kind, ageOf(began) < 10_000, ageOf(began) > 5_000]).toEqual(['holding', true, true])
     await pause(6_000)
     other.say({ kind: 'hold', turn: 1, place: b })
     expect(await other.next('refused')).toMatchObject({ refused: 'locked' })

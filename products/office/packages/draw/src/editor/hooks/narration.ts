@@ -38,8 +38,9 @@ function reviewable(chunks: readonly Blob[], camera: boolean) {
     const encoded = new Blob([...chunks])
     const file = camera
       ? new File([encoded], 'Narration.mp4', { type: 'video/mp4' })
-      : speech(
-          yield* asked(async () => new OfflineAudioContext(1, 1, 48000).decodeAudioData(await encoded.arrayBuffer())),
+      : yield* Effect.map(
+          asked(async () => new OfflineAudioContext(1, 1, 48000).decodeAudioData(await encoded.arrayBuffer())),
+          speech,
         )
     if (file === undefined || file.size === 0 || file.size > 50 * 1024 * 1024)
       return yield* notDone('Recording does not fit')

@@ -27,8 +27,8 @@ function linkedBridge(table = false, turn: readonly object[] = [convert], names?
       ? undefined
       : {
           ...v,
-          address: Schema.decodeUnknownSync(Address)(address),
-          artifact: Schema.decodeUnknownSync(ArtifactId)(id),
+          address: Schema.decodeSync(Address)(address),
+          artifact: Schema.decodeSync(ArtifactId)(id),
           revision: 1,
         }
   }

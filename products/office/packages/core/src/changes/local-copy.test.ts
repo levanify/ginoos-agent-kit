@@ -51,7 +51,7 @@ const put = defineInverse<Reader, Page>()({
 })
 function change(state: Page, key: UserText, value: number | null): ReturnType<typeof undoWith<Page, typeof Put.Type>> {
   const before = state.put(key, value)
-  return undoWith(put, { key, value: before === undefined ? null : Schema.decodeUnknownSync(Amount)(before) })
+  return undoWith(put, { key, value: before === undefined ? null : Schema.decodeSync(Amount)(before) })
 }
 const write = defineEdit<Reader, Page>()({
   name: 'write',
@@ -62,8 +62,8 @@ const write = defineEdit<Reader, Page>()({
   stored: Put,
   refuses: ['deleted'],
   resolve: (_s, i) => ({
-    key: Schema.decodeUnknownSync(UserText)(i.key),
-    value: Schema.decodeUnknownSync(Amount)(i.value),
+    key: Schema.decodeSync(UserText)(i.key),
+    value: Schema.decodeSync(Amount)(i.value),
   }),
   check: (state, e) =>
     state.values.get('closed') === 1 && e.key !== 'closed' ? refuse('deleted', 'Closed') : undefined,
@@ -80,8 +80,8 @@ const keepTotal = defineEdit<Reader, Page>()({
   stored: Put,
   refuses: [],
   resolve: (state, { key }) => ({
-    key: Schema.decodeUnknownSync(UserText)(key),
-    value: Schema.decodeUnknownSync(Amount)(state.total),
+    key: Schema.decodeSync(UserText)(key),
+    value: Schema.decodeSync(Amount)(state.total),
   }),
   check: () => undefined,
   touches: (_s, e) => [{ writes: placeFrom(e.key), what: 'content' }],
@@ -149,15 +149,15 @@ const context: Context = {
 }
 const settle = { now: context.now, fresh: 'no' } as const
 const accepted = (recorded: Recorded, revision: number, changeId: string): Change => ({
-  id: Schema.decodeUnknownSync(ChangeId)(`h_${revision}`),
-  revision: Schema.decodeUnknownSync(Revision)(revision),
+  id: Schema.decodeSync(ChangeId)(`h_${revision}`),
+  revision: Schema.decodeSync(Revision)(revision),
   changeId,
   by: 'x',
   byName: 'X',
   via: 'web',
   session: 's',
   at: context.now,
-  requestId: Schema.decodeUnknownSync(RequestId)('q_1'),
+  requestId: Schema.decodeSync(RequestId)('q_1'),
   undoes: [],
   says: '',
   recorded,

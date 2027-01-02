@@ -275,17 +275,19 @@ class Compiler {
   }
   #let(trees: readonly Tree[], scope: Scope): Run {
     const steps: { readonly name: string; readonly run: Run }[] = []
-    let words = scope.words
+    const words = (): readonly string[] => [...scope.words, ...steps.map(({ name }) => name)]
     for (let i = 0; i + 1 < trees.length; i += 2) {
       const named = trees[i],
         value = trees[i + 1]
       if (named?.kind !== 'name' || value === undefined) return () => failures.name
-      steps.push({ name: named.name.toLowerCase(), run: this.#input('LET', trees, i + 1, { ...scope, words }) })
-      words = [...words, named.name.toLowerCase()]
+      steps.push({
+        name: named.name.toLowerCase(),
+        run: this.#input('LET', trees, i + 1, { ...scope, words: words() }),
+      })
     }
     const last = trees.at(trees.length % 2 === 0 ? -2 : -1)
     if (trees.length < 2 || last === undefined) return () => failures.value
-    const body = this.run(last, { ...scope, words })
+    const body = this.run(last, { ...scope, words: words() })
     return (frame) => {
       let now = frame
       for (const { name, run } of steps)

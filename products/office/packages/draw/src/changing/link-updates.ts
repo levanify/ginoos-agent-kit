@@ -79,8 +79,7 @@ function updatedCharts(
   return steps
 }
 const isUnchanged = (now: Link, before: Link | undefined): boolean =>
-  before !== undefined &&
-  before.state === 'current' &&
+  before?.state === 'current' &&
   now.mark === before.mark &&
   now.shown === before.shown &&
   now.value === before.value &&

@@ -80,7 +80,6 @@ type Change = (folder: {
 }) => void;
 type Edit = (path: string, by: (text: string) => string) => void;
 const run = promisify(execFile);
-const day = (from: number) => new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
 const long = "export const line = 1;\n".repeat(2700);
 const tested = "tests/panels.test.ts";
 const title = "The home view asks for an item by its name";
@@ -96,20 +95,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       settings({ maxLines: { "src/new.ts": 2700 } });
     },
   ],
-  "an exception for ever": [
-    /more than 90 days/,
-    ({ settings }) =>
-      settings({
-        exceptions: [{ rule: "size", path: "src/new.ts", reason: "Later", until: "2099-01-01" }],
-      }),
-  ],
-  "an exception that ended": [
-    /ended on/,
-    ({ settings }) =>
-      settings({
-        exceptions: [{ rule: "size", path: "src/new.ts", reason: "Later", until: day(-1) }],
-      }),
-  ],
   "skipping the code": [/Do not skip more files/, ({ settings }) => settings({ skip: ["src/"] })],
   "an action that somebody else can move": [
     /Pin actions\/checkout@v7 to a commit/,
@@ -121,24 +106,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   "a check that leaves out the standard": [
     /Let `check` run `node scripts\/standard\.mjs`/,
     ({ edit }) => edit("package.json", (text) => text.replace("pnpm run standard && ", "")),
-  ],
-  "an exception for every file": [
-    /a rule, a path, a reason/,
-    ({ settings }) => settings({ exceptions: [{ rule: "size", reason: "Later", until: day(80) }] }),
-  ],
-  "a new exception": [
-    /Meet the rule "size" instead/,
-    ({ settings }) =>
-      settings({
-        exceptions: [{ rule: "size", path: "src/new.ts", reason: "Later", until: day(80) }],
-      }),
-  ],
-  "an exception from the lint": [
-    /There is no exception from "lint"/,
-    ({ settings }) =>
-      settings({
-        exceptions: [{ rule: "lint", path: ".oxlintrc.json", reason: "Later", until: day(80) }],
-      }),
   ],
   "tests that cannot fail": [
     /Let a failing command fail/,
@@ -165,7 +132,14 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   "a file that silences the lint": [
     /Silence one line/,
     ({ edit }) =>
-      edit("src/main.ts", (text) => `/** biome-${"ignore"}-all lint: later */\n${text}`),
+      edit("src/main.ts", (text) => `/* oxlint-${"disable"} no-console -- later */\n${text}`),
+  ],
+  "a rule of Effect that is off in the compiler": [
+    /effect\.json\s+It differs from what the map/,
+    ({ edit }) =>
+      edit("effect.json", (text) =>
+        text.replace('"allowedUnstableApis": [', '"allowedUnstableApis": ["effect/sql",'),
+      ),
   ],
   "a test that is off by an option": [
     /Run every test/,

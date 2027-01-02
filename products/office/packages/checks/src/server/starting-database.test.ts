@@ -33,7 +33,8 @@ const listening = async (refusals: number) => {
     const database = connect(Number(real.port), real.hostname)
     database.on('error', () => client.destroy())
     client.on('close', () => database.destroy())
-    client.pipe(database).pipe(client)
+    client.pipe(database)
+    database.pipe(client)
   })
   await new Promise<void>((go) => door.listen(0, '127.0.0.1', go))
   return { port: portOf(door.address()), asked: () => asked, stop: () => new Promise((go) => door.close(go)) }

@@ -85,3 +85,19 @@ it('D12 ends the shared show when it was stopped before the server had answered,
   expect(calls).toEqual(['start', 'close', 'start', 'close'])
   expect(problems).toEqual([broken])
 })
+
+it('D12 ends the shared show and says why when the show on this computer breaks in the middle', async () => {
+  const { calls, channel } = shared(),
+    local = new PresentationSession(),
+    problems: unknown[] = [],
+    broken = new Error('The slide could not be drawn')
+  local.begin(['a', 'b', 'c'], 'a', (screen) => {
+    if (screen?.slide === 'b') throw broken
+  })
+  followShow(local, channel, (problem) => {
+    problems.push(problem)
+  })
+  await vi.advanceTimersByTimeAsync(3_000)
+  expect(calls).toEqual(['start', 'close'])
+  expect(problems).toEqual([broken])
+})

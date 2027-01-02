@@ -124,13 +124,10 @@ export class Rooms {
       const ifMayOpen = (work: Work): Effect.Effect<T | Refusal, Trouble> =>
         Effect.gen(function* () {
           const main = branch === 'main' ? undefined : yield* work.file(artifact, branch)
-          return (
-            (isRefusal(main)
-              ? main
-              : main === undefined
-                ? undefined
-                : mayOpenDraft(yield* work.tx.one(draft.one, { id: branch }), main)) ?? (yield* run(work))
-          )
+          if (isRefusal(main)) return main
+          if (main === undefined) return yield* run(work)
+          const its = yield* work.tx.one(draft.one, { id: branch })
+          return mayOpenDraft(its, main) ?? (yield* run(work))
         })
       return yield* unlessShut(() => this.#keeper.work(open, [{ artifact, branch, how }], ifMayOpen))
     })
@@ -287,11 +284,10 @@ export class Rooms {
   savedElsewhere(file: string): Effect.Effect<void, Trouble> {
     return Effect.gen({ self: this }, function* () {
       for (const { here } of this.#in(file))
-        if (
-          here !== undefined &&
-          !isRefusal(yield* this.work(here.key, here.artifact, here.branch, 'look', () => Effect.succeed(true)))
-        )
-          return
+        if (here !== undefined) {
+          const looked = yield* this.work(here.key, here.artifact, here.branch, 'look', () => Effect.succeed(true))
+          if (!isRefusal(looked)) return
+        }
     })
   }
   askAll(): void {

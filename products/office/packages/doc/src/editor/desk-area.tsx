@@ -93,6 +93,7 @@ export function DeskArea({ view }: Open): ReactNode {
       <div
         ref={scroller}
         className="ao-doc-scroll"
+        role="presentation"
         onScroll={view.ask}
         onPointerDown={pointer.grab}
         onMouseDown={pointer.down}

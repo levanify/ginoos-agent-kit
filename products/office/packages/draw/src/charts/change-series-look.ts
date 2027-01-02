@@ -377,14 +377,13 @@ export function withSeriesLook(chart: Chart, number: number, change: SeriesLook,
       labels,
       name: change.name === undefined ? s.name : (change.name ?? undefined),
     }
-    return (change.points ?? []).reduce(
-      (x, p) => ({
-        ...x,
-        points: pointStyle(x.points, x, p, drawn),
-        labels: p.label === undefined ? x.labels : pointLabel(x.labels, p.key, p.label, drawn, size),
-      }),
-      marked,
-    )
+    let { points } = s,
+      pointLabels = labels
+    for (const p of change.points ?? []) {
+      points = pointStyle(points, marked, p, drawn)
+      if (p.label !== undefined) pointLabels = pointLabel(pointLabels, p.key, p.label, drawn, size)
+    }
+    return { ...marked, points, labels: pointLabels }
   })
   return isRefusal(wrong) ? wrong : settled({ ...spec, plot })
 }

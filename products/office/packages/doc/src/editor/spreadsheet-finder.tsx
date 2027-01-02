@@ -48,6 +48,7 @@ export function SpreadsheetFinder({
     <>
       <div
         className="ao-row ao-find-file"
+        role="presentation"
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault()

@@ -29,7 +29,7 @@ const signed = (name, agent) =>
 const agentOf = (name) => signed(name, { id: `agent-${name}-${run}`, name: 'Try' })
 
 async function tryKind(its, type) {
-  const { edits, shows, instead, then, part } = kinds[type] ?? {}
+  const { edits, shows, instead, afterwards, part } = kinds[type] ?? {}
   if (edits === undefined) {
     check(`${type}: there is something to try`, false)
     return undefined
@@ -44,12 +44,12 @@ async function tryKind(its, type) {
   check(`${type}: change it over MCP`, first.status === 'done', first)
   check(`${type}: the change is there`, holds(await read(), shows))
   const second = await changes(its.overHttp, its, id, instead)
-  check(`${type}: change it over HTTP`, second.status === 'done' && holds(await read(), then), second)
+  check(`${type}: change it over HTTP`, second.status === 'done' && holds(await read(), afterwards), second)
   const undone = await its.overMcp('undo', { of: [second.change], changeId: its.changeId() }),
     after = await read()
   check(
     `${type}: undo takes the last change back, and no other`,
-    undone.status === 'done' && holds(after, shows) && !holds(after, then),
+    undone.status === 'done' && holds(after, shows) && !holds(after, afterwards),
     undone,
   )
   const office = await file(its, id, 'office'),

@@ -250,7 +250,7 @@ export class Gathering {
 }
 type Stopped = Refusal<Wrong | 'unconfirmed'>
 export function nameFrom(to: Gathering, name: string | undefined, series?: number): NewSeries['name'] | Stopped {
-  if (name === undefined || !name.startsWith('=')) return name === undefined ? undefined : { text: name }
+  if (!name?.startsWith('=')) return name === undefined ? undefined : { text: name }
   const cell = to.values(name.slice(1), undefined, series === undefined ? undefined : { part: 'name', series })
   return isRefusal(cell) ? cell : { text: cell.texts[0] ?? '', from: cell.from }
 }

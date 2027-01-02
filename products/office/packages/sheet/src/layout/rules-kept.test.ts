@@ -13,7 +13,7 @@ beforeAll(async () => {
   fonts = await loadFonts((file) => readFile(new URL(`../../../draw/fonts/${file}`, import.meta.url)))
 })
 const scale = (id: string, column: number, rows: number): FormatRule =>
-  Schema.decodeUnknownSync(FormatRule)({
+  Schema.decodeSync(FormatRule)({
     id,
     kind: 'colorScale',
     priority: 1,
@@ -134,6 +134,8 @@ it('S14 colours follow the values through every kind of change, as if they were 
 })
 
 it('S14 N15 a change beside a colour scale of 200,000 rows does not read the scale again', () => {
+  // oxlint-disable-next-line kit/no-real-clock -- it compares two amounts of work, each measured here
+  const passedSince = (start: number): number => performance.now() - start
   const { book, sheet, put, metrics, coloursIn } = made(200_000),
     took: number[] = []
   coloursIn(metrics, 40)
@@ -142,11 +144,11 @@ it('S14 N15 a change beside a colour scale of 200,000 rows does not read the sca
     put(i + 1, 2, -i)
     metrics.changed()
     coloursIn(metrics, 40)
-    took.push(performance.now() - start)
+    took.push(passedSince(start))
   }
   const start = performance.now()
   coloursIn(new SheetMetrics(book, sheet, fonts), 40)
-  const whole = performance.now() - start
+  const whole = passedSince(start)
   process.stdout.write(
     `a change beside a colour scale: ${(took.toSorted((a, b) => a - b)[10] ?? 0).toFixed(1)} ms, everything anew: ${whole.toFixed(0)} ms\n`,
   )

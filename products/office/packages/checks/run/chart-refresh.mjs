@@ -4,6 +4,7 @@ import { Address, ArtifactId, isRefusal } from '@office/core'
 import { deck, emptyDeck, readDeck, writeDeck } from '@office/deck'
 import { openChart, shelfContext } from '@office/draw'
 import { emptyWorkbook, sheet, valueAt } from '@office/sheet'
+import { passedSince } from '../src/speed/since.ts'
 
 const edit = (kind, target, name, input, context) => {
   const prepared = kind.listed(name).prepare(target, input, context)
@@ -13,7 +14,7 @@ const edit = (kind, target, name, input, context) => {
 }
 const artifactId = Schema.decodeUnknownSync(ArtifactId),
   addressIn = Schema.decodeUnknownSync(Address)
-const elapsed = (start) => Math.round((performance.now() - start) * 10) / 10
+const elapsed = (start) => Math.round(passedSince(start) * 10) / 10
 const group = {
   name: 'Markets',
   ids: 'Sheet1!A1:A3',

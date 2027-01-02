@@ -128,7 +128,7 @@ export function resolveBatch(state: RunReader, request: typeof ReplacePlan.Type)
     let at = 0,
       result = '',
       item = matches[index]
-    while (item !== undefined && item.runId === id) {
+    while (item?.runId === id) {
       result += before.slice(at, item.start) + request.replacement
       at = item.end
       item = matches[++index]

@@ -98,15 +98,15 @@ class PatternReader {
     return undefined
   }
   #flags(flags: Flags): Flags | undefined {
-    let on = true,
-      now = flags
+    const now: { -readonly [Each in keyof Flags]: Flags[Each] } = { ...flags }
+    let on = true
     for (;;) {
       if (this.#is(')') || this.#is(':')) return now
       if (this.#take('-')) on = false
-      else if (this.#take('i')) now = { ...now, anyCase: on }
-      else if (this.#take('s')) now = { ...now, dotAll: on }
-      else if (this.#take('m')) now = { ...now, lines: on }
-      else if (this.#take('x')) now = { ...now, spaced: on }
+      else if (this.#take('i')) now.anyCase = on
+      else if (this.#take('s')) now.dotAll = on
+      else if (this.#take('m')) now.lines = on
+      else if (this.#take('x')) now.spaced = on
       else return undefined
     }
   }

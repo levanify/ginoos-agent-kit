@@ -51,6 +51,9 @@ type Turn<T> = T | Refusal | NeedMore | NeedsWorker | NeedsRoom | Again
 type Left<E> = Exclude<E | Trouble, NeedMore | NeedsWorker | NeedsRoom | Stopped>
 const isTurn = Schema.is(Schema.Union([NeedMore, NeedsWorker, NeedsRoom, Stopped])),
   isSignal = Schema.is(Schema.Union([NeedMore, NeedsWorker, NeedsRoom, NeedsPerson, NeedsDraft, Stopped]))
+const orStopped = <T>(answer: T | Refusal): Effect.Effect<T, Stopped> =>
+  isRefusal(answer) ? Effect.fail(new Stopped({ refusal: answer })) : Effect.succeed(answer)
+
 export class Keeper {
   readonly world: World
   readonly #queues = new FileQueues()
@@ -128,16 +131,16 @@ export class Keeper {
         isCrowded = false
       for (;;) {
         const result: Turn<T> = yield* this.#turn(open, wanted, apart, run, isCrowded)
-        if (result instanceof NeedMore) {
+        if (Schema.is(NeedMore)(result)) {
           const all = joined([...wanted, ...result.wanted])
           if (all.length === wanted.length && all.every((w, i) => w.how === wanted[i]?.how))
             return yield* Effect.die(new Error('A file was asked for again after it was opened', { cause: result }))
           wanted = all
-        } else if (result instanceof NeedsWorker) yield* result.go
-        else if (result instanceof NeedsRoom) {
+        } else if (Schema.is(NeedsWorker)(result)) yield* result.go
+        else if (Schema.is(NeedsRoom)(result)) {
           if (isCrowded) return result.refusal
           isCrowded = ++waited > 3 || !(yield* this.#open.room(result.weight))
-        } else if (!(result instanceof Again)) return result
+        } else if (!Schema.is(Again)(result)) return result
         else if (++lost > 40)
           return yield* Effect.die(
             new Error('This could not be finished, as too much else was going on', { cause: result }),
@@ -197,13 +200,11 @@ export class Keeper {
             Effect.catchFilter(
               run(its),
               (error) =>
-                error instanceof NeedsWorker && changedNothing() ? Result.succeed(error) : Result.fail(error),
+                Schema.is(NeedsWorker)(error) && changedNothing() ? Result.succeed(error) : Result.fail(error),
               (needs) => Effect.succeed(needs),
             ),
           ),
-          Effect.flatMap((answer) =>
-            isRefusal(answer) ? Effect.fail(new Stopped({ refusal: answer })) : Effect.succeed(answer),
-          ),
+          Effect.flatMap(orStopped),
         )
       return open(inside).pipe(
         Effect.map((result): Turn<T> => {
@@ -219,7 +220,7 @@ export class Keeper {
             else dropped()
           }),
         ),
-        Effect.catchIf(isTurn, (error) => Effect.succeed<Turn<T>>(error instanceof Stopped ? error.refusal : error)),
+        Effect.catchIf(isTurn, (error) => Effect.succeed<Turn<T>>(Schema.is(Stopped)(error) ? error.refusal : error)),
         Effect.catchIf(isClash, (error) =>
           Effect.succeed<Turn<T>>(new Again({ message: 'Somebody else was first', cause: error })),
         ),
@@ -282,8 +283,10 @@ export class Keeper {
             who === undefined ? undefined : (yield* tx.all(sharing.readers, { artifact: id })).find((r) => r.id === who)
         if (!everything && row.role === null && agreed === undefined) continue
         const opened = yield* this.#files.bring(tx, asking.organisation, row, branch, keep, agreed).pipe(
-          Effect.catchTag('Stopped', ({ refusal }) => Effect.succeed(refusal)),
-          Effect.catchTag('NeedsRoom', (error) => (isCrowded ? Effect.succeed(error.refusal) : Effect.fail(error))),
+          Effect.catchTags({
+            Stopped: ({ refusal }) => Effect.succeed(refusal),
+            NeedsRoom: (error) => (isCrowded ? Effect.succeed(error.refusal) : Effect.fail(error)),
+          }),
         )
         if (opened === undefined) continue
         files.set(name, opened)
@@ -320,7 +323,7 @@ export class Keeper {
           Effect.map(needed([{ artifact: id, branch, how }]), () => {
             const found = at(id, branch)
             if (isRefusal(found)) return found
-            return found === undefined || found.role === undefined ? notThere() : found
+            return found?.role === undefined ? notThere() : found
           }),
         about: (id, branch = 'main') =>
           Effect.gen({ self: this }, function* () {

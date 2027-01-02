@@ -12,7 +12,7 @@ const library = (name, file) => module(name, readFileSync(join(folder, file), 'u
 /** Runs inside the page. */
 export const inPage = () => {
   const React = need('react'), { createRoot } = need('react-dom/client'), { flushSync } = need('react-dom'), { OpenFile } = need('./file.ts'), { View } = need('./view.ts'), { Workspace } = need('./grid.tsx'), make = React.createElement
-  const rows = 100_000, columns = 20, shown = 41, high = 22, wide = 80, server = window.server_ = { sent: [], typing: [], texts: new Map(), get held() { return [...new Set([...this.typing, ...this.texts.values()])].sort() } }
+  const rows = 100_000, columns = 20, shown = 41, high = 22, wide = 80, server = window.server_ = { sent: [], typing: [], texts: new Map(), get held() { return [...new Set([...this.typing, ...this.texts.values()])].sort((a, b) => (a < b ? -1 : 1)) } }
   const newFile = (r, c) => new OpenFile(r, c, { send: (text) => { server.sent.push({ ...text, kept: server.held.includes(text.at) }); server.typing = server.typing.filter((x) => x !== text.at); server.texts.set(text.id, text.at) }, hold: (at) => { server.typing.push(at) }, letGo: (at) => { server.typing = server.typing.filter((x) => x !== at) } })
   const file = newFile(rows, columns), cells = new Map()
   for (let r = 0; r < 4000; r++) for (let c = 0; c < columns; c++) cells.set(`${c}:${r}`, c ? ((r * 7919 + c * 104729) % 100000 / 7).toLocaleString('en', { maximumFractionDigits: 1 }) : `Line ${r}`)
@@ -38,6 +38,7 @@ export const inPage = () => {
   const worker = new Worker(URL.createObjectURL(new Blob([`onmessage = (e) => { (${calculate})(e.data); postMessage(new Map([['1:5', 'new']])) }`]))); worker.onmessage = (e) => receive(e.data)
   const long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) long.push(e.duration) }).observe({ type: 'long-animation-frame' })
   // The same work, with nothing to wait for in between. It shows whether the slowdown that we ask for is real.
+  // oxlint-disable-next-line oxc/erasing-op -- x is a part of the answer, so that no engine can leave the sum out
   window.steady = () => { const canvas = document.createElement('canvas'); paint(canvas, view); const times = []; for (let i = 0; i < 60; i++) { const from = performance.now(); paint(canvas, view); times.push(performance.now() - from) } const maths = performance.now(); let x = 1; for (let i = 0; i < 2e7; i++) x = Math.sqrt(x + i); return { paint: times.sort((a, b) => a - b)[30], maths: performance.now() - maths + x * 0 } }
   // Opens and closes small files, as a person does all day. Nothing of them should stay.
   window.openAndClose = (times) => { for (let i = 0; i < times; i++) { const small = new View('small', newFile(200, 10), screen, 20); flushSync(() => root.render(make(Workspace, { key: i, view: small }))); flushSync(() => root.render(null)) } }
@@ -45,6 +46,7 @@ export const inPage = () => {
   window.show = () => { flushSync(() => root.render(make(Workspace, { view }))); document.querySelector('[role=grid]').focus(); if (window.waits) { waits.length = 0; return } window.waits = []; const after = new MessageChannel(), began = []; after.port1.onmessage = () => waits.push(performance.now() - began.shift()); addEventListener('keydown', (e) => { began.push(e.timeStamp); requestAnimationFrame(() => requestAnimationFrame(() => after.port2.postMessage(0))) }, true) }
   window.said = () => document.querySelector('output').textContent
   // Chrome saves up what a canvas is told, and works it off once every 70 pictures or so, in 50 ms. Drawing on and on would measure that. Setting the width throws the pile away, and that is not timed.
+  // oxlint-disable-next-line eslint/no-self-assign -- this is how a canvas is emptied
   window.paints = (parts) => { const canvas = window.sheet_ ??= document.createElement('canvas'); let took = 0; for (let i = 0; i < parts; i++) { canvas.width = canvas.width; const from = performance.now(); for (let k = 0; k < 20; k++) paint(canvas, view); took += performance.now() - from } return took / parts / 20 }
   // What a person does in a minute, one thing after the other, without waiting for the screen. This is what two versions are compared on.
   let session
@@ -96,7 +98,7 @@ export async function withChrome(versions, use) {
     const address = await new Promise((go, fail) => { let log = ''; browser.stderr.on('data', (d) => { const m = /ws:\/\/[^\s]+/.exec(log += d); if (m) go(m[0]) }); browser.on('exit', () => fail(new Error(`Chrome stopped: ${log.slice(-300)}`))); setTimeout(() => fail(new Error('Chrome did not start')), 15_000).unref() })
     const socket = new WebSocket(address), waiting = new Map(); let count = 0
     await new Promise((go, fail) => { socket.onopen = go; socket.onerror = fail })
-    const heard = new Map(); socket.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.method) heard.get(`${m.sessionId} ${m.method}`)?.(m.params); if (!waiting.has(m.id)) return; const [go, fail] = waiting.get(m.id); waiting.delete(m.id); m.error ? fail(new Error(m.error.message)) : go(m.result) }
+    const heard = new Map(); socket.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.method) heard.get(`${m.sessionId} ${m.method}`)?.(m.params); if (!waiting.has(m.id)) return; const [go, fail] = waiting.get(m.id); waiting.delete(m.id); if (m.error) fail(new Error(m.error.message)); else go(m.result) }
     const ask = (method, params = {}, sessionId) => new Promise((go, fail) => { const id = ++count; waiting.set(id, [go, fail]); socket.send(JSON.stringify({ id, method, params, sessionId })) })
     const open = async (version) => {
       const { targetId } = await ask('Target.createTarget', { url: `http://127.0.0.1:${server.address().port}/${encodeURIComponent(version)}` }), { sessionId } = await ask('Target.attachToTarget', { targetId, flatten: true })

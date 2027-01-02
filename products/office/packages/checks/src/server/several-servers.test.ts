@@ -9,6 +9,7 @@ import { Browser } from './browser.ts'
 import { changing, LivePerson, overTheWire, puts } from './live-person.ts'
 import { overHttp } from './over-http.ts'
 import { company, listIn, makePlace, openOffice, type Caller, type Company, type Place } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 interface Server {
   readonly origin: string
@@ -40,7 +41,7 @@ describe('several servers on one database', () => {
       server,
       leaseSeconds: lease,
     })
-    const [port] = Schema.decodeUnknownSync(Schema.Array(Schema.Finite))((await once(child, 'message')).slice(0, 1))
+    const [port] = Schema.decodeSync(Schema.Array(Schema.Finite))((await once(child, 'message')).slice(0, 1))
     return { origin: `http://127.0.0.1:${port}`, process: child }
   }
   beforeAll(async () => {
@@ -103,7 +104,7 @@ describe('several servers on one database', () => {
     const began = performance.now()
     expect(await overHttp(acme.boss, to.origin).caller.lines(id)).toHaveLength(1)
     ;({ person, revision } = await getsIn(to, id, revision))
-    const waited = performance.now() - began
+    const waited = passedSince(began)
     expect(await typed('the last one', last)).toBe(true)
     const revisions = (
       await place.database.ask(

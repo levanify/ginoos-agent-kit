@@ -25,10 +25,10 @@ const day = 86_400_000
 export const beginTrial =
   ({ trial: { days, ...its } }: PlanOptions, now: () => Date) =>
   (tx: Transaction): Effect.Effect<void, DatabaseTrouble> =>
-    Effect.gen(function* () {
-      yield* tx.tell(plan.begin, {
+    Effect.asVoid(
+      tx.tell(plan.begin, {
         ...its,
         waits: true,
         endsAt: DateTime.toDateUtc(DateTime.makeUnsafe(now().getTime() + days * day)),
-      })
-    })
+      }),
+    )

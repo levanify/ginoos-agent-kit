@@ -146,8 +146,7 @@ export function resolveMarkup(
 }
 export function checkMarkup({ marking: state }: MarkupState, update: MarkUpdate) {
   const { mark, before } = update
-  if (state === undefined || !state.targets.includes(mark.target))
-    return refuse('deleted', 'The selected page is unavailable')
+  if (!state?.targets.includes(mark.target)) return refuse('deleted', 'The selected page is unavailable')
   const current = state.entries.get(mark.id)
   if (
     before !== (current !== undefined) ||

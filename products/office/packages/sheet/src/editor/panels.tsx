@@ -65,6 +65,7 @@ export function Panels({ view, recorder }: Open & { readonly recorder: FormatRec
     <div
       data-round="bar"
       className="ao-panel-room"
+      role="presentation"
       onKeyDown={(event) => {
         pressedInPanel(view, event)
       }}

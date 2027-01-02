@@ -11,7 +11,7 @@ const make = (seed: number) =>
       H1: '=SUM(A1#)',
       H2: '=SUM(E1#)',
     },
-    { calculation: { random: Schema.decodeUnknownSync(Amount)(seed) } },
+    { calculation: { random: Schema.decodeSync(Amount)(seed) } },
   )
 const whole = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2']
 const fraction = ['E1', 'F1', 'E2', 'F2', 'E3', 'F3']

@@ -32,7 +32,7 @@ const bullets = [
 function wellFormed(asked: RawEdit): RawEdit {
   const { edit, ...input } = asked
   const known = type.edits.find((e) => e.name === edit)
-  if (known !== undefined) Schema.decodeUnknownSync(known.input)(input)
+  if (known !== undefined) Schema.decodeSync(known.input)(input)
   return asked
 }
 export class RandomEdits {

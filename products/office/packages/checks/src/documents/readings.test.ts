@@ -189,7 +189,7 @@ describe('what a viewer gets', () => {
   })
   it('P10 remembers which document a comment was first written in, and leaves it out of a copy by a viewer', () => {
     const file = sample(),
-      where = Schema.decodeUnknownSync(ArtifactId)('a_first')
+      where = Schema.decodeSync(ArtifactId)('a_first')
     does(file, { edit: 'addComment', at: 'paragraph 4', text: 'Between us' })
     expect(guarded(openSnapshot(copy(file.reader, { role: 'editor', from: where })))).toEqual([
       { place: 'paragraph 4', what: 'comment', role: 'commenter', from: where },

@@ -47,30 +47,31 @@ export interface Problem {
   readonly message: string
   readonly unknown?: readonly string[]
 }
+function problemFrom(issue: Issue, given: unknown): Problem {
+  const { path } = issue
+  switch (issue.kind) {
+    case 'says':
+      return { path, message: issue.text }
+    case 'type':
+      return { path, message: `Invalid input: expected ${issue.wanted}, received ${kindOf(valueAt(given, path))}` }
+    case 'unknown':
+      return {
+        path,
+        message: `Unrecognized key${issue.keys.length > 1 ? 's' : ''}: ${issue.keys.map((key) => `"${key}"`).join(', ')}`,
+        unknown: issue.keys,
+      }
+    case 'none':
+      return {
+        path,
+        message:
+          issue.names === undefined
+            ? 'Invalid input'
+            : `Invalid discriminator value. Expected ${issue.names.map((name) => `'${String(name)}'`).join(' | ')}`,
+      }
+  }
+}
 export const issuesIn = ({ schema, given }: Unread): readonly Problem[] =>
-  look(schema.ast)(given, []).map((issue) => {
-    const { path } = issue
-    switch (issue.kind) {
-      case 'says':
-        return { path, message: issue.text }
-      case 'type':
-        return { path, message: `Invalid input: expected ${issue.wanted}, received ${kindOf(valueAt(given, path))}` }
-      case 'unknown':
-        return {
-          path,
-          message: `Unrecognized key${issue.keys.length > 1 ? 's' : ''}: ${issue.keys.map((key) => `"${key}"`).join(', ')}`,
-          unknown: issue.keys,
-        }
-      case 'none':
-        return {
-          path,
-          message:
-            issue.names === undefined
-              ? 'Invalid input'
-              : `Invalid discriminator value. Expected ${issue.names.map((name) => `'${String(name)}'`).join(' | ')}`,
-        }
-    }
-  })
+  look(schema.ast)(given, []).map((issue) => problemFrom(issue, given))
 export function problemWith({ schema, given }: Unread): string {
   const all = [...new Set(look(schema.ast)(given, []).flatMap((i) => inside(i, [])))]
   return `${all.slice(0, mostSaid).join('. ')}${all.length > mostSaid ? `, and ${all.length - mostSaid} more problems` : ''}`

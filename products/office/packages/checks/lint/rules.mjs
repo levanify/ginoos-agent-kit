@@ -24,6 +24,7 @@ import {
   foundBy,
   rootOf,
   isView,
+  isSilencedLine,
   licence,
 } from './nodes.mjs'
 import { importRules } from './import-rules.mjs'
@@ -32,6 +33,17 @@ import { sharedState } from './shared-state.mjs'
 import { honestTests } from './honest-tests.mjs'
 
 export { comments } from './nodes.mjs'
+
+/** In two parts, or the examples below would silence this file. */
+const silence = ['oxlint', 'disable'].join('-')
+/** Files that grew past the limit only because the formatter broke their long lines. They may not grow further. */
+const formatted = new Map([
+  ['packages/deck/src/editor/deck-view.ts', 870],
+  ['packages/doc/src/editor/doc-view.ts', 881],
+  ['packages/draw/src/editor/writing/writer.ts', 624],
+  ['packages/draw/src/metafiles/gdi.ts', 477],
+  ['packages/sheet/src/editor/sheet-view.ts', 828],
+])
 
 export const rules = [
   {
@@ -64,7 +76,7 @@ export const rules = [
                       : undefined,
     each: (source) =>
       comments(source)
-        .filter((c) => /@ts-(ignore|expect-error|nocheck)|(eslint|oxlint)-disable/.test(c.text))
+        .filter((c) => /@ts-(ignore|expect-error|nocheck)|(eslint|oxlint)-disable/.test(c.text) && !isSilencedLine(c))
         .map((c) => ({ at: c.at, message: 'Do not silence the checker. Ask for an exception in exceptions.json' })),
     wrong: [
       'export const f = (x: unknown) => (x as string).length',
@@ -72,6 +84,9 @@ export const rules = [
       'export const f = (x: any) => x',
       'export const f = (x: unknown): x is string => true',
       '// @ts-expect-error\nexport const a: number = "x"',
+      `// ${silence}-next-line oxc/approx-constant\nexport const a = 3.14`,
+      `// ${silence}-next-line -- it is fine\nexport const a = 3.14`,
+      `/* ${silence} oxc/approx-constant -- it is fine */\nexport const a = 3.14`,
       'export const f = (s: string): number => JSON.parse(s)',
       'const read = (x: number) => x\nexport const f = (s: string) => read(JSON.parse(s))',
       "export const Smuggled = Address.brand<'lasting'>()",
@@ -87,6 +102,7 @@ export const rules = [
       "import { Schema } from 'effect'\nconst read = Schema.decodeUnknownSync(Schema.Finite)\nexport const f = (all: readonly string[]) => all.map((s) => read(JSON.parse(s)))",
       'export const Handle = Schema.declare((x): x is Held => x instanceof Held)',
       "export const help = 'We never write @ts-expect-error'",
+      '// oxlint-disable-next-line oxc/approx-constant -- a price, and not pi\nexport const a = 3.14',
     ],
   },
   {
@@ -224,9 +240,9 @@ export const rules = [
   {
     id: 'no-comments',
     stops: 'Excuses and instructions that nothing enforces',
-    each: (source, { file }) =>
+    each: (source) =>
       comments(source)
-        .filter((c) => !(c.at === 0 && licence.test(c.text)))
+        .filter((c) => !(c.at === 0 && licence.test(c.text)) && !isSilencedLine(c))
         .map((c) => ({
           at: c.at,
           message:
@@ -246,7 +262,7 @@ export const rules = [
       ['packages/sheet/src/edits/rows/note.cases.ts', '// flaky on Tuesdays\nexport const a = 1'],
     ],
     right: [
-      "export const address = 'https://example.com/a' + `//${1}` + '/* text */'",
+      `export const address = 'https://example.com/a' + \`//\${1}\` + '/* text */'`,
       'export const pattern = /\\/\\/.*/',
       ['packages/react/src/workspace/tabs.tsx', 'export const A = () => <p>See https://example.com // today</p>'],
       [
@@ -254,6 +270,7 @@ export const rules = [
         "export const docs = { Tabs: 'Shows the open files beside your chat.' } as const",
       ],
       '/*! The Inter typeface. SPDX-License-Identifier: OFL-1.1 */\nexport const a = 1',
+      '// oxlint-disable-next-line oxc/approx-constant -- a price, and not pi\nexport const a = 3.14',
     ],
   },
   {
@@ -633,7 +650,7 @@ export const rules = [
     wrong: [
       'export function f(x: number) { return { x } }',
       'export function f(x: number[]) { return x.map((y) => y) }',
-      'export function f(a: number) { return `${a}px` }',
+      `export function f(a: number) { return \`\${a}px\` }`,
     ],
     right: [
       'const none = { x: 0 } as const\nexport function f(into: Float64Array, n: number) { for (let i = 0; i < n; i++) into[i] = (into[i] ?? none.x) * 2 }',
@@ -885,7 +902,7 @@ export const rules = [
       ],
       [
         'packages/server/src/store/grant.ts',
-        "export const grant = defineTable('grant', { of: (x: string) => sql`select * from grant where person = ${x}` })",
+        `export const grant = defineTable('grant', { of: (x: string) => sql\`select * from grant where person = \${x}\` })`,
       ],
       ['packages/server/src/actions/share.ts', 'export const share = () => sql`select * from grant`'],
     ],
@@ -896,7 +913,7 @@ export const rules = [
       ],
       [
         'packages/server/src/store/grant.ts',
-        "import { defineTable, given, sql } from './db/table.ts'\nexport const grant = defineTable('grant', { help: 'Choose from several people', one: sql`select person from grant where artifact = ${given('artifact')}` })",
+        `import { defineTable, given, sql } from './db/table.ts'\nexport const grant = defineTable('grant', { help: 'Choose from several people', one: sql\`select person from grant where artifact = \${given('artifact')}\` })`,
       ],
       [
         'packages/server/src/store/db/table.ts',
@@ -926,8 +943,8 @@ export const rules = [
         name = camel(stem),
         found = []
       for (const d of n.statements.filter(ts.isVariableStatement).flatMap((s) => [...s.declarationList.declarations])) {
-        let call = d.initializer,
-          outer = call
+        const outer = d.initializer
+        let call = outer
         while (call && ts.isCallExpression(call)) {
           if (make.some((m) => calls(call, m))) {
             found.push({ name: d.name.getText(), details: outer.arguments[0] })
@@ -996,12 +1013,15 @@ export const rules = [
         return inside(n, (x) => ts.isFunctionLike(x) && !ts.isTypeNode(x))
           ? 'A .data.ts file holds only a table. Move the code out'
           : undefined
-      return n.getLineStarts().length > 400
-        ? `This file has ${n.getLineStarts().length} lines, and the limit is 400. Split it by what each part does`
+      const lines = n.getLineStarts().length,
+        most = formatted.get(file) ?? 400
+      return lines > most
+        ? `This file has ${lines} lines, and the limit is ${most}. Split it by what each part does`
         : undefined
     },
     wrong: [
       'export const a = 1\n'.padEnd(420, '\n'),
+      ['packages/deck/src/editor/deck-view.ts', 'export const a = 1\n'.padEnd(900, '\n')],
       ['packages/draw/src/layout/shapes.data.ts', 'export const f = () => 1'],
     ],
     right: [

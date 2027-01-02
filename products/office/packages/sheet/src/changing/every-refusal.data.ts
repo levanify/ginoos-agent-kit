@@ -176,6 +176,7 @@ export const everyRefusal: readonly RefusalCases[] = [
     edit: 'setHyperlink',
     proves: 'S28',
     cases: {
+      // oxlint-disable-next-line eslint/no-script-url -- the address that has to be refused
       invalid: { input: { at: 'Revenue!A3', to: 'javascript:alert(1)' } },
       not_allowed: { input: { at: 'Input!A2', to: 'https://example.com/' } },
       covered: { input: { at: 'Revenue!G2', to: 'https://example.com/' } },

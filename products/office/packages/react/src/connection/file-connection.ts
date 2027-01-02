@@ -160,7 +160,7 @@ export class FileConnection<
       promised(
         Effect.map(new PersonPages(this.#wire.calls).people, ({ people }) =>
           this.#session.may === 'owner'
-            ? people.map(({ id, name }) => ({ id: Schema.decodeUnknownSync(PersonId)(id), name }))
+            ? people.map(({ id, name }) => ({ id: Schema.decodeSync(PersonId)(id), name }))
             : [],
         ),
       )
@@ -244,9 +244,7 @@ export class FileConnection<
   #addressOf(place: string): string {
     const parts = place.split('/')
     for (let of = parts.length; of > 0; of--) {
-      const address = this.#session.copy.reader.addressOf(
-        Schema.decodeUnknownSync(UserText)(parts.slice(0, of).join('/')),
-      )
+      const address = this.#session.copy.reader.addressOf(Schema.decodeSync(UserText)(parts.slice(0, of).join('/')))
       if (address !== undefined) return address
     }
     return place
@@ -378,7 +376,7 @@ export class FileConnection<
       goTo: this.#goTo,
       comments: isOpen ? reader.margin.comments : [],
       sources: isOpen ? reader.margin.sources : [],
-      addressOf: (anchor) => (isOpen ? reader.addressOf(Schema.decodeUnknownSync(UserText)(anchor)) : undefined),
+      addressOf: (anchor) => (isOpen ? reader.addressOf(Schema.decodeSync(UserText)(anchor)) : undefined),
       revertRefresh: (at) => this.#revertRefresh(at, snapshot),
     }
     return snapshot

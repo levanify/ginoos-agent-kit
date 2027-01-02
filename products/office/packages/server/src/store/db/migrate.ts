@@ -93,13 +93,14 @@ export const migrate = Effect.fn('migrate')(function* (
         readDone((yield* client.query('select name, print from migration')).rows).map((d) => [d.name, d.print]),
       )
       const folder = folderOf(),
-        own = yield* Effect.all(
-          (yield* ownMigrations()).map((name) =>
+        names = yield* ownMigrations(),
+        own = yield* Effect.forEach(
+          names,
+          (name) =>
             Effect.gen(function* () {
               const text = yield* onDisk(() => readFile(`${folder}${name}`, 'utf8'))
               return { name, text, print: createHash('sha256').update(text).digest('hex') }
             }),
-          ),
           { concurrency: 'unbounded' },
         )
       const changed = own.find(({ name, print }) => done.has(name) && done.get(name) !== print),

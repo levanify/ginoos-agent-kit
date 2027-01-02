@@ -38,6 +38,7 @@ function Opened({ host, fonts, place, presentation, sheet }: DeckEditorInput): R
     <div
       ref={root}
       className="ao ao-deck"
+      role="presentation"
       onKeyDown={(event) => {
         goRound(event, view.takeKeys)
       }}

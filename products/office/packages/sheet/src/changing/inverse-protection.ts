@@ -108,7 +108,7 @@ export function whyNotRestoreCells(book: WorkbookReader, { steps, origin }: Step
   for (const step of steps) {
     if (!('sheet' in step) || step.do === 'sheetIn' || transitions.has(step.sheet)) continue
     const sheet = book.sheet(step.sheet)
-    if (sheet === undefined || sheet.parts.protection === null) continue
+    if (sheet?.parts.protection == null) continue
     const denied = restoreParts(book, sheet, step, origin)
     if (denied !== undefined) return denied
   }

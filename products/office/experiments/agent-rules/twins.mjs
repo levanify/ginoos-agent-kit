@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 const K = ts.SyntaxKind
 /** The shape of a function: its own names are numbered in order, and everything it takes from outside keeps its name. */
-export function shape(fn, source) {
+export function shape(fn) {
   const own = new Map(), parts = []
   const bind = (n) => { if ((ts.isVariableDeclaration(n) || ts.isParameterDeclaration(n) || ts.isBindingElement(n)) && n.name && ts.isIdentifier(n.name) && !own.has(n.name.text)) own.set(n.name.text, `#${own.size}`); ts.forEachChild(n, bind) }
   bind(fn)
@@ -22,7 +22,7 @@ export function twins(files, least = 25) {
     const walk = (n) => {
       if ((ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n)) && n.body && !n.modifiers?.some((m) => m.kind === K.DeclareKeyword)) {
         const name = n.name?.text ?? (ts.isVariableDeclaration(n.parent) && ts.isIdentifier(n.parent.name) ? n.parent.name.text : undefined)
-        if (name) { const parts = shape(n, source); if (parts.length >= least) { const key = parts.join(' '); seen.set(key, [...seen.get(key) ?? [], { name, file, size: parts.length }]) } }
+        if (name) { const parts = shape(n); if (parts.length >= least) { const key = parts.join(' '); seen.set(key, [...seen.get(key) ?? [], { name, file, size: parts.length }]) } }
       }
       ts.forEachChild(n, walk)
     }

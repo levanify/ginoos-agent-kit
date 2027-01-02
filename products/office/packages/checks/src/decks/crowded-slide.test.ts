@@ -3,6 +3,7 @@ import { openSnapshot, read, readOffice, searchEntries } from '@office/deck'
 import { at, type Element } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { oldFile } from './ppt-file.ts'
+import { passedSince } from '../speed/since.ts'
 
 type Node = Element['children'][number]
 function searchesOf(shapes: readonly Node[]): () => number {
@@ -28,7 +29,7 @@ it('D08 P04 reads, lists and finds the words of a slide with 4,000 shapes in sec
     found = searchEntries(deck),
     listed = read(deck, { what: 'outline', place: 'Slide 1', role: 'viewer', after: undefined, limit: 10 }),
     content = read(deck, { what: 'content', place: 'Slide 1', role: 'viewer', after: undefined, limit: 4_000 })
-  const seconds = (performance.now() - started) / 1_000
+  const seconds = passedSince(started) / 1_000
   expect(searches()).toBeLessThan(100)
   expect(seconds).toBeLessThan(10)
   expect(found).toHaveLength(4_000)

@@ -160,8 +160,7 @@ class RowDrawing {
       const { x, y, width, height } = frame,
         last = this.#fills.at(-1)
       if (
-        last !== undefined &&
-        last.fill === fill &&
+        last?.fill === fill &&
         last.frame.y === y - pixel &&
         last.frame.height === height + pixel &&
         Math.abs(last.frame.x + last.frame.width - x) < 0.01 &&

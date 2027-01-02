@@ -36,7 +36,7 @@ export function privateRecovery(
     snapshot.signed ||
     me.onlyReads === true
   )
-    return Effect.succeed(undefined)
+    return Effect.undefined
   const { generation, session } = me,
     organisation = me.organisation.id,
     person = me.person.id

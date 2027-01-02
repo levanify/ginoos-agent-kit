@@ -3,7 +3,7 @@ import type { Lasting } from './ids.ts'
 
 type Branded = { readonly [Key in keyof Brand.Brand<'any'>]: object }
 type Names<T> = Exclude<keyof T, symbol>
-type Fixed<T extends string | number> = {} extends Record<T, 1> ? false : true
+type Fixed<T extends string | number> = Record<never, 1> extends Record<T, 1> ? false : true
 type LastingKey<T> = T extends string | number
   ? T extends Lasting
     ? true

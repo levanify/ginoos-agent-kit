@@ -15,7 +15,7 @@ const read = (css: string): ReadonlyMap<string, string> =>
   )
 it('S19 carries the look of a cell to another program and back', () => {
   const plain = plainStyle(),
-    style = Schema.decodeUnknownSync(CellStyle)({
+    style = Schema.decodeSync(CellStyle)({
       ...plain,
       font: { ...plain.font, bold: true, italic: true, strike: true, underline: 'single', size: 14 },
       alignment: { ...plain.alignment, across: 'center', down: 'top' },

@@ -25,7 +25,7 @@ const set = (file: OpenSheet, ...cells: readonly (readonly [string, string | num
     ),
   )
 const asAnOldEngineSaid = (recorded: Recorded, ...cells: readonly (readonly unknown[])[]): Recorded =>
-  Schema.decodeUnknownSync(Recorded)({ ...recorded, results: { sheets: [{ sheet: 'w_1', cells }] } })
+  Schema.decodeSync(Recorded)({ ...recorded, results: { sheets: [{ sheet: 'w_1', cells }] } })
 const before = start().save()
 function oldHistory(): Recorded {
   const recorded = set(openSheet(before), ['A1', 2], ['E1', '=MEDIAN(A1:C1)'])

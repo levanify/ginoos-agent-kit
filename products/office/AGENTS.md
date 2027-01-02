@@ -7,7 +7,7 @@ Spreadsheets, decks, documents and PDF files that people and agents edit togethe
 ```bash
 pnpm check                      # the standard, types, lint, format and the tests of what you changed: before you finish
 pnpm test packages/sheet/src/file            # the tests of a folder or a file, while you work
-pnpm lint packages/sheet/src/file            # the same for lint. `pnpm typecheck engine` checks one project
+pnpm lint:files packages/sheet/src/file      # the same for lint, with our own rules and the shared ones. `pnpm typecheck engine` checks one project
 pnpm format                     # writes the format
 pnpm test                       # every test. GitHub runs them each night
 ```
@@ -77,7 +77,7 @@ Whatever waits, fails or holds something open is an [Effect](https://effect.webs
 | Nothing at the top of a file may change. State belongs to the open file | lint: `no-shared-state` |
 | No `any`, `as`, `!`, lost promise or silenced check, also in tests | lint, `../../scripts/standard.mjs --prove` |
 | A failing Effect is caught as an Effect, runs only at an edge, and a tagged error is yielded and never thrown | lint: `effect-catch`, `effect-start`, `effect-throw`, `effect-parts` |
-| No comments. A name, a type or a case says it | lint: `no-comments` |
+| No comments. A name, a type or a case says it. Only `oxlint-disable-next-line rule -- why` may stand before one line where a shared rule is wrong | lint: `no-comments`, `../../scripts/standard.mjs` |
 | No `useEffect` and no `useMemo` by hand. The page is touched only in `hooks/` | lint: `no-effects`, `no-hand-memo`, `page-in-hooks` |
 | One edit, action or Excel function in one file, of at most 400 lines. Tables go in `.data.ts` | lint: `one-thing-one-file`, `file-size` |
 | `git` is asked for paths in this folder: `--relative` with `diff`, and `COMMIT:./PATH` with `show`. Without them it answers for the whole repository, and a check can find nothing and pass | `in-a-subfolder.test.ts` |

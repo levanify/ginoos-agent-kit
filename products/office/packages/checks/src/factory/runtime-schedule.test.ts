@@ -30,10 +30,14 @@ appendFileSync('steps', 'end ' + step + '\\n')
       await rm(join(root, 'steps'), { force: true })
       expect(
         (
-          await run(process.execPath, [scripts + 'check.mjs', 'pnpm lint', 'pnpm typecheck', ...asked], {
-            in: root,
-            env: {},
-          })
+          await run(
+            process.execPath,
+            [scripts + 'check.mjs', 'pnpm lint:own', 'pnpm typecheck', 'pnpm check:format', ...asked],
+            {
+              in: root,
+              env: {},
+            },
+          )
         ).code,
       ).toBe(0)
       return (await readFile(join(root, 'steps'), 'utf8')).trim().split('\n')

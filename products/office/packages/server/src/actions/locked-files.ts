@@ -32,7 +32,7 @@ const ownUpload = Effect.fn('ownUpload')(function* (
 ): Effect.fn.Return<(UploadRow & { readonly path: string }) | Refusal, Trouble> {
   const { who } = work.asking,
     { right } = work.world
-  if (who === undefined || who.kind !== 'web' || who.only_reads) return notThere()
+  if (who?.kind !== 'web' || who.only_reads) return notThere()
   const no = right.refusal(right.arrival(), who)
   if (no !== undefined) return no
   const its = yield* work.tx.one(upload.one, { id })

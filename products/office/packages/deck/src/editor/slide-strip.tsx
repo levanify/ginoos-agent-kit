@@ -18,6 +18,7 @@ function Slide({
 }: Open & { readonly row: SlideRow; readonly high: number; readonly id: string }): ReactNode {
   const { strip, list } = view
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the list keeps the keyboard, and names the slide that is chosen
     <div
       id={`${id}-${row.id}`}
       role="option"

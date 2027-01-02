@@ -6,6 +6,7 @@ import { fileWorkers } from '@office/server'
 import { company, idIn, type Company } from '../server/test-office.ts'
 import { bytesAt, sends } from './marked-files.ts'
 import { fontFolder, realOffice, type RealOffice } from './office-with-real-files.ts'
+import { passedSince } from '../speed/since.ts'
 
 const chunk = (kind: string, data: Uint8Array): Buffer => {
   const body = Buffer.concat([Buffer.from(kind), data]),
@@ -94,7 +95,7 @@ describe('pictures made to break something', () => {
         'nosniff',
         expect.stringContaining('sandbox'),
       ])
-      expect(performance.now() - started).toBeLessThan(60_000)
+      expect(passedSince(started)).toBeLessThan(60_000)
       expect([...its.noted, ...told]).toEqual([])
     },
     120_000,

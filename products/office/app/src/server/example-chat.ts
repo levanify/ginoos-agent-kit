@@ -32,7 +32,6 @@ const goneWith = (response: ServerResponse): AbortSignal => {
   })
   return gone.signal
 }
-const readJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
 const rulesFor = (office: string): string =>
   `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ${office} ${office.replace(/^http/, 'ws')}; worker-src 'self' blob:; frame-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`
 
@@ -64,12 +63,8 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
     })
   const chat = (request: IncomingMessage, response: ServerResponse) =>
     Effect.gen(function* () {
-      const asked = readAs(
-        Asked,
-        yield* readJson(yield* outside(() => text(request))).pipe(
-          Effect.catchTag('SchemaError', (error) => Effect.die(error)),
-        ),
-      )
+      const sent = yield* outside(() => text(request)),
+        asked = readAs(Schema.fromJsonString(Asked), sent)
       if (Result.isFailure(asked) || asked.success.text.trim() === '') {
         response.writeHead(400).end()
         return
@@ -84,7 +79,7 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
           const error = itself(Cause.squash(cause))
           report(error)
           if (!response.destroyed)
-            say({ kind: 'error', text: error instanceof ChatFailure ? error.message : otherwise })
+            say({ kind: 'error', text: Schema.is(ChatFailure)(error) ? error.message : otherwise })
           return null
         })
       const local =
@@ -107,7 +102,8 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
         response.end()
         return
       }
-      const agent = new ExampleAgent(yield* people.agentOf(person), say, pause)
+      const door = yield* people.agentOf(person)
+      const agent = new ExampleAgent(door, say, pause)
       const work =
         responses !== undefined && !local && asked.success.mode !== undefined
           ? agent.selected(responses, asked.success, gone)
@@ -136,17 +132,15 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
         response.writeHead(403).end()
         return
       }
-      if (own && pathname === '/office-token')
-        response
-          .writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' })
-          .end(yield* people.tokenFor(person))
-      else if (own && pathname === '/chat') yield* chat(request, response)
+      if (own && pathname === '/office-token') {
+        const token = yield* people.tokenFor(person)
+        response.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end(token)
+      } else if (own && pathname === '/chat') yield* chat(request, response)
       else if (request.method === 'GET' && pathname === '/') yield* page(response)
-      else if (request.method === 'GET' && pathname.startsWith('/assets/'))
-        response
-          .writeHead(200, { 'content-type': kinds[extname(pathname)] ?? 'application/octet-stream' })
-          .end(yield* outside(() => readFile(join(folder, 'assets', basename(pathname)))))
-      else response.writeHead(404).end()
+      else if (request.method === 'GET' && pathname.startsWith('/assets/')) {
+        const file = yield* outside(() => readFile(join(folder, 'assets', basename(pathname))))
+        response.writeHead(200, { 'content-type': kinds[extname(pathname)] ?? 'application/octet-stream' }).end(file)
+      } else response.writeHead(404).end()
     })
   const server = createServer((request, response) => {
     begin(

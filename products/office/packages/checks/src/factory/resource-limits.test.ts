@@ -32,10 +32,14 @@ it('M07 bounds compiler and test concurrency while collecting every failure', as
     await copyFile(new URL('../../../../package.json', import.meta.url), join(root, 'package.json'))
     await symlink(new URL('../../../../node_modules', import.meta.url), join(root, 'node_modules'))
     await traceCompiler(root, true)
-    const result = await run(process.execPath, [scripts + 'check.mjs', 'pnpm lint', 'pnpm typecheck', '--all'], {
-      in: root,
-      env: { OFFICE_CHECK_SERIAL: '1' },
-    })
+    const result = await run(
+      process.execPath,
+      [scripts + 'check.mjs', 'pnpm lint:own', 'pnpm typecheck', 'pnpm check:format', '--all'],
+      {
+        in: root,
+        env: { OFFICE_CHECK_SERIAL: '1' },
+      },
+    )
     const read = (name: string): Promise<string> => readFile(join(root, name), 'utf8')
     expect(result.code).toBe(1)
     expect(result.out).toContain('typecheck: FAILED')
@@ -47,8 +51,8 @@ it('M07 bounds compiler and test concurrency while collecting every failure', as
       'tsconfig.browser.json',
       'tsconfig.server.json',
       'tsconfig.beside.json',
-      'rules.mjs',
       'format.mjs',
+      'rules.mjs',
       'tests.ts',
     ]
     expect((await read('steps')).trim().split('\n')).toEqual(steps.flatMap((job) => ['start ' + job, 'end ' + job]))

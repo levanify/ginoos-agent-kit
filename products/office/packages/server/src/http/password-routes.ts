@@ -104,12 +104,16 @@ export function passwordRoutes(doors: Doors): readonly Page[] {
     post('/v1/uploads/:id/password', (ask) =>
       Effect.gen(function* () {
         const key = keyOf(ask, doors)
-        return isRefusal(key) ? refused(key) : answered(yield* opens(ask, key, idIn(ask), yield* sentPassword(ask)))
+        if (isRefusal(key)) return refused(key)
+        const sent = yield* sentPassword(ask),
+          opened = yield* opens(ask, key, idIn(ask), sent)
+        return answered(opened)
       }),
     ),
     post('/v1/downloads/:id/password', (ask) =>
       Effect.gen(function* () {
-        const file = yield* gives(ask, idIn(ask), ask.query['key'] ?? '', yield* sentPassword(ask))
+        const sent = yield* sentPassword(ask),
+          file = yield* gives(ask, idIn(ask), ask.query['key'] ?? '', sent)
         return isRefusal(file) ? refused(file) : attached(file)
       }),
     ),

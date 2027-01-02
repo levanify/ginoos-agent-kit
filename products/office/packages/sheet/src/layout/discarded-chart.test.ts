@@ -6,7 +6,7 @@ import { DrawnObjects } from './drawn-objects.ts'
 
 it('R03 releases old chart geometry after canceling an unseen replacement [cap:GATE-530]', () => {
   const corner = (r: number, c: number) => ({ row: rowKey(r), column: columnKey(c), right: 0, down: 0 })
-  const chart = Schema.decodeUnknownSync(Drawing)({
+  const chart = Schema.decodeSync(Drawing)({
     id: 'g_1',
     name: 'History',
     kind: 'chart',

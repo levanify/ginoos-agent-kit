@@ -18,11 +18,11 @@ it('R03 scrolling limits whole row reads and follows edits to values and conditi
   if (sheet === undefined) throw new Error('Missing sheet')
   book.putPart(sheet.id, 'view', {
     ...sheet.parts.view,
-    frozenRows: Schema.decodeUnknownSync(Amount)(1),
-    frozenColumns: Schema.decodeUnknownSync(Amount)(1),
+    frozenRows: Schema.decodeSync(Amount)(1),
+    frozenColumns: Schema.decodeSync(Amount)(1),
   })
   const style = book.numberOfStyle(
-    Schema.decodeUnknownSync(CellStyle)({
+    Schema.decodeSync(CellStyle)({
       ...plainStyle(),
       fill: { pattern: 'solid', colour: { rgb: '#CCEEFF' } },
       borders: { left: { kind: 'dashed' }, bottom: { kind: 'thin' } },
@@ -83,7 +83,7 @@ it('R03 scrolling limits whole row reads and follows edits to values and conditi
   const colourRange = book.find('E2:E12')?.area
   if (colourRange === undefined) throw new Error('Missing colour range')
   book.putPart(sheet.id, 'formatRules', [
-    Schema.decodeUnknownSync(FormatRule)({
+    Schema.decodeSync(FormatRule)({
       id: 'e_1',
       kind: 'colorScale',
       priority: 1,
@@ -110,7 +110,7 @@ it('R03 scrolling limits whole row reads and follows edits to values and conditi
   book.putRowSize(sheet.id, rowKey(3), {
     size: undefined,
     hidden: true,
-    level: Schema.decodeUnknownSync(Amount)(0),
+    level: Schema.decodeSync(Amount)(0),
     folded: false,
     style: undefined,
   })

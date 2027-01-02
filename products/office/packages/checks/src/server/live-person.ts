@@ -149,7 +149,7 @@ export async function watches(office: Office, who: Caller): Promise<LivePerson> 
   return person
 }
 const stored = (edit: string, recorded: unknown): StoredEdit =>
-  Schema.decodeUnknownSync(StoredEdit)({ edit, version: 1, recorded })
+  Schema.decodeSync(StoredEdit)({ edit, version: 1, recorded })
 export const puts = (line: string, text: string): StoredEdit =>
   stored('setLine', { id: line, content: { kind: 'text', text } })
 export const remarks = (line: string, text: string, by: string): StoredEdit =>

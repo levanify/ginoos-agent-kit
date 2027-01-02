@@ -16,7 +16,7 @@ export function sourceFiles(only = []) {
   const all = folders
     .flatMap(filesIn)
     .filter((f) => /\.([cm]?[jt]sx?|md)$/.test(f))
-    .sort()
+    .sort((a, b) => (a < b ? -1 : 1))
   return only.length === 0 ? all : all.filter((f) => only.some((o) => f.startsWith(o)))
 }
 export const read = (file) => readFileSync(join(root, file), 'utf8')

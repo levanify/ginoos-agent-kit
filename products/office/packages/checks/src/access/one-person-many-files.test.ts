@@ -5,6 +5,7 @@ import { documentWith } from '../documents/tracked-document.ts'
 import { company, idIn, joins, type Caller, type Company } from '../server/test-office.ts'
 import { sends } from './marked-files.ts'
 import { fontFolder, realOffice, type RealOffice } from './office-with-real-files.ts'
+import { passedSince } from '../speed/since.ts'
 
 const tabs = documentWith(`<w:p>${'<w:r><w:tab/></w:r>'.repeat(1_000_000)}</w:p>`),
   ordinary = documentWith('<w:p><w:r><w:t>Sales grew</w:t></w:r></w:p>')
@@ -44,7 +45,7 @@ describe('one person who sends files that use up a worker', () => {
     if (isRefusal(made)) throw new Error(`${made.refused}: ${made.message}`)
     await who.edit(idIn(made), [{ edit: 'setText', at: 'paragraph 1', text: 'Sales grew more' }])
     await who.read(idIn(made))
-    return performance.now() - from
+    return passedSince(from)
   }
   it('V11 lets a colleague and a stranger open and edit files while one person sends thirty such files at once [cap:WORK-H1]', async () => {
     const sending = Promise.all(Array.from({ length: 30 }, () => opens(sender, tabs))),

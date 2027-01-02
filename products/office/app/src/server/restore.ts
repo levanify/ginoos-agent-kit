@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { resolve } from 'node:path'
 import {
   CannotBackUp,
@@ -65,9 +65,9 @@ const restore = Effect.fn('restore')(function* (asked: readonly string[]) {
     )
 })
 command(restore(process.argv.slice(2)), (error) => {
-  if (error instanceof CannotRestore || error instanceof CannotBackUp || error instanceof CannotStart)
+  if (Schema.is(CannotRestore)(error) || Schema.is(CannotBackUp)(error) || Schema.is(CannotStart)(error))
     process.stderr.write(
-      `${error.message}${error instanceof CannotRestore && error.reason === 'not_known' ? `. If you want that, write ${openAnyway} behind the command` : ''}\n`,
+      `${error.message}${Schema.is(CannotRestore)(error) && error.reason === 'not_known' ? `. If you want that, write ${openAnyway} behind the command` : ''}\n`,
     )
   else report(error)
 })

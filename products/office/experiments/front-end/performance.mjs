@@ -8,13 +8,13 @@ const versions = {
   ours: undefined, same: undefined,
   'keeps every canvas': swap('view.ts', 'const size = new ResizeObserver(', '(globalThis.kept ??= []).push(canvas); const size = new ResizeObserver('),
   'draws all the time': swap('view.ts', 'this.screen.paint(this.#canvas, this);', 'this.screen.paint(this.#canvas, this); this.#ask(true);'),
-  'measures the page while changing it': swap('grid.tsx', 'const press = (event) =>', 'const press = (event) => { const cells = document.querySelectorAll("td"); for (let i = 0; i < 40; i++) { cells[i].style.width = `${80 + i % 2 + cells[i].offsetWidth % 2}px` } return press_(event) }; const press_ = (event) =>'),
+  'measures the page while changing it': swap('grid.tsx', 'const press = (event) =>', `const press = (event) => { const cells = document.querySelectorAll("td"); for (let i = 0; i < 40; i++) { cells[i].style.width = \`\${80 + i % 2 + cells[i].offsetWidth % 2}px\` } return press_(event) }; const press_ = (event) =>`),
   'works for 120 ms on each key': swap('grid.tsx', 'const press = (event) =>', 'const press = (event) => { const until = performance.now() + 120; while (performance.now() < until); return press_(event) }; const press_ = (event) =>'),
-  'measures the page on one letter in ten': swap('grid.tsx', 'const press = (event) =>', 'const press = (event) => { if ((globalThis.k_ = (globalThis.k_ ?? 0) + 1) % 10 === 0) { const cells = document.querySelectorAll("td"); for (let i = 0; i < 12; i++) { cells[i].style.width = `${80 + i % 2 + cells[i].offsetWidth % 2}px` } } return press_(event) }; const press_ = (event) =>'),
+  'measures the page on one letter in ten': swap('grid.tsx', 'const press = (event) =>', `const press = (event) => { if ((globalThis.k_ = (globalThis.k_ ?? 0) + 1) % 10 === 0) { const cells = document.querySelectorAll("td"); for (let i = 0; i < 12; i++) { cells[i].style.width = \`\${80 + i % 2 + cells[i].offsetWidth % 2}px\` } } return press_(event) }; const press_ = (event) =>`),
   'each cell for screen readers does a little more': swap('grid.tsx', 'function ReaderCell({ view, id }) {', 'function ReaderCell({ view, id }) { let x = 1; for (let i = 0; i < 1500; i++) x = Math.sqrt(x + i); globalThis.x_ = x;'),
   'draws 15 of 100 rows twice': swap('page', "g.strokeStyle = '#d9d9d9'; g.lineWidth = 1;", "drawAgain(g, f, first, shift); g.strokeStyle = '#d9d9d9'; g.lineWidth = 1;"),
 }
-const drawAgain = "const drawAgain = (g, f, first, shift) => { for (let c = 0; c < columns; c++) { g.textAlign = c ? 'right' : 'left'; const x = c ? (c + 1) * wide - 6 : 6; for (let r = 0; r < shown * 0.15; r++) g.fillText(f.cell(`${c}:${first + r}`), x, r * high - shift + high / 2) } }\n"
+const drawAgain = `const drawAgain = (g, f, first, shift) => { for (let c = 0; c < columns; c++) { g.textAlign = c ? 'right' : 'left'; const x = c ? (c + 1) * wide - 6 : 6; for (let r = 0; r < shown * 0.15; r++) g.fillText(f.cell(\`\${c}:\${first + r}\`), x, r * high - shift + high / 2) } }\n`
 const twice = versions['draws 15 of 100 rows twice']; versions['draws 15 of 100 rows twice'] = (code, name) => name === 'page' ? twice(code, name).replace('  const paint = (canvas, view) => {', `  ${drawAgain}  const paint = (canvas, view) => {`) : code
 
 const pause = (ms) => new Promise((go) => setTimeout(go, ms))

@@ -312,8 +312,14 @@ export const made = Effect.fn('made')(function* (
     if (files.length > 0) return yield* new NeedMore({ wanted: files })
     const no = isSettled ? yield* pictures.cutNow(work) : undefined
     if (no !== undefined) return no
-    for (const id of uploads) brought.set(id, yield* bytesOf(work, id))
-    for (const [name, source] of followed) trails.set(name, yield* trailOf(work, source, 0))
+    for (const id of uploads) {
+      const bytes = yield* bytesOf(work, id)
+      brought.set(id, bytes)
+    }
+    for (const [name, source] of followed) {
+      const trail = yield* trailOf(work, source, 0)
+      trails.set(name, trail)
+    }
     for (const id of asked)
       everybody.set(
         id,

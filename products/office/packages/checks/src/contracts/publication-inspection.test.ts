@@ -10,7 +10,7 @@ it('W01 T12 validates cited publication keys and records on object reads as well
       { ...p, citations: ['report'] },
       { ...p, id: 'p3', place: 'paragraph 3', text: '[report] K. Lee (2026). Results', publications: [entry] },
     ]
-    expect(Schema.decodeUnknownSync(schema)(valid)).toEqual(valid)
+    expect(Schema.decodeSync(schema)(valid)).toEqual(valid)
     expect(Result.isSuccess(readAs(schema, [{ ...p, citations: ['bad key'] }]))).toBe(false)
     expect(Result.isSuccess(readAs(schema, [{ ...p, publications: [{ ...entry, year: -1 }] }]))).toBe(false)
     expect(

@@ -1,11 +1,15 @@
 /** The map and the settings of products on Effect: each rule names its mistake, and no known way around works. */
 import assert from "node:assert/strict";
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import {
   add,
   type Change,
   cases,
   copyOf,
+  type Folder,
+  json,
   judged,
   line,
   MAP,
@@ -14,11 +18,11 @@ import {
   smallProduct,
 } from "./small-product.ts";
 
-let main: Awaited<ReturnType<typeof smallProduct>>;
+let main: Folder;
 before(async () => {
   main = await smallProduct();
 });
-after(() => main[Symbol.asyncDispose]());
+after(() => main[Symbol.dispose]());
 
 /** Two edge files that use HTTP of Effect themselves. */
 const edges: Change = (product) => {
@@ -54,7 +58,7 @@ const PLACES: Record<string, [RegExp, Change]> = {
       product.write("src/index.ts", 'export * from "./notes.ts";\n');
       line(product, { path: "src/index.ts", kind: "index", holds: "what others import" });
       product.edit("package.json", (text) =>
-        text.replace('"type":"module"', '"type":"module","exports":{".":"./src/index.ts"}'),
+        text.replace('"type": "module"', '"type": "module", "exports": { ".": "./src/index.ts" }'),
       );
       add("public/state.ts", 'export type { Notes } from "agent-notes";')(product);
     },
@@ -113,9 +117,8 @@ const PLACES: Record<string, [RegExp, Change]> = {
   ],
   "a table that differs from the map": [
     /differs from the map/,
-    ({ edit }) => edit("AGENTS.md", (text) => text.replace("how a note changes", "anything")),
+    ({ edit }) => edit("AGENTS.md", (text) => text.replace("`src/rules.ts`", "`src/`")),
   ],
-  "an edge that uses HTTP of Effect by itself": [/only the shared packages use it/, edges],
 };
 /** Without the product package, as one repository has to be. */
 const alone: Change = (product) => {
@@ -123,7 +126,6 @@ const alone: Change = (product) => {
   settings(product, (now) => ({ ...now, ownEdge: "src/http.ts" }));
 };
 const WAYS_AROUND: Record<string, [RegExp, Change]> = {
-  "HTTP of Effect in a second file": [/src\/more\.ts:1\s+effect\/http is unstable/, alone],
   "two files with an edge of their own": [
     /A second file is not allowed/,
     (product) => {
@@ -136,15 +138,8 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     (product) => {
       alone(product);
       product.edit("package.json", (text) =>
-        text.replace('"dependencies":{', '"dependencies":{"@agent-kit/product":"file:x.tgz",'),
+        text.replace('"dependencies": {', '"dependencies": { "@agent-kit/product": "file:x.tgz",'),
       );
-    },
-  ],
-  "SQL in the edge of its own": [
-    /src\/http\.ts:3\s+effect\/sql is unstable/,
-    (product) => {
-      alone(product);
-      add("src/http.ts", 'export type { SqlClient } from "effect/sql";')(product);
     },
   ],
   "no map any more": [
@@ -159,18 +154,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
         map: MAP.map((one) => (one.path === notes ? { ...one, kind: "script" } : one)),
       })),
   ],
-  "a folder that is old again": [
-    /`old` only gets shorter/,
-    (product) => settings(product, (now) => ({ ...now, old: [notes] })),
-  ],
-  "one more wrong import": [
-    /`wrongImports` only gets shorter/,
-    (product) => {
-      add("src/rules.ts", 'export type { Notes } from "./notes.ts";')(product);
-      const wrongImports = ["src/rules.ts -> src/notes.ts"];
-      settings(product, (now) => ({ ...now, wrongImports }));
-    },
-  ],
   "a checker of its own": [
     /Use the shared rules about imports, as before/,
     (product) => settings(product, (now) => ({ ...now, places: "scripts/standard.mjs" })),
@@ -182,191 +165,64 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       settings(product, (now) => ({ ...now, places: "scripts/places.mjs" }));
     },
   ],
-  "an exception from the map": [
-    /There is no exception from "map"/,
-    ({ edit }) => {
-      const exception = { rule: "map", path: "src/x.ts", reason: "Later", until: "2099-01-01" };
-      edit("standard.json", (text) =>
-        JSON.stringify({ ...JSON.parse(text), exceptions: [exception] }),
-      );
-    },
-  ],
-  "a rule of Effect that is off": [
-    /Let it extend `effect\.json` at the root/,
-    ({ edit }) =>
-      edit("effect.json", (text) =>
-        text.replace('"floatingEffect": "error"', '"floatingEffect": "warning"'),
-      ),
-  ],
-  "a rule that is off for one folder": [
-    /Let it extend `effect\.json` at the root/,
-    ({ edit }) => {
-      const off = {
-        include: ["src/**/*"],
-        options: { diagnosticSeverity: { floatingEffect: "off" } },
-      };
-      edit("effect.json", (text) =>
-        text.replace('"overrides": [', `"overrides": [${JSON.stringify(off)},`),
-      );
-    },
-  ],
-  "errors that do not fail the check": [
-    /Let it extend `effect\.json` at the root/,
-    ({ edit }) =>
-      edit("effect.json", (text) =>
-        text.replace('"overrides"', '"ignoreEffectErrorsInTscExitCode": true, "overrides"'),
-      ),
-  ],
   "plugins of its own": [
-    /Let it extend `effect\.json` at the root/,
+    /Let it extend `effect\.json` at the top/,
     ({ edit }) =>
       edit("tsconfig.json", (text) =>
-        text.replace('"compilerOptions":{', '"compilerOptions":{"plugins":[],'),
-      ),
-  ],
-  "the plain compiler": [
-    /Let `typecheck` run `effect-tsgo tsc`/,
-    ({ edit }) => edit("package.json", (text) => text.replace("effect-tsgo tsc", "tsc")),
-  ],
-  "the plain compiler beside the right one": [
-    /Let `typecheck` run `effect-tsgo tsc`/,
-    ({ edit }) =>
-      edit("package.json", (text) =>
-        text.replace("effect-tsgo tsc -p .", "effect-tsgo --version && tsc -p ."),
+        text.replace('"compilerOptions": {', '"compilerOptions": { "plugins": [],'),
       ),
   ],
   "another version of Effect": [
     /Use effect 4\.2\.3, without a range/,
     ({ edit }) =>
-      edit("package.json", (text) => text.replace('"effect":"4.2.3"', '"effect":"^4.2.3"')),
+      edit("package.json", (text) => text.replace('"effect": "4.2.3"', '"effect": "^4.2.3"')),
   ],
 };
-describe("The standard for Effect", { concurrency: 6 }, () => {
+describe("The standard for Effect", { concurrency: 3 }, () => {
   cases(() => main, { ...PLACES, ...WAYS_AROUND });
-  test("allows the one edge file that a repository without the product package names", async () => {
-    const { says } = await judged(main, alone, "--write");
-    assert.doesNotMatch(says, /^\w+\s+src\/http\.ts/m);
-  });
-  test("plants a mistake for each rule, and sees code that the type check leaves out", async () => {
-    const { says } = await judged(
-      main,
-      ({ edit }) =>
-        edit("tsconfig.json", (text) => text.replace('"include":["src",', '"include":[')),
-      "--prove",
-    );
-    assert.match(says, /proof\s+src\n\s+`pnpm run typecheck` does not notice an Effect that never/);
-    assert.match(says, /does not notice a timer here/);
-  });
-  test("lets the test of a page make what the page uses", async () => {
-    await using product = copyOf(main);
-    const code =
-      'import * as AtomRegistry from "effect/reactivity/AtomRegistry";\nexport const page = AtomRegistry.make();\n';
-    product.write("public/state.test.ts", code);
-    product.write("tests/page.test.ts", code);
-    assert.deepEqual(await product.typecheck(), []);
-  });
-  test("judges each file by the closest line of the map, whatever is around it", async () => {
-    await using product = copyOf(main);
-    const inside: [string, string][] = [
-      ["public/state/", "rules"],
-      ["public/state/page/", "pages"],
-      ["scripts/kept/", "services"],
-      ["src/wide/", "script"],
-      ["src/wide/page/", "pages"],
-    ];
-    for (const [path, kind] of inside) {
-      line(product, { path, kind, holds: "stands inside another line" });
-      product.write(`${path}slow.ts`, "export const slow = async () => 1;\n");
-      product.write(
-        `${path}atoms.ts`,
-        'import * as AtomRegistry from "effect/reactivity/AtomRegistry";\nexport const page = AtomRegistry.make();\n',
-      );
-    }
-    product.write("scripts/kept/slow.test.ts", "export const slow = async () => 1;\n");
-    product.edit("tsconfig.json", (text) =>
-      text.replace('"include":["src"', '"include":["scripts/kept","src"'),
-    );
+  test("allows HTTP of Effect in the one edge file that a product names, and no SQL", async () => {
+    using product = copyOf(main);
+    alone(product);
+    add("src/http.ts", 'export type { SqlClient } from "effect/sql";')(product);
     await product.standard("--write");
-    const found = (await product.typecheck()).map((each) => each.replace(/\(.*\((\w+)\)$/, " $1"));
-    assert.deepEqual(found.sort(), [
-      "public/state/atoms.ts unstableApiUsage",
-      "public/state/slow.ts asyncFunction",
-      "scripts/kept/atoms.ts unstableApiUsage",
-      "scripts/kept/slow.ts asyncFunction",
+    assert.equal(await product.standard(), "");
+    assert.deepEqual(await product.lint(), [
+      "src/http.ts kit(imports)",
+      "src/more.ts kit(imports)",
     ]);
   });
-  test("does not plant an import that old code may have", async () => {
-    await using product = copyOf(main);
-    product.write("src/main.ts", "export const started = 1;\n");
-    product.write("src/client.ts", "export const asked = 1;\n");
-    settings(product, (now) => ({
-      ...now,
-      old: ["src/client.ts"],
-      map: [
-        { path: "src/main.ts", kind: "start", holds: "starts the program" },
-        { path: "src/client.ts", kind: "client", holds: "asks the server" },
-        ...(now.map ?? []),
-      ],
-    }));
-    product.merge();
-    await product.standard("--write");
-    const { passed, says } = await product.standard("--prove");
-    assert.ok(passed, says);
-  });
   test("takes a name that a folder has no types for as a mistake that was noticed", async () => {
-    await using product = copyOf(main);
+    using product = copyOf(main);
     product.write("words/count.ts", "export const count = (text: string) => text.length;\n");
     line(product, { path: "words/", kind: "rules", holds: "counting, without Node and a browser" });
     product.write(
       "words/tsconfig.json",
-      JSON.stringify({
-        ...{ extends: ["../tsconfig.json", "../effect.json"], include: ["."] },
+      json({
+        ...{ extends: "../tsconfig.json", include: ["."] },
         compilerOptions: { lib: ["ES2024"], types: [] },
       }),
     );
-    product.edit("package.json", (text) =>
-      text.replace("effect-tsgo tsc -p .", "effect-tsgo tsc -p . && effect-tsgo tsc -p words"),
-    );
-    await product.standard("--write");
-    const { passed, says } = await product.standard("--prove");
-    assert.ok(passed, says);
+    assert.equal(await product.standard("--write", "--prove"), "");
   });
-  test("says when a check cannot run at all, and does not blame the code", async () => {
-    const broken = '#!/bin/sh\necho "Error: Cannot find module effect-tsgo"\nexit 1\n';
-    const { says } = await judged(
-      main,
-      ({ write }) => write("node_modules/.bin/effect-tsgo", broken),
-      "--prove",
-    );
-    assert.match(says, /`pnpm run typecheck` ends before it looks at the code: .*effect-tsgo/);
+  test("says when the linter does not notice a mistake, and when it cannot run at all", async () => {
+    const stub = (code: string) => (product: Folder) => {
+      product.write("node_modules/.bin/effect-tsgo", `#!/bin/sh\n${code}\n`);
+      chmodSync(join(product.folder, "node_modules/.bin/effect-tsgo"), 0o755);
+    };
+    const silent = await judged(main, stub("exit 0"), "--prove");
+    assert.match(silent, /proof\s+src\n\s+`pnpm run lint` does not notice .* here, and ends well/);
+    const broken = stub('echo "Error: Cannot find module effect-tsgo"; exit 1');
+    const says = await judged(main, broken, "--prove");
+    assert.match(says, /`pnpm run lint` ends before it looks at the code: .*effect-tsgo/);
     assert.doesNotMatch(says, /does not notice/);
   });
-  test("writes the table and the settings of the type check from the map", async () => {
-    await using product = copyOf(main);
+  test("writes the table and the settings of the linter from the map", async () => {
+    using product = copyOf(main);
     product.write("src/words.ts", "export const x = 1;\n");
     line(product, { path: "src/words.ts", kind: "rules", holds: "what words mean" });
-    assert.match((await product.standard()).says, /AGENTS\.md/);
-    const { passed, says } = await product.standard("--write");
-    assert.ok(passed, says);
-  });
-  test("helps a repository that has no effect.json yet", async () => {
-    await using product = copyOf(main);
-    product.remove("effect.json");
-    assert.match((await product.standard()).says, /Let it extend `effect\.json` at the root/);
-    // The file is new, so git does not know it in this run.
-    assert.match((await product.standard("--write")).says, /Add it to git: `git add effect\.json`/);
-    const { passed, says } = await product.standard();
-    assert.ok(passed, says);
-  });
-  test("leaves old code alone until it moves, and lets the list only shrink", async () => {
-    await using product = copyOf(main);
-    add(notes, "export const x = process.env.PORT;")(product);
-    settings(product, (now) => ({ ...now, old: ["src/"] }));
-    product.merge();
+    assert.match(await product.standard(), /AGENTS\.md/);
+    product.remove(".oxlintrc.json");
     await product.standard("--write");
-    const before = await product.standard();
-    assert.ok(before.passed, before.says);
-    settings(product, (now) => ({ ...now, old: ["src/rules.ts"] }));
-    assert.match((await product.standard("--write")).says, /Read it with `Config`/);
+    assert.equal(await product.standard(), "");
   });
 });

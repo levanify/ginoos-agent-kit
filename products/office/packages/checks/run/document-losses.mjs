@@ -10,6 +10,7 @@ import { oldReport } from '../src/documents/old-report.ts'
 import { contextFrom, openedFrom, sampleDocument, settling } from '../src/documents/sample-document.ts'
 import { startWith } from '../src/documents/two-authors.ts'
 import { plainXml } from '../src/engines/plain-xml.ts'
+import { ageOf } from '../src/speed/since.ts'
 
 const root = process.env.FOLDER ?? fileURLToPath(new URL('../../../reference', import.meta.url)),
   results = process.env.RESULTS ?? fileURLToPath(new URL('../../../.local/document-losses.jsonl', import.meta.url)),
@@ -120,7 +121,8 @@ function blocksIn(pack, part) {
   return known.get(part)
 }
 const isSame = (was, now, part) => Buffer.compare(was.bytes(part), now.bytes(part)) === 0
-const linksText = (pack, part) => JSON.stringify([...linksOf(pack, part)].toSorted())
+const linksText = (pack, part) =>
+  JSON.stringify([...linksOf(pack, part)].toSorted((a, b) => (String(a) < String(b) ? -1 : 1)))
 function unusedIn(pack) {
   const used = new Set(),
     waiting = ['']
@@ -442,7 +444,7 @@ const inProcess = (names) =>
     const watch = setInterval(() => {
       const held = megabytesOf(child.pid)
       if (held > mostMegabytes) stopped = `stopped at ${Math.round(held)} MB`
-      else if (Date.now() - began > mostSeconds * 1_000) stopped = `stopped after ${mostSeconds} seconds`
+      else if (ageOf(began) > mostSeconds * 1_000) stopped = `stopped after ${mostSeconds} seconds`
       if (stopped !== undefined) child.kill('SIGKILL')
     }, 250)
     child.on('exit', (code) => {

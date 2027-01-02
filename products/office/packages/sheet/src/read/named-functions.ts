@@ -78,7 +78,7 @@ export function portableFunction(book: WorkbookReader, entry: DefinedName): Port
         size += part.length
       } else {
         const source = part.sheet === undefined ? home : book.sheet(part.sheet)
-        if (source === undefined || source.visibility !== 'visible' || part.lastSheet !== undefined) return null
+        if (source?.visibility !== 'visible' || part.lastSheet !== undefined) return null
         const address = writeReference(book, source, { ...part, sheet: undefined })
         if (address === '#REF!') return null
         parts.push({ sheet: source.name, address })

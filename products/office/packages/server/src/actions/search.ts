@@ -38,9 +38,13 @@ export const search = (): Carried =>
             skip > 0 || input.type !== undefined || input.where !== undefined
               ? []
               : yield* work.tx.all(workspace.all, {})
-          const { rows, next } = paged(
-            yield* work.tx.all(finding.latest, { type, where: input.where ?? null, skip, limit: input.limit + 1 }),
-          )
+          const found = yield* work.tx.all(finding.latest, {
+            type,
+            where: input.where ?? null,
+            skip,
+            limit: input.limit + 1,
+          })
+          const { rows, next } = paged(found)
           return {
             body: {
               results: [
@@ -51,15 +55,14 @@ export const search = (): Carried =>
             },
           }
         }
-        const { rows, next } = paged(
-          yield* work.tx.all(finding.find, {
-            words: JSON.stringify(askedWords(input.query)),
-            where: input.where ?? null,
-            type,
-            skip,
-            limit: input.limit + 1,
-          }),
-        )
+        const found = yield* work.tx.all(finding.find, {
+          words: JSON.stringify(askedWords(input.query)),
+          where: input.where ?? null,
+          type,
+          skip,
+          limit: input.limit + 1,
+        })
+        const { rows, next } = paged(found)
         const stale = new Map(
           (rows.length === 0
             ? []

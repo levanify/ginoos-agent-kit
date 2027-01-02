@@ -10,7 +10,7 @@ const ink = "g.fillStyle = '#1b1b1b'\n"
 const wrong = {
   'The picture is one row off after scrolling by half a row': swap('page', 'first = Math.floor(top), shift', 'first = Math.round(top), shift'),
   'A cell that someone else changed is not drawn again': swap('view.ts', 'if (this.shows(changed))', 'if (changed.size !== 1)'),
-  'The screen reader hears the old cell': swap('file.ts', '`at ${was.doing.at}`, `at ${is.doing.at}`', '`at ${was.doing.at}`'),
+  'The screen reader hears the old cell': swap('file.ts', `\`at \${was.doing.at}\`, \`at \${is.doing.at}\``, `\`at \${was.doing.at}\``),
   'Escape keeps the text': swap('states.ts', "case 'escape': return doing.kind === 'typing' ? { ...s, doing: look(doing.at) } : s", "case 'escape': return s"),
   'The last column is cut off': swap('page', 'for (let c = 0; c < f.columns; c++) { g.textAlign', 'for (let c = 0; c < f.columns - 1; c++) { g.textAlign'),
   'Letters are lost while another person holds any cell': swap('states.ts', "case 'key': return doing.kind === 'typing' ?", "case 'key': return doing.kind === 'typing' && s.others.length ? s : doing.kind === 'typing' ?"),
@@ -109,7 +109,7 @@ async function walk(page, steps, seed) {
     if (kind !== 12 && is.sent.some((t) => !t.kept)) return fail('a text that was sent after its cell was given back')
     if (new Set(is.sent.map((t) => t.id)).size !== is.sent.length || kind !== 12 && is.sent.some((t) => got.has(t.id))) return fail('a text that was sent twice')
     for (const text of is.sent) got.set(text.id, text); if (l.online && waiting(l).some((t) => got.get(t.id)?.at !== t.at || got.get(t.id)?.text !== t.text) || is.sent.some((t) => t.id > count && !waiting(l).some((w) => w.id === t.id))) return fail('what was sent to the server')
-    if (l.online && JSON.stringify(is.held) !== JSON.stringify([...new Set([...mine ? [mine.at] : [], ...waiting(l).map((t) => t.at)])].sort())) return fail('the cells that the server keeps for us')
+    if (l.online && JSON.stringify(is.held) !== JSON.stringify([...new Set([...mine ? [mine.at] : [], ...waiting(l).map((t) => t.at)])].sort((a, b) => (a < b ? -1 : 1)))) return fail('the cells that the server keeps for us')
     if (q) { photos++; const { data } = await page.send('Page.captureScreenshot', { format: 'png' }), said = await page.run(`judgeQuestion('${data}')`); if (said) return fail(`the pixels of the question: ${said}`) }
     if (!q) { photos++; const { data } = await page.send('Page.captureScreenshot', { format: 'png' }), first = Math.floor(top), said = await page.run(`judge('${data}', ${JSON.stringify(Array.from({ length: 41 }, (_, r) => Array.from({ length: 20 }, (_, c) => seen(`${c}:${first + r}`))))}, '${l.at}', ${first}, ${(top - first) * 22}, ${y0})`); if (said) return fail(`the pixels: ${said}`) }
     if (q || i % 10 === 0) { trees++; const { nodes } = await page.send('Accessibility.getFullAXTree'), of = (role) => nodes.filter((n) => !n.ignored && n.role?.value === role), is = (n, name) => n?.properties?.find((p) => p.name === name)?.value.value

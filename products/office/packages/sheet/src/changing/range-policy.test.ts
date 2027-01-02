@@ -7,10 +7,10 @@ import { openSnapshot } from '../file/snapshot.ts'
 import { leaveAsOffice } from '../file/office-file.ts'
 import { atNine, calculated, contextOf, done, openSheet, type OpenSheet } from './on-the-rich-workbook.ts'
 
-const owner = Schema.decodeUnknownSync(PersonId)('u_1')
-const writer = Schema.decodeUnknownSync(PersonId)('u_2')
-const peer = Schema.decodeUnknownSync(PersonId)('u_3')
-const foreign = Schema.decodeUnknownSync(PersonId)('u_4')
+const owner = Schema.decodeSync(PersonId)('u_1')
+const writer = Schema.decodeSync(PersonId)('u_2')
+const peer = Schema.decodeSync(PersonId)('u_3')
+const foreign = Schema.decodeSync(PersonId)('u_4')
 function by(
   person: PersonId,
   via: EditPrincipal['via'] = 'person',

@@ -38,7 +38,7 @@ it('U05 places stand in the order of the file, and those that are gone come last
   ])
   expect(
     inFileOrder(
-      ['x', 'c', 'b', 'a'].map((at) => ({ at: Schema.decodeUnknownSync(UserText)(at) })),
+      ['x', 'c', 'b', 'a'].map((at) => ({ at: Schema.decodeSync(UserText)(at) })),
       (at) => places.get(at),
     ).map((p) => [p.said, p.gone]),
   ).toEqual([

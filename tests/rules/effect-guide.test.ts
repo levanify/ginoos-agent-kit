@@ -1,46 +1,48 @@
 /** The examples of docs/effect.md. An agent copies them, so they compile and meet every rule that they teach. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
-import { EXAMPLES, smallProduct } from "./small-product.ts";
+import { after, before, test } from "node:test";
+import { copyOf, EXAMPLES, type Folder, line, smallProduct } from "./small-product.ts";
+
+let main: Folder;
+before(async () => {
+  main = await smallProduct();
+});
+after(() => main[Symbol.dispose]());
 
 test("every example of the guide compiles, and meets the standard", async () => {
-  await using product = await smallProduct();
   assert.ok(EXAMPLES.size >= 8, "the examples were not found");
-  const { passed, says } = await product.standard();
-  assert.ok(passed, says);
-  assert.deepEqual(await product.typecheck(), []);
+  assert.equal(await main.standard(), "");
+  assert.deepEqual(await main.lint(), []);
 });
-test("standard/effect.json is what the standard writes for the example", async () => {
-  await using product = await smallProduct();
-  const [kept, made] = ["standard/effect.json", `${product.folder}/effect.json`].map((path) =>
-    readFileSync(path, "utf8"),
-  );
-  assert.equal(kept, made);
-});
-test("the type check sees a mistake in an example", async () => {
-  await using product = await smallProduct();
+test("the linter sees a mistake in an example", async () => {
+  using product = copyOf(main);
   product.edit("src/notes.ts", (text) => text.replace("yield* db.run(", "db.run("));
-  assert.match((await product.typecheck()).join("\n"), /notes\.ts.*floatingEffect/);
+  assert.ok((await product.lint()).includes("src/notes.ts effecttsgo(floating-effect)"));
 });
 test("a service may send a request inside an Effect, and nowhere else", async () => {
-  await using product = await smallProduct();
+  using product = copyOf(main);
   const asks = "export const x = (url: string) => fetch(url);\n";
   product.edit("src/settings.ts", (text) => text + asks);
   product.edit("public/state.ts", (text) => text + asks);
-  product.edit(
-    "src/notes.ts",
-    (text) =>
-      `${text}export const x = (url: string) => Effect.tryPromise({ try: (signal) => fetch(url, { signal }), catch: () => new NoteNotFound({ message: "It is gone.", next: "Look again." }) });\n${asks.replace("const x", "const y")}`,
+  product.write(
+    "src/ask.ts",
+    `import { Effect, Schema } from "effect";
+class Gone extends Schema.TaggedError<Gone, { readonly brand: unique symbol }>()("Gone", {
+  cause: Schema.Defect(),
+}) {}
+export const inside = (url: string) =>
+  Effect.tryPromise({
+    try: (signal) => fetch(url, { signal }),
+    catch: (cause) => new Gone({ cause }),
+  });
+${asks}`,
   );
-  const found = await product.typecheck();
-  assert.ok(
-    found.every((line) => line.includes("global `fetch`")),
-    found.join("\n"),
-  );
-  assert.deepEqual(found.map((line) => line.replace(/\(.*/s, "")).sort(), [
-    "src/notes.ts",
-    "src/settings.ts",
+  line(product, { path: "src/ask.ts", kind: "services", holds: "asks another program" });
+  await product.standard("--write");
+  assert.deepEqual(await product.lint(), [
+    "src/ask.ts effecttsgo(global-fetch)",
+    "src/settings.ts effecttsgo(global-fetch)",
   ]);
 });
 test("the guide fits in one read", () => {

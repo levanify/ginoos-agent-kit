@@ -121,8 +121,7 @@ export const addShape = defineEdit<WorkbookReader, Workbook>()({
     const sheet = book.sheet(id),
       { from } = drawing.anchor
     if (
-      sheet === undefined ||
-      sheet.rows.positionOf(from.row) === undefined ||
+      sheet?.rows.positionOf(from.row) === undefined ||
       sheet.columns.positionOf(from.column) === undefined ||
       ends.some((end) => !sheet.parts.drawings.some((d) => d.id === end))
     )

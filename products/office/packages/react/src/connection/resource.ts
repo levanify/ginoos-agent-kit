@@ -30,6 +30,7 @@ export class Resource<T> {
       this.near()
       if (staysFresh)
         begin(
+          // oxlint-disable-next-line kit/no-dying-loop -- each round only starts a refresh, which keeps its own errors
           Effect.forever(
             Effect.delay(
               Effect.sync(() => {
@@ -85,9 +86,11 @@ export class Resource<T> {
         onSuccess: (value): Loaded<T> => ({ state: 'ready', value }),
         onFailure: (failure): Loaded<T> => ({ state: 'failed', failure }),
       }),
-      Effect.map((next) => {
-        if (round === this.#round) this.#answered(next)
-      }),
+      Effect.flatMap((next) =>
+        Effect.sync(() => {
+          if (round === this.#round) this.#answered(next)
+        }),
+      ),
       Effect.ensuring(Deferred.succeed(end, undefined)),
     )
     begin(asking, this.#asking)

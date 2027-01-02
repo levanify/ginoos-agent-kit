@@ -1,7 +1,8 @@
 import type { Element, Relation } from '@office/ooxml'
 
 export type PartContent =
-  { readonly kind: 'tree'; readonly tree: Element } | { readonly kind: 'bytes'; readonly bytes: Uint8Array }
+  | { readonly kind: 'tree'; readonly tree: Element }
+  | { readonly kind: 'bytes'; readonly bytes: Uint8Array }
 export interface Part {
   readonly type: string
   readonly relations: readonly Relation[]

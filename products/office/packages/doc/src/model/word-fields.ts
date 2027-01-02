@@ -71,7 +71,7 @@ function groups(p: Element): readonly Part[] {
     }
     if (top === undefined) continue
     const active = parts.get(top)
-    if (active !== undefined && node === active.seat.end) {
+    if (node === active?.seat.end) {
       stack.pop()
       const outer = stack.at(-1),
         field = { ...active, pieces: pieces.get(top) ?? [], unsafe: unsafe.has(top) }

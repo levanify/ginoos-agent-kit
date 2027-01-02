@@ -217,11 +217,13 @@ export class EditJournal {
           begin(
             fromPromise(() => saving).pipe(
               Effect.catchTag('Failure', () => Effect.succeed(false)),
-              Effect.map((isKept) => {
-                this.#writing--
-                if (!isKept) this.#failed = true
-                if (live.life.open) changed()
-              }),
+              Effect.flatMap((isKept) =>
+                Effect.sync(() => {
+                  this.#writing--
+                  if (!isKept) this.#failed = true
+                  if (live.life.open) changed()
+                }),
+              ),
             ),
           )
         }

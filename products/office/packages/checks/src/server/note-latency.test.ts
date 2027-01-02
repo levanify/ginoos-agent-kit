@@ -2,6 +2,7 @@ import { joinedTypes } from '@office/server'
 import { expect, it } from 'vitest'
 import { sheetWith } from './changed-in-office.ts'
 import { company, idIn, makePlace, numberIn, openOffice } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 it('E09 S26 samples 100 plain note acknowledgements on 20,000 cells with dependent formulas [cap:SH-65] [cap:CMD-SPREADSHEET-SET-NOTE]', async () => {
   const types = await joinedTypes(new URL('../../../draw/fonts/', import.meta.url))
@@ -28,7 +29,7 @@ it('E09 S26 samples 100 plain note acknowledgements on 20,000 cells with depende
       }
       const start = performance.now()
       const result = await boss.do('edit', input)
-      samples.push(performance.now() - start)
+      samples.push(passedSince(start))
       expect(numberIn(result)).toBe(n + 1)
     }
     expect(await boss.read(id, { what: 'object', place: cell })).toMatchObject({

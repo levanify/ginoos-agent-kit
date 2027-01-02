@@ -57,9 +57,10 @@ class BucketBroke extends Schema.TaggedError<BucketBroke, { readonly brand: uniq
   cause: Schema.Defect(),
 }) {}
 const refusedOrBroke = (cause: unknown): BucketRefused | BucketBroke =>
-  cause instanceof BucketRefused ? cause : new BucketBroke({ cause })
+  Schema.is(BucketRefused)(cause) ? cause : new BucketBroke({ cause })
 const answered = <T>(ask: () => Promise<T>): Effect.Effect<T, BucketRefused> =>
   Effect.catchTag(Effect.tryPromise({ try: ask, catch: refusedOrBroke }), 'BucketBroke', ({ cause }) =>
+    // oxlint-disable-next-line kit/no-or-die -- a bucket that a customer wrote threw another error than it may, and its own words help most
     Effect.die(cause),
   )
 const listed = <T>(ask: () => AsyncIterable<T>): Stream.Stream<T, BucketRefused> =>

@@ -99,7 +99,7 @@ const intoPattern = (x) => {
       : [at]
 }
 const changedIn = (source) =>
-  gather(source, (n) => true).flatMap((n) =>
+  gather(source, () => true).flatMap((n) =>
     ts.isBinaryExpression(n) && isAssigning(n.operatorToken.kind)
       ? intoPattern(n.left)
       : (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&

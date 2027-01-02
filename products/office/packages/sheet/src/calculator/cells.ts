@@ -185,7 +185,7 @@ export class Cells {
   filled(sheet: number, row: number, column: number): CellNode | undefined {
     const on = this.#sheets[sheet],
       made = this.wanted(sheet, row, column)
-    if (made !== undefined && on !== undefined && on.grid.at(row, column) === 0) on.fill(made)
+    if (made !== undefined && on?.grid.at(row, column) === 0) on.fill(made)
     return made
   }
   keyed(sheet: SheetId, row: RowKey, column: ColumnKey, make: boolean): CellNode | undefined {

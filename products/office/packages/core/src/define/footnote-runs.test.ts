@@ -14,7 +14,7 @@ it('T13 checks the optional script, strike and highlight of Word runs beside a f
     { raised: 'small' },
     { future: 3 },
   ]) {
-    expect(Schema.decodeUnknownSync(inspectedObjects)(entries(valid))).toEqual(entries(valid))
+    expect(Schema.decodeSync(inspectedObjects)(entries(valid))).toEqual(entries(valid))
   }
   for (const invalid of [{ raised: 1 }, { strike: 1 }, { highlight: true }]) {
     expect(Result.isSuccess(readAs(inspectedObjects, entries(invalid)))).toBe(false)

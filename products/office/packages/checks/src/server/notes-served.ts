@@ -45,7 +45,7 @@ const links = (file: NotesReader) =>
             id,
             shownAt: `L${i + 1}`,
             artifact: c.source.artifact,
-            address: Schema.decodeUnknownSync(Address)(c.source.address),
+            address: Schema.decodeSync(Address)(c.source.address),
             sourcePlace: placeFrom(c.source.place),
             revision: c.source.at,
             mark: c.source.mark,
@@ -149,7 +149,7 @@ export const notesType: ServedType<NotesReader, Notes> = {
     const text = ids.map((id) => ({
       id,
       place: nameOfPlace(file, placeOf(id)) ?? '',
-      text: shownText(file.lines.get(id) ?? { kind: 'number', number: Schema.decodeUnknownSync(Amount)(0) }),
+      text: shownText(file.lines.get(id) ?? { kind: 'number', number: Schema.decodeSync(Amount)(0) }),
     }))
     return one === undefined && from + ask.limit < file.order.length
       ? { text, marks, next: String(from + ask.limit) }
@@ -201,7 +201,7 @@ export const notesType: ServedType<NotesReader, Notes> = {
       : {
           mark,
           format: undefined,
-          rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(number) }]],
+          rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(number) }]],
           shown: [[String(number)]],
           old: false,
         }

@@ -96,7 +96,7 @@ const move = Effect.fn('move')(function* ([what, first, second]: readonly string
   return yield* new CannotMove({ reason: 'how', message: how })
 })
 command(move(process.argv.slice(2)), (error) => {
-  if (error instanceof CannotMove || error instanceof CannotOpen || error instanceof CannotStart)
+  if (Schema.is(CannotMove)(error) || Schema.is(CannotOpen)(error) || Schema.is(CannotStart)(error))
     process.stderr.write(`${error.message}\n`)
   else report(error)
 })

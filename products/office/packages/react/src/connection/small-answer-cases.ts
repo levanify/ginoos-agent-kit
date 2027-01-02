@@ -51,7 +51,7 @@ export const linkedCell = (): LinkedRange => ({
   revision: 1,
   mark: 'm',
   format: undefined,
-  rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(77) }]],
+  rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(77) }]],
   shown: [['77']],
   old: false,
 })

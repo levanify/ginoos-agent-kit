@@ -6,7 +6,7 @@ import { shownAt } from './places.ts'
 
 it('A05 names the slide size, the slide numbers, a 3D model and the design when another person holds them [cap:SL-51]', () => {
   const deck = emptyDeck('Plan')
-  const at = (place: string) => shownAt(deck, Schema.decodeUnknownSync(Place)(place))
+  const at = (place: string) => shownAt(deck, Schema.decodeSync(Place)(place))
   expect([
     at(`part/${deck.main}/p:sldSz`),
     at(`part/${deck.main}/firstSlideNum`),

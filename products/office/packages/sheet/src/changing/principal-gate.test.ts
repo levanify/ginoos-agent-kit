@@ -9,7 +9,7 @@ import { sheet } from '../public.ts'
 import { atNine, calculated, contextOf, done, openSheet } from './on-the-rich-workbook.ts'
 
 const principal = {
-  person: Schema.decodeUnknownSync(PersonId)('u_2'),
+  person: Schema.decodeSync(PersonId)('u_2'),
   role: 'editor',
   via: 'agent',
   member: () => true,
@@ -48,7 +48,7 @@ it('S18 P10 rechecks a new principal before applying recorded writes or inverses
   const recorded = done(openSheet(bytes).request([input], contextOf('u_2'), atNine))
   const file = new OpenArtifact({ ...sheet, authorize: policy }, bytes)
   const before = file.save()
-  const other = { ...guard, principal: { ...principal, person: Schema.decodeUnknownSync(PersonId)('u_3') } }
+  const other = { ...guard, principal: { ...principal, person: Schema.decodeSync(PersonId)('u_3') } }
   expect(file.accept(recorded.edits, atNine, other)).toMatchObject({ refusal: { refused: 'not_allowed' } })
   expect(file.save()).toEqual(before)
   const accepted = done(file.accept(recorded.edits, atNine, guard))

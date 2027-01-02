@@ -10,7 +10,7 @@ interface Read {
   readonly addressOf: (at: Link['at']) => string
 }
 const link = (artifact: string, revision: number): Link =>
-  Schema.decodeUnknownSync(Link)({
+  Schema.decodeSync(Link)({
     id: 'l_one',
     at: 'k_1',
     kind: 'derived_from',

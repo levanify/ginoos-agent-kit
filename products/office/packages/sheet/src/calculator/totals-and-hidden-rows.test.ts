@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { worked, type WorkedWorkbook } from './worked-workbook.ts'
 import type { WrittenCell } from './written-workbook.ts'
 
-const amount = (n: number) => Schema.decodeUnknownSync(Amount)(n),
+const amount = (n: number) => Schema.decodeSync(Amount)(n),
   numbers = { A1: 'Sum', A2: 1, A3: 2, A4: 4, A5: 8, A6: 16 }
 function hide(
   made: WorkedWorkbook,

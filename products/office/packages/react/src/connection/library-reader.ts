@@ -112,10 +112,10 @@ export class LibraryReader<E extends Extension = never> {
       return []
     })
   pathKnown(id: string): readonly Entry<E>[] | undefined {
-    let at = this.#entries.view().get(id),
-      path: readonly Entry<E>[] = []
+    const path: Entry<E>[] = []
+    let at = this.#entries.view().get(id)
     while (at !== undefined) {
-      path = [at, ...path]
+      path.unshift(at)
       if (at.kind === 'workspace') return path
       at = at.parent === undefined ? undefined : this.#entries.view().get(at.parent)
     }

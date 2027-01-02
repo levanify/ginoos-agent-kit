@@ -101,8 +101,10 @@ export function NarrationPanel({ view, slide }: Open & { readonly slide: string 
             {take.step === 'review' ? (
               <>
                 {take.file.type === 'video/mp4' ? (
+                  // oxlint-disable-next-line jsx-a11y/media-has-caption -- a deck keeps no words for a recording, so there is no track to show
                   <video controls playsInline src={take.url} aria-label="Camera preview" style={{ width: '100%' }} />
                 ) : (
+                  // oxlint-disable-next-line jsx-a11y/media-has-caption -- a deck keeps no words for a recording, so there is no track to show
                   <audio controls src={take.url} aria-label="Narration preview" style={{ width: '100%' }} />
                 )}
                 <p>Attaching uploads this recording to the deck. It will play on slide entry.</p>

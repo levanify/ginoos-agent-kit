@@ -42,8 +42,7 @@ export class CellPictures {
     const known = this.#kept.get(cell),
       view = this.#view()
     if (
-      known !== undefined &&
-      known.look === look &&
+      known?.look === look &&
       known.of === place.of &&
       known.inset === place.inset &&
       known.hidden === place.hidden &&

@@ -230,8 +230,7 @@ export interface Controlled {
 }
 export function controlled(doc: DocReader, link: string, near?: BlockId): Controlled | undefined {
   const here = near === undefined ? undefined : doc.find(near)
-  if (near !== undefined && here !== undefined && here.name === 'w:p' && holdsTag(here, link))
-    return { id: near, paragraph: here }
+  if (near !== undefined && here?.name === 'w:p' && holdsTag(here, link)) return { id: near, paragraph: here }
   for (const story of doc.stories)
     for (const p of paragraphsIn(
       story.blocks.flatMap((b) => (b.name === 'w:footnote' || b.name === 'w:endnote' ? elementsOf(b) : [b])),

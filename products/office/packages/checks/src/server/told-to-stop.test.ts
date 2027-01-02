@@ -71,7 +71,6 @@ it('V01 finishes a change that waits for the database when the server is told to
     const made = Schema.decodeUnknownSync(Made)(
       await (await send('create', { type: 'spreadsheet', title: 'Plan', changeId: 'g1-made' })).json(),
     )
-    let waiting: Promise<number | 'shut'> | undefined
     const change = {
       id: made.id,
       request: made.request,
@@ -82,7 +81,7 @@ it('V01 finishes a change that waits for the database when the server is told to
     }
     await own.query('begin')
     await own.query('select id from artifact for update')
-    waiting = send('edit', change).then(({ status }) => status, whenShut)
+    const waiting = send('edit', change).then(({ status }) => status, whenShut)
     await expect
       .poll(async () => (await database.ask("select 1 from pg_stat_activity where wait_event_type = 'Lock'")).length, {
         timeout: 10_000,

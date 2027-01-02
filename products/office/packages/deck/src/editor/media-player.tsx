@@ -30,6 +30,7 @@ function TrackPlayer({ clip, bytes, name, frame, bounds, index }: Track): ReactN
       >
         {video ? (
           <foreignObject x={frame.x} y={frame.y} width={frame.width} height={frame.height}>
+            {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a deck keeps no words for a recording, so there is no track to show */}
             <video
               playsInline
               preload="auto"
@@ -79,7 +80,10 @@ function TrackPlayer({ clip, bytes, name, frame, bounds, index }: Track): ReactN
           if (event.key === ' ' || event.key === 'Enter') event.stopPropagation()
         }}
       >
-        {video ? null : <audio ref={mount} preload="auto" />}
+        {video ? null : (
+          // oxlint-disable-next-line jsx-a11y/media-has-caption -- a deck keeps no words for a recording, so there is no track to show
+          <audio ref={mount} preload="auto" />
+        )}
         <button type="button" onClick={toggle}>
           {label}
           {name}

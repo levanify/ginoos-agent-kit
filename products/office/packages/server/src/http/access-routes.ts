@@ -59,7 +59,8 @@ export function accessRoutes(doors: Doors): readonly Page[] {
             ? key
             : yield* unlessShut(() =>
                 Effect.gen(function* () {
-                  return yield* people.connecting(yield* visitors.person(key))
+                  const person = yield* visitors.person(key)
+                  return yield* people.connecting(person)
                 }),
               ),
         )

@@ -15,14 +15,26 @@ export function pageImages(resources: Value | undefined, resolve: Resolve, media
       if (isRefusal(object)) return object
       const { stream, fields } = object
       if (fields.has('/OC')) return refuse('unsupported', 'Optional image membership requires a marked content group')
-      if (fields.get('/Subtype') !== '/Image' || fields.get('/Filter') !== '/DCTDecode' || fields.get('/BitsPerComponent') !== 8 || fields.get('/ColorSpace') !== '/DeviceRGB' || ['/Mask', '/SMask', '/Decode', '/DecodeParms', '/F'].some((key) => fields.has(key))) return refuse('unsupported', 'This reader supports unmasked RGB JPEG images')
-      if (stream === undefined || stream.at(-2) !== 255 || stream.at(-1) !== 217) return invalid()
+      if (
+        fields.get('/Subtype') !== '/Image' ||
+        fields.get('/Filter') !== '/DCTDecode' ||
+        fields.get('/BitsPerComponent') !== 8 ||
+        fields.get('/ColorSpace') !== '/DeviceRGB' ||
+        ['/Mask', '/SMask', '/Decode', '/DecodeParms', '/F'].some((key) => fields.has(key))
+      )
+        return refuse('unsupported', 'This reader supports unmasked RGB JPEG images')
+      if (stream?.at(-2) !== 255 || stream.at(-1) !== 217) return invalid()
       const size = pictureSize(stream)
-      if (size?.type !== 'image/jpeg' || size.across !== fields.get('/Width') || size.down !== fields.get('/Height')) return refuse('invalid', 'The PDF image and JPEG dimensions disagree')
+      if (size?.type !== 'image/jpeg' || size.across !== fields.get('/Width') || size.down !== fields.get('/Height'))
+        return refuse('invalid', 'The PDF image and JPEG dimensions disagree')
       if (size.across * size.down > 16777216) return refuse('unsupported', 'This JPEG exceeds the image size limit')
       media.set(id, { bytes: stream.slice(), type: size.type })
     }
-    return { kind: 'group', matrix: [1, 0, 0, -1, 0, 1], inside: [{ kind: 'picture', media: id, frame: { x: 0, y: 0, width: 1, height: 1 } }] }
+    return {
+      kind: 'group',
+      matrix: [1, 0, 0, -1, 0, 1],
+      inside: [{ kind: 'picture', media: id, frame: { x: 0, y: 0, width: 1, height: 1 } }],
+    }
   }
   return { image, media }
 }

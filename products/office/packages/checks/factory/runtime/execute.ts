@@ -8,6 +8,7 @@ import { run, type Ran } from './programs.ts'
 import { compiled } from './compiled.ts'
 import { InvalidRun, nativeResults } from './junit.ts'
 import { problemsIn, type Problem } from './problems.ts'
+import { passedSince } from '../../src/speed/since.ts'
 
 const ownTools = fileURLToPath(new URL('.', import.meta.url))
 interface Options {
@@ -160,7 +161,7 @@ export async function execute(
       workers,
       async ({ kind, files: group }) => {
         const output = join(folder, String(total.groups++) + '.xml')
-        const seconds = Math.floor((deadline - performance.now()) / 1000)
+        const seconds = Math.floor(-passedSince(deadline) / 1000)
         if (seconds <= 0) throw new InvalidRun('Test process timed out')
         const result = await run(
           process.execPath,

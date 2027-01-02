@@ -55,6 +55,7 @@ const isDiskRefused = Schema.is(DiskRefused)
 export const asItCame = <T, E, R>(
   work: Effect.Effect<T, E | DiskRefused, R>,
 ): Effect.Effect<T, Exclude<E, DiskRefused>, R> => {
+  // oxlint-disable-next-line kit/no-or-die -- a program with promises gets the error of the disk itself, as Node gives it
   const itself = Effect.catchIf(work, isDiskRefused, ({ cause }) => Effect.die(cause))
   return itself
 }
@@ -64,7 +65,7 @@ export const doorShut = (said: string): DoorShut => {
   return new DoorShut({ message: said, reason, names: names.join(':') })
 }
 export const isClash = (error: unknown): boolean =>
-  error instanceof DatabaseError && ['40P01', '40001', '23505'].includes(error.code)
+  Schema.is(DatabaseError)(error) && ['40P01', '40001', '23505'].includes(error.code)
 
 export type Report = (error: unknown) => void
 export const reporting =

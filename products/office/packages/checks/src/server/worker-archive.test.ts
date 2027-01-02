@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { it, expect } from 'vitest'
 import { Schema } from 'effect'
 import { giving } from '@office/core'
+import { bringSharedSettings } from '../../factory/runtime/shared-settings.ts'
 import { version } from './release-version.ts'
 
 it('V01 ships the private Compose worker and its dependencies without exposing them as SDK exports [cap:WORK-H4]', async () => {
@@ -14,8 +15,9 @@ it('V01 ships the private Compose worker and its dependencies without exposing t
   const folder = await mkdtemp(join(tmpdir(), 'office-worker-package-'))
   const run = promisify(execFile)
   try {
-    for (const part of ['packaging', 'app/package.json', 'LICENSE', 'NOTICE', 'tsconfig.base.json', 'effect.json'])
+    for (const part of ['packaging', 'app/package.json', 'LICENSE', 'NOTICE', 'tsconfig.base.json'])
       await cp(join(root, part), join(folder, part), { recursive: true, filter: (file) => !file.endsWith('/dist') })
+    await bringSharedSettings({ repository: root, commit: 'HEAD' }, folder)
     for (const part of ['node_modules', 'app/node_modules']) await symlink(join(root, part), join(folder, part))
     for (const name of ['core', 'ooxml', 'draw', 'sheet', 'deck', 'doc', 'react', 'server']) {
       const dir = join(folder, 'packages', name)

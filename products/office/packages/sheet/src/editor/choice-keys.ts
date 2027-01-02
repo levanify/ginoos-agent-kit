@@ -116,7 +116,7 @@ export function orderOfPlace(book: WorkbookReader, at: string): PlaceInFile | un
       : [cells.pick.from.row, cells.pick.from.column]
   return {
     order: [book.sheets.indexOf(sheet), ...order],
-    names: [book.addressOf(Schema.decodeUnknownSync(UserText)(at)) ?? sheet.name],
+    names: [book.addressOf(Schema.decodeSync(UserText)(at)) ?? sheet.name],
   }
 }
 export interface Start {

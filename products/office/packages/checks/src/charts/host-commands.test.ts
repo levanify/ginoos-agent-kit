@@ -51,12 +51,12 @@ function linked(artifact: string, address: string): LinkedRange {
           : [8, 9]
   const rows = values.map((value): readonly LinkedValue[] => [
     typeof value === 'string'
-      ? { kind: 'text', text: Schema.decodeUnknownSync(UserText)(value) }
-      : { kind: 'number', number: Schema.decodeUnknownSync(Amount)(value) },
+      ? { kind: 'text', text: Schema.decodeSync(UserText)(value) }
+      : { kind: 'number', number: Schema.decodeSync(Amount)(value) },
   ])
   return {
-    artifact: Schema.decodeUnknownSync(ArtifactId)(artifact),
-    address: Schema.decodeUnknownSync(Address)(address),
+    artifact: Schema.decodeSync(ArtifactId)(artifact),
+    address: Schema.decodeSync(Address)(address),
     revision: 1,
     mark: address,
     format: undefined,

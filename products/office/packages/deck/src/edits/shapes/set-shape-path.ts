@@ -26,7 +26,7 @@ interface VertexChange {
 }
 function revised(region: readonly Contour[], edit: VertexChange) {
   const contour = region[edit.contour]
-  if (!contour || !contour.vertices[edit.vertex]) return undefined
+  if (!contour?.vertices[edit.vertex]) return undefined
   const ring = [...contour.vertices]
   if (edit.operation === 'remove') ring.splice(edit.vertex, 1)
   else if (edit.point !== undefined) {

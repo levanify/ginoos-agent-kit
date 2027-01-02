@@ -68,7 +68,7 @@ function passive(run: (sessionHost: SessionHost) => void) {
 
 function insert(pack: OfficePackage, part: string, before: string, content: string, type?: string) {
   const xml = pack.text(part)
-  if (xml === undefined || !xml.includes(before)) throw new Error('Missing insertion point in ' + part)
+  if (!xml?.includes(before)) throw new Error('Missing insertion point in ' + part)
   pack.setBytes(part, bytesOfText(xml.replace(before, content + before)), type)
 }
 

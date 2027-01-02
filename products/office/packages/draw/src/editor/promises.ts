@@ -35,9 +35,9 @@ type Movie = Omit<movies.MovieRequest, 'paint'> & {
   readonly life: Lifetime
 }
 const closed = (life: Lifetime): Effect.Effect<undefined> =>
-  Effect.callback((resume) => Effect.sync(life.until(() => resume(Effect.succeed(undefined)))))
+  Effect.callback((resume) => Effect.sync(life.until(() => resume(Effect.undefined))))
 export const rested = (life: Lifetime, milliseconds: number): Promise<void> =>
-  answered(Effect.raceFirst(closed(life), Effect.sleep(milliseconds)))
+  answered(Effect.timeoutOrElse(closed(life), { duration: milliseconds, orElse: () => Effect.void }))
 export const writesMovies = (
   size: Pick<Movie, 'width' | 'height' | 'framesPerSecond'>,
   sound: boolean,

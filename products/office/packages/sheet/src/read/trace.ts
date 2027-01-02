@@ -386,7 +386,7 @@ export function traceOf(book: WorkbookReader, { place, after, limit, only }: Tra
     end = from + limit,
     spot = place === undefined ? undefined : spotAt(book, place)
   if (place !== undefined && spot === undefined) return notThere(book, place)
-  if (spot === undefined || spot.whole !== 'cells') {
+  if (spot?.whole !== 'cells') {
     const all = everyNumber(book, only, spot?.sheet)
     return {
       sources: all.slice(from, end),

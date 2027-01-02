@@ -141,7 +141,7 @@ describe('files that are not quite right', () => {
     expect(valueAt(book, 'A1')).toBe(1)
     if (first === undefined) throw new Error('There is always one style')
     put(book, 'A1', {
-      style: book.numberOfStyle({ ...first, numberFormat: Schema.decodeUnknownSync(UserText)('0.00') }),
+      style: book.numberOfStyle({ ...first, numberFormat: Schema.decodeSync(UserText)('0.00') }),
     })
     const saved = written(book).bytes,
       again = opened(saved)

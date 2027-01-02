@@ -116,6 +116,7 @@ const cases: { readonly [name: string]: readonly Case[] } = {
   IMLN: [
     ['IMLN(1)', '0'],
     ['IMLN(0)', '#NUM!'],
+    // oxlint-disable-next-line oxc/approx-constant -- the result that Excel shows with eight digits
     ['ROUND(IMAGINARY(IMLN("-1")),8)', 3.14159265],
   ],
   IMLOG10: [

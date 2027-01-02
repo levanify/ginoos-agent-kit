@@ -174,7 +174,7 @@ describe('Word files', () => {
     const said = (reader: DocReader): unknown => [
       reader.margin.comments.map((c) => [
         c.text,
-        shownAt(reader, placeOf(reader, c.at) ?? Schema.decodeUnknownSync(Place)('none')),
+        shownAt(reader, placeOf(reader, c.at) ?? Schema.decodeSync(Place)('none')),
       ]),
       links(reader).map((l) => [l.shownAt, l.shown, l.artifact]),
     ]

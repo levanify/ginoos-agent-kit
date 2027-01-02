@@ -67,8 +67,8 @@ describe('our own saved form', () => {
     put(book, 'J1', {
       typed: 'red bold',
       rich: [
-        { text: Schema.decodeUnknownSync(UserText)('red ') },
-        { text: Schema.decodeUnknownSync(UserText)('bold'), font: { bold: true } },
+        { text: Schema.decodeSync(UserText)('red ') },
+        { text: Schema.decodeSync(UserText)('bold'), font: { bold: true } },
       ],
     })
     const saved = saveSnapshot(book),
@@ -165,15 +165,15 @@ describe('a new workbook', () => {
     const [sheet] = book.sheets
     if (sheet === undefined) throw new Error('It has a sheet')
     book.putRowSize(sheet.id, rowKey(2), {
-      size: Schema.decodeUnknownSync(Amount)(40),
+      size: Schema.decodeSync(Amount)(40),
       hidden: false,
-      level: Schema.decodeUnknownSync(Amount)(0),
+      level: Schema.decodeSync(Amount)(0),
       folded: false,
     })
     book.putColumnSize(sheet.id, columnKey(2), {
-      size: Schema.decodeUnknownSync(Amount)(25),
+      size: Schema.decodeSync(Amount)(25),
       hidden: false,
-      level: Schema.decodeUnknownSync(Amount)(1),
+      level: Schema.decodeSync(Amount)(1),
       folded: false,
     })
     const saved = written(book).bytes,

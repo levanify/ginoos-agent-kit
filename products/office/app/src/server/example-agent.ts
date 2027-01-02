@@ -241,7 +241,7 @@ export class ExampleAgent {
   }
   #wholePlace(id: string, place: string, revision: number) {
     return Effect.gen({ self: this }, function* () {
-      let looks: readonly Reply[] = []
+      const looks: Reply[] = []
       for (let after: string | undefined; ;) {
         const look = yield* this.#do('fetch', {
           id,
@@ -251,7 +251,7 @@ export class ExampleAgent {
           limit: 500,
           ...(after === undefined ? {} : { after }),
         })
-        looks = [...looks, look]
+        looks.push(look)
         after = look.next
         if (after === undefined) return looks
       }
@@ -335,7 +335,8 @@ export class ExampleAgent {
           }),
         })
       if (answer.status === 409 && exact !== undefined) {
-        if (Result.isSuccess(readAs(changedSince, yield* outside(() => answer.json()))))
+        const answered: unknown = yield* outside(() => answer.json())
+        if (Result.isSuccess(readAs(changedSince, answered)))
           return yield* new ChatFailure({ message: exact === 'creation' ? changedDuringCreation : staleSelection })
         return yield* new ChatFailure({
           message: 'Office could not apply the edit. Check the selection and try again.',
@@ -343,9 +344,8 @@ export class ExampleAgent {
       }
       if (!answer.ok)
         return yield* Effect.die(new Error(`${action} was refused: ${yield* outside(() => answer.text())}`))
-      const reply = yield* Schema.decodeUnknownEffect(Reply)(yield* outside(() => answer.json())).pipe(
-        Effect.catchTag('SchemaError', (error) => Effect.die(error)),
-      )
+      const sent: unknown = yield* outside(() => answer.json())
+      const reply = yield* Schema.decodeUnknownEffect(Reply)(sent)
       if (this.#request === undefined && reply.request !== undefined) {
         this.#request = reply.request
         this.#say({ kind: 'request', request: reply.request })

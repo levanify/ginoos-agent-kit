@@ -7,8 +7,8 @@ it('T13 validates document cell span replies while accepting legacy inspection r
   const entry = { id: 'k_1', place: 'table 1 B3', kind: 'table cell', text: 'North' }
   const span = { table: 'k_2', anchor: 'B3', rowSpan: 2, columnSpan: 3, future: true }
   const reply = [{ ...entry, documentCell: span }]
-  expect(Schema.decodeUnknownSync(inspectedObjects)([entry])).toEqual([entry])
-  expect(Schema.decodeUnknownSync(inspectedObjects)(reply)).toEqual(reply)
+  expect(Schema.decodeSync(inspectedObjects)([entry])).toEqual([entry])
+  expect(Schema.decodeSync(inspectedObjects)(reply)).toEqual(reply)
   for (const change of [
     { rowSpan: 0 },
     { columnSpan: -1 },

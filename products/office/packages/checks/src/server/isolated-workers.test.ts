@@ -33,19 +33,19 @@ it('V11 gives each packaged file worker its own capped offline service and priva
     const slot = services[name]
     expect(slot).toMatchObject({
       network_mode: 'none',
-      mem_limit: '${OFFICE_WORKER_MEMORY:-2048}m',
-      memswap_limit: '${OFFICE_WORKER_MEMORY:-2048}m',
+      mem_limit: `\${OFFICE_WORKER_MEMORY:-2048}m`,
+      memswap_limit: `\${OFFICE_WORKER_MEMORY:-2048}m`,
       read_only: true,
       security_opt: ['no-new-privileges:true'],
       cap_drop: ['ALL'],
       volumes: [name + ':/worker'],
     })
-    expect(slot?.['environment']).toEqual({ OFFICE_RUST_ENGINE: '${OFFICE_RUST_ENGINE:-}' })
+    expect(slot?.['environment']).toEqual({ OFFICE_RUST_ENGINE: `\${OFFICE_RUST_ENGINE:-}` })
     expect(slot?.['ports']).toBeUndefined()
     expect(services['server']?.['volumes']).toContain(name + ':/workers/' + name + ':ro')
   }
   expect(services['server']?.['environment']).toMatchObject({
     OFFICE_ISOLATED_WORKERS: 'required',
-    OFFICE_WORKER_MEMORY: '${OFFICE_WORKER_MEMORY:-2048}',
+    OFFICE_WORKER_MEMORY: `\${OFFICE_WORKER_MEMORY:-2048}`,
   })
 })

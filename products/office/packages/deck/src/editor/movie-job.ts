@@ -5,7 +5,8 @@ import type { DeckView } from './deck-view.ts'
 import { renderMovie, type MovieChoice } from './movie-render.ts'
 
 export type MovieState =
-  { readonly step: 'idle'; readonly said: string } | { readonly step: 'working'; readonly share: number }
+  | { readonly step: 'idle'; readonly said: string }
+  | { readonly step: 'working'; readonly share: number }
 function titleOf(title: string): string {
   const name = title.replace(/[\\/:*?"<>|]/g, ' ').trim()
   return name === '' ? 'Deck' : name

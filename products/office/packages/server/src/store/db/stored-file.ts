@@ -44,14 +44,16 @@ export function filesOnDisk(root: string): FileStore {
     get: (organisation, path) =>
       Effect.gen(function* () {
         const at = yield* within(organisation, path)
-        return new Uint8Array(yield* onDisk(() => readFile(at)))
+        const bytes = yield* onDisk(() => readFile(at))
+        return new Uint8Array(bytes)
       }),
     writtenBefore: (organisation, moment) =>
       Stream.unwrap(
         Effect.gen(function* () {
           const home = yield* homeOf(organisation)
           yield* onDisk(() => mkdir(home, { recursive: true }))
-          return Stream.fromAsyncIterable(yield* onDisk(() => opendir(home, { recursive: true })), diskRefused)
+          const folder = yield* onDisk(() => opendir(home, { recursive: true }))
+          return Stream.fromAsyncIterable(folder, diskRefused)
         }),
       ).pipe(
         Stream.filter((entry) => entry.isFile()),
@@ -92,7 +94,8 @@ export function filesInBucket(bucket: Bucket): FileStore {
     putAt,
     get: (organisation, path) =>
       Effect.gen(function* () {
-        const bytes = yield* bucket.read(yield* within(organisation, path))
+        const file = yield* within(organisation, path)
+        const bytes = yield* bucket.read(file)
         if (bytes === undefined)
           return yield* Effect.die(new Error(`The bucket ${bucket.name} does not have files/${path}`))
         return bytes

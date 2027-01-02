@@ -74,8 +74,10 @@ const found = Effect.fn('found')(function* (
       return refuse('invalid', 'This is a file. Only a workspace or a folder has items')
     case 'approval':
       return refuse('invalid', 'Name the ID of the approval')
-    case 'draft':
-      return here(yield* readDraft(work, call, about, input))
+    case 'draft': {
+      const draft = yield* readDraft(work, call, about, input)
+      return here(draft)
+    }
     case 'presentation': {
       if (about.draft !== undefined || input.revision !== undefined || about.row.gone)
         return refuse('invalid', 'Choose the current deck')
@@ -103,9 +105,9 @@ const found = Effect.fn('found')(function* (
     case 'history': {
       const denied = needs(role, 'editor')
       if (denied) return denied
-      return input.place === undefined
-        ? here(yield* history(work, about, input))
-        : yield* authorHistory(work, about, input, input.place)
+      if (input.place !== undefined) return yield* authorHistory(work, about, input, input.place)
+      const changes = yield* history(work, about, input)
+      return here(changes)
     }
     case 'comparison':
       return yield* comparison(work, about, input)

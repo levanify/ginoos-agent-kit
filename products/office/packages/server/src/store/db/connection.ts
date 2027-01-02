@@ -103,8 +103,8 @@ export interface Holder {
 const mostHolders = 20_000,
   secondsToTakeBack = 3,
   longerForWork = 5
-const notTakenBack = Effect.suspend(() =>
-  Effect.fail(new DatabaseError({ message: 'The database did not take the work back in time', code: '' })),
+const notTakenBack = Effect.failSync(
+  () => new DatabaseError({ message: 'The database did not take the work back in time', code: '' }),
 )
 
 const explained = (error: DatabaseError): DatabaseError | DoorShut =>

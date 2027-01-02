@@ -18,17 +18,14 @@ const start = Effect.gen(function* () {
       message: 'The app is not built yet. Run pnpm --filter @office/app build, then start again',
     })
   const trial = here['OFFICE_TRIAL_FILE'],
-    plans =
+    words =
       trial === undefined
         ? undefined
-        : yield* trialIn(
-            yield* Effect.mapError(
-              textOf(trial),
-              ({ cause }) =>
-                new CannotStart({ message: 'The file that OFFICE_TRIAL_FILE names cannot be read', cause }),
-            ),
-            tell,
-          )
+        : yield* Effect.mapError(
+            textOf(trial),
+            ({ cause }) => new CannotStart({ message: 'The file that OFFICE_TRIAL_FILE names cannot be read', cause }),
+          ),
+    plans = words === undefined ? undefined : yield* trialIn(words, tell)
   const port = Number(filledIn(here, 'PORT') ?? 4100)
   return yield* startLocally({
     ...providers,

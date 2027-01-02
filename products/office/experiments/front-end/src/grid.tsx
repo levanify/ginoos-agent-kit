@@ -8,9 +8,13 @@ interface Open { readonly view: View }
 const list = (count: number) => Array.from({ length: count }, (_, i) => i)
 const named = (view: View, id: CellId) => `${view.name}-${id}`
 
-export function ReaderCell({ view, id }: { readonly view: View; readonly id: CellId }) { const text = useCell(view.file, id), chosen = useIsChosen(view.file, id); return <td role="gridcell" id={named(view, id)} aria-selected={chosen}>{text}</td> }
+export function ReaderCell({ view, id }: { readonly view: View; readonly id: CellId }) { const text = useCell(view.file, id), chosen = useIsChosen(view.file, id); return <td
+  // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- the table has the role presentation, so each line and cell has to say what it is
+  role="gridcell" id={named(view, id)} aria-selected={chosen}>{text}</td> }
 /** A line of the copy stays, and shows another row when the view has moved. */
-export function ReaderRow({ view, line }: Open & { readonly line: number }) { const row = useRow(view, line); return <tr role="row" aria-rowindex={row + 1}>{list(view.file.columns).map((c) => <ReaderCell key={c} view={view} id={cellId(row, c)} />)}</tr> }
+export function ReaderRow({ view, line }: Open & { readonly line: number }) { const row = useRow(view, line); return (
+  // oxlint-disable-next-line jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- the table has the role presentation, so each line and cell has to say what it is
+  <tr role="row" aria-rowindex={row + 1}>{list(view.file.columns).map((c) => <ReaderCell key={c} view={view} id={cellId(row, c)} />)}</tr>) }
 export function ReaderCopy({ view }: Open) { return <table role="presentation"><tbody role="presentation">{list(view.shown).map((line) => <ReaderRow key={line} view={view} line={line} />)}</tbody></table> }
 export function FormulaBar({ file }: { readonly file: OpenFile }) { const doing = useDoing(file), shown = useCell(file, doing.at); return <output>{doing.kind === 'typing' ? doing.text : shown}</output> }
 const reasons = { locked: 'someone else is typing there', deleted: 'that cell was deleted', refused: 'the server did not accept it' } as const
@@ -19,7 +23,7 @@ export function Question({ file }: { readonly file: OpenFile }) {
   // A click beside the question would take the keyboard away from it.
   const stay = (event: MouseEvent) => { if (event.target === event.currentTarget) event.preventDefault() }
   const leave = () => { file.do({ kind: 'leave', id: asked.id }) }
-  return <dialog key={asked.id} ref={asQuestion} tabIndex={-1} aria-label="Not saved" onMouseDown={stay} onClose={({ currentTarget }) => { if (!currentTarget.open) leave() }}><p>{`"${asked.text}" was not saved: ${reasons[asked.why]}`}</p><button onClick={leave}>Leave it out</button><button disabled={!mayReturn} onClick={() => { file.do({ kind: 'putIn', id: asked.id, at: asked.at }) }}>Type it again</button></dialog>
+  return <dialog key={asked.id} ref={asQuestion} tabIndex={-1} aria-label="Not saved" onMouseDown={stay} onClose={({ currentTarget }) => { if (!currentTarget.open) leave() }}><p>{`"${asked.text}" was not saved: ${reasons[asked.why]}`}</p><button type="button" onClick={leave}>Leave it out</button><button type="button" disabled={!mayReturn} onClick={() => { file.do({ kind: 'putIn', id: asked.id, at: asked.at }) }}>Type it again</button></dialog>
 }
 /** It follows the chosen cell, and what is inside it does not. */
 export function Keys({ view, children }: Open & { readonly children: ReactNode }) {

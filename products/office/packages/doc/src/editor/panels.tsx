@@ -83,6 +83,7 @@ export function Panels({ view }: Open): ReactNode {
     <div
       data-round="bar"
       className="ao-panel-room"
+      role="presentation"
       onKeyDown={(event) => {
         pressedInPanel(view, event)
       }}

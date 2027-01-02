@@ -11,7 +11,7 @@ const quote = 34,
   few = 24
 const blank = (c: number): boolean => c <= 32
 const endsName = (c: number): boolean =>
-  c !== c || c <= 32 || c === quote || c === 38 || c === apostrophe || c === slash || (c >= less && c <= close)
+  !(c > 32) || c === quote || c === 38 || c === apostrophe || c === slash || (c >= less && c <= close)
 const said = (text: string, from: number, to: number): string => text.slice(from, Math.min(to, from + 40))
 
 class Scan {

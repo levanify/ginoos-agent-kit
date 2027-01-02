@@ -102,9 +102,9 @@ export class TryDeck {
       this.#linked === undefined
         ? undefined
         : {
-            artifact: Schema.decodeUnknownSync(ArtifactId)(id),
-            address: Schema.decodeUnknownSync(Address)(address),
-            rows: [[{ kind: 'number', number: Schema.decodeUnknownSync(Amount)(this.#linked.number) }]],
+            artifact: Schema.decodeSync(ArtifactId)(id),
+            address: Schema.decodeSync(Address)(address),
+            rows: [[{ kind: 'number', number: Schema.decodeSync(Amount)(this.#linked.number) }]],
             shown: [[this.#linked.shown]],
             format: this.#linked.format,
             revision: 2,

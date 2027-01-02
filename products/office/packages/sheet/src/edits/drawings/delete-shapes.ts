@@ -26,7 +26,7 @@ export const deleteShapes = defineEdit<WorkbookReader, Workbook>()({
   stored: record({ shapes: listOf(DrawingId) }),
   refuses: ['deleted', 'not_allowed'],
   resolve: (book, { shapes, sheet }) => {
-    const found = new Set<typeof DrawingId.Type>()
+    const found = new Set<DrawingId>()
     for (const name of shapes) {
       const own = drawingAt(book, name, () => true, 'drawing'),
         on =

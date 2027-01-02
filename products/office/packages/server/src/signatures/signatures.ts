@@ -224,13 +224,14 @@ const checkOne = (pack: OfficePackage, path: string): Result.Result<Checked, Not
     }
   })
 const isDamaged = (error: unknown): boolean =>
-  error instanceof BrokenXml || error instanceof NotAnOfficeFile || error instanceof URIError || isCoded(error)
+  Schema.is(BrokenXml)(error) || Schema.is(NotAnOfficeFile)(error) || error instanceof URIError || isCoded(error)
 const checkedOr = (pack: OfficePackage, path: string): Effect.Effect<Checked> => {
   const unknown: Checked = { state: 'unknown' }
   return Effect.fromResult(reading(() => checkOne(pack, path))).pipe(
     Effect.flatMap(Effect.fromResult),
     Effect.catchTags({
       NotChecked: () => Effect.succeed(unknown),
+      // oxlint-disable-next-line kit/no-or-die -- damage is named in isDamaged, so any other error is a bug of ours
       Unreadable: ({ cause }) => (isDamaged(cause) ? Effect.succeed(unknown) : Effect.die(cause)),
     }),
   )
@@ -260,12 +261,16 @@ export const signaturesInWords = (bytes: Uint8Array): Effect.Effect<readonly str
       }),
     )
     const said: string[] = []
-    for (const path of paths.slice(0, mostSignatures)) said.push(inWords(yield* checkedOr(pack, path)))
+    for (const path of paths.slice(0, mostSignatures)) {
+      const checked = yield* checkedOr(pack, path)
+      said.push(inWords(checked))
+    }
     return paths.length > mostSignatures
       ? [...said, `${paths.length - mostSignatures} more signatures were not checked`]
       : said
   }).pipe(
     Effect.catchTag('Unreadable', ({ cause }) =>
-      cause instanceof NotAnOfficeFile ? Effect.succeed([]) : Effect.die(cause),
+      // oxlint-disable-next-line kit/no-or-die -- a file of another kind is answered, and any other error is a bug of ours
+      Schema.is(NotAnOfficeFile)(cause) ? Effect.succeed([]) : Effect.die(cause),
     ),
   )

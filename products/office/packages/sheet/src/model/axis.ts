@@ -96,7 +96,7 @@ export class Axis<Name extends string> implements AxisReader<Name> {
     const spare: Run<Name>[] = []
     for (let left = runs.reduce((n, run) => n + run.count, 0); left > 0;) {
       const end = this.#here.at(-1),
-        run = end !== undefined && end.count === 1 ? this.#here.at(-2) : end
+        run = end?.count === 1 ? this.#here.at(-2) : end
       if (run === undefined || end === undefined) break
       const most = run === end ? run.count - 1 : run.count,
         taken = Math.min(left, most)

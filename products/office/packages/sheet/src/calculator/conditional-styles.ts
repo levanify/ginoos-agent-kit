@@ -17,6 +17,13 @@ const joinedBorders = (own: Borders, rule: Borders | undefined): Borders =>
   rule === undefined
     ? own
     : { ...own, ...Object.fromEntries(Object.entries(rule).filter(([, line]) => line !== undefined)) }
+const ruledFont = (
+  own: CellStyle['font'],
+  { font = {}, fontColour }: NonNullable<FormatRule['style']>,
+): CellStyle['font'] => {
+  const { bold = own.bold, italic = own.italic, strike = own.strike, underline = own.underline } = font
+  return { ...own, bold, italic, strike, underline, ...(fontColour === undefined ? {} : { colour: fontColour }) }
+}
 interface Palette {
   readonly colour: (value: Colour | undefined) => string | undefined
 }
@@ -236,20 +243,7 @@ export class ConditionalStyles<Bar = never, Icon = never> {
       edges: Borders | undefined
     for (const { style: next } of [...rules].reverse()) {
       if (next === undefined) continue
-      const {
-        bold = font.bold,
-        italic = font.italic,
-        strike = font.strike,
-        underline = font.underline,
-      } = next.font ?? {}
-      font = {
-        ...font,
-        bold,
-        italic,
-        strike,
-        underline,
-        ...(next.fontColour === undefined ? {} : { colour: next.fontColour }),
-      }
+      font = ruledFont(font, next)
       if (next.fill !== undefined && next.fill.pattern !== 'none') ownFill = next.fill
       edges = edges === undefined ? next.borders : joinedBorders(edges, next.borders)
       numberFormat = next.numberFormat ?? numberFormat

@@ -15,6 +15,7 @@ import {
   type Company,
   type Place,
 } from './test-office.ts'
+import { ageOf } from '../speed/since.ts'
 
 const revisionsSaid = (live: LivePerson): readonly (number | undefined)[] => [
   ...new Set(live.heard.flatMap((m) => (m.kind === 'now' ? [m.revision] : []))),
@@ -56,7 +57,7 @@ describe('two servers of one product', () => {
       began = Date.now()
     await leaves(one, acme, 'vic')
     expect(await live.next('closed')).toEqual({ kind: 'closed', why: 'no_access' })
-    expect(Date.now() - began).toBeLessThan(1_000)
+    expect(ageOf(began)).toBeLessThan(1_000)
   }, 60_000)
   it('P03 sends nothing more from a server that cannot hear the others, before it has asked', async () => {
     const { live, id } = await opened('zoe')

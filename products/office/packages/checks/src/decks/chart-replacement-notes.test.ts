@@ -12,8 +12,8 @@ const labels = ['Q1', 'Q2', 'Q3', 'Q4'],
 const linked: Context['linked'] = (id, address) => {
   const data = address === 'Model!A2' ? [name] : address === 'Model!B1:E1' ? labels : values
   return {
-    artifact: Schema.decodeUnknownSync(ArtifactId)(id),
-    address: Schema.decodeUnknownSync(Address)(address),
+    artifact: Schema.decodeSync(ArtifactId)(id),
+    address: Schema.decodeSync(Address)(address),
     revision: 2,
     old: false,
     mark: 'm',
@@ -21,8 +21,8 @@ const linked: Context['linked'] = (id, address) => {
     rows: [
       data.map((v) =>
         typeof v === 'number'
-          ? { kind: 'number', number: Schema.decodeUnknownSync(Amount)(v) }
-          : { kind: 'text', text: Schema.decodeUnknownSync(UserText)(v) },
+          ? { kind: 'number', number: Schema.decodeSync(Amount)(v) }
+          : { kind: 'text', text: Schema.decodeSync(UserText)(v) },
       ),
     ],
     shown: [data.map(String)],

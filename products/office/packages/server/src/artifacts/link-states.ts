@@ -117,9 +117,10 @@ export const lostIn = Effect.fn('lostIn')(function* (
       older: draft === undefined && revision !== undefined && revision < about.row.revision ? revision : undefined,
     },
     lost: string[] = []
-  for (const [source, links] of Map.groupBy(yield* linksOf(work, about, into), (l) => l.artifact)) {
+  const all = yield* linksOf(work, about, into)
+  for (const [source, links] of Map.groupBy(all, (l) => l.artifact)) {
     const its = yield* work.tx.one(artifact.one, { id: source }),
-      shut = its !== undefined && its.role === null && work.asking.who !== undefined
+      shut = its?.role === null && work.asking.who !== undefined
     if (into.older === undefined && (its === undefined || its.gone)) {
       lost.push(...links.map((l) => l.id))
       continue

@@ -11,7 +11,8 @@ interface Pair {
   readonly match: 'id' | 'name'
 }
 export type MorphTarget =
-  { readonly from: string; readonly match: 'id' | 'name' } | { readonly from: null; readonly match: 'fade' }
+  | { readonly from: string; readonly match: 'id' | 'name' }
+  | { readonly from: null; readonly match: 'fade' }
 function identity(shape: ShapeView): string {
   const about = aboutShape(shape.element)
   const guid =

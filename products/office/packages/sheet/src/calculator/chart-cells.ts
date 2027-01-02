@@ -257,32 +257,20 @@ export function boxesOf(
 export function cellsOf(book: WorkbookReader, text: string, reading: Reading): CellBlock | undefined {
   const parts = boxesOf(book, text)
   if (parts === undefined) return undefined
-  const [first, ...rest] = parts.map(({ sheet, box }) => oneBlock(book, sheet, box, () => undefined, reading))
-  if (first === undefined || rest.length === 0) return first
-  const down =
-    [first, ...rest].every((b) => b.values[0]?.length === 1) && [first, ...rest].some((b) => b.values.length > 1)
-  return rest.reduce(
-    (a, b): CellBlock =>
-      down
-        ? {
-            ...a,
-            values: [...a.values, ...b.values],
-            formats: [...a.formats, ...b.formats],
-            rowKeys: undefined,
-            old: a.old + b.old,
-            missing: a.missing + b.missing,
-          }
-        : {
-            ...a,
-            values: [[...a.values.flat(), ...b.values.flat()]],
-            formats: [[...a.formats.flat(), ...b.formats.flat()]],
-            rowKeys: undefined,
-            columnKeys: undefined,
-            old: a.old + b.old,
-            missing: a.missing + b.missing,
-          },
-    first,
-  )
+  const all = parts.map(({ sheet, box }) => oneBlock(book, sheet, box, () => undefined, reading)),
+    [first] = all
+  if (first === undefined || all.length === 1) return first
+  const added = {
+      ...first,
+      rowKeys: undefined,
+      old: all.reduce((sum, b) => sum + b.old, 0),
+      missing: all.reduce((sum, b) => sum + b.missing, 0),
+    },
+    values = all.flatMap((b) => b.values),
+    formats = all.flatMap((b) => b.formats)
+  return all.every((b) => b.values[0]?.length === 1) && all.some((b) => b.values.length > 1)
+    ? { ...added, values, formats }
+    : { ...added, values: [values.flat()], formats: [formats.flat()], columnKeys: undefined }
 }
 
 export const chartTheme = ({ theme }: Pick<WorkbookReader, 'theme'>): ChartTheme => ({

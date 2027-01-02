@@ -17,12 +17,13 @@ import {
 } from '../server/test-office.ts'
 import { goesLive } from '../server/live-person.ts'
 import { sharesWith } from './marked-files.ts'
+import { passedSince } from '../speed/since.ts'
 
 const missing = `a_${'z'.repeat(32)}`
 const took = async (go: () => Promise<unknown>): Promise<number> => {
   const began = performance.now()
   await go()
-  return performance.now() - began
+  return passedSince(began)
 }
 const middle = (all: readonly number[]): number => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0
 describe('a file that somebody may not open, in the keeper of open files', () => {
