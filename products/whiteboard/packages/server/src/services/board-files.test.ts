@@ -1,6 +1,6 @@
 import { layerFrom } from "@agent-access/client/effect";
-import { Database, Files } from "@agent-kit/database/effect";
-import { testDatabase } from "@agent-kit/database/testing";
+import { Database, Files } from "@miso-agent-stack/database/effect";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { agentFor, crew } from "../crew.ts";

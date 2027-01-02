@@ -1,5 +1,5 @@
 /** MCP over stdio, for one member of a CRM that runs without Agent Access. */
-import { runProduct, serveStdio } from "@agent-kit/product/effect/node";
+import { runProduct, serveStdio } from "@miso-agent-stack/product/effect/node";
 import { Context, Effect, Layer, Redacted } from "effect";
 import { alone, databaseHere } from "./live.ts";
 import { throughToken } from "./people.ts";

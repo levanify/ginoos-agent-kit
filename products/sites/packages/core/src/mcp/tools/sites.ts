@@ -1,6 +1,6 @@
-import { isAbout } from "@agent-kit/product/effect";
-import { int, withDefault } from "@agent-kit/product/effect/schema";
 import { describeAccess, MANIFEST_PATH, parseManifest } from "@agent-sites/format";
+import { isAbout } from "@miso-agent-stack/product/effect";
+import { int, withDefault } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema, Struct } from "effect";
 import { Data, type FileChange, Sites, type SiteWithRole, Sources } from "../../contracts.ts";
 import { refuse, type SiteError } from "../../errors.ts";

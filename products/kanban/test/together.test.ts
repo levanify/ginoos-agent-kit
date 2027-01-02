@@ -3,8 +3,8 @@
  * it is hosted. In memory there is one, and requests still come between the reads and writes of others.
  */
 import assert from "node:assert/strict";
-import { openDatabase } from "@agent-kit/database";
-import { atEnd } from "@agent-kit/testing";
+import { openDatabase } from "@miso-agent-stack/database";
+import { atEnd } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { type Edit, Kanban, KanbanError, type Session } from "../src/index.ts";
 import { MIGRATIONS } from "../src/schema.ts";

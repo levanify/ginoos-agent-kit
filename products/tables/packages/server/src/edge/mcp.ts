@@ -1,5 +1,5 @@
 /** The address for agents. The product answers every message, and says what is wrong with one in the words of its clients. */
-import { mcpRoute, type Route } from "@agent-kit/product/effect";
+import { mcpRoute, type Route } from "@miso-agent-stack/product/effect";
 import { Effect, Result, Schema } from "effect";
 import { notJson, paramsIn } from "../actions/reading.ts";
 import { Sent } from "./answers.ts";

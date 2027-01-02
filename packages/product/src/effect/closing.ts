@@ -4,8 +4,8 @@ import { Context, Effect } from "effect";
 export interface Part {
   readonly name: string;
 }
-/** `@agent-kit/database` knows it by the same name, without using this package. */
-export const Closing = Context.Reference<Set<Part>>("@agent-kit/Closing", {
+/** `@miso-agent-stack/database` knows it by the same name, without using this package. */
+export const Closing = Context.Reference<Set<Part>>("@miso-agent-stack/Closing", {
   defaultValue: () => new Set(),
 });
 /**

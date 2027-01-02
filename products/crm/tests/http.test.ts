@@ -1,7 +1,7 @@
 /** What HTTP adds to the tools: lists that can be narrowed, imports, the OpenAPI document and who asks. */
 import assert from "node:assert/strict";
 import { get } from "node:http";
-import { failOnce } from "@agent-kit/database/testing";
+import { failOnce } from "@miso-agent-stack/database/testing";
 import { test } from "vitest";
 import { type Filter, kinds } from "../src/client.ts";
 import { application } from "../src/http.ts";

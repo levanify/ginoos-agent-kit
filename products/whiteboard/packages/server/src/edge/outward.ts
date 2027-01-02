@@ -1,5 +1,5 @@
 /** What the outside hears of whatever went wrong, and what is only in the log. */
-import { type Action, refusal } from "@agent-kit/product/effect";
+import { type Action, refusal } from "@miso-agent-stack/product/effect";
 import { Cause, Context, Effect, Option } from "effect";
 import { type Elsewhere, inTheirWords, type Outage } from "../data/refusals.ts";
 

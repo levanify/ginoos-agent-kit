@@ -1,6 +1,6 @@
 /** Signing out ends with a page, whatever the server does. */
 import assert from "node:assert/strict";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { test, vi } from "vitest";
 
 const stored = { getItem: () => null, removeItem() {}, setItem() {} };

@@ -1,10 +1,10 @@
-# Agent Kit Documentation
+# Miso Agent Stack Documentation
 
-The documentation site for Agent Kit—open-source workspace products that people and AI agents use together on your own servers.
+The documentation site for Miso Agent Stack—open-source workspace products that people and AI agents use together on your own servers.
 
 **Read it at [levanify.github.io/miso-agent-stack](https://levanify.github.io/miso-agent-stack/).**
 
-[![One company, five agents: watch the 3-minute film about Agent Kit](public/film-link.jpg)](https://levanify.github.io/miso-agent-stack/#film)
+[![One company, five agents: watch the 3-minute film about Miso Agent Stack](public/film-link.jpg)](https://levanify.github.io/miso-agent-stack/#film)
 
 ## Local development
 

@@ -3,7 +3,7 @@
  * identifies a thing. A model's opinion is taken only where the names agree with it. Two people who share a name are
  * never joined on that alone. Anything doubtful becomes a question for an owner, and every merge can be undone.
  */
-import type { DatabaseError } from "@agent-kit/database/effect";
+import type { DatabaseError } from "@miso-agent-stack/database/effect";
 import { Effect } from "effect";
 import { NotFound } from "../errors.js";
 import {

@@ -6,7 +6,7 @@
  * who did it. Roles are checked here and nowhere else.
  */
 import type { Check, Done, Share } from "@agent-access/client/effect";
-import { Database } from "@agent-kit/database/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Cause, Effect, Exit, Schema } from "effect";
 import { Conflict, Forbidden, NotFound, readAs } from "../errors.js";
 import { isId, type Id, type Kind } from "../ids.js";

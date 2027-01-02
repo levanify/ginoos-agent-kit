@@ -1,5 +1,5 @@
 /** Everything that Kit is told from outside. `docs/installation.md` explains it. */
-import { SettingsWrong, settings } from "@agent-kit/product/effect";
+import { SettingsWrong, settings } from "@miso-agent-stack/product/effect";
 import { Config, Effect, Option, Redacted, Result } from "effect";
 import { endpoint } from "./address.ts";
 

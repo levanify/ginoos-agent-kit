@@ -1,4 +1,4 @@
-import { tests } from "@agent-kit/testing/vitest";
+import { tests } from "@miso-agent-stack/testing/vitest";
 
 const browser = ["tests/dashboard.test.ts", "tests/panel.test.ts"];
 export default tests({

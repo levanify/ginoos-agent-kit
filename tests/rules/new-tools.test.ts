@@ -200,7 +200,9 @@ describe("a product", () => {
     const settings = () => readFileSync(join(product.folder, ".oxlintrc.json"), "utf8");
     for (const _ of [1, 2]) await product.standard("--write");
     assert.equal(settings().match(/"react\/jsx-key": "off"/g)?.length, 1);
-    product.edit("tsconfig.json", (text) => text.replace("@agent-kit/product/html", "react"));
+    product.edit("tsconfig.json", (text) =>
+      text.replace("@miso-agent-stack/product/html", "react"),
+    );
     await product.standard("--write");
     assert.doesNotMatch(settings(), /jsx-key/);
   });

@@ -38,7 +38,7 @@ export const OFFERED: Record<string, "everyone" | string[]> = {
 const NEVER: [part: string, name: string, why: string][] = [
   [
     "products/mail",
-    "@agent-kit/product",
+    "@miso-agent-stack/product",
     "Mail has no tools for AI, because of Google's rules on access to mail",
   ],
 ];

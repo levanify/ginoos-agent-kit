@@ -12,7 +12,7 @@ const products = ["Tables", "Office", "CRM", "Sites", "Brain", "and more, includ
     <div class="box people"><b>People</b>in their browser</div>
     <div class="yours"><span>On your server</span></div>
     <i class="to-kit" /><i class="to-pages" />
-    <div class="box kit"><b>Agent Kit</b>one address, stateless</div>
+    <div class="box kit"><b>Kit</b>one address, stateless</div>
     <i class="to-products" />
     <div class="products">
       <div v-for="name in products" :key="name" class="box"><b>{{ name }}</b></div>

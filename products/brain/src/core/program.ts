@@ -1,5 +1,5 @@
 /** Runs another program with its input on stdin. No shell, so nothing in a document can become a command. */
-import { startProgram } from "@agent-kit/product/programs";
+import { startProgram } from "@miso-agent-stack/product/programs";
 import { Effect, Schema } from "effect";
 import { atMost } from "./together.js";
 

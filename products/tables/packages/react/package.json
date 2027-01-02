@@ -15,7 +15,7 @@
     "./editor.css": "./src/editor.css"
   },
   "dependencies": {
-    "@agent-kit/controls": "workspace:*",
+    "@miso-agent-stack/controls": "workspace:*",
     "@agent-tables/engine": "workspace:*",
     "@effect/atom-react": "4.2.3",
     "effect": "4.2.3",

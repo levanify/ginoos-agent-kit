@@ -3,9 +3,9 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
+import { must } from "@miso-agent-stack/testing";
 import { expect, it } from "vitest";
 import { MIGRATIONS } from "../src/core/schema.js";
 import { openDb } from "./opened.js";

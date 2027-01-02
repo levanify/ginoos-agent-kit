@@ -64,10 +64,10 @@ export const connections = Effect.fnUntraced(function* ({ who }: Asked) {
     trusted: trusted ?? false,
   }));
 });
-/** Where Agent Kit connects everything, nobody connects anything here. */
+/** Where Miso Agent Stack connects everything, nobody connects anything here. */
 export const mayConnect = (kit: string | undefined) =>
   kit
-    ? new Forbidden({ message: "This server uses Agent Kit. Connect it under Products." })
+    ? new Forbidden({ message: "This server uses Miso Agent Stack. Connect it under Products." })
     : Effect.void;
 export const checkConnection = ({ url }: NewConnection) => checked(url);
 export const putConnection = Effect.fnUntraced(function* (

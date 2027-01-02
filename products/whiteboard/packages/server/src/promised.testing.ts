@@ -1,8 +1,8 @@
 /** For tests that speak with promises: the services, with a refusal as a value. */
 import { AccessError, type Principal, type Share } from "@agent-access/client";
 import { AccessRefused, AccessUnreachable, type People } from "@agent-access/client/effect";
-import type { Database } from "@agent-kit/database/effect";
 import { isRefusal, type Refusal, refuse } from "@agent-whiteboard/engine";
+import type { Database } from "@miso-agent-stack/database/effect";
 import { Cause, Context, Effect, Exit, type ManagedRuntime, Schema } from "effect";
 import { isRefused, type Refused } from "./data/refusals.ts";
 import type { Actor } from "./rules/people.ts";

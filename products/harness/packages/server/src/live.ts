@@ -2,8 +2,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { People } from "@agent-access/client/effect";
-import { type Bucket, Files } from "@agent-kit/database/effect";
-import { Stopping } from "@agent-kit/product/effect";
 import {
   harnessesHere,
   makeGateway,
@@ -20,6 +18,8 @@ import {
   makeEngine,
   PartFailed,
 } from "@levanify/harness-core/effect";
+import { type Bucket, Files } from "@miso-agent-stack/database/effect";
+import { Stopping } from "@miso-agent-stack/product/effect";
 import { Context, Deferred, Effect, Layer, Redacted, Schema } from "effect";
 import type { AppSetup } from "./app.ts";
 import { databaseLayer, filesLayer } from "./database.ts";
@@ -70,7 +70,9 @@ const check = Effect.fnUntraced(function* (setup: ServerSetup) {
     return yield* wrong("Wrap your own harnesses in a sandbox yourself, with `sandboxed`.");
   const { passes } = yield* People;
   if (setup.kit && !(passes && isKitAddress(setup.kit)))
-    return yield* wrong("Agent Kit needs Agent Access and an HTTPS /mcp URL, or HTTP on loopback.");
+    return yield* wrong(
+      "Miso Agent Stack needs Agent Access and an HTTPS /mcp URL, or HTTP on loopback.",
+    );
 });
 
 /** A login belongs to whoever owns this machine, so nobody else may reach a server that uses it. */

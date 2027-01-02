@@ -1,4 +1,4 @@
-import { Files, StorageUnavailable } from "@agent-kit/database/effect";
+import { Files, StorageUnavailable } from "@miso-agent-stack/database/effect";
 import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { restart } from "./support.ts";

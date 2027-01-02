@@ -2,7 +2,7 @@
 import { once } from "node:events";
 import { createServer, type RequestListener } from "node:http";
 import { type AddressInfo, connect, createServer as listen, type Socket } from "node:net";
-import { until } from "@agent-kit/testing";
+import { until } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 

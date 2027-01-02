@@ -1,5 +1,5 @@
 import { refuse, type Refusal } from '@office/core'
-import { cookie as cookieFor, type Ask } from '@agent-kit/product/effect'
+import { cookie as cookieFor, type Ask } from '@miso-agent-stack/product/effect'
 import { keyFrom } from '../access/visitors.ts'
 import { goesTo } from './answers.ts'
 import type { Doors } from './doors.ts'

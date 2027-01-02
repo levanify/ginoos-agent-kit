@@ -1,5 +1,5 @@
 import { request } from 'node:http'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { justMe } from '@agent-access/client'
 import { createServer, limits, type Office } from '@office/server'

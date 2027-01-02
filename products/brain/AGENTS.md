@@ -58,7 +58,7 @@ What each file holds stands in `map` of `standard.json`.
 | Each table hides one brain from another, and few files see every brain at once | `tests/architecture.test.ts`, `tests/db.test.ts` |
 | What was fed is always text in the dashboard, never markup | `tests/architecture.test.ts` |
 | Agents have no tool that approves, erases or shares | `tests/architecture.test.ts` |
-| A released tool keeps its name, input and place in Agent Kit | `tests/contract.test.ts` |
+| A released tool keeps its name, input and place in Miso Agent Stack | `tests/contract.test.ts` |
 | What an agent does is reported to Agent Access once, by any door: a method of `Brain` needs its name in `ACTIONS` | types, `tests/endpoints.test.ts`, `tests/tools.test.ts` |
 | A tool that breaks tells the agent no internals | `tests/tools.test.ts` |
 | Every address says who may use it, and gives nothing of another brain | `tests/endpoints.test.ts` |

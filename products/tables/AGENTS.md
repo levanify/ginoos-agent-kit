@@ -72,7 +72,7 @@ Tests named without a folder are in `packages/server/src`.
 | Every action has an example. It runs over MCP and HTTP, twice, for the lowest role that may, for the one below and for strangers | types, `actions.test.ts` |
 | Every other address has an example that runs for the lowest role that may, for the one below, for strangers and without signing in | `endpoints.test.ts` |
 | Agent Access hears once of each action, also when it was refused or failed, and never what was in it | `actions.test.ts`, `perform.test.ts` |
-| A tool that Agent Kit offers has a contract, and a released one stays as it is or raises its `actionVersion` | `kit.test.ts` |
+| A tool that Miso Agent Stack offers has a contract, and a released one stays as it is or raises its `actionVersion` | `kit.test.ts` |
 | Nothing that is hidden from somebody reaches them by any action, page, file, message or link | `access.test.ts`, `view-links.test.ts` |
 | Every text that people read goes through `say` or `sayCount`, as one whole sentence with `{places}`. Run `pnpm words` after a change | `words.test.ts` in `packages/react/src/words` |
 | No lost promises, import cycles, `any` or `!`, and at most 500 lines in a file, or the number in `standard.json` | lint, `../../scripts/standard.mjs` |

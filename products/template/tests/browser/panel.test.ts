@@ -1,7 +1,7 @@
 /** The panel in a chat, with the tools of the real server behind it. */
 import assert from "node:assert/strict";
-import type { ToolCall } from "@agent-kit/product/testing";
-import { openBrowser, openTab } from "@agent-kit/testing/browser";
+import type { ToolCall } from "@miso-agent-stack/product/testing";
+import { openBrowser, openTab } from "@miso-agent-stack/testing/browser";
 import { afterAll, type TestContext, test } from "vitest";
 import { must, setup, start } from "../support.ts";
 import { showTool } from "./support.ts";

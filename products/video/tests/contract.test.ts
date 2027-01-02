@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checkContract } from "@agent-kit/product/check";
-import { must } from "@agent-kit/testing";
+import { checkContract } from "@miso-agent-stack/product/check";
+import { must } from "@miso-agent-stack/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { test } from "vitest";
 import { z } from "zod";

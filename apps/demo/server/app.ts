@@ -10,7 +10,7 @@ import {
   TooLarge,
   usualRefusals,
   within,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Context, Effect } from "effect";
 import * as actions from "./actions.ts";
 

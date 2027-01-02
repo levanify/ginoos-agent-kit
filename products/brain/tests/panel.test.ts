@@ -1,7 +1,7 @@
 /** The Brain panel in a real browser. The chat around it is a stand-in, and in the last test the server is not. */
 
-import { showPanel, type Shown, type ToolCall } from "@agent-kit/product/testing";
-import { must } from "@agent-kit/testing";
+import { showPanel, type Shown, type ToolCall } from "@miso-agent-stack/product/testing";
+import { must } from "@miso-agent-stack/testing";
 import type { FrameLocator, Page } from "playwright";
 import { afterAll, expect, it } from "vitest";
 import { browser } from "./browser.js";

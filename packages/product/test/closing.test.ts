@@ -23,7 +23,7 @@ import {
 class Store extends Context.Service<
   Store,
   { readonly save: (name: string) => Effect.Effect<string> }
->()("@agent-kit/product/test/closing.test/Store") {}
+>()("@miso-agent-stack/product/test/closing.test/Store") {}
 function storeWith(saved: string[]) {
   let isOpen = true;
   const line = Semaphore.makeUnsafe(1);

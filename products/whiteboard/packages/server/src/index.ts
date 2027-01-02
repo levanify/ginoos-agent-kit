@@ -1,4 +1,4 @@
-import { bridge, webHandler } from "@agent-kit/product/effect";
+import { bridge, webHandler } from "@miso-agent-stack/product/effect";
 import { Effect, Layer } from "effect";
 import { type Settings, whiteboardApp, whiteboardLayer } from "./effect.ts";
 import { toErrors } from "./logs.ts";

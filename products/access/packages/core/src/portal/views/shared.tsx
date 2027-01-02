@@ -1,5 +1,5 @@
 /** What the pages of the portal are made of. */
-import type { Child } from "@agent-kit/product/html/jsx-runtime";
+import type { Child } from "@miso-agent-stack/product/html/jsx-runtime";
 import type { OrganizationOpened } from "../../directory/types.ts";
 import type { Inside, Place, Shown, Visit } from "../shown.ts";
 import { Copy, Problem } from "./layout.tsx";

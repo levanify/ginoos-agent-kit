@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/controls": "workspace:*",
-    "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/controls": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@agent-whiteboard/engine": "workspace:*",
     "@agent-whiteboard/react": "workspace:*",
     "@agent-whiteboard/server": "workspace:*",
@@ -26,7 +26,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@babel/core": "8.1.8",
     "@hono/node-server": "^2.1.13",
     "@rolldown/plugin-babel": "0.3.2",

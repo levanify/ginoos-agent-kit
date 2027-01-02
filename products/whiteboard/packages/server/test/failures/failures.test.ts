@@ -1,5 +1,5 @@
 /** What goes wrong with every server one day, tried with each action. See packages/testing/README.md. */
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import {
   type Example,
   failureTests,
@@ -7,7 +7,7 @@ import {
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
+} from "@miso-agent-stack/testing/failures";
 import { describe, test } from "vitest";
 import type { ActionName } from "../../src/actions/index.ts";
 import { openStore } from "../../src/store.ts";

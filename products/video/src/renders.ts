@@ -6,8 +6,8 @@ import {
   Jobs,
   job,
   type StorageUnavailable,
-} from "@agent-kit/database/effect";
-import { newId, type Refusal, sayRefusal } from "@agent-kit/product/effect";
+} from "@miso-agent-stack/database/effect";
+import { newId, type Refusal, sayRefusal } from "@miso-agent-stack/product/effect";
 import { Clock, Context, Duration, Effect, Layer, Schema } from "effect";
 import { Reach, reachOf } from "./actor.ts";
 import { revision, videoId } from "./cut.ts";

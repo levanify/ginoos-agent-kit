@@ -1,5 +1,5 @@
-import { showPanel, type ToolCall } from "@agent-kit/product/testing";
-import { until } from "@agent-kit/testing";
+import { showPanel, type ToolCall } from "@miso-agent-stack/product/testing";
+import { until } from "@miso-agent-stack/testing";
 import { type Browser as Chromium, chromium, type FrameLocator } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { box, shared } from "./bench.testing.ts";

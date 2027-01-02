@@ -1,6 +1,4 @@
 import { People } from "@agent-access/client/effect";
-import { Database } from "@agent-kit/database/effect";
-import { makeLanes } from "@agent-kit/product/effect";
 import {
   type Base,
   type Change,
@@ -17,6 +15,8 @@ import {
   nameOf,
 } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database } from "@miso-agent-stack/database/effect";
+import { makeLanes } from "@miso-agent-stack/product/effect";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Result, Schema } from "effect";
 import { orNothing } from "../data/as-values.ts";
 import { type Fails, type Outage, orRefuse, refuse } from "../data/refusals.ts";

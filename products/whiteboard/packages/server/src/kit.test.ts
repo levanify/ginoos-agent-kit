@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { checkContract } from "@agent-kit/product/check";
 import { board as boardType, jsonSchema } from "@agent-whiteboard/engine";
+import { checkContract } from "@miso-agent-stack/product/check";
 import { afterAll, expect, test } from "vitest";
 import { actions } from "./actions/index.ts";
 import { crew, mcp, said } from "./crew.ts";
@@ -13,7 +13,7 @@ const origin = "http://localhost:4400",
 afterAll(close);
 const agent = mcp(app, people.allow(join("ann").id));
 
-test("what is released stays as Agent Kit and open chats know it", async () => {
+test("what is released stays as Miso Agent Stack and open chats know it", async () => {
   const { tools } = await agent.ask("tools/list"),
     { resources } = await agent.ask("resources/list");
   checkContract(fileURLToPath(new URL("../kit-contract.json", import.meta.url)), {
@@ -67,7 +67,7 @@ test("released agents and programs find each tool, address, field, edit and erro
   }).toMatchSnapshot();
 });
 
-test("what Agent Kit offers sends nobody to a tool that it leaves out", async () => {
+test("what Miso Agent Stack offers sends nobody to a tool that it leaves out", async () => {
   const inputs = boardType.edits.map(({ name }) => agent.call("list_edits", { names: [name] }));
   const texts = [
     ...actions

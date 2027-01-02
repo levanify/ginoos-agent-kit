@@ -7,7 +7,7 @@ import {
   problemText,
   reading,
   trimmed,
-} from "@agent-kit/product/effect/schema";
+} from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema, type SchemaIssue } from "effect";
 
 export {
@@ -28,7 +28,7 @@ export {
   trimmed,
   urlOf,
   withDefault,
-} from "@agent-kit/product/effect/schema";
+} from "@miso-agent-stack/product/effect/schema";
 
 export type Fields = Schema.Struct.Fields;
 /** Text with at most so many characters. An emoji is one character. */

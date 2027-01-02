@@ -1,5 +1,5 @@
 /** What goes into each action and what comes out of it. The page takes its types from here too. */
-import { int, nothing, withDefault } from "@agent-kit/product/effect";
+import { int, nothing, withDefault } from "@miso-agent-stack/product/effect";
 import { Schema, Struct } from "effect";
 import { change, event, filters, key, notice, project, task } from "./model.js";
 

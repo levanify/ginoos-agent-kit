@@ -1,6 +1,6 @@
 /** What comes from outside is checked by these. Each says yes to what it is for, fills in what was left out, and refuses the rest. */
 
-import { inputJsonSchema } from "@agent-kit/product/effect/schema";
+import { inputJsonSchema } from "@miso-agent-stack/product/effect/schema";
 import { expect, it } from "vitest";
 import * as sdk from "../src/index.js";
 import { FeedInput } from "../src/types.js";

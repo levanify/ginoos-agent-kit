@@ -131,7 +131,7 @@ export function usersOf(all: Packages, start: Iterable<string>): Set<string> {
   return found;
 }
 /** Only for tests, so no image and no package that people install may have it. */
-export const FOR_TESTS = "@agent-kit/testing";
+export const FOR_TESTS = "@miso-agent-stack/testing";
 /** All packages that a part uses, directly or through another, with its own. */
 export function usedBy(all: Packages, part: string): Set<string> {
   const found = new Set([...all.keys()].filter((folder) => partOf(folder) === part));

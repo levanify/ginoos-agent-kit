@@ -8,7 +8,7 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { atEnd, freePort, listening } from "@agent-kit/testing";
+import { atEnd, freePort, listening } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { z } from "zod";
 import { createClient } from "../src/client.ts";

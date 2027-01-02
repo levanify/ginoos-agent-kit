@@ -1,6 +1,6 @@
 /** Finds linked tasks that too many people could see, and restricts them. For whoever has the database. */
 import { parseArgs } from "node:util";
-import { runProduct } from "@agent-kit/product/effect/node";
+import { runProduct } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer } from "effect";
 import { CannotRun } from "./errors.ts";
 import { databaseHere } from "./live.ts";

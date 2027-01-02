@@ -1,6 +1,6 @@
 /** What a caller can do something about. Anything else that goes wrong is a mistake of ours. */
 import type { AccessRefused } from "@agent-access/client/effect";
-import { refusal } from "@agent-kit/product/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Effect } from "effect";
 
 export class Invalid extends refusal<Invalid>()("Invalid", {

@@ -1,4 +1,4 @@
-import { BarGap } from "@agent-kit/controls";
+import { BarGap } from "@miso-agent-stack/controls";
 import type { PointerEvent, ReactNode } from "react";
 import { IconPress, Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";

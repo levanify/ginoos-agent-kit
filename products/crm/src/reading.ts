@@ -1,5 +1,5 @@
 /** Reads what somebody sent, and says what is wrong with it. */
-import { explain, type Problem, reading } from "@agent-kit/product/effect/schema";
+import { explain, type Problem, reading } from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 import { Invalid } from "./errors.ts";
 

@@ -1,8 +1,8 @@
-# Set up Agent Kit: a guide for agents
+# Set up Miso Agent Stack: a guide for agents
 
-You are an AI agent, and somebody asked you to set up Agent Kit for them. Follow this from top to bottom. A setup program does most of the work. Your part is to ask what they want, run it, and connect their app.
+You are an AI agent, and somebody asked you to set up Miso Agent Stack for them. Follow this from top to bottom. A setup program does most of the work. Your part is to ask what they want, run it, and connect their app.
 
-Agents reach all products through one MCP address, that of Agent Kit. Agent Access signs people in and says who may use which product. Each person allows an agent once. Memory is personal and is allowed separately.
+Agents reach all products through one MCP address, that of Miso Agent Stack. Agent Access signs people in and says who may use which product. Each person allows an agent once. Memory is personal and is allowed separately.
 
 | Id | For |
 | --- | --- |
@@ -82,7 +82,7 @@ Run it again at any time. It changes only what differs:
 
 ## 3b. Or connect products on a server
 
-Agent Access must run there already: `../miso-agent-stack/apps/docs/integrate/deploy.md`. The person puts its owner key in the variable `AGENT_ACCESS_OWNER_KEY` where you run commands. Set `KIT_ORIGIN` to the public address of Agent Kit, such as `https://kit.example.com`. Without it, the products are connected and Agent Kit is left out.
+Agent Access must run there already: `../miso-agent-stack/apps/docs/integrate/deploy.md`. The person puts its owner key in the variable `AGENT_ACCESS_OWNER_KEY` where you run commands. Set `KIT_ORIGIN` to the public address of Miso Agent Stack, such as `https://kit.example.com`. Without it, the products are connected and Miso Agent Stack is left out.
 
 ```sh
 node ../create-agent-kit/package/dist/main.js "$(cd .. && pwd)/agent-kit" \
@@ -91,7 +91,7 @@ node ../create-agent-kit/package/dist/main.js "$(cd .. && pwd)/agent-kit" \
   --addresses tables=https://tables.example.com,brain=https://brain.example.com
 ```
 
-It writes `settings/<product>.env` for each product, and `settings/kit.env` for Agent Kit. Put each file on its own server and nowhere else. The program does not start the servers. It tells Agent Access which products everybody in the organization may use through Agent Kit. An admin can change that on the page **Products** there, and nothing has to be started again. Agents connect to `$KIT_ORIGIN/mcp`.
+It writes `settings/<product>.env` for each product, and `settings/kit.env` for Miso Agent Stack. Put each file on its own server and nowhere else. The program does not start the servers. It tells Agent Access which products everybody in the organization may use through Miso Agent Stack. An admin can change that on the page **Products** there, and nothing has to be started again. Agents connect to `$KIT_ORIGIN/mcp`.
 
 Agent Access should be 0.5.1 or later, because that version repairs a security fault. It has to be 0.3 at least, and must not have `KIT_POLICY` in its settings.
 

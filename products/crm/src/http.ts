@@ -1,7 +1,7 @@
 /** The CRM as a function from a request to its answer, for programs with promises that serve it themselves. */
 import type { People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
-import { webHandler } from "@agent-kit/product/effect";
+import { webHandler } from "@miso-agent-stack/product/effect";
 import { Effect, Layer, Logger } from "effect";
 import type { Database } from "./database.ts";
 import { alone, together } from "./live.ts";

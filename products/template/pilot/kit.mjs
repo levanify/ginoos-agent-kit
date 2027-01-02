@@ -1,5 +1,5 @@
 /**
- * This product with the real Agent Access and Agent Kit, as agents use it: `pnpm test:kit`. Not a part of
+ * This product with the real Agent Access and Miso Agent Stack, as agents use it: `pnpm test:kit`. Not a part of
  * `check`.
  */
 import assert from "node:assert/strict";
@@ -118,4 +118,4 @@ await withSuite(19870, async (suite) => {
     "The permit ended",
   );
 });
-console.log(`${product.title} works in Agent Kit`);
+console.log(`${product.title} works in Miso Agent Stack`);

@@ -1,9 +1,9 @@
 /** The server as services on Effect, for a program that starts it in this way. `index.ts` has the same with promises. */
 import type { People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
-import type { Bucket } from "@agent-kit/database";
-import { Database, Files } from "@agent-kit/database/effect";
 import { loadFormulas } from "@agent-whiteboard/engine";
+import type { Bucket } from "@miso-agent-stack/database";
+import { Database, Files } from "@miso-agent-stack/database/effect";
 import { Effect, Layer } from "effect";
 import { Site } from "./actions/site.ts";
 import { whiteboardApp } from "./edge/app.ts";
@@ -22,7 +22,7 @@ export { whiteboardApp };
 await loadFormulas();
 
 export interface Settings extends Place {
-  /** Where the contents of boards are kept, from `bucketFrom` of `@agent-kit/database`. Without one, in the database. */
+  /** Where the contents of boards are kept, from `bucketFrom` of `@miso-agent-stack/database`. Without one, in the database. */
   readonly bucket?: Bucket | undefined;
   /** The address people open. Changes from pages at any other address are refused. */
   readonly origin: string;

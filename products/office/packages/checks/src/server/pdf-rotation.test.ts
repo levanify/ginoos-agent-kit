@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { byDefault, actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { pdfPages, picturePainter } from '@office/server'
 import { expect, it } from 'vitest'

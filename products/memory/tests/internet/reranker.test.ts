@@ -1,5 +1,5 @@
 /** The reranker as people get it: this fetches 70 to 140 MB and the runtime. CI does so at night, on Linux. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { expect, it, vi } from "vitest";
 import { rerankers } from "../reranker.js";
 

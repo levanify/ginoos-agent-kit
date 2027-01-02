@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { ready } from "@agent-kit/testing/program";
+import { ready } from "@miso-agent-stack/testing/program";
 import { Effect } from "effect";
 
 // The code names its files as they are called once it is built.

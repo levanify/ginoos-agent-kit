@@ -324,7 +324,7 @@ test("an agent works through MCP, is named, and is held to the same rules", asyn
   ]);
   expect((await call("list_bases", { text: "SAL" })).bases).toHaveLength(1);
   expect((await call("list_bases", { text: "Stock" })).bases).toEqual([]);
-  // What Agent Kit goes by: docs/product-contract.md there.
+  // What Miso Agent Stack goes by: docs/product-contract.md there.
   expect(await forKit("list_bases")).toEqual({
     tool: { v: 1, actionVersion: 1, scope: "read", retry: "read", home: { search: "text" } },
     result: {

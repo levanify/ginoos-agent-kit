@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Office } from '@office/server'
 import { losesTheAnswerTo, type BreakingWire } from './breaking-wire.ts'

@@ -1,6 +1,6 @@
 import { AccessError } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
-import { type Ending, listening } from "@agent-kit/testing";
+import { type Ending, listening } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { connectedProducts } from "../src/products.ts";
@@ -24,7 +24,7 @@ describe("products of the same people", () => {
       other = people.organization("Other");
     const user = people.person("lea", org, other);
     cookies.set("lea", user.cookie);
-    people.project("Agent Kit", "https://other.example.com/mcp");
+    people.project("Miso Agent Stack", "https://other.example.com/mcp");
     people.project("My team", kit.url);
     const client = server.as("lea");
     await client.putKey(key);

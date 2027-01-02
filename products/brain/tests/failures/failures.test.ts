@@ -2,8 +2,8 @@
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Database } from "@agent-kit/database/effect";
-import { until } from "@agent-kit/testing";
+import { Database } from "@miso-agent-stack/database/effect";
+import { until } from "@miso-agent-stack/testing";
 import {
   type Changes,
   type Example,
@@ -14,7 +14,7 @@ import {
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
+} from "@miso-agent-stack/testing/failures";
 import { Effect, Layer } from "effect";
 import pg from "pg";
 import { describe, expect, test } from "vitest";

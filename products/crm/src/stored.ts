@@ -1,5 +1,5 @@
 /** There is no other way to read or change what is stored. */
-import { Database, type DatabaseError, type Scoped } from "@agent-kit/database/effect";
+import { Database, type DatabaseError, type Scoped } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { ORGANIZATION, ROLE } from "./migrations.ts";
 import type { OrganizationId } from "./session.ts";

@@ -1,5 +1,5 @@
 /** Saves what the organiser found. The model proposes and this decides: which claims count, what they are about and what they replace. */
-import type { DatabaseError } from "@agent-kit/database/effect";
+import type { DatabaseError } from "@miso-agent-stack/database/effect";
 import { Effect } from "effect";
 import { dayShown, momentOf, saysDay, soFar } from "../rules/dates.js";
 import { partsOf, saidIn, type Part } from "../rules/mail.js";

@@ -25,8 +25,8 @@ const checked = [
 ]
 export const libraries = new Set([
   '@agent-access/client',
-  '@agent-kit/product',
-  '@agent-kit/testing',
+  '@miso-agent-stack/product',
+  '@miso-agent-stack/testing',
   '@embedpdf/pdfium',
   '@modelcontextprotocol/client',
   '@modelcontextprotocol/ext-apps',

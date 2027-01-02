@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { action, httpApp, mcpRoute, product, webHandler } from "@agent-kit/product/effect";
+import { action, httpApp, mcpRoute, product, webHandler } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Exit, Layer, Logger, References, Schema, Scope } from "effect";
 import { JOBS_CALL_STEP, JOBS_STEP, Jobs, job } from "../packages/database/src/effect/index.ts";
 import { testLayer } from "../packages/database/src/effect/testing.ts";
@@ -79,7 +79,7 @@ test("the number of a call in Kit leads to the job that it stored, until that is
 
 test("an end that takes long names the jobs that it waits for", { timeout: 30_000 }, async (t) => {
   // The two packages do not know each other, and meet at this name.
-  const Closing = Context.Reference<Set<{ readonly name: string }>>("@agent-kit/Closing", {
+  const Closing = Context.Reference<Set<{ readonly name: string }>>("@miso-agent-stack/Closing", {
     defaultValue: () => new Set(),
   });
   assert.equal(Closing.key, ProductClosing.key);

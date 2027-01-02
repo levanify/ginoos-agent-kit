@@ -1,8 +1,8 @@
 /** What everything about a project begins with: who may open it, and what is there now. */
 import { ROLES, type Role } from "@agent-access/client";
 import { Principal, Role as RoleSchema } from "@agent-access/client/effect";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
-import { newId } from "@agent-kit/product/effect";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { type Reach, reachesOwn } from "./actor.ts";
 import { type Media, media, type Video, video, videoId } from "./cut.ts";

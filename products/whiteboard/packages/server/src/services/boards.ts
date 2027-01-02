@@ -1,6 +1,5 @@
 import { type Principal, roleFrom, type Share } from "@agent-access/client";
 import { AccessRefused } from "@agent-access/client/effect";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import {
   atLeast,
   type BoardReader,
@@ -12,6 +11,7 @@ import {
   type Role,
   refuse,
 } from "@agent-whiteboard/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Cause, Context, Effect, Layer } from "effect";
 import { type Fails, isRefused, orRefuse, refused } from "../data/refusals.ts";
 import type { OneOfThem } from "../rules/members.ts";

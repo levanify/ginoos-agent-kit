@@ -28,7 +28,7 @@
             "message": "Only data/old-tables.ts knows SQLite, to take over files from before 0.10. Take a Database and use all, one, run and transaction."
           },
           {
-            "name": "@agent-kit/database",
+            "name": "@miso-agent-stack/database",
             "importNames": ["openDatabase"],
             "message": "Only store.ts opens the database. Take the Database that openStore gives."
           },

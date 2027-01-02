@@ -1,5 +1,5 @@
 /** Does what the model asked for, and says what came of it. */
-import { newId } from "@agent-kit/product/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Effect } from "effect";
 import { Everything, History, Imported, Myself, RowOf } from "../src/answers.ts";
 import { type Connection, call, type NoAnswer, noAnswer, type Refused } from "../src/calls.ts";

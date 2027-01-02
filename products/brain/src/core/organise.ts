@@ -13,7 +13,7 @@
  *  - It never rewrites its own writing. Pages come from claims, and claims come from sources.
  */
 import { AccessRefused, AccessUnreachable } from "@agent-access/client/effect";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Cause, Effect, Exit, Result, Schema } from "effect";
 import { COMPARE, prompt, withWishes } from "../rules/instructions.js";
 import { nameKeys } from "../rules/names.js";

@@ -2,7 +2,7 @@
 
 A project board for people and agents with priorities, due dates, checklists, and sprint cycles.
 
-[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/kanban) · [v%kanban%](%kanban-release%) · Node 26 · port 4600 (or 4610 alongside Agent Kit)
+[Source](https://github.com/levanify/miso-agent-stack/tree/main/products/kanban) · [v%kanban%](%kanban-release%) · Node 26 · port 4600 (or 4610 alongside Miso Agent Stack)
 
 **Use Kanban when** your team plans work as structured tasks. For general-purpose lists and custom schemas, use [Tables](./tables).
 
@@ -22,7 +22,7 @@ A project board for people and agents with priorities, due dates, checklists, an
 
 - Everyone in an organization can view and edit its projects. Project creators and admins can modify columns.
 - Agents read a project and include its `revision` on writes—if someone else edited it first, the write is rejected.
-- Tasks can link to CRM deals, Office files, or Sites through Agent Kit. Anyone clicking a link must have permission to view the linked item.
+- Tasks can link to CRM deals, Office files, or Sites through Miso Agent Stack. Anyone clicking a link must have permission to view the linked item.
 
 ## Limitations
 

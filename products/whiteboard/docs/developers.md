@@ -157,7 +157,7 @@ file of version 0.7 or earlier works too, and moves by itself. Other settings:
 | --- | --- |
 | `pool` | The most connections to the server at once. 5 if not set |
 | `sqliteFile` | The SQLite file of version 0.7 or earlier, to fill a new database on a server from |
-| `bucket` | Where the contents of boards are kept: `bucketFrom(process.env)` of `@agent-kit/database`. Without one, in the database |
+| `bucket` | Where the contents of boards are kept: `bucketFrom(process.env)` of `@miso-agent-stack/database`. Without one, in the database |
 
 One process at a time does all the work on a database.
 
@@ -213,6 +213,6 @@ smaller, and `LICENCES.txt` says how.
 | `pdfjs-dist` | Draws the pages of a PDF in the browser. The page loads it when somebody chooses a PDF. New since 0.1.1 | Apache-2.0 |
 | `effect`, `@effect/platform-node`, `@effect/atom-react` | Checks what comes in, and runs the server and what the editor keeps | MIT |
 | `react` | The editor | MIT |
-| `@agent-kit/product` | HTTP, MCP, and how the server starts and stops | Apache-2.0 |
+| `@miso-agent-stack/product` | HTTP, MCP, and how the server starts and stops | Apache-2.0 |
 
 `@babel/core` is new for building the page: the React compiler runs in it.

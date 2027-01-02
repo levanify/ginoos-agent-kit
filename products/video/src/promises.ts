@@ -1,5 +1,11 @@
 /** What programs without Effect call. They get values, promises, and errors that they can catch. */
-import { explain, isRefusal, problemText, reading, sayRefusal } from "@agent-kit/product/effect";
+import {
+  explain,
+  isRefusal,
+  problemText,
+  reading,
+  sayRefusal,
+} from "@miso-agent-stack/product/effect";
 import { Effect, Result, Schema } from "effect";
 import {
   type ClientOptions,

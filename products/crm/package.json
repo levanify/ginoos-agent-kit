@@ -42,8 +42,8 @@
   ],
   "bundleDependencies": [
     "@agent-access/client",
-    "@agent-kit/database",
-    "@agent-kit/product"
+    "@miso-agent-stack/database",
+    "@miso-agent-stack/product"
   ],
   "ci": {
     "test:failures": {
@@ -52,8 +52,8 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@effect/atom-react": "4.2.3",
     "@effect/platform-node": "4.2.3",
     "@electric-sql/pglite": "0.6.4",
@@ -66,7 +66,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

@@ -1,7 +1,7 @@
 /** What one person does must not hurt what another fed, nor show anyone what is not theirs to see. */
 
-import { Database } from "@agent-kit/database/effect";
-import { must } from "@agent-kit/testing";
+import { Database } from "@miso-agent-stack/database/effect";
+import { must } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { strToU8 } from "fflate";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";

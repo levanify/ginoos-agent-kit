@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@embedpdf/pdfium": "2.15.1",
     "@napi-rs/canvas": "1.2.1",
     "@office/core": "workspace:*",

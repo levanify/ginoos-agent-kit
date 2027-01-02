@@ -8,7 +8,7 @@ import {
   trimmed,
   uuid,
   withDefault,
-} from "@agent-kit/product/effect/schema";
+} from "@miso-agent-stack/product/effect/schema";
 import { Schema, SchemaTransformation } from "effect";
 
 const text = (longest: number) => trimmed.check(Schema.isMaxCodePoints(longest));

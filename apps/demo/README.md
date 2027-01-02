@@ -1,8 +1,8 @@
-# Agent Kit Demo
+# Miso Agent Stack Demo
 
 An AI workspace that you run yourself: a chat with Claude, GPT or Gemini, and the products it works in. It combines open-source SDKs, and each can be plugged in, taken out, or used alone.
 
-[![Can we ship tomorrow? Watch the 56-second Agent Kit demo](https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/docs/public/film-link.jpg)](https://levanify.github.io/miso-agent-stack/#film)
+[![Can we ship tomorrow? Watch the 56-second Miso Agent Stack demo](https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/docs/public/film-link.jpg)](https://levanify.github.io/miso-agent-stack/#film)
 
 **[Documentation](https://levanify.github.io/miso-agent-stack/)**: getting started, integration step by step, and a page for each SDK.
 
@@ -11,7 +11,7 @@ An AI workspace that you run yourself: a chat with Claude, GPT or Gemini, and th
 Give this to Claude Code, Codex, Cursor or another agent that can run commands:
 
 ```txt
-Set up Agent Kit for me. Read
+Set up Miso Agent Stack for me. Read
 https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/demo/SETUP.md
 and follow it. Ask me which products I want before you start.
 If there is an app in this folder, connect it too,
@@ -42,7 +42,7 @@ For the chat, save a key for Claude, GPT or Gemini under **Your kit**. To pay fo
 
 Set `DEMO_PRODUCTS=tables,kanban,brain` before both `pnpm run setup` and `pnpm start` to have only those. Without it you have them all.
 
-The tour and the chat reach the products through Agent Kit, on port 5222. Agent Access says who may use which product: an admin of the organization can change that on its page **Products** at any time, and nothing has to be started again. Memory is personal, so each person allows it for themselves. The Sites step stops at a draft. When a step was interrupted and it is not known whether it wrote something, look at the history of the product.
+The tour and the chat reach the products through Miso Agent Stack, on port 5222. Agent Access says who may use which product: an admin of the organization can change that on its page **Products** at any time, and nothing has to be started again. Memory is personal, so each person allows it for themselves. The Sites step stops at a draft. When a step was interrupted and it is not known whether it wrote something, look at the history of the product.
 
 ## Versions
 

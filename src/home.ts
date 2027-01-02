@@ -1,7 +1,7 @@
 /** The home view: recent work of all products together, and the page that shows it. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { itemsOf, type KitItem } from "@agent-kit/product";
+import { itemsOf, type KitItem } from "@miso-agent-stack/product";
 import { Clock, Effect, Exit, Predicate } from "effect";
 import { type Contents, type Tool, unanswered, type VisitShape } from "./model.ts";
 import type { Session } from "./session.ts";
@@ -27,7 +27,7 @@ const html = readFileSync(new URL("./workspace.html", import.meta.url), "utf8");
 const digest = createHash("sha256").update(html).digest("hex").slice(0, 12);
 export const home = {
   uri: `ui://kit/home-${digest}.html`,
-  name: "Agent Kit",
+  name: "Miso Agent Stack",
   mimeType: "text/html;profile=mcp-app",
 };
 export const homeView = panel({
@@ -37,7 +37,7 @@ export const homeView = panel({
 });
 export const homeTool: Tool = {
   name: "kit_home",
-  title: "Agent Kit",
+  title: "Miso Agent Stack",
   description:
     "Show recent work, or find a project, file, site, table base, whiteboard or video by name. Open the selected item with its product tool.",
   annotations: { readOnlyHint: true, openWorldHint: false },

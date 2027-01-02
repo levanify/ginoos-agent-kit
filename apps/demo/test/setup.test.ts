@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { type TestContext, test } from "vitest";
 import { settingsFile } from "../kit/src/chosen.ts";

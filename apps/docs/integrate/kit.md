@@ -1,6 +1,6 @@
 # One address for agents
 
-Agent Kit gives Claude, ChatGPT, Codex, and your own apps a single MCP address for all your products. Connect each assistant once, and it automatically gains access to every product permitted for your organization—including products you add later.
+Kit is the gateway of Miso Agent Stack. It gives Claude, ChatGPT, Codex, and your own apps a single MCP address for all your products. Connect each assistant once, and it automatically gains access to every product permitted for your organization—including products you add later.
 
 [Source](https://github.com/levanify/miso-agent-stack) · [v%kit%](%kit-release%) · Node 26 · port 4600
 

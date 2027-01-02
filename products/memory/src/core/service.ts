@@ -1,5 +1,5 @@
 /** Everything a running server needs, wired together, plus the one background loop. */
-import { Database, repeating } from "@agent-kit/database/effect";
+import { Database, repeating } from "@miso-agent-stack/database/effect";
 import { Clock, Context, Effect, Fiber, FiberSet, Layer } from "effect";
 import { DEFAULT_MONTHLY_TOKENS, DEFAULT_PRICE } from "../settings.js";
 import type { Stats } from "../types.js";

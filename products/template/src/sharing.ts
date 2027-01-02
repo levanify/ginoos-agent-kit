@@ -1,6 +1,6 @@
 /** What only a person can do, on the page: see and change who can open a note. No agent has a tool for it. */
 import { answerSharing, People } from "@agent-access/client/effect";
-import type { Ask } from "@agent-kit/product/effect";
+import type { Ask } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { Actor, Site } from "./actor.ts";
 import { NoteId, NoteNotFound } from "./model.ts";

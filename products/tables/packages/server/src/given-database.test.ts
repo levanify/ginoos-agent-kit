@@ -1,5 +1,5 @@
 /** Databases that a program has put something of its own around, through what others use of the server. */
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { expect, test } from "vitest";
 import { crew } from "./crew.ts";
 import { createTables, type Settings } from "./index.ts";

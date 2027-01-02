@@ -31,7 +31,7 @@ The first startup downloads Doc Parser (several gigabytes), though the app opens
 
 1. Open [localhost:5200](http://localhost:5200).
 2. Click **I run this server** and paste the owner key. You'll sign in as Mia Holm from Halden Capital, a fictional investment firm.
-3. Approve the demo to access Agent Kit for your organization.
+3. Approve the demo to access Miso Agent Stack for your organization.
 4. Click **Take the tour**, then press **Run the analysis**.
 
 Each step turns green once its output has been read back and verified. See [Tour the demo](./tour) for what happens at each step.

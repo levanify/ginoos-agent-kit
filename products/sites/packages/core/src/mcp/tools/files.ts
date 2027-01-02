@@ -1,4 +1,4 @@
-import { int, withDefault } from "@agent-kit/product/effect/schema";
+import { int, withDefault } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import { type FileChange, type FileEntry, Sites, type Version } from "../../contracts.ts";
 import { refuse, type SiteError } from "../../errors.ts";

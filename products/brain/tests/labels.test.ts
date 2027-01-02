@@ -1,4 +1,4 @@
-import { must, until } from "@agent-kit/testing";
+import { must, until } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { LabelAnswer } from "../src/core/labeller.js";
 import { UnusableAnswer } from "../src/core/models.js";

@@ -1,6 +1,6 @@
 /** The MCP endpoint: `{app}/mcp`. Stateless, one URL for clients of every protocol revision. */
 import { traceOf } from "@agent-access/client/effect";
-import { answerMcp, type Entered, product } from "@agent-kit/product/effect";
+import { answerMcp, type Entered, product } from "@miso-agent-stack/product/effect";
 import { Context, Effect } from "effect";
 import packageJson from "../../package.json" with { type: "json" };
 import { attempt } from "../library.ts";

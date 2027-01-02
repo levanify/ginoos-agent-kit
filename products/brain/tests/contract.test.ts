@@ -1,6 +1,6 @@
-/** What Agent Kit, chats and saved links depend on. A change here breaks those who use it: see kit-contract.json. */
+/** What Miso Agent Stack, chats and saved links depend on. A change here breaks those who use it: see kit-contract.json. */
 import { fileURLToPath } from "node:url";
-import { checkContract } from "@agent-kit/product/check";
+import { checkContract } from "@miso-agent-stack/product/check";
 import { afterAll, expect, it } from "vitest";
 import { office } from "./office.js";
 

@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { pretendAccess } from "./access.ts";
 import { sameAsReleased } from "./released.ts";

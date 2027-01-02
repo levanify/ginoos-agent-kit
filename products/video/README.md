@@ -103,9 +103,9 @@ Set `ORIGIN=https://video.example.com` and the generated `AGENT_ACCESS_URL`, `AG
 
 An owner can grant viewer, commenter or editor access through **Share**. Viewer access includes source files. A commenter can add notes. Editors can change the timeline, import media, resolve notes and render. Only a person who owns the project can change its permissions. API requests check both the connection scope and the project role.
 
-## Connect through Agent Kit
+## Connect through Miso Agent Stack
 
-With [Agent Kit](../../docs/installation.md), Claude and Codex use one Kit address for Video and the other products.
+With [Miso Agent Stack](../../docs/installation.md), Claude and Codex use one Kit address for Video and the other products.
 
 1. Connect Video to the Agent Access server that Kit uses, as described above, and start it with the settings in `video.env`. Keep the personal demo database separate.
 

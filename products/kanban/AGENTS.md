@@ -66,7 +66,7 @@ What each file holds stands in `map` of `standard.json`.
 
 | Rule | Enforced by |
 | --- | --- |
-| Only `src/boards.ts` works with the database, with `@agent-kit/database` | Lint: `noRestrictedImports` |
+| Only `src/boards.ts` works with the database, with `@miso-agent-stack/database` | Lint: `noRestrictedImports` |
 | A query for a visitor goes through `own`, so that the rules on rows hold. A new table has `org` and such a rule | `test/rows.test.ts` |
 | A step in `MIGRATIONS` that was released never changes | `test/stored.test.ts` |
 | What is written because of what was read holds a lock from before the read | `test/together.test.ts` |

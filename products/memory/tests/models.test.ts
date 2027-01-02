@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect, Fiber, Result } from "effect";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { distillerFrom, embedderFrom, modelsFrom } from "../src/core/models.js";

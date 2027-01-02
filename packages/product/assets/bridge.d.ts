@@ -1,6 +1,6 @@
 /**
  * What bridge.js gives to the script of a panel. Both stand in one page without modules, so these are global names.
- * Keep the panel in a folder of its own, whose tsconfig.json has `"types": ["@agent-kit/product/bridge"]`. Otherwise
+ * Keep the panel in a folder of its own, whose tsconfig.json has `"types": ["@miso-agent-stack/product/bridge"]`. Otherwise
  * other pages see them too, and nobody notices there that an import is missing.
  */
 

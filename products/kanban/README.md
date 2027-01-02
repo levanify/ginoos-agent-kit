@@ -107,9 +107,9 @@ The package also includes the `agent-kanban` server command.
 
 The licence is [Apache-2.0](LICENSE). Third-party notices for bundled code are in vendor/.
 
-## In Agent Kit
+## In Miso Agent Stack
 
-Connect Kanban to Agent Access as [above](#work-with-your-organization), and set `DATABASE_URL` or a persistent `KANBAN_DB`. Say who may use it through Kit with `agent-access permit`, as [the installation of Agent Kit](../../docs/installation.md) shows. The names of its tools there begin with its handle, `kanban_`.
+Connect Kanban to Agent Access as [above](#work-with-your-organization), and set `DATABASE_URL` or a persistent `KANBAN_DB`. Say who may use it through Kit with `agent-access permit`, as [the installation of Miso Agent Stack](../../docs/installation.md) shows. The names of its tools there begin with its handle, `kanban_`.
 
 Kit lists authorized project summaries through Home. Open a project with `kanban_project`, then use `kanban_commit` with its `expectedRevision` (zero for a new project) and a fresh `requestId`. Reusing the same intent and identical payload under the same actor, agent, organization and project returns the original result. A changed payload conflicts. Read a task with `kanban_task`. The MCP Apps view can move a task and refresh the board. Use the tools when the host cannot display the view.
 

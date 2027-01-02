@@ -8,7 +8,7 @@ import {
   route,
   traceOf,
   within,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Context, Effect, Result, Schema } from "effect";
 import type { Sent } from "./actions.ts";
 import {

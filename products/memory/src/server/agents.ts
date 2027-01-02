@@ -7,8 +7,8 @@ import {
   type Refusal,
   sayRefusal,
   type ToolResult,
-} from "@agent-kit/product/effect";
-import { panelPage } from "@agent-kit/product/page";
+} from "@miso-agent-stack/product/effect";
+import { panelPage } from "@miso-agent-stack/product/page";
 import { Effect } from "effect";
 import { SORRY, wrongFields } from "../errors.js";
 import { VERSION } from "../version.js";

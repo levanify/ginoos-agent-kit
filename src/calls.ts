@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import type { KitProduct, Outcome } from "@agent-access/client/effect";
 import { People } from "@agent-access/client/effect";
-import type { Contract } from "@agent-kit/product";
-import { explain, Invalid, problemText, reading } from "@agent-kit/product/effect";
+import type { Contract } from "@miso-agent-stack/product";
+import { explain, Invalid, problemText, reading } from "@miso-agent-stack/product/effect";
 import { Cause, Clock, Effect, Exit, Predicate, Schema } from "effect";
 import { home, homeTool, homeView, panel, recent } from "./home.ts";
 import {

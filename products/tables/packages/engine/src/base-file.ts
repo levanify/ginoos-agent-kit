@@ -1,4 +1,4 @@
-import { explain } from "@agent-kit/product/effect/schema";
+import { explain } from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 import { mostRecords } from "./edits/records.ts";
 import { allSteps } from "./mixed.ts";

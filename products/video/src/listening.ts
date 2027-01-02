@@ -1,6 +1,6 @@
 /** Video as `pnpm start` runs it, with settings from the environment. */
 import type { layer as peopleLayer } from "@agent-access/client/effect";
-import { serve } from "@agent-kit/product/effect/node";
+import { serve } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer } from "effect";
 import { projectOf } from "./address.ts";
 import { videoApp } from "./app.ts";

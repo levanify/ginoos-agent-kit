@@ -5,7 +5,13 @@
  * host must provide: collections of JSON documents, who may touch them, and data the host fetches
  * on a schedule. Nothing here names a cloud or an agent. That is what makes a site portable.
  */
-import { explain, reading, record, urlOf, withDefault } from "@agent-kit/product/effect/schema";
+import {
+  explain,
+  reading,
+  record,
+  urlOf,
+  withDefault,
+} from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 import { knownJson, parseJson } from "./json.ts";
 import { type DocumentSchema, isObject, schemaProblems } from "./schema.ts";

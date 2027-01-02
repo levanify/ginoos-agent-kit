@@ -11,7 +11,7 @@
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-access/node": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "effect": "4.2.3",
     "esbuild": "0.28.2"
   },

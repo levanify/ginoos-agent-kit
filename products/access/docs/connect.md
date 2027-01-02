@@ -355,10 +355,10 @@ Expected failures are an `AccessError` with a `code`, a `status` for HTTP and a 
 `upstream` means that Agent Access cannot be reached. Who people are is then remembered for up to ten
 minutes, and everything else fails.
 
-## Agent Kit
+## Miso Agent Stack
 
-A product that is connected here also works in Agent Kit, once the operator permits it for an organization
-([how](self-hosting.md#agent-kit)) or gives it to [every new one](self-hosting.md#products-for-everybody). The token that comes from there is checked by the same `people.agent(request)`.
+A product that is connected here also works in Miso Agent Stack, once the operator permits it for an organization
+([how](self-hosting.md#miso-agent-stack)) or gives it to [every new one](self-hosting.md#products-for-everybody). The token that comes from there is checked by the same `people.agent(request)`.
 `agent.kit.personal` says that the person allowed what is only theirs.
 
 Report each tool call that the product ran, however it ended. The admins of the organization see it:

@@ -1,6 +1,6 @@
 # Agent Access
 
-One sign-in, one list of people and one admin portal for every product you build with Agent Kit:
+One sign-in, one list of people and one admin portal for every product you build with Miso Agent Stack:
 Harness, Memory, Brain, Office, Whiteboard, Tables, Sites, and your own.
 
 - **People** sign in with Google, with their company account (Entra ID, Okta, any OpenID Connect), or
@@ -36,7 +36,7 @@ credits to Agent Access.
 
 ## Set up a product with it
 
-Every product of Agent Kit is connected in the same way:
+Every product of Miso Agent Stack is connected in the same way:
 
 1. Start Agent Access as above, and sign in with the owner key. Give your name and email address. You now run this
    server.
@@ -64,7 +64,7 @@ Every product of Agent Kit is connected in the same way:
 The command knows these. On a server, give it the `https://` address of the product. `pnpm agent-access` alone shows
 what else it can do: list, change and disconnect projects, and replace a lost secret.
 
-For a whole kit at once, the [setup of Agent Kit](../../apps/demo/kit) asks a
+For a whole kit at once, the [setup of Miso Agent Stack](../../apps/demo/kit) asks a
 few questions, then sets up Agent Access and the products you choose.
 
 ## The same server for a company or for the public

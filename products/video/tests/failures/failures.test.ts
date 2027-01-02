@@ -4,8 +4,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { testDatabase } from "@agent-kit/database/testing";
-import { until } from "@agent-kit/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import { until } from "@miso-agent-stack/testing";
 import {
   type Changes,
   FAILURES,
@@ -17,7 +17,7 @@ import {
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
+} from "@miso-agent-stack/testing/failures";
 import { afterAll, describe, test } from "vitest";
 import { leftBy } from "../services.ts";
 import { blackThenWhite, tone } from "../support.ts";

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { listening, until } from "@agent-kit/testing";
+import { listening, until } from "@miso-agent-stack/testing";
 import { describe, expect, it, vi } from "vitest";
 import { completed, fakeHarness } from "../../core/test/fake.ts";
 import { pictures } from "../../harnesses/test/setup.ts";

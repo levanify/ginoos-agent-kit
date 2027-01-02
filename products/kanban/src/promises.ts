@@ -1,6 +1,6 @@
 /** For programs with promises: the same boards, with the names that they have had since 0.1.0. */
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
-import { bridge, explain, isRefusal, reading, sayRefusal } from "@agent-kit/product/effect";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
+import { bridge, explain, isRefusal, reading, sayRefusal } from "@miso-agent-stack/product/effect";
 import { DateTime, Effect, Layer, type Redacted, Result, Schema } from "effect";
 import {
   Boards,

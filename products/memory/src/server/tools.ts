@@ -1,6 +1,6 @@
 /** What an agent can do. Three tools, because every tool costs tokens in every conversation and a model chooses better among few. */
-import { action, reply } from "@agent-kit/product/effect";
-import { dropping } from "@agent-kit/product/effect/schema";
+import { action, reply } from "@miso-agent-stack/product/effect";
+import { dropping } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Schema } from "effect";
 import type { Memory } from "../core/engine.js";
 import { Conflict, Forbidden, Invalid, NotFound } from "../errors.js";

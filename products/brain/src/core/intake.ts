@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import type { DocParserFailure } from "@agent-doc-parser/client/effect";
 import { FileUnreadable, ParserRefused, ParserUnavailable } from "@agent-doc-parser/client/effect";
-import type { Database, DatabaseError } from "@agent-kit/database/effect";
+import type { Database, DatabaseError } from "@miso-agent-stack/database/effect";
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { NotFound, readAs, type BrainRefusal } from "../errors.js";
 import { date } from "../fields.js";

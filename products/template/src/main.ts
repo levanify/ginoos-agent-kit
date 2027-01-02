@@ -1,6 +1,6 @@
 import { layer as peopleLayer } from "@agent-access/client/effect";
-import { Database } from "@agent-kit/database/effect";
-import { runProduct, serve } from "@agent-kit/product/effect/node";
+import { Database } from "@miso-agent-stack/database/effect";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer, Option } from "effect";
 import { Site } from "./actor.ts";
 import { liveWith } from "./live.ts";

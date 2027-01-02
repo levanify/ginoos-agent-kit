@@ -14,7 +14,7 @@ const fact = (words: string, at: number) => ({
 });
 
 if (said.some((words) => words.startsWith("silent"))) {
-  const { STUBBORN } = await import("@agent-kit/testing/failures");
+  const { STUBBORN } = await import("@miso-agent-stack/testing/failures");
   spawn(process.execPath, [STUBBORN], { stdio: "inherit" });
   writeFileSync(join(tmpdir(), `asked-${process.env.PORT}`), "");
 } else if (said.some((words) => words.startsWith("unreadable"))) console.log("I would rather not.");

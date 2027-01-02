@@ -21,7 +21,7 @@ else {
   // In a folder that has one already, that one is meant.
   const isInside = typed.folder === undefined && existsSync(join(typedIn, KIT));
   const folder = resolve(typedIn, typed.folder ?? (isInside ? "." : "agent-kit"));
-  if (isAsking) intro("Agent Kit");
+  if (isAsking) intro("Miso Agent Stack");
   const runs = running(folder);
   const answer = atOnce(typed.values, runs);
   if (answer) tell(answer);

@@ -5,7 +5,7 @@ declare global {
 }
 
 import assert from "node:assert/strict";
-import { showPanel } from "@agent-kit/product/testing";
+import { showPanel } from "@miso-agent-stack/product/testing";
 import type { Client } from "@modelcontextprotocol/client";
 import { Schema } from "effect";
 import { chromium, type FrameLocator } from "playwright";

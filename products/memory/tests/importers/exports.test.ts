@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { describe, expect, it } from "vitest";
 import { folder, run, zip } from "./helpers.js";
 

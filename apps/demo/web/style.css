@@ -267,10 +267,13 @@ nav .brand {
 }
 .brand svg {
   width: 22px;
-  fill: white;
+  fill: #ff501a;
 }
-.brand circle {
-  fill: #57d1a7;
+.brand .visor {
+  fill: #191715;
+}
+.brand .eye {
+  fill: white;
 }
 nav button {
   display: flex;

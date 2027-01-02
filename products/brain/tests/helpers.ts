@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { inject } from "vitest";
 import { openDb, type Db } from "../src/index.js";
 import { hostedDatabase } from "./pooler.js";

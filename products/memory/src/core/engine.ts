@@ -4,7 +4,7 @@
  * connections are muted.
  */
 
-import { Database } from "@agent-kit/database/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Clock, DateTime, Effect, Schema, Stream } from "effect";
 import { Conflict, Forbidden, NotFound } from "../errors.js";
 import { read } from "../input.js";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { type Browser, chromium, type Page } from "@playwright/test";
 import type { TestContext } from "vitest";
 

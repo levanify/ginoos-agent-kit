@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buffer } from "node:stream/consumers";
 import { pretendPeople } from "@agent-access/client/testing";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import type { Browser, Page } from "@playwright/test";
 import type { TestContext } from "vitest";
 import { demoBoard } from "../../src/demo.ts";

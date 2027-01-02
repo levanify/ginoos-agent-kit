@@ -10,15 +10,15 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@effect/platform-node": "4.2.3",
     "@levanify/harness-adapters": "workspace:*",
     "@levanify/harness-core": "workspace:*",
     "effect": "4.2.3"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@hono/node-server": "2.1.13",
     "@levanify/harness-client": "workspace:*",
     "@types/pg": "8.23.1",

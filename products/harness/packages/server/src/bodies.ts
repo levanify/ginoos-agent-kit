@@ -1,5 +1,3 @@
-/** What HTTP lets in. The limits here are the server's own. */
-import { oneOf, record, trimmed, url } from "@agent-kit/product/effect";
 import {
   type Answer,
   type ApiKey,
@@ -12,6 +10,8 @@ import {
   type Settings,
   ToolAccess,
 } from "@levanify/harness-core/effect";
+/** What HTTP lets in. The limits here are the server's own. */
+import { oneOf, record, trimmed, url } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 
 /**

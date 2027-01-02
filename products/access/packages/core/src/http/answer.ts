@@ -1,7 +1,7 @@
 /** What both APIs share: a JSON body in, and JSON or a refusal out. */
 import type { ErrorCode } from "@agent-access/client";
 import type { AccessFailure } from "@agent-access/client/effect";
-import type { Problem } from "@agent-kit/product/effect/schema";
+import type { Problem } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Schema } from "effect";
 import { type DatabaseFailed, refused } from "../errors.ts";
 import { readSent } from "./body.ts";

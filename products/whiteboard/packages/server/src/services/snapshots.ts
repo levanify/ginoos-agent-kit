@@ -5,7 +5,7 @@ import {
   Files,
   type FileTooLarge,
   type StorageUnavailable,
-} from "@agent-kit/database/effect";
+} from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { cut } from "../rules/parts.ts";
 

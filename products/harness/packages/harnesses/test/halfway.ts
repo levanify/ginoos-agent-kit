@@ -3,7 +3,7 @@
  * operator does. Harnesses leave halfway: at the gateway, and at the tunnel that stands before it in a sandbox.
  */
 import { PassThrough } from "node:stream";
-import { until } from "@agent-kit/testing";
+import { until } from "@miso-agent-stack/testing";
 import { Effect, Result } from "effect";
 import { startGateway } from "../src/index.ts";
 import { makePeer } from "../src/rpc.ts";

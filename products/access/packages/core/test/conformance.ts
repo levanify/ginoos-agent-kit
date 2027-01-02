@@ -71,7 +71,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
     connecting(() => world);
     takingBack(() => harness.db);
 
-    describe("Agent Kit", () => {
+    describe("Miso Agent Stack", () => {
       let kit: Project;
       const productsOf = (token: string, handle?: string) =>
         world.call(kit, "products", { token, handle });

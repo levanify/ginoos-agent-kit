@@ -4,7 +4,7 @@ import {
   type DatabaseError,
   type DatabaseService,
   once,
-} from "@agent-kit/database/effect";
+} from "@miso-agent-stack/database/effect";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import { apply, concerned, emptyProject, need, told, validate } from "./engine.js";
 import type { Change, Event, Filter, Notice, Project, Session, Task } from "./model.js";

@@ -56,7 +56,7 @@ try {
   const roles: ("read" | "write")[] = ["read", "write"];
   const extended: ("read" | "write" | "publish")[] = [...roles, "publish"];
   const front = await world.project(
-    "Agent Kit",
+    "Miso Agent Stack",
     videoDemo ? roles : extended,
     kit,
     "/mcp",

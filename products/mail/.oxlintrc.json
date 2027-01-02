@@ -38,8 +38,8 @@
               "@modelcontextprotocol/**",
               "*mcp*",
               "**/*mcp*",
-              "@agent-kit/**",
-              "agent-kit*",
+              "@miso-agent-stack/**",
+              "miso-agent-stack*",
               "openai",
               "@openai/**",
               "@anthropic-ai/**",
@@ -50,7 +50,7 @@
               "effect/ai/**",
               "@effect/ai-*"
             ],
-            "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+            "message": "Mail stays outside Miso Agent Stack and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
           },
           {
             "group": ["node:sqlite"],
@@ -391,9 +391,9 @@
                   "@modelcontextprotocol/**",
                   "*mcp*",
                   "**/*mcp*",
-                  "@agent-kit/**",
-                  "!@agent-kit/database/effect",
-                  "agent-kit*",
+                  "@miso-agent-stack/**",
+                  "!@miso-agent-stack/database/effect",
+                  "miso-agent-stack*",
                   "openai",
                   "@openai/**",
                   "@anthropic-ai/**",
@@ -404,7 +404,7 @@
                   "effect/ai/**",
                   "@effect/ai-*"
                 ],
-                "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+                "message": "Mail stays outside Miso Agent Stack and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
               },
               {
                 "group": ["**/web/**"],
@@ -434,8 +434,8 @@
                   "@modelcontextprotocol/**",
                   "*mcp*",
                   "**/*mcp*",
-                  "@agent-kit/**",
-                  "agent-kit*",
+                  "@miso-agent-stack/**",
+                  "miso-agent-stack*",
                   "openai",
                   "@openai/**",
                   "@anthropic-ai/**",
@@ -446,7 +446,7 @@
                   "effect/ai/**",
                   "@effect/ai-*"
                 ],
-                "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+                "message": "Mail stays outside Miso Agent Stack and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
               },
               {
                 "group": ["**/src/**", "!**/src/sdk.ts", "!**/src/types.ts", "node:*"],
@@ -476,9 +476,9 @@
                   "@modelcontextprotocol/**",
                   "*mcp*",
                   "**/*mcp*",
-                  "@agent-kit/**",
-                  "!@agent-kit/database/testing",
-                  "agent-kit*",
+                  "@miso-agent-stack/**",
+                  "!@miso-agent-stack/database/testing",
+                  "miso-agent-stack*",
                   "openai",
                   "@openai/**",
                   "@anthropic-ai/**",
@@ -489,7 +489,7 @@
                   "effect/ai/**",
                   "@effect/ai-*"
                 ],
-                "message": "Mail stays outside Agent Kit and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
+                "message": "Mail stays outside Miso Agent Stack and has no tools for AI, because of Google's rules on AI access to mail. See AGENTS.md."
               },
               {
                 "group": ["node:sqlite"],

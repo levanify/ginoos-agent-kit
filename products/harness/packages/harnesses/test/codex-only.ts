@@ -1,5 +1,5 @@
-import { until } from "@agent-kit/testing";
 import type { Harness } from "@levanify/harness-core";
+import { until } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ofType, replyIn, resultIn, setup } from "./setup.ts";
 

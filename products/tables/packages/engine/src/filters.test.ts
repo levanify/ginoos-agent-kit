@@ -1,4 +1,4 @@
-import { inputJsonSchema } from "@agent-kit/product/effect/schema";
+import { inputJsonSchema } from "@miso-agent-stack/product/effect/schema";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { attempt, crm, fieldNamed, made, tableNamed } from "./base.testing.ts";
 import { isList } from "./cells.ts";

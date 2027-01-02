@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { expect, it } from "vitest";
 import { groupsOf, ring, spread } from "../web/layout.js";
 import type { Graph, Spot } from "../web/model.js";

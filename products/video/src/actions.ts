@@ -1,5 +1,5 @@
 /** Everything that people and agents can do. AGENTS.md says what a new action needs besides its entry here. */
-import { action, reply, trimmed, uuid, withDefault } from "@agent-kit/product/effect";
+import { action, reply, trimmed, uuid, withDefault } from "@miso-agent-stack/product/effect";
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { Actor, type ActorShape } from "./actor.ts";
 import { Address } from "./address.ts";

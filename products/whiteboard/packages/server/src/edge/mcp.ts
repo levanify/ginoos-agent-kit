@@ -1,6 +1,6 @@
-/** The address for agents. The product answers every message, and says what is wrong with one in the words of its clients. */
-import { mcpRoute, type Route } from "@agent-kit/product/effect";
 import { named, problemsOf, readAs, type Unread } from "@agent-whiteboard/engine";
+/** The address for agents. The product answers every message, and says what is wrong with one in the words of its clients. */
+import { mcpRoute, type Route } from "@miso-agent-stack/product/effect";
 import { Effect, Option, Result, Schema } from "effect";
 import { Sent } from "./answers.ts";
 import { Entrance } from "./doors.ts";

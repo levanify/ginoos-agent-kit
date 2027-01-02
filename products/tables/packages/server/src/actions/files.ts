@@ -1,6 +1,5 @@
 /** Files and comments. */
 
-import { reply } from "@agent-kit/product/effect";
 import {
   filesIn,
   filesNamed,
@@ -13,6 +12,7 @@ import {
   threadsOf,
 } from "@agent-tables/engine";
 import { text, withDefault } from "@agent-tables/engine/schema";
+import { reply } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { orRefuse, refuse } from "../data/refusals.ts";
 import { placeOf } from "../rules/news.ts";

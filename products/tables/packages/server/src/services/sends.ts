@@ -1,7 +1,7 @@
 import { People } from "@agent-access/client/effect";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { appRequest, apps, isEmailAddress, isRefusal, type Sending } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import type { Fails } from "../data/refusals.ts";
 import { fromJson } from "../data/stored.ts";

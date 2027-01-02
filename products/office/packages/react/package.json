@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@office/core": "workspace:*",
     "@office/deck": "workspace:*",
     "@office/doc": "workspace:*",

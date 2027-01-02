@@ -2,8 +2,8 @@
 import { fileURLToPath } from "node:url";
 import { layer as peopleLayer, People } from "@agent-access/client/effect";
 import { DocParser } from "@agent-doc-parser/client/effect";
-import { isOnThisComputer } from "@agent-kit/product/effect";
-import { runProduct, secretIn, serve } from "@agent-kit/product/effect/node";
+import { isOnThisComputer } from "@miso-agent-stack/product/effect";
+import { runProduct, secretIn, serve } from "@miso-agent-stack/product/effect/node";
 import { ConfigProvider, Console, type Duration, Effect, Layer, Redacted } from "effect";
 import { Site } from "../actions/entering.js";
 import type { Settings } from "../config.js";

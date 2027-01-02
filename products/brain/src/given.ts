@@ -18,7 +18,7 @@ import {
   DatabaseUnavailable,
   type TransactionOptions,
   type Value,
-} from "@agent-kit/database/effect";
+} from "@miso-agent-stack/database/effect";
 import { Context, Effect, Exit, Fiber, Result, Schema } from "effect";
 import * as store from "./core/files.js";
 import * as model from "./core/models.js";
@@ -197,7 +197,7 @@ const Within = Context.Reference<{ sql: Sql; brainId: string | undefined } | nul
   "agent-brain-sdk/given/Within",
   { defaultValue: () => null },
 );
-/** As `@agent-kit/database` reads them: the connection is gone, or there was none. */
+/** As `@miso-agent-stack/database` reads them: the connection is gone, or there was none. */
 const LOST =
   /^(?:08|57P0[1235]|53300|ECONN|EPIPE|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|Connection terminated|timeout exceeded when trying)/;
 const UNSENT =

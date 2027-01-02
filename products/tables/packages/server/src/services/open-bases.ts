@@ -1,4 +1,3 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import {
   apply,
   type Base,
@@ -9,6 +8,7 @@ import {
   readChange,
 } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { fromJson } from "../data/stored.ts";
 import { mostInPart } from "../data/tables.ts";

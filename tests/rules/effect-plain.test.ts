@@ -69,11 +69,11 @@ describe("Code that stays without Effect", () => {
         hook('import { Effect } from "effect";'),
       ],
       "Effect behind another file": [
-        /src\/hook\.ts:1\s+.*loads @agent-kit\/product\/effect through src\/note\.ts/,
+        /src\/hook\.ts:1\s+.*loads @miso-agent-stack\/product\/effect through src\/note\.ts/,
         hook('import { Note } from "./note.ts";'),
       ],
       "a type that still loads its file": [
-        /loads @agent-kit\/product\/effect through src\/note\.ts/,
+        /loads @miso-agent-stack\/product\/effect through src\/note\.ts/,
         hook('import { type Note } from "./note.ts";'),
       ],
       "Effect loaded later, to write with it here": [

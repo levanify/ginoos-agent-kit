@@ -1,8 +1,8 @@
-# Working on the Agent Kit demo
+# Working on the Miso Agent Stack demo
 
 [The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
 
-Two programs that start Agent Access, Agent Kit and the products. `server/` with `web/` is the demo: a chat and a guided
+Two programs that start Agent Access, Miso Agent Stack and the products. `server/` with `web/` is the demo: a chat and a guided
 tour. `kit/` is the setup program, which installs the products that somebody wants. Both use the same list of products.
 
 ```sh

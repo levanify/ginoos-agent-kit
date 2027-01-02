@@ -1,5 +1,5 @@
 /** Everything the HTTP API and the client library can do: by everyone who may and may not, twice, and in a memory of some age. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryClient } from "../src/client/index.js";
 import type { Client, EventRecord, Fact, Scope } from "../src/types.js";

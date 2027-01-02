@@ -5,7 +5,7 @@
  *   embedder   adds search by meaning to search by words
  */
 import { tmpdir } from "node:os";
-import { explain, inputJsonSchema } from "@agent-kit/product/effect/schema";
+import { explain, inputJsonSchema } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import { environment, type Env } from "../config.js";
 import { runProgram } from "./program.js";

@@ -8,8 +8,8 @@ import {
   NotFound,
   product,
   webHandler,
-} from "@agent-kit/product/effect";
-import { panelPage } from "@agent-kit/product/page";
+} from "@miso-agent-stack/product/effect";
+import { panelPage } from "@miso-agent-stack/product/page";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Context, Effect, Schema } from "effect";
 import { gateway } from "./gateway.ts";

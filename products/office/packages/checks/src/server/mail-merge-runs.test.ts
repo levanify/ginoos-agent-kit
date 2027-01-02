@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { isRefusal, type Refusal } from '@office/core'
 import { unpackFiles } from '@office/ooxml'
 import { fileWorkers, joinedTypes, type Reply, type ServerOptions } from '@office/server'

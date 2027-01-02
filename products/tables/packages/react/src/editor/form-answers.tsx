@@ -1,4 +1,3 @@
-import { DropFiles } from "@agent-kit/controls";
 import {
   type FieldOf,
   type Found,
@@ -9,6 +8,7 @@ import {
   type Refusal,
   sizeText,
 } from "@agent-tables/engine";
+import { DropFiles } from "@miso-agent-stack/controls";
 import { Effect } from "effect";
 import { type ReactNode, useId } from "react";
 import { Icon, IconPress } from "../controls/press.ts";

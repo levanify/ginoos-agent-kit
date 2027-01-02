@@ -1,7 +1,7 @@
 /** What a caller gives is read during the call. It may change it afterwards, also before the answer comes. */
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { pretendStorage } from "@agent-kit/testing";
+import { pretendStorage } from "@miso-agent-stack/testing";
 import { Effect, Fiber, Layer } from "effect";
 import { Database, Files as EffectFiles, FILES_STEP as STEP } from "../src/effect/index.ts";
 import { bucketFrom, openDatabase, openFiles } from "../src/index.ts";

@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readPeople } from "@agent-access/client";
-import { freePort, must } from "@agent-kit/testing";
+import { freePort, must } from "@miso-agent-stack/testing";
 import { Console, Effect } from "effect";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { commandsOf } from "../src/cli/commands.js";

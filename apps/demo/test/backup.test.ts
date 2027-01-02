@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { type TestContext, test, vi } from "vitest";
 import { backUp } from "../kit/src/backup.ts";

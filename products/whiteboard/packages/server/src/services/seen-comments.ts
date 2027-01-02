@@ -1,4 +1,4 @@
-import { Database } from "@agent-kit/database/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import type { Fails } from "../data/refusals.ts";
 import { namesIn } from "../rules/meetings.ts";

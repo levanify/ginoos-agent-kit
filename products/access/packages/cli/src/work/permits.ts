@@ -1,4 +1,4 @@
-/** Which organizations may use a project through Agent Kit. */
+/** Which organizations may use a project through Miso Agent Stack. */
 import type { Principal } from "@agent-access/client";
 import { Console, Effect } from "effect";
 import type { Task } from "../arguments.ts";
@@ -27,8 +27,8 @@ export const permit = Effect.fn("permit")(function* (task: Task) {
   yield* operator.ask("permit", { project: project.id, principal, scopes });
   yield* Console.log(
     scopes.length
-      ? `${to} may use ${project.name} through Agent Kit: ${scopes.join(", ")}.`
-      : `${to} may not use ${project.name} through Agent Kit any more.`,
+      ? `${to} may use ${project.name} through Miso Agent Stack: ${scopes.join(", ")}.`
+      : `${to} may not use ${project.name} through Miso Agent Stack any more.`,
   );
 });
 
@@ -42,7 +42,7 @@ export const standard = Effect.fn("standard")(function* (task: Task) {
   yield* operator.ask("standard", { project: project.id, scopes, existing });
   yield* Console.log(
     scopes.length
-      ? `Every new organization${existing ? ", and each there is," : ""} may use ${project.name} through Agent Kit: ${scopes.join(", ")}.`
+      ? `Every new organization${existing ? ", and each there is," : ""} may use ${project.name} through Miso Agent Stack: ${scopes.join(", ")}.`
       : `New organizations do not get ${project.name} any more. Those that have it keep it.`,
   );
 });

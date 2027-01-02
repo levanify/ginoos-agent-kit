@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { ConfigProvider, Effect } from "effect";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cutMany } from "../../harnesses/test/cut.ts";

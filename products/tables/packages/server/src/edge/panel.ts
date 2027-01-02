@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { panelPage } from "@agent-kit/product/page";
+import { panelPage } from "@miso-agent-stack/product/page";
 
-/** The table beside a chat, which `read_base` opens. The page around the script comes from Agent Kit. */
+/** The table beside a chat, which `read_base` opens. The page around the script comes from Miso Agent Stack. */
 export const panel = panelPage(
   "agent-tables",
   "Tables",

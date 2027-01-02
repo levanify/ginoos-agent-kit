@@ -1,9 +1,9 @@
-/** What agents get over MCP, what Agent Kit was promised, and what Agent Access is told. */
+/** What agents get over MCP, what Miso Agent Stack was promised, and what Agent Access is told. */
 
 import { fileURLToPath } from "node:url";
-import { failOnce } from "@agent-kit/database/testing";
-import { checkContract } from "@agent-kit/product/check";
-import { must } from "@agent-kit/testing";
+import { failOnce } from "@miso-agent-stack/database/testing";
+import { checkContract } from "@miso-agent-stack/product/check";
+import { must } from "@miso-agent-stack/testing";
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Scope } from "../src/types.js";

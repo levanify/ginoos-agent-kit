@@ -1,5 +1,5 @@
 /** What the actions are tried with: a small board for each, and how to look at what became of it. */
-import type { Input, Thing, World } from "@agent-kit/testing/failures";
+import type { Input, Thing, World } from "@miso-agent-stack/testing/failures";
 import { expect } from "vitest";
 import { add, photo } from "../../src/examples.testing.ts";
 

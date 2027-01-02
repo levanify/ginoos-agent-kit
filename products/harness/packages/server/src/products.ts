@@ -1,7 +1,7 @@
 /** The products that share our people. */
 import { People } from "@agent-access/client/effect";
-import { dropping, newId } from "@agent-kit/product/effect";
 import { Forbidden, type McpServer, PartFailed, type Product } from "@levanify/harness-core/effect";
+import { dropping, newId } from "@miso-agent-stack/product/effect";
 import { Clock, Effect, Schema } from "effect";
 import { refusalOf } from "./people.ts";
 

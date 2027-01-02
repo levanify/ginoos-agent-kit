@@ -45,7 +45,7 @@
     "Sign in once for all. Choose \"I run this server\" and enter:",
     "Starting.",
     "The settings of Shop are in <home>/shop/.env",
-    "To let the chat work in the other products, open \"Keys and connections\" there and authorize Agent Kit once.",
+    "To let the chat work in the other products, open \"Keys and connections\" there and authorize Miso Agent Stack once.",
     "kit began, with no key"
   ],
   "docker": [

@@ -39,7 +39,7 @@ const inOne = <A>(mistake: string, work: (ask: Ask) => Promise<A>) =>
 async function start() {
   const steps = [
     "CREATE TABLE IF NOT EXISTS notes(id serial PRIMARY KEY, home text, body text, change text)",
-    // As in `@agent-kit/database`, so the tests wait for what is in it.
+    // As in `@miso-agent-stack/database`, so the tests wait for what is in it.
     "CREATE TABLE IF NOT EXISTS agent_jobs(id serial PRIMARY KEY, home text, queue_name text, body text, state text DEFAULT 'created')",
     "CREATE TABLE IF NOT EXISTS sent(home text, body text)",
   ];

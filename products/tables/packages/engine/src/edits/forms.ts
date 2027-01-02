@@ -1,6 +1,6 @@
 /** Forms, and what they ask. */
 
-import { explain } from "@agent-kit/product/effect/schema";
+import { explain } from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 import { asFilter, keepRules, rulesIn } from "../filters.ts";
 import { hasOptions, isAsked, isSection } from "../forms.ts";

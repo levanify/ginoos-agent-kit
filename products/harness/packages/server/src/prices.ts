@@ -1,5 +1,5 @@
 /** What a turn on the keys of the server costs. */
-import { record } from "@agent-kit/product/effect";
+import { record } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 
 const amount = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));

@@ -19,9 +19,9 @@ function write(path: string, content: unknown) {
 const name = "agent-kit";
 const description =
   "Resume work in Office, Sites, Tables, Whiteboard, Video, Kanban, CRM and Brain. Use personal Memory when authorized.";
-const author = { name: "Agent Kit" };
+const author = { name: "Miso Agent Stack" };
 const manifest = { name, version: manifestOfKit.version, description, author };
-const displayName = "Agent Kit";
+const displayName = "Miso Agent Stack";
 const category = "Productivity";
 const server = (type: string) => ({ mcpServers: { [name]: { type, url } } });
 write(".claude-plugin/marketplace.json", {
@@ -73,7 +73,7 @@ write(
   "plugin/skills/resume-work/SKILL.md",
   `---
 name: resume-work
-description: Find, open or continue work in Agent Kit across Office, Sites, Tables, Whiteboard, Video, Kanban, CRM, Brain and optional personal Memory.
+description: Find, open or continue work in Miso Agent Stack across Office, Sites, Tables, Whiteboard, Video, Kanban, CRM, Brain and optional personal Memory.
 ---
 
 Use kit_home with a title or no query to find recent work. Ask the user to choose if multiple items match. Keep the original ID. Only use tools offered by this connection.

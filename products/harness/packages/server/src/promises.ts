@@ -1,15 +1,6 @@
 /** The server for programs with promises. They give and get values, and errors that they can catch. */
 import type { People as PeopleOfPromises } from "@agent-access/client";
 import { layerFrom, People } from "@agent-access/client/effect";
-import {
-  type Bucket,
-  type Database,
-  type Files as FilesOfPromises,
-  openDatabase as open,
-} from "@agent-kit/database";
-import * as databases from "@agent-kit/database/effect";
-import { bridge, webHandler } from "@agent-kit/product/effect";
-import { serve } from "@agent-kit/product/effect/node";
 import type { Sandbox } from "@levanify/harness-adapters";
 import { sandboxFrom } from "@levanify/harness-adapters/effect";
 import {
@@ -35,6 +26,15 @@ import {
   Store as Stores,
   settledBy,
 } from "@levanify/harness-core/effect";
+import {
+  type Bucket,
+  type Database,
+  type Files as FilesOfPromises,
+  openDatabase as open,
+} from "@miso-agent-stack/database";
+import * as databases from "@miso-agent-stack/database/effect";
+import { bridge, webHandler } from "@miso-agent-stack/product/effect";
+import { serve } from "@miso-agent-stack/product/effect/node";
 import { Context, Effect, Exit, Layer, Redacted, Result, Schema, Scope } from "effect";
 import { firstAnswer, harnessApp } from "./app.ts";
 import { type DatabaseSettings, openingOf } from "./database.ts";
@@ -45,7 +45,7 @@ import { failed } from "./rows.ts";
 import { storeLayer } from "./store.ts";
 import { vaultLayer } from "./vault.ts";
 
-export { type Bucket, bucketFrom, type Database } from "@agent-kit/database";
+export { type Bucket, bucketFrom, type Database } from "@miso-agent-stack/database";
 export { projectOf } from "./people.ts";
 export type { DatabaseSettings };
 

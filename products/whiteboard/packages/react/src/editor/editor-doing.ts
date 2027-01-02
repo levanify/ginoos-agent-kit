@@ -1,5 +1,5 @@
-import { askForFiles } from "@agent-kit/controls";
 import type { Connector } from "@agent-whiteboard/engine";
+import { askForFiles } from "@miso-agent-stack/controls";
 import { phrase } from "../language/phrase.ts";
 import type { Aim } from "./aiming.ts";
 import { pictureKinds } from "./any-picture.ts";

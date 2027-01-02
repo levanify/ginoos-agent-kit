@@ -94,7 +94,7 @@ const chosenIn = (kit: Kit) =>
   );
 
 const nameOf = (key: Key, kit: Kit) =>
-  key === "app" ? (kit.app?.name ?? "Your app") : key === "kit" ? "Agent Kit" : labelOf(key);
+  key === "app" ? (kit.app?.name ?? "Your app") : key === "kit" ? "Miso Agent Stack" : labelOf(key);
 export const namesOf = (keys: readonly Key[], kit: Kit) =>
   keys.map((key) => nameOf(key, kit)).join(", ");
 /** Where the settings of each are, beside this kit or in your app. */

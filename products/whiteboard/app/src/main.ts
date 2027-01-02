@@ -1,10 +1,10 @@
 /** The server of its own: with the page that was built, or with `--dev` beside the page from its sources. */
 import { dirname, resolve } from "node:path";
 import { readPeople } from "@agent-access/client";
-import { isOnThisComputer } from "@agent-kit/product/effect";
-import { runProduct, secretIn, serve } from "@agent-kit/product/effect/node";
 import { peopleOf } from "@agent-whiteboard/server";
 import { whiteboardApp, whiteboardLayer } from "@agent-whiteboard/server/effect";
+import { isOnThisComputer } from "@miso-agent-stack/product/effect";
+import { runProduct, secretIn, serve } from "@miso-agent-stack/product/effect/node";
 import { Console, Context, Effect, Layer, Redacted } from "effect";
 import { pageFiles } from "./page-files.ts";
 import { readSettings } from "./settings.ts";

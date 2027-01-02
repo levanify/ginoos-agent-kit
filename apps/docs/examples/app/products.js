@@ -1,5 +1,5 @@
 /**
- * Works in the products of Agent Kit for a signed-in person. Copy this file: it needs nothing else.
+ * Works in the products of Miso Agent Stack for a signed-in person. Copy this file: it needs nothing else.
  * @param {import("@agent-access/client").People} people
  * @param {string} person The id of who is signed in.
  */

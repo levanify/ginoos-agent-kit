@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@agent-tables/engine": "workspace:*",
     "@anthropic-ai/sdk": "1.25.0",
     "effect": "4.2.3",
@@ -20,7 +20,7 @@
     "quickjs-emscripten": "0.32.0"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0"
   }
 }

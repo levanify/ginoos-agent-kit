@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { freePort, must, until } from "@agent-kit/testing";
+import { freePort, must, until } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 const node = ["--import", "tsx", fileURLToPath(new URL("../src/cli.ts", import.meta.url))];

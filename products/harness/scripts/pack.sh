@@ -23,8 +23,8 @@ const file = (start) => `file:${files}/${readdirSync(files).find((name) => name.
 const use = (...names) => Object.fromEntries(names.map(([name, start]) => [name, file(start)]));
 const inside = use(
   ["@agent-access/client", "agent-access-client"],
-  ["@agent-kit/database", "agent-kit-database"],
-  ["@agent-kit/product", "agent-kit-product"],
+  ["@miso-agent-stack/database", "miso-agent-stack-database"],
+  ["@miso-agent-stack/product", "miso-agent-stack-product"],
   ["@levanify/harness-core", "levanify-harness-core"],
   ["@levanify/harness-adapters", "levanify-harness-adapters"],
 );

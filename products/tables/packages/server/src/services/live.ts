@@ -1,5 +1,5 @@
-import { repeating } from "@agent-kit/database/effect";
 import type { LiveEvent, PersonHere, Role } from "@agent-tables/engine";
+import { repeating } from "@miso-agent-stack/database/effect";
 import { Context, type Duration, Effect, Exit, Layer, Queue, type Scope, Stream } from "effect";
 import { isNo, orNo } from "../data/as-values.ts";
 import type { Fails } from "../data/refusals.ts";

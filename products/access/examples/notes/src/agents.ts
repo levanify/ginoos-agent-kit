@@ -9,7 +9,7 @@ import {
   nothing,
   product,
   Unavailable,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { Notes, open } from "./notes.ts";
 

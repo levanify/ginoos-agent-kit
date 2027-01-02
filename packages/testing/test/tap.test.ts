@@ -40,7 +40,7 @@ test("what a server looks for by itself is no part of what an action does", { sk
   });
   assert(own && other);
   await Promise.all([own.connect(), other.connect()]);
-  /** As the jobs of `@agent-kit/database` do: each time with another ID in the statement, and in a transaction. */
+  /** As the jobs of `@miso-agent-stack/database` do: each time with another ID in the statement, and in a transaction. */
   const look = async () => {
     await own.query("BEGIN");
     await own.query(`SELECT '${crypto.randomUUID()}' AS looks`);

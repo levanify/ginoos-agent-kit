@@ -1,5 +1,5 @@
 /** What an agent may do is looked at again together with what it does, because the user may change that while a request waits. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Memory } from "../src/runtime.js";
 import type { ClientChange, Given } from "../src/types.js";
@@ -43,7 +43,7 @@ const MEANWHILE: [does: string, became: string, Change][] = [
   ]),
 ];
 
-/** A memory with a fact and a turn, and the connection of an agent that Agent Kit lets in. */
+/** A memory with a fact and a turn, and the connection of an agent that Miso Agent Stack lets in. */
 async function aMemory() {
   const { id, userId, owner } = await t.person();
   const who = await t.service.connections.forAgent(

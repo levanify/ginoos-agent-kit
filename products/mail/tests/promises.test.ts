@@ -107,7 +107,7 @@ function given(lock: Lock, start: string) {
   return { names: [...names], folders: [...folders] };
 }
 const forbidden =
-  /mcp|modelcontextprotocol|^@agent-kit\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/;
+  /mcp|modelcontextprotocol|^@miso-agent-stack\/|^agent-kit|^openai$|^@openai\/|^@anthropic-ai\/|^@google\/genai$|^ai$|^@ai-sdk\/|^@effect\/ai|langchain/;
 test("there is no MCP address, and no package for MCP or for models", async () => {
   const { app, one } = await setup();
   assert.equal((await app.request(origin + "/mcp", post({}, { cookie: one.cookie }))).status, 404);
@@ -124,8 +124,8 @@ test("there is no MCP address, and no package for MCP or for models", async () =
   assert.deepEqual(
     names.filter((name) => forbidden.test(name)),
     // It stores what Mail keeps, and has nothing for MCP or models.
-    ["@agent-kit/database"],
-    "Mail stays outside Agent Kit, because of Google's rules on AI access to mail. See AGENTS.md.",
+    ["@miso-agent-stack/database"],
+    "Mail stays outside Miso Agent Stack, because of Google's rules on AI access to mail. See AGENTS.md.",
   );
 });
 

@@ -1,6 +1,6 @@
 export { type AboutCopy, boardCopies, forgetCopies } from "./board-copies.ts";
 export { type Database, Keep, keptInBrowser, type Rows } from "./browser-rows.ts";
-export { ChooseFiles } from "@agent-kit/controls";
+export { ChooseFiles } from "@miso-agent-stack/controls";
 export { useRead } from "./controls/hooks/use-file.ts";
 export { Icon, type IconName, IconPress, Press } from "./controls/press.ts";
 export type { ActionId } from "./editor/actions.ts";

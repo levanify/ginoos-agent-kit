@@ -4,7 +4,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { pooled } from "@agent-kit/testing";
+import { pooled } from "@miso-agent-stack/testing";
 import pg from "pg";
 
 /** A new database on the server at `admin`, reached as the hosted service does. */

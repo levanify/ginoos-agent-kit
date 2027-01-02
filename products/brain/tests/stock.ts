@@ -1,5 +1,5 @@
 /** A brain that has one of everything, brought by an editor, and what it looked like before and after. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import type { SearchResult } from "../src/types.js";
 import { answer } from "./helpers.js";
 import type { Office } from "./office.js";

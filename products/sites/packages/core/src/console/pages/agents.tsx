@@ -1,5 +1,5 @@
 import type { Connecting } from "@agent-access/client/effect";
-import type { Child } from "@agent-kit/product/html/jsx-runtime";
+import type { Child } from "@miso-agent-stack/product/html/jsx-runtime";
 import { Copy } from "../layout.tsx";
 
 /** Agents that run in someone else's cloud cannot reach a laptop or a plain http address. */

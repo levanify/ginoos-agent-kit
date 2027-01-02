@@ -1,5 +1,5 @@
 import { zstdCompressSync } from "node:zlib";
-import type { SqliteSource } from "@agent-kit/database";
+import type { SqliteSource } from "@miso-agent-stack/database";
 import { inParts } from "./rules/changes.ts";
 import { cut } from "./rules/parts.ts";
 

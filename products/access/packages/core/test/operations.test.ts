@@ -118,8 +118,8 @@ const PROJECT_API: { [Name in Operation]: Example<Api[Name]["input"]> } = {
     others: () => [{ allowed: null }, { allowed: null }, { allowed: null }],
     input: (c) => ({ person: c.ids.mia }),
     answer: (c) => [
-      { name: "Agent Kit", allowed: null },
       { name: "Boards", allowed: { organization: c.acme, scopes: ["read", "write"] } },
+      { name: "Miso Agent Stack", allowed: null },
       { name: "Sites", allowed: null },
     ],
     left: () => [{ allowed: null }, { allowed: null }, { allowed: null }],
@@ -197,7 +197,7 @@ const OPERATOR_API: {
     answer: (c) => ({
       operator: { email: "olive@example.com" },
       organizations: [{ id: c.acme }, { id: c.elsewhere }],
-      projects: [{ kind: "gateway" }, { handle: "boards" }, {}, { handle: "sites" }],
+      projects: [{ handle: "boards" }, {}, { kind: "gateway" }, { handle: "sites" }],
       permits: expect.arrayContaining(
         [c.projects.boards, c.projects.sites].map(({ id }) => ({
           ...{ project: id, principal: `organization:${c.acme}`, scopes: ["read", "write"] },

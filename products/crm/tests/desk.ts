@@ -1,5 +1,5 @@
 /** What the browser tests do with the page. */
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import type { TestContext } from "vitest";
 

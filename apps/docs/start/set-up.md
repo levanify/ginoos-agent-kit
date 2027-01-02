@@ -3,7 +3,7 @@
 Paste this prompt into Claude Code, Codex, Cursor, or any coding agent that can run terminal commands. Run it inside your app's directory, or in an empty folder if you're starting fresh.
 
 ```txt
-Set up Agent Kit for me. Read
+Set up Miso Agent Stack for me. Read
 https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/demo/SETUP.md
 and follow it. Ask me which products I want before you start.
 If there is an app in this folder, connect it too,
@@ -39,7 +39,7 @@ Tell me where to open it and how to sign in.
 **Add more products later:**
 
 ```txt
-Add Office and Brain to our Agent Kit. The guide is
+Add Office and Brain to our Miso Agent Stack. The guide is
 https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/demo/SETUP.md
 ```
 
@@ -55,7 +55,7 @@ https://github.com/levanify/miso-agent-stack first.
 **Build your own product:**
 
 ```txt
-Make a product for invoices that works in our Agent Kit. Start from
+Make a product for invoices that works in our Miso Agent Stack. Start from
 products/template in https://github.com/levanify/miso-agent-stack
 and read its AGENTS.md first.
 ```
@@ -64,4 +64,4 @@ and read its AGENTS.md first.
 
 The [setup guide](https://github.com/levanify/miso-agent-stack/blob/main/apps/demo/SETUP.md) works for humans too. It uses a helper script to download, start, and wire up the products for you.
 
-This guide is for running locally on your own machine. To share Agent Kit with a team, [deploy it to a server](/integrate/deploy).
+This guide is for running locally on your own machine. To share Miso Agent Stack with a team, [deploy it to a server](/integrate/deploy).

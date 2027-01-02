@@ -1,5 +1,5 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import type { Change } from "@agent-whiteboard/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import {
   backward,
@@ -26,7 +26,7 @@ const asking = Schema.Struct({ asked: Schema.optional(Schema.String) });
 export type Step =
   | { readonly at: number; readonly forward: typeof forward.Type }
   | { readonly at: number; readonly backward: typeof backward.Type };
-/** Beside a change: which connection made it, and how this server and Agent Kit call that call. */
+/** Beside a change: which connection made it, and how this server and Miso Agent Stack call that call. */
 export interface Origin {
   readonly connection: string | null;
   readonly trace: string | null;

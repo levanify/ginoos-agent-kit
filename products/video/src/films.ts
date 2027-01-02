@@ -1,5 +1,5 @@
 /** What people and agents can do with the MP4 of a cut. */
-import { action, int } from "@agent-kit/product/effect";
+import { action, int } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { Actor } from "./actor.ts";
 import { Address } from "./address.ts";

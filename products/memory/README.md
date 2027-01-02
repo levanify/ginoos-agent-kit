@@ -93,7 +93,7 @@ One stateless container and one Postgres with the `vector` extension, once `.env
 
 ## Set up Agent Access
 
-[Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it when several people use one server, or for chat apps such as ChatGPT and Claude. Alone, an owner key is enough.
+[Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and invitations for every Miso Agent Stack product, so people sign in once for all of them. You need it when several people use one server, or for chat apps such as ChatGPT and Claude. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 

@@ -1,6 +1,6 @@
 /** The line on which a page hears what others do. */
 import { People } from "@agent-access/client/effect";
-import { Stopping, streamed } from "@agent-kit/product/effect";
+import { Stopping, streamed } from "@miso-agent-stack/product/effect";
 import { Array as Arr, Cause, Deferred, Effect, Option, Queue, type Scope, Stream } from "effect";
 import { revisionIn } from "../actions/page/ask.ts";
 import { line } from "../actions/page/together.ts";

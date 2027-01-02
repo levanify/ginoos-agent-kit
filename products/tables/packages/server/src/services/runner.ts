@@ -1,6 +1,6 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
-import { makeLanes } from "@agent-kit/product/effect";
 import { carryOut, type Due, hasScripts, idsFrom, type Script } from "@agent-tables/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
+import { makeLanes } from "@miso-agent-stack/product/effect";
 import { Clock, Context, Deferred, Effect, Exit, Layer, Result } from "effect";
 import { isNo, orNo, unlessNo } from "../data/as-values.ts";
 import { type Fails, isRefused, type Refused, refuse } from "../data/refusals.ts";

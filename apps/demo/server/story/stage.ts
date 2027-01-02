@@ -59,7 +59,7 @@ export const writer = (
   ) {
     const key = `${id}_${action}`;
     if (!(yield* products.tools(id)).includes(key))
-      return yield* new NotYet({ message: `Review Agent Kit permissions for ${id}.` });
+      return yield* new NotYet({ message: `Review Miso Agent Stack permissions for ${id}.` });
     const digest = createHash("sha256").update(JSON.stringify(input)).digest("hex");
     const { checkpoints = {} } = yield* made;
     const prior = checkpoints[key];

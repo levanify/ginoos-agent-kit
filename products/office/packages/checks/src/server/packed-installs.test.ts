@@ -65,7 +65,7 @@ describe('Installs from our packed archives', () => {
     const archives = await readdir(join(at, 'archives'))
     const needed = new Set(wanted.get(start))
     for (const name of needed) for (const dependency of wanted.get(name) ?? []) needed.add(dependency)
-    expect(needed).toContain('@agent-kit/product')
+    expect(needed).toContain('@miso-agent-stack/product')
     return [...needed].filter((name) => !archives.some((file) => overrides[name] === `file:archives/${file}`))
   }
 

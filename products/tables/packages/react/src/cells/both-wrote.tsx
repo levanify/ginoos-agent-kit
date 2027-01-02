@@ -1,4 +1,4 @@
-import { openDialog } from "@agent-kit/controls";
+import { openDialog } from "@miso-agent-stack/controls";
 import type { ReactNode } from "react";
 import { say } from "../words/say.ts";
 

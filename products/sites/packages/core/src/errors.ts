@@ -1,4 +1,4 @@
-import { refusal } from "@agent-kit/product/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 
 const fields = {

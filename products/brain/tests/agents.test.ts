@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { answer, ORIGIN } from "./helpers.js";
 import { office } from "./office.js";
@@ -35,7 +35,7 @@ describe("an agent", () => {
     expect(log.join("\n")).toContain('relation "claims" does not exist');
   });
 
-  it("tells Agent Kit which tools to offer", async () => {
+  it("tells Miso Agent Stack which tools to offer", async () => {
     const { client } = await agent(keys.viewer);
     const { tools } = await client.listTools();
     expect(tools.length).toBeGreaterThan(0);

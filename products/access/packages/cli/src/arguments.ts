@@ -18,7 +18,7 @@ A project is named by its product, its name or its id.
   --callback <address>  where it takes people back to. Otherwise its address with /access/callback
   --agents <address>    where agents reach it. Otherwise its address with /mcp, or "none"
   --scopes <list>       what agents may be allowed: ${SCOPES.join(",")}
-  --handle <word>       what the names of its tools begin with in Agent Kit
+  --handle <word>       what the names of its tools begin with in Miso Agent Stack
   --kind <kind>         ${PROJECT_KINDS.join(", ")}. Otherwise work
   --to <who>            for permit: the name of an organization, or group:<id>
   --existing            for standard: also the organizations there are already

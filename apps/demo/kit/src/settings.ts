@@ -21,5 +21,5 @@ export const passedOn: Readonly<Record<string, string>> = Object.fromEntries(
 
 /** Of an Agent Access on a server. It is not kept. */
 export const ownerKey = env.AGENT_ACCESS_OWNER_KEY;
-/** Where Agent Kit is on a server. */
+/** Where Miso Agent Stack is on a server. */
 export const kitOrigin = env.KIT_ORIGIN;

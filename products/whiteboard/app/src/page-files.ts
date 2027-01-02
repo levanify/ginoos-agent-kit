@@ -1,8 +1,8 @@
 /** The page as `pnpm build` made it. Each file has one address, and nothing else in the folder has any. */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
-import { type Route, route } from "@agent-kit/product/effect";
 import { embedOrigins } from "@agent-whiteboard/engine";
+import { type Route, route } from "@miso-agent-stack/product/effect";
 import { Effect } from "effect";
 
 const types: Readonly<Record<string, string>> = {

@@ -1,6 +1,6 @@
 /** Video as agents and programs find it: its tools, its page in a chat, and how it says no. */
 import { createHash } from "node:crypto";
-import { type Outcome, product, type Refusal, refusedTool } from "@agent-kit/product/effect";
+import { type Outcome, product, type Refusal, refusedTool } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 import { actions } from "./actions.ts";
 import { panelPage } from "./browser.ts";

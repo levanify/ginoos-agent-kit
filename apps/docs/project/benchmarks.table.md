@@ -14,7 +14,7 @@
 
 | | Question | Result | Weakest group | Cases |
 | --- | --- | --- | --- | --- |
-| [Agent Kit](/integrate/kit) %kit% | How much must a model read before it does anything? | **35,800 tokens** |  | 121 |
+| [Kit](/integrate/kit) %kit% | How much must a model read before it does anything? | **35,800 tokens** |  | 121 |
 | [Tables](/sdks/tables) %tables% | How much must an agent read and write to do a routine job? | **61,100 characters** | which orders are late, directly: 104,800 characters | 264 |
 | [Whiteboard](/sdks/whiteboard) %whiteboard% | How well can people read a diagram that was laid out for them? | **8.8 crossings per 100 arrows** | large process: 23.4 crossings per 100 arrows | 270 |
 | [Sites](/sdks/sites) %sites% | How much must an agent read and write to change a site? | **26,300 characters** | change the phone number on every page, 80 pages: 52,600 characters | 324 |

@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@office/pdf": "workspace:*",
     "@office/core": "workspace:*",
     "@office/deck": "workspace:*",
@@ -27,7 +27,7 @@
     "pg": "8.23.1"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@types/pg": "8.23.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/core": "2.6.0",

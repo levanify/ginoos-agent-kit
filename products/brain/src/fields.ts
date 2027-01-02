@@ -1,5 +1,11 @@
 /** Kinds of fields that several inputs share. What they take and refuse, and the words for it, are released. */
-import { dropping, int, telling, trimmed, withDefault } from "@agent-kit/product/effect/schema";
+import {
+  dropping,
+  int,
+  telling,
+  trimmed,
+  withDefault,
+} from "@miso-agent-stack/product/effect/schema";
 import { Schema, SchemaTransformation } from "effect";
 
 type Fields = Schema.Struct.Fields;

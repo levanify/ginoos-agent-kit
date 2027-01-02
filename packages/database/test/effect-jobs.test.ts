@@ -265,7 +265,7 @@ test("A note of a dead job that never ends is given up, and later ones are told"
 
 const CALL = "0a1b2c3d-2222-4333-8444-555555555555";
 const OTHER = "ffffffff-2222-4333-8444-555555555555";
-/** As `@agent-kit/product` marks what a call does. */
+/** As `@miso-agent-stack/product` marks what a call does. */
 const inCall = (trace: string) => Effect.annotateLogs({ trace });
 
 test("The number of a call leads to each try of its job, and ends there", async (t) => {

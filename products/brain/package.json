@@ -34,14 +34,14 @@
   "bundleDependencies": [
     "@agent-access/client",
     "@agent-doc-parser/client",
-    "@agent-kit/database",
-    "@agent-kit/product"
+    "@miso-agent-stack/database",
+    "@miso-agent-stack/product"
   ],
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-doc-parser/client": "workspace:*",
-    "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@aws-sdk/client-s3": "^3.1197.0",
     "@e965/xlsx": "^0.20.3",
     "@effect/platform-node": "4.2.3",
@@ -71,7 +71,7 @@
     "typescript": "7.1.2",
     "vitest": "5.1.2",
     "zod": "^4.6.7",
-    "@agent-kit/testing": "workspace:*"
+    "@miso-agent-stack/testing": "workspace:*"
   },
   "bin": {
     "agent-brain": "dist/cli.js"

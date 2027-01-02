@@ -2,7 +2,7 @@
  * The compact editor beside a chat, as an MCP App. It runs in a sandbox and speaks only to its host. It draws the
  * state, tells it what happened, and does what it asks for. The decisions are in `panel-state.ts`.
  */
-import { toolName } from "@agent-kit/product/panel";
+import { toolName } from "@miso-agent-stack/product/panel";
 import type { Video } from "../src/cut.ts";
 import {
   begin,

@@ -1,6 +1,6 @@
 /** What one request of a connection may do with its products. Nothing here outlives the request but `Memory`. */
 import { Access, type AccessFailure, type KitProduct } from "@agent-access/client/effect";
-import { type Contract, contractOf } from "@agent-kit/product";
+import { type Contract, contractOf } from "@miso-agent-stack/product";
 import { Clock, Context, Effect, Layer, Option, Redacted, Result, type Schema } from "effect";
 import { endpoint } from "./address.ts";
 import { Memory } from "./memory.ts";
@@ -60,7 +60,7 @@ export interface Session {
 export class Sessions extends Context.Service<
   Sessions,
   { readonly of: (visit: VisitShape) => Session }
->()("@agent-kit/server/session/Sessions") {}
+>()("@miso-agent-stack/server/session/Sessions") {}
 export const sessionsLayer = Layer.effect(
   Sessions,
   Effect.gen(function* () {

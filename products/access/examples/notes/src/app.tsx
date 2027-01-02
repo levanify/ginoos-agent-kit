@@ -18,7 +18,7 @@ import {
   route,
   SignedOut,
   webHandler,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Effect, Layer } from "effect";
 import { notesProduct } from "./agents.ts";
 import { Notes, open } from "./notes.ts";

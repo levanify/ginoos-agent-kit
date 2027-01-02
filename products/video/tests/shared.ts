@@ -1,8 +1,8 @@
 /** `setup` on one server for all tests of a file, because starting one takes longer than most of them. */
 import { pretendPeople } from "@agent-access/client/testing";
-import { testDatabase } from "@agent-kit/database/testing";
-import type { Ending } from "@agent-kit/testing";
-import { atEnd } from "@agent-kit/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import type { Ending } from "@miso-agent-stack/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { afterAll } from "vitest";
 import { createVideo } from "../src/server.ts";
 import { blackThenWhite, invite, options, origin, setup as onServer } from "./support.ts";

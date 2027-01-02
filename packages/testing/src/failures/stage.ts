@@ -14,7 +14,7 @@ export const LONGEST_WORK = 60_000;
 const LATEST = 3000;
 /** How long a server is watched that nobody asks anything. Loops that look for work come round in this time. */
 const IDLE = 1500;
-/** With jobs of `@agent-kit/database`. They look for dead ones every five seconds. */
+/** With jobs of `@miso-agent-stack/database`. They look for dead ones every five seconds. */
 const IDLE_WITH_JOBS = 6000;
 
 export const pause = (milliseconds: number) =>
@@ -173,7 +173,7 @@ async function asking<A>(url: string, work: (client: pg.Client) => Promise<A>): 
     await client.end();
   }
 }
-/** Whether there is the table of the jobs of `@agent-kit/database`. */
+/** Whether there is the table of the jobs of `@miso-agent-stack/database`. */
 async function jobsIn(client: pg.Client): Promise<boolean> {
   const { rows } = await client.query("SELECT to_regclass('agent_jobs') IS NOT NULL AS is");
   return rows[0]?.is === true;

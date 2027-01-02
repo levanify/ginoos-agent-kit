@@ -96,7 +96,7 @@ export interface DeadJob {
   readonly at: Date;
   /** The names of the errors and where they came from, without their texts. */
   readonly why: string;
-  /** The number of the call that stored it, as Agent Kit and the log have it. Null without one, or without `JOBS_CALL_STEP`. */
+  /** The number of the call that stored it, as Miso Agent Stack and the log have it. Null without one, or without `JOBS_CALL_STEP`. */
   readonly call?: string | null | undefined;
 }
 export interface Try {
@@ -178,7 +178,7 @@ const knowsCalls = (db: Database["Service"]) =>
       Effect.orElseSucceed(() => false),
     );
 const CALL = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
-/** The number of the call that this code works for. `@agent-kit/product` puts it into the log of the call. */
+/** The number of the call that this code works for. `@miso-agent-stack/product` puts it into the log of the call. */
 const callNow = Effect.map(References.CurrentLogAnnotations, ({ trace }) =>
   typeof trace === "string" && CALL.test(trace) ? trace : undefined,
 );
@@ -202,7 +202,9 @@ const queueOf = <Payload>({ name, payload, tries, wait }: Job<Payload>) =>
     ...(wait && { retrySchedule: wait }),
   });
 
-export class Jobs extends Context.Service<Jobs, JobsService>()("@agent-kit/database/effect/jobs") {
+export class Jobs extends Context.Service<Jobs, JobsService>()(
+  "@miso-agent-stack/database/effect/jobs",
+) {
   /** Needs `JOBS_STEP` among the steps of the product. */
   static readonly layer = ({ keepDone, keepDead }: JobsOptions = {}): Layer.Layer<
     Jobs | PersistedQueue.PersistedQueueFactory,

@@ -1,6 +1,6 @@
 import { AccessError, type People } from "@agent-access/client";
-import { failOnce } from "@agent-kit/database/testing";
-import { must } from "@agent-kit/testing";
+import { failOnce } from "@miso-agent-stack/database/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/index.js";
 import { answer, newBrain, ORIGIN, Scripted } from "./helpers.js";

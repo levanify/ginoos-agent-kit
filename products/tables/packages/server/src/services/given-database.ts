@@ -2,7 +2,7 @@
  * The database that a program hands in. What `openStore` gave is used directly. A program may also put something of
  * its own around it, or replace a function of it at any time, and then everything goes through what is there.
  */
-import type { Database as PromiseDatabase, Transaction } from "@agent-kit/database";
+import type { Database as PromiseDatabase, Transaction } from "@miso-agent-stack/database";
 import {
   ConstraintViolation,
   Database,
@@ -15,7 +15,7 @@ import {
   type TransactionOptions,
   UniqueViolation,
   type Value,
-} from "@agent-kit/database/effect";
+} from "@miso-agent-stack/database/effect";
 import { Cause, Context, Effect, Exit, Layer, Schema } from "effect";
 
 const needed = ["all", "one", "run", "transaction", "close"] as const;

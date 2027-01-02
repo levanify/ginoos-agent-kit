@@ -2,7 +2,7 @@
  * One turn's events, in one order. Whatever a harness does or leaves undone, the log ends with
  * every item completed, every request resolved and exactly one `turn.ended`.
  */
-import { newId } from "@agent-kit/product/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Cause, Clock, Deferred, Effect, Exit, Queue, Schedule, Semaphore } from "effect";
 import type {
   Answer,

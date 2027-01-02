@@ -7,7 +7,7 @@ A self-hosted email client for Gmail and Outlook that brings multiple accounts i
 **Use Mail when** you want a self-hosted web client across multiple mailboxes. Drafts sync with Gmail and Outlook so you can pick them up in their native apps anytime.
 
 ::: warning No agent access
-Mail is intentionally excluded from Agent Kit. Google imposes strict restrictions on AI access to Gmail, so agents cannot connect to Mail.
+Mail is intentionally excluded from Miso Agent Stack. Google imposes strict restrictions on AI access to Gmail, so agents cannot connect to Mail.
 :::
 
 ::: warning Not yet tested with live mailboxes

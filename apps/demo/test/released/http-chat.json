@@ -133,7 +133,7 @@
     "content-length: (right)",
     "content-type: application/json",
     "",
-    "{\"products\":[{\"name\":\"agent-kit\",\"label\":\"Agent Kit\",\"url\":\"http://localhost:(kit)/mcp\",\"page\":\"https://access.example.com/agents/allow?resource=http%3A%2F%2Flocalhost%3A(kit)%2Fmcp&return=http%3A%2F%2Flocalhost%3A(app)\",\"allowed\":{\"organization\":\"(organization)\"}}]}"
+    "{\"products\":[{\"name\":\"agent-kit\",\"label\":\"Miso Agent Stack\",\"url\":\"http://localhost:(kit)/mcp\",\"page\":\"https://access.example.com/agents/allow?resource=http%3A%2F%2Flocalhost%3A(kit)%2Fmcp&return=http%3A%2F%2Flocalhost%3A(app)\",\"allowed\":{\"organization\":\"(organization)\"}}]}"
   ],
   "GET /v1/models": [
     "401",

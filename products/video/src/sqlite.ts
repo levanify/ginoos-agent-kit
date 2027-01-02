@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { DatabaseSync } from "node:sqlite";
-import type { SqliteSource } from "@agent-kit/database";
+import type { SqliteSource } from "@miso-agent-stack/database";
 import { folded } from "./schema.ts";
 
 /** The most that the database can hold in one file. */

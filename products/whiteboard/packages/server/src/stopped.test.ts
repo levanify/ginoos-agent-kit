@@ -1,4 +1,3 @@
-import { openFiles } from "@agent-kit/database";
 import {
   board as boardType,
   type Change,
@@ -6,6 +5,7 @@ import {
   type RawEdit,
   type Refusal,
 } from "@agent-whiteboard/engine";
+import { openFiles } from "@miso-agent-stack/database";
 import { afterEach, expect, test, vi } from "vitest";
 import { crew } from "./crew.ts";
 import { openedBoards } from "./opened.testing.ts";

@@ -11,7 +11,7 @@ import {
   type No,
   type Refusal,
   type Route,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Context, Effect, Result, Schema } from "effect";
 import { everywhere, inside, itself, tendNow } from "../actions/brains.js";
 import {

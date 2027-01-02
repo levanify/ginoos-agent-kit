@@ -2,8 +2,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { readPeople } from "@agent-access/client";
-import type { App } from "@agent-kit/product/effect";
-import { runProduct, serve } from "@agent-kit/product/effect/node";
 import {
   claude,
   type MapTiles,
@@ -13,6 +11,8 @@ import {
   smtpMail,
 } from "@agent-tables/server";
 import { tablesApp, tablesLayer } from "@agent-tables/server/effect";
+import type { App } from "@miso-agent-stack/product/effect";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
 import { Console, Context, Effect, Layer } from "effect";
 import { linkSecretBeside, ownerKeyBeside } from "./kept.ts";
 import { pageFiles } from "./page-files.ts";

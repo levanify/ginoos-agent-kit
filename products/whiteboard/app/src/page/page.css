@@ -1,4 +1,4 @@
-@import "@agent-kit/controls/page.css";
+@import "@miso-agent-stack/controls/page.css";
 
 body {
   background: light-dark(#f3f4f7, #15171c);

@@ -1,5 +1,5 @@
 import { readPeople } from "@agent-access/client";
-import { atEnd, listening, must } from "@agent-kit/testing";
+import { atEnd, listening, must } from "@miso-agent-stack/testing";
 import { type Request as Asked, type Browser, chromium, type Page } from "playwright";
 import type { TestContext } from "vitest";
 import { createClient } from "../../src/client.ts";

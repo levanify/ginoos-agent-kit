@@ -15,7 +15,7 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { freePort as anyPort, must, until } from "@agent-kit/testing";
+import { freePort as anyPort, must, until } from "@miso-agent-stack/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { beforeAll, expect, test } from "vitest";
 import { signIn } from "../src/client/index.js";

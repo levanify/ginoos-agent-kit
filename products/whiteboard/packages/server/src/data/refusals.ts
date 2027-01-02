@@ -1,7 +1,11 @@
 import type { AccessFailure } from "@agent-access/client/effect";
-import type { DatabaseError, FileTooLarge, StorageUnavailable } from "@agent-kit/database/effect";
-import { refusal } from "@agent-kit/product/effect";
 import { isRefusal, type Refusal } from "@agent-whiteboard/engine";
+import type {
+  DatabaseError,
+  FileTooLarge,
+  StorageUnavailable,
+} from "@miso-agent-stack/database/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 
 /**

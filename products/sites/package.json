@@ -24,7 +24,7 @@
     "nightly:oldest-node": "scripts/oldest-node.sh"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@types/node": "^26.6.12",
     "effect": "4.2.3",
     "esbuild": "0.28.2",

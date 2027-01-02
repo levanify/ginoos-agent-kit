@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Result } from "effect";
 import { expect, it } from "vitest";
 import { bench, openAs } from "../evals/bench.js";

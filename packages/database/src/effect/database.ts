@@ -203,7 +203,7 @@ const statementsOf = (
 const Rights = Context.Reference<{
   readonly as?: As | undefined;
   readonly isolation?: Isolation | undefined;
-}>("@agent-kit/database/Rights", { defaultValue: () => ({}) });
+}>("@miso-agent-stack/database/Rights", { defaultValue: () => ({}) });
 const isSame = (one: As | undefined, other: As | undefined) => {
   const key = (as: As | undefined) =>
     as &&
@@ -368,7 +368,7 @@ const layerOf = <E>(database: Effect.Effect<PromiseDatabase, E, Scope.Scope>) =>
  * there is no `sql` to hand on, and no way to wait for a second connection by mistake.
  */
 export class Database extends Context.Service<Database, DatabaseService>()(
-  "@agent-kit/database/effect/database",
+  "@miso-agent-stack/database/effect/database",
 ) {
   /** Opens it, runs the steps that are missing, and closes it with the scope. */
   static readonly layer = (

@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Agent Kit
+title: Miso Agent Stack
 titleTemplate: The AI workspace that you own
 sidebar: false
 editLink: false

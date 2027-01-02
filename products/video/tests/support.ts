@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { pretendPeople } from "@agent-access/client/testing";
-import type { KitTool } from "@agent-kit/product";
-import { atEnd, type Ending, must } from "@agent-kit/testing";
+import type { KitTool } from "@miso-agent-stack/product";
+import { atEnd, type Ending, must } from "@miso-agent-stack/testing";
 import { z } from "zod";
 import { createClient } from "../src/client.ts";
 import { createVideo, peopleOf, type Render } from "../src/server.ts";

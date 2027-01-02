@@ -34,13 +34,16 @@ export function App() {
           onClick={() => tell({ type: "menu", isOpen: false })}
         />
       )}
-      <nav aria-label="Agent Kit">
+      <nav aria-label="Miso">
         <p className="brand">
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M4 4h11v11H4zM17 4h11v11H17zM4 17h11v11H4z" />
-            <circle cx="22.5" cy="22.5" r="5.5" />
+          <svg viewBox="0 0 108 108" aria-hidden="true">
+            <path d="M54 0Q59 15 76 22 60 28 54 44 48 28 32 22 48 16 54 0Z" />
+            <path d="M0 54H108A54 54 0 0 1 0 54Z" />
+            <rect className="visor" x="18" y="64" width="72" height="26" rx="13" />
+            <rect className="eye" x="35" y="69" width="7" height="16" rx="3.5" />
+            <rect className="eye" x="66" y="69" width="7" height="16" rx="3.5" />
           </svg>
-          Agent Kit
+          Miso
         </p>
         <button type="button" className="new" onClick={() => go("chat")}>
           <Icon of="new" /> New chat

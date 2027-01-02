@@ -41,7 +41,7 @@ Press Ctrl+C to stop the server. Run `docker compose stop` to stop PostgreSQL wh
 
 ## Set up Agent Access
 
-[Agent Access](../access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it to share files with other people. Alone, an owner key is enough.
+[Agent Access](../access) is a small server of its own. It keeps the accounts, groups and invitations for every Miso Agent Stack product, so people sign in once for all of them. You need it to share files with other people. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 

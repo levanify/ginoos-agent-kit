@@ -1,6 +1,6 @@
 /** What products say over MCP, what can go wrong with them, and what the operator reads about it. */
 import type { AgentIdentity, Outcome } from "@agent-access/client/effect";
-import { isoDateTimeOffset, refusal } from "@agent-kit/product/effect";
+import { isoDateTimeOffset, refusal } from "@miso-agent-stack/product/effect";
 import { Context, Effect, type Redacted, Schema } from "effect";
 
 /** Of what is asked and of what is answered. Sites takes this much, the most of all products. */
@@ -186,9 +186,11 @@ export interface VisitShape {
   readonly until: number;
   readonly note: (entry: Entry) => Effect.Effect<void>;
 }
-export class Visit extends Context.Service<Visit, VisitShape>()("@agent-kit/server/model/Visit") {}
+export class Visit extends Context.Service<Visit, VisitShape>()(
+  "@miso-agent-stack/server/model/Visit",
+) {}
 /** Where the operator reads what happened. */
 export class Journal extends Context.Service<
   Journal,
   { readonly write: (entry: Entry) => Effect.Effect<void> }
->()("@agent-kit/server/model/Journal") {}
+>()("@miso-agent-stack/server/model/Journal") {}

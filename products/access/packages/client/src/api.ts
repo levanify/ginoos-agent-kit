@@ -151,7 +151,7 @@ export interface Pass {
 }
 
 /**
- * What a project is to Agent Kit. `work` belongs to an organization. `personal` holds what is one
+ * What a project is to Miso Agent Stack. `work` belongs to an organization. `personal` holds what is one
  * person's own, so each person chooses it separately and nobody else reads what agents did in it. The
  * one `gateway` is Kit itself, through which agents reach the others.
  */

@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { type Refusal, giving } from '@office/core'
 import type { Office, Reply } from '@office/server'
 import { expect } from 'vitest'

@@ -154,12 +154,12 @@ test("lets an organization use a product through Kit, and ends it", async () => 
   expect(await permits()).toEqual([{ project: memory?.id, principal, scopes: ["read", "write"] }]);
   await ensurePermits(operator, id, []);
   expect(await permits()).toEqual([]);
-  expect((await run(["list"])).out).toContain("in Agent Kit: memory, personal");
+  expect((await run(["list"])).out).toContain("in Miso Agent Stack: memory, personal");
   // As after an upgrade from 0.2, which had no handles.
   const db = new DatabaseSync(join(folder, "agent-access.db"));
   db.exec("UPDATE projects SET handle = NULL");
   db.close();
-  expect((await run(["list"])).out).toContain("in Agent Kit: not permitted yet, personal");
+  expect((await run(["list"])).out).toContain("in Miso Agent Stack: not permitted yet, personal");
 });
 
 test("gives a product to every new organization, and to those there are when it is told", async () => {
@@ -187,7 +187,7 @@ test("gives a product to every new organization, and to those there are when it 
 
 test("explains what it cannot do", async () => {
   const says = async (args: string[], env?: Record<string, string>) => (await run(args, env)).err;
-  expect(await says(["connect", "tabels"])).toContain("not a product of Agent Kit");
+  expect(await says(["connect", "tabels"])).toContain("not a product of Miso Agent Stack");
   expect(await says(["connect", "office", "--scopes", "all"])).toContain('not "all"');
   expect(await says(["disconnect", "nobody"])).toContain("No project is called nobody");
   expect(await says(["list"], { AGENT_ACCESS_OWNER_KEY: "wrong" })).toContain("not the owner key");

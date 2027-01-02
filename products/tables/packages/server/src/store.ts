@@ -1,11 +1,11 @@
 /** The only place that opens the database. */
 import type { DatabaseSync } from "node:sqlite";
-import { type Database, openDatabase } from "@agent-kit/database";
+import { type Database, openDatabase } from "@miso-agent-stack/database";
 import { firstOldStep, oldSteps } from "./data/old-tables.ts";
 import { mostInPart, steps, tables } from "./data/tables.ts";
 import { remember } from "./services/given-database.ts";
 
-export type { Database } from "@agent-kit/database";
+export type { Database } from "@miso-agent-stack/database";
 
 /** Brings a copy of a file from before 0.10 to the last version that used SQLite, and its names to those of today. */
 function upgrade(db: DatabaseSync): void {

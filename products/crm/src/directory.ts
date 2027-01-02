@@ -1,6 +1,6 @@
 /** Brings the members of one organization up to date with who is in it now. */
 import { People, type Principal } from "@agent-access/client/effect";
-import type { DatabaseError } from "@agent-kit/database/effect";
+import type { DatabaseError } from "@miso-agent-stack/database/effect";
 import { Cache, Clock, Context, Duration, Effect, Exit, Layer } from "effect";
 import { AccessAway, Forbidden } from "./errors.ts";
 import { membersIn } from "./members.ts";

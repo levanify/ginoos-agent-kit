@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Database } from "@agent-kit/database/effect";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Effect } from "effect";
 import { databaseAt } from "../src/core/db.js";
 import { MIGRATIONS } from "../src/core/schema.js";

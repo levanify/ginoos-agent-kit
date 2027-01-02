@@ -1,5 +1,5 @@
 /** The dashboard in a real browser, with the real server behind it. What it decides is tested without either, in tests/web. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { browser } from "./browser.js";

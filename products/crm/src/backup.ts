@@ -1,7 +1,7 @@
 /** Copies the built-in database into a new file. */
 import { writeFile } from "node:fs/promises";
-import { Database } from "@agent-kit/database/effect";
-import { runProduct } from "@agent-kit/product/effect/node";
+import { Database } from "@miso-agent-stack/database/effect";
+import { runProduct } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer } from "effect";
 import { CannotRun } from "./errors.ts";
 import { databaseAt, databaseHere } from "./live.ts";

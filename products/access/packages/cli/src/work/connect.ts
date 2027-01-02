@@ -31,7 +31,7 @@ const whatToConnect = Effect.fnUntraced(function* ({ named, flags, isAsking }: T
   let product = named === undefined ? undefined : productOf(named);
   if (named !== undefined && !product && !flags.url && !isAsking)
     return yield* told(
-      `"${named}" is not a product of Agent Kit. For an app of your own, add --url.`,
+      `"${named}" is not a product of Miso Agent Stack. For an app of your own, add --url.`,
     );
   if (named === undefined && !flags.url) {
     if (!isAsking) return yield* told("Say what to connect: a product, or --name and --url.");

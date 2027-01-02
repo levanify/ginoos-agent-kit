@@ -1,4 +1,4 @@
-import { panelPage } from "@agent-kit/product/page";
+import { panelPage } from "@miso-agent-stack/product/page";
 
 /**
  * The record view that Kit opens. It runs in the page of `panelPage`, which calls the tools by the names that

@@ -1,7 +1,7 @@
 /** Several models are asked at once. When one fails, breaks or hangs, what the others answer is counted, paid and kept. */
 
 import { ParserUnavailable } from "@agent-doc-parser/client/effect";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { brainFor, type Models } from "../src/core/brain.js";

@@ -1,7 +1,7 @@
 /** This product in memory and without a port, for tests, benchmarks and the pilot. Whoever opens it closes it. */
 import type { People } from "@agent-access/client/effect";
-import { testLayer } from "@agent-kit/database/effect/testing";
-import { webHandler } from "@agent-kit/product/effect";
+import { testLayer } from "@miso-agent-stack/database/effect/testing";
+import { webHandler } from "@miso-agent-stack/product/effect";
 import { type Layer, ManagedRuntime } from "effect";
 import { liveWith } from "../src/live.ts";
 import { product } from "../src/product.ts";

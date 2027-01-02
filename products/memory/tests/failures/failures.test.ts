@@ -2,8 +2,8 @@
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Database } from "@agent-kit/database/effect";
-import { until } from "@agent-kit/testing";
+import { Database } from "@miso-agent-stack/database/effect";
+import { until } from "@miso-agent-stack/testing";
 import {
   type Changes,
   type Example,
@@ -14,8 +14,8 @@ import {
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
-import type { Who } from "@agent-kit/testing/program";
+} from "@miso-agent-stack/testing/failures";
+import type { Who } from "@miso-agent-stack/testing/program";
 import { Effect, Layer } from "effect";
 import { describe, expect, test } from "vitest";
 import { MIGRATIONS } from "../../src/core/schema.js";
@@ -279,7 +279,10 @@ describe.for(Object.entries(both))(
       losing: muted,
       actions: {
         ...AGENTS,
-        events: { ...AGENTS.events, keeps: "A connection of Agent Kit sends no conversations." },
+        events: {
+          ...AGENTS.events,
+          keeps: "A connection of Miso Agent Stack sends no conversations.",
+        },
       },
     };
     for (const { name, options, run } of failureTests(byUser))

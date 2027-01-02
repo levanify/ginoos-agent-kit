@@ -1,4 +1,4 @@
-@import "@agent-kit/controls/look.css";
+@import "@miso-agent-stack/controls/look.css";
 
 /* What is printed is always light, whatever is around it. */
 .ao,

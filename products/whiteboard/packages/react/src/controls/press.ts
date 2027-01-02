@@ -1,4 +1,4 @@
-import { pressWith } from "@agent-kit/controls";
+import { pressWith } from "@miso-agent-stack/controls";
 import { icons } from "./icon.data.ts";
 
 export type IconName = keyof typeof icons;

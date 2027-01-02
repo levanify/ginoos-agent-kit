@@ -7,8 +7,8 @@ import { createInterface } from "node:readline";
 import type { TestContext } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import type { ActionRecord } from "@agent-access/client";
-import type { KitTool } from "@agent-kit/product";
 import { serve } from "@hono/node-server";
+import type { KitTool } from "@miso-agent-stack/product";
 import { gateway } from "./gateway.ts";
 
 export type Handler = (request: Request) => Response | Promise<Response>;

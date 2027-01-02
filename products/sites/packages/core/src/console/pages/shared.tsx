@@ -1,4 +1,4 @@
-import type { Child } from "@agent-kit/product/html/jsx-runtime";
+import type { Child } from "@miso-agent-stack/product/html/jsx-runtime";
 import { type Effect, Result } from "effect";
 import type { Attribution, Services, SiteWithRole, UserActor } from "../../contracts.ts";
 import { refuse, type SiteError } from "../../errors.ts";
@@ -26,7 +26,7 @@ export type PageHandler = (
 /** Messages after a redirect. The address carries only the key, so nobody can put words here. */
 const DONE = {
   published: "Published. Visitors see that version now.",
-  approved: "Agent Kit may publish this reviewed draft once in the next ten minutes.",
+  approved: "Miso Agent Stack may publish this reviewed draft once in the next ten minutes.",
   opened: "Everyone on the internet can open it now, once it is published.",
   closed: "Only you can open it now.",
   allowed: "Allowed. The page can load from that host now.",

@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { checkContract } from "@agent-kit/product/check";
+import { checkContract } from "@miso-agent-stack/product/check";
 import { test } from "vitest";
 import { ann, setup } from "./mcp-support.ts";
 

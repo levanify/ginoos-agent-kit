@@ -1,6 +1,6 @@
 # How we test it
 
-Most changes in Agent Kit are written by AI agents, and no human reviews every single line. That means automated checks have to catch regressions reliably. Here's what our checks verify—and what they don't cover yet.
+Most changes in Miso Agent Stack are written by AI agents, and no human reviews every single line. That means automated checks have to catch regressions reliably. Here's what our checks verify—and what they don't cover yet.
 
 ## How a change ships
 
@@ -26,7 +26,7 @@ Most changes in Agent Kit are written by AI agents, and no human reviews every s
 - **Concurrency.** Simultaneous edits from multiple users are tested in every interleaving so no write is silently lost.
 - **Fuzzing.** Randomized strings, formulas, files, and operation sequences; any failure becomes a permanent regression test.
 - **Upgrade compatibility.** New versions open real databases produced by earlier releases, also the SQLite files from before the products used Postgres.
-- **End-to-end integration.** The demo installs every product from its release artifacts and runs two-user workflows through Agent Kit.
+- **End-to-end integration.** The demo installs every product from its release artifacts and runs two-user workflows through Miso Agent Stack.
 
 A test suite that never fails proves nothing, so we deliberately injected bugs across every product to see if the tests caught them—and wrote new tests wherever they didn't.
 

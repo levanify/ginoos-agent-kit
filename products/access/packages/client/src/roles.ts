@@ -25,7 +25,7 @@ const strongest = (shares: readonly Share[]): Role | null =>
 
 const TRACE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export const isTrace = (text: string): boolean => TRACE.test(text);
-/** Agent Kit gives each call a trace, so that what both say about it can be joined. */
+/** Miso Agent Stack gives each call a trace, so that what both say about it can be joined. */
 export function traceOf(request: Request): string | null {
   const trace = request.headers.get("x-kit-trace");
   return trace && isTrace(trace) ? trace.toLowerCase() : null;

@@ -1,6 +1,9 @@
 /** What a change sets off, where whoever made it leaves or the server ends right after the change was saved. */
-import { Database as DatabaseService, DatabaseUnavailable } from "@agent-kit/database/effect";
-import { handlerOf } from "@agent-kit/product/effect";
+import {
+  Database as DatabaseService,
+  DatabaseUnavailable,
+} from "@miso-agent-stack/database/effect";
+import { handlerOf } from "@miso-agent-stack/product/effect";
 import { Deferred, Effect, Fiber, Layer, ManagedRuntime } from "effect";
 import { expect, test } from "vitest";
 import { crew } from "../crew.ts";

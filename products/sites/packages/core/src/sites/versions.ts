@@ -47,7 +47,7 @@ const SEARCHED_CHARACTERS = 200_000_000;
 const OLD_TEXT_LENGTH = 1_000_000;
 /** How long an approval to publish a draft is good for. */
 const REVIEW_MS = 10 * 60 * 1000;
-/** Starts an address of something private in Agent Kit. */
+/** Starts an address of something private in Miso Agent Stack. */
 const PRIVATE_REFERENCE = "kitref.v1.";
 
 /** `budget` is shared by all files of a commit. */
@@ -352,7 +352,7 @@ const make = Effect.gen(function* () {
           if (!bytes || new TextDecoder().decode(bytes).includes(PRIVATE_REFERENCE))
             return yield* refuse(
               "invalid",
-              "Remove private Agent Kit references before publishing.",
+              "Remove private Miso Agent Stack references before publishing.",
             );
         }
       const date = yield* now;
@@ -391,7 +391,7 @@ const make = Effect.gen(function* () {
               refuse(
                 "conflict",
                 managed
-                  ? "Open the Sites console and approve this exact draft for Agent Kit. Review the live version again."
+                  ? "Open the Sites console and approve this exact draft for Miso Agent Stack. Review the live version again."
                   : "The draft or live version changed. Read the site again before publishing.",
               ),
             ),

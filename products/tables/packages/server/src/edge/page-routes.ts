@@ -1,6 +1,6 @@
 /** What pages and visitors can ask, as addresses. */
 import { answerSharing, People } from "@agent-access/client/effect";
-import type { Refusal } from "@agent-kit/product/effect";
+import type { Refusal } from "@miso-agent-stack/product/effect";
 import { Effect } from "effect";
 import { outward } from "../actions/action.ts";
 import { type Asking, Csv, Kept, Visitor } from "../actions/page/asking.ts";

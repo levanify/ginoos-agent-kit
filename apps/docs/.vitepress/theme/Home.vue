@@ -5,7 +5,7 @@ import Film from "./Film.vue";
 import "./home.css";
 import OneSite from "./OneSite.vue";
 
-const prompt = `Set up Agent Kit for me. Read
+const prompt = `Set up Miso Agent Stack for me. Read
 https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/demo/SETUP.md
 and follow it. Ask me which products I want before you start.
 If there is an app in this folder, connect it too,
@@ -27,7 +27,8 @@ async function copy() {
 const groups = [
   {
     title: "Workspace products",
-    about: "People open these in a browser. Agents work on the exact same items through Agent Kit.",
+    about:
+      "People open these in a browser. Agents work on the exact same items through Miso Agent Stack.",
     sdks: [
       {
         id: "tables",
@@ -103,7 +104,7 @@ const groups = [
       },
       {
         id: "kit",
-        name: "Agent Kit",
+        name: "Kit",
         does: "One MCP address for every product",
         sign: "M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 16.5a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
       },
@@ -118,7 +119,7 @@ const groups = [
   {
     title: "Standalone tools",
     about:
-      "Not connected through Agent Kit. Doc Parser runs as a backend service, and Mail has no agent access.",
+      "Not connected through Miso Agent Stack. Doc Parser runs as a backend service, and Mail has no agent access.",
     sdks: [
       {
         id: "doc-parser",
@@ -146,7 +147,7 @@ const pageOf = (id: string) => withBase(id === "kit" ? "/integrate/kit" : `/sdks
         <h1>Your work shouldn't be locked inside one assistant.</h1>
         <p>
           What you create in one AI assistant usually stays trapped in its app, out of reach for
-          every other tool. Agent Kit is a suite of open-source, self-hosted products—tables,
+          every other tool. Miso Agent Stack is a suite of open-source, self-hosted products—tables,
           spreadsheets, boards, sites, and more—where Claude, Codex, ChatGPT, and your own agents
           work right alongside your team.
         </p>

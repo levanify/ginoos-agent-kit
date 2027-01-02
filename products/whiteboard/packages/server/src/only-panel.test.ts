@@ -1,4 +1,4 @@
-import { bridge, httpApp, webHandler, within } from "@agent-kit/product/effect";
+import { bridge, httpApp, webHandler, within } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { expect, test, vi } from "vitest";
 import { act } from "./actions/action.ts";

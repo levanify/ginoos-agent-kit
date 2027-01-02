@@ -1,4 +1,4 @@
-import { Invalid, mcpRoute, product, Respond, traceOf, type No } from '@agent-kit/product/effect'
+import { Invalid, mcpRoute, product, Respond, traceOf, type No } from '@miso-agent-stack/product/effect'
 import { actions, contractVersion, isRefusal, readAs, refuse, type Refusal } from '@office/core'
 import { Cause, Context, Effect, Result, Schema } from 'effect'
 import { jsonFrom } from '../access/json-from.ts'

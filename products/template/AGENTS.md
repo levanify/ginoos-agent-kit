@@ -42,7 +42,7 @@ What each file holds stands in `map` of `standard.json`.
 
 A page of Effect patterns with examples is in
 [docs/effect.md](../../docs/effect.md), and what the shared packages offer is in
-`node_modules/@agent-kit/product/README.md`. For Effect itself read `node_modules/effect/AGENTS.md`: it is version 4, and
+`node_modules/@miso-agent-stack/product/README.md`. For Effect itself read `node_modules/effect/AGENTS.md`: it is version 4, and
 what you remember is probably version 3. What is measured is in `evals/search.ts`: then `pnpm bench --save`.
 
 ## A new action

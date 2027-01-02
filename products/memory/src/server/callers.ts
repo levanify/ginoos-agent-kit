@@ -93,7 +93,7 @@ export const enterAgent = Effect.fn("Callers.agent")(function* (request: Request
   const token = bearer(request) ?? "";
   if (token.startsWith("kit_") && !identity.kit?.personal)
     return yield* new Forbidden({
-      message: "Allow Memory separately before using it with Agent Kit.",
+      message: "Allow Memory separately before using it with Miso Agent Stack.",
     });
   const { agent, organization, scopes } = identity;
   const said = request.headers.get(PLATFORM_HEADER);

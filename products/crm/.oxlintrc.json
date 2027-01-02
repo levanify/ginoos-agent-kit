@@ -24,12 +24,12 @@
       {
         "paths": [
           {
-            "name": "@agent-kit/database/effect",
+            "name": "@miso-agent-stack/database/effect",
             "importNames": ["Database"],
             "message": "Only src/stored.ts reads and writes the database. Ask it for the rows of one organization with `stored.of(organization)`."
           },
           {
-            "name": "@agent-kit/database",
+            "name": "@miso-agent-stack/database",
             "message": "This is the entry with promises. Use src/stored.ts."
           },
           {
@@ -514,12 +514,12 @@
           {
             "paths": [
               {
-                "name": "@agent-kit/database/effect",
+                "name": "@miso-agent-stack/database/effect",
                 "importNames": ["Database"],
                 "message": "Only src/stored.ts reads and writes the database. Ask it for the rows of one organization with `stored.of(organization)`."
               },
               {
-                "name": "@agent-kit/database",
+                "name": "@miso-agent-stack/database",
                 "message": "This is the entry with promises. Use src/stored.ts."
               },
               {

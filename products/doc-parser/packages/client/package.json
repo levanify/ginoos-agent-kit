@@ -3,7 +3,7 @@
   "version": "0.4.1",
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Turns a file into text through the document parser of Agent Kit.",
+  "description": "Turns a file into text through the document parser of Miso Agent Stack.",
   "private": true,
   "exports": {
     ".": {

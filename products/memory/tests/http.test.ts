@@ -1,5 +1,5 @@
-import { failOnce } from "@agent-kit/database/testing";
-import { must } from "@agent-kit/testing";
+import { failOnce } from "@miso-agent-stack/database/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryClient, MemoryHttpError } from "../src/client/index.js";
 import { VERSION } from "../src/version.js";

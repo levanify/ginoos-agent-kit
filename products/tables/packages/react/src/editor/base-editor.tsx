@@ -1,4 +1,3 @@
-import { askBeside, FileField } from "@agent-kit/controls";
 import {
   type Base,
   canWrite,
@@ -12,6 +11,7 @@ import {
   tablesFromSheets,
 } from "@agent-tables/engine";
 import { keysOf } from "@agent-tables/engine/parts";
+import { askBeside, FileField } from "@miso-agent-stack/controls";
 import { Effect } from "effect";
 import { Fragment, type ReactNode } from "react";
 import { mayBuildIn } from "../cells/base-now.ts";

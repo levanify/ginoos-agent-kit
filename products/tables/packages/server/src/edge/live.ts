@@ -1,6 +1,6 @@
 /** The line on which a page hears what others do. */
 import { People } from "@agent-access/client/effect";
-import { events, type ServerEvent } from "@agent-kit/product/effect";
+import { events, type ServerEvent } from "@miso-agent-stack/product/effect";
 import { Cause, Effect, Stream } from "effect";
 import { hear } from "../actions/page/live.ts";
 import { on, part } from "./answers.ts";

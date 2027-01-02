@@ -1,7 +1,7 @@
 /** What goes wrong with every server one day. `tried` says how CRM is tried, and what is left out and why. */
 import assert from "node:assert/strict";
-import { Database } from "@agent-kit/database/effect";
-import { testDatabase } from "@agent-kit/database/testing";
+import { Database } from "@miso-agent-stack/database/effect";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import {
   type Changes,
   FAILURES,
@@ -11,7 +11,7 @@ import {
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
+} from "@miso-agent-stack/testing/failures";
 import { Effect, Layer } from "effect";
 import { describe, test } from "vitest";
 import { MIGRATIONS } from "../../src/migrations.ts";

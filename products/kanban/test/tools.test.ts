@@ -3,7 +3,7 @@
  * here, and the example then runs over MCP and HTTP, for each kind of caller, twice and with bad input.
  */
 import assert from "node:assert/strict";
-import { contractOf, itemsOf, type ToolLike } from "@agent-kit/product";
+import { contractOf, itemsOf, type ToolLike } from "@miso-agent-stack/product";
 import { describe, test } from "vitest";
 import type { ToolName } from "../src/tools.ts";
 import { create, project, setup } from "./support.ts";

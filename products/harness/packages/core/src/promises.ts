@@ -1,5 +1,5 @@
 /** The engine for programs without Effect. They give and get values, promises, and errors that they can catch. */
-import { explain, isRefusal, problemText, reading } from "@agent-kit/product/effect";
+import { explain, isRefusal, problemText, reading } from "@miso-agent-stack/product/effect";
 import { Cause, Context, Effect, Exit, Layer, Logger, Result, Schema, Scope, Stream } from "effect";
 import type * as contracts from "./contracts.ts";
 import * as shapes from "./contracts.ts";

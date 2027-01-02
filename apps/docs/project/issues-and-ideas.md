@@ -44,7 +44,7 @@ Rough edges you might hit when running multiple SDKs together, along with curren
 
 | Scope | Issue | Workaround |
 | --- | --- | --- |
-| **Agent Kit** | Interactive panels have been tested in Chrome, not yet in the Claude, ChatGPT, or Codex desktop apps | All tools still work in every app, with direct links to the product UI |
+| **Kit** | Interactive panels have been tested in Chrome, not yet in the Claude, ChatGPT, or Codex desktop apps | All tools still work in every app, with direct links to the product UI |
 | **Memory** | Opens on **Only me** by default without indicating that an organization memory has entries | Switch organizations in the top-right corner |
 | **Tables** | Number fields hide decimals by default (`118.50` displays as `119`) | Set `decimals: 2` or `format: "money"` |
 | **Office** | Using `"size": "fit"` on columns with new formulas in the same request makes columns too narrow | Pass an explicit point width, such as `80` |

@@ -1,4 +1,3 @@
-import { ChooseFiles } from "@agent-kit/controls";
 import {
   atLeast,
   type Comment,
@@ -14,6 +13,7 @@ import {
   type Table,
   threadsOf,
 } from "@agent-tables/engine";
+import { ChooseFiles } from "@miso-agent-stack/controls";
 import { Effect } from "effect";
 import { type ClipboardEvent, type ReactNode, useRef, useState } from "react";
 import { keepFiles, takesFiles } from "../cells/files-input.tsx";

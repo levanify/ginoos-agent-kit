@@ -2,7 +2,7 @@
  * What waits for an owner. Each kind of question is one entry in KINDS: how to list what is open, which
  * ids are its own, and what yes and no do. A new kind of question is a new entry, and nothing else.
  */
-import type { DatabaseError } from "@agent-kit/database/effect";
+import type { DatabaseError } from "@miso-agent-stack/database/effect";
 import { Effect } from "effect";
 import { NotFound, Conflict } from "../errors.js";
 import { isId } from "../ids.js";

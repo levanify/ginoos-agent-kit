@@ -1,4 +1,3 @@
-import { DropFiles } from "@agent-kit/controls";
 import {
   type Field,
   filesIn,
@@ -10,6 +9,7 @@ import {
   type Table,
   type Value,
 } from "@agent-tables/engine";
+import { DropFiles } from "@miso-agent-stack/controls";
 import { type ClipboardEvent, type DragEvent, type ReactNode, useState } from "react";
 import { Popup } from "../controls/popup.tsx";
 import { IconPress } from "../controls/press.ts";

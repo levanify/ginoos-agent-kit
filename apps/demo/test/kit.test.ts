@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { Effect, Fiber, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import { afterAll, type TestContext, test } from "vitest";
@@ -222,7 +222,9 @@ test("the guide downloads this version, and both programs of it have one number"
   assert.equal(version, manifest.version);
   const guide = readFileSync(join(root, "SETUP.md"), "utf8");
   const file = `${name.slice(1).replace("/", "-")}-${version}.tgz`;
-  assert.ok(guide.includes(`/levanify/miso-agent-stack/releases/download/demo-v${version}/${file} `));
+  assert.ok(
+    guide.includes(`/levanify/miso-agent-stack/releases/download/demo-v${version}/${file} `),
+  );
 });
 
 test("the setup program installs with the pnpm of this repository", () => {

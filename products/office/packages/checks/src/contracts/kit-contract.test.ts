@@ -1,4 +1,4 @@
-import { checkContract } from '@agent-kit/product/check'
+import { checkContract } from '@miso-agent-stack/product/check'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
@@ -26,7 +26,7 @@ const Tools = Schema.Struct({
     result: Schema.Struct({ resources: Schema.Array(Schema.Struct({ uri: Schema.String, mimeType: Schema.String })) }),
   })
 
-it('T13 offers Agent Kit every tool that it knows from the last release, with the same shape, and none without a contract [cap:WORK-K2]', async () => {
+it('T13 offers Miso Agent Stack every tool that it knows from the last release, with the same shape, and none without a contract [cap:WORK-K2]', async () => {
   const its = await realOffice({ inChat: '<!doctype html><title>File</title>' })
   try {
     const { key } = await agentOf((await company(its.office, 'acme')).boss),

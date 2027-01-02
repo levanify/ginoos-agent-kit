@@ -30,7 +30,7 @@
         "paths": [
           {
             "name": "node:sqlite",
-            "message": "All data is in Postgres. Take a Database of @agent-kit/database and use all, one, run and transaction."
+            "message": "All data is in Postgres. Take a Database of @miso-agent-stack/database and use all, one, run and transaction."
           },
           {
             "name": "react",
@@ -1054,7 +1054,7 @@
                 "group": [
                   "@agent-whiteboard/*",
                   "@agent-access/*",
-                  "@agent-kit/*",
+                  "@miso-agent-stack/*",
                   "react",
                   "react-dom",
                   "hono"
@@ -1075,7 +1075,7 @@
             "paths": [
               {
                 "name": "node:sqlite",
-                "message": "All data is in Postgres. Take a Database of @agent-kit/database and use all, one, run and transaction."
+                "message": "All data is in Postgres. Take a Database of @miso-agent-stack/database and use all, one, run and transaction."
               },
               {
                 "name": "react",

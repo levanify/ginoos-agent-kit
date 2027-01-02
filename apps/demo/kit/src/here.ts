@@ -202,7 +202,7 @@ const work = Effect.fn("runHere")(function* (folder: string, first: Kit, options
       const people = yield* settingsIn(settingsFile(folder, kit, "kit"));
       if (!people)
         return yield* new Stop({
-          ...{ reason: "file", message: "The settings of Agent Kit are not complete." },
+          ...{ reason: "file", message: "The settings of Miso Agent Stack are not complete." },
         });
       const references = yield* store.secret("references");
       const settings = gatewaySettings(gateway, people, references);
@@ -256,7 +256,7 @@ const work = Effect.fn("runHere")(function* (folder: string, first: Kit, options
   yield* Console.log(`Sign in once for all. Choose "I run this server" and enter:\n  ${key}\n`);
   if (first.products.harness)
     yield* Console.log(
-      'To let the chat work in the other products, open "Keys and connections" there and authorize Agent Kit once.\n',
+      'To let the chat work in the other products, open "Keys and connections" there and authorize Miso Agent Stack once.\n',
     );
   yield* Console.log(ending(failed));
   if (isAsking)

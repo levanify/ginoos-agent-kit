@@ -1,6 +1,6 @@
 /** What this package gives to programs and pages of others: functions with promises, and an error that they can catch. */
-import { newId } from "@agent-kit/product/effect";
-import { explain, type Problem, reading } from "@agent-kit/product/effect/schema";
+import { newId } from "@miso-agent-stack/product/effect";
+import { explain, type Problem, reading } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import { call } from "./calls.ts";
 import { REFUSALS, type RefusalCode } from "./codes.ts";

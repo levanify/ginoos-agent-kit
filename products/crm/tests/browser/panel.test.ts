@@ -1,6 +1,6 @@
 /** The record view of Kit, in a stand-in for a chat app. */
 import assert from "node:assert/strict";
-import { showPanel, type ToolCall } from "@agent-kit/product/testing";
+import { showPanel, type ToolCall } from "@miso-agent-stack/product/testing";
 import { test } from "vitest";
 import { first, organizations } from "../crew.ts";
 import { launch } from "../desk.ts";

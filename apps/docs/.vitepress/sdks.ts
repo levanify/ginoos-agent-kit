@@ -14,7 +14,7 @@ export const SDKS = IDS.filter((id) => id !== "demo");
 export const versionOf = (id: Id): string => versions[id].version;
 
 const NAMES: Record<Id, string> = {
-  kit: "Agent Kit",
+  kit: "Kit",
   access: "Access",
   harness: "Harness",
   brain: "Brain",

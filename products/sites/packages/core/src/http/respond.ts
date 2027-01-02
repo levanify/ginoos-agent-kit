@@ -1,6 +1,6 @@
 /** Small pieces every route shares: pages, JSON, errors, redirects, cookies and body limits. */
 import type { Respond } from "@agent-access/client/effect";
-import type { Refusal } from "@agent-kit/product/effect";
+import type { Refusal } from "@miso-agent-stack/product/effect";
 import { Cause, Effect, Result } from "effect";
 import { isSiteError, refuse, type SiteError } from "../errors.ts";
 import { newId } from "../ids.ts";

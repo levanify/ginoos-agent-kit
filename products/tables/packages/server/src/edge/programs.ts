@@ -9,7 +9,7 @@ import {
   type Route,
   type Tool,
   type ToolResult,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Effect, Result, Schema } from "effect";
 import manifest from "../../package.json" with { type: "json" };
 import { broken, Elsewhere, onlyReads, unavailable } from "../actions/action.ts";

@@ -13,7 +13,7 @@ export const access: Play = Effect.gen(function* () {
     checks: [
       { says: `Belongs to ${mine?.name ?? "the organization"}`, ok: mine !== undefined },
       {
-        says: "Agent Kit is connected to this organization",
+        says: "Miso Agent Stack is connected to this organization",
         ok: (yield* products.grant) !== null,
       },
     ],

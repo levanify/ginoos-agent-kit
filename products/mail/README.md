@@ -59,4 +59,4 @@ These documents describe the broader product plan. The SDK guide and release not
 - [Proposed SDK and agent architecture](docs/design.md)
 - [Original delivery backlog and test plan](docs/delivery.md)
 
-Licensed under [Apache-2.0](LICENSE). Agent Access sign-in is optional. Mail has no tools for AI and stays outside Agent Kit, because of Google's rules on AI access to mail. It takes only the storage package of Agent Kit, which has nothing to do with AI. Snooze, reminders, scheduling and collaboration remain future work.
+Licensed under [Apache-2.0](LICENSE). Agent Access sign-in is optional. Mail has no tools for AI and stays outside Miso Agent Stack, because of Google's rules on AI access to mail. It takes only the storage package of Miso Agent Stack, which has nothing to do with AI. Snooze, reminders, scheduling and collaboration remain future work.

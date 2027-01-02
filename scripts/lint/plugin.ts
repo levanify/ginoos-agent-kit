@@ -1,5 +1,5 @@
 /**
- * The lint rules of Agent Kit that no linter has. oxlint loads this file as it is.
+ * The lint rules of Miso Agent Stack that no linter has. oxlint loads this file as it is.
  * `.oxlintrc.json` at the top switches them on, and the map in standard.json says for which folders they do not hold.
  */
 import * as effect from "./effect-rules.ts";

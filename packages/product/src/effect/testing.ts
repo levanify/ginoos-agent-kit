@@ -49,7 +49,7 @@ const holds = (whole: unknown, part: unknown): boolean => {
   );
 };
 
-/** One message of MCP, without a session, as Agent Kit sends it. */
+/** One message of MCP, without a session, as Miso Agent Stack sends it. */
 export async function askMcp(
   { handle, headers, origin = "http://localhost", mcp = "/mcp" }: Doors,
   method: string,

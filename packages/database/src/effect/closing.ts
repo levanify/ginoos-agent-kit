@@ -4,8 +4,8 @@ import { Context, Effect } from "effect";
 export interface Part {
   readonly name: string;
 }
-/** That of `@agent-kit/product`, which this package does not use, by its name. Without that package nobody looks. */
-export const Closing = Context.Reference<Set<Part>>("@agent-kit/Closing", {
+/** That of `@miso-agent-stack/product`, which this package does not use, by its name. Without that package nobody looks. */
+export const Closing = Context.Reference<Set<Part>>("@miso-agent-stack/Closing", {
   defaultValue: () => new Set(),
 });
 /** Gives an end a name for the log. */

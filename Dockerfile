@@ -7,10 +7,10 @@ COPY scripts/deploy.mjs ./scripts/
 COPY products/access/package.json products/access/tsconfig.json products/access/
 COPY products/access/packages/client ./products/access/packages/client
 COPY packages ./packages
-RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@agent-kit/server..." && pnpm --filter "@agent-kit/server^..." run build
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@miso-agent-stack/server..." && pnpm --filter "@miso-agent-stack/server^..." run build
 COPY src ./src
 # Only what the server needs: packages/database is for the products.
-RUN node scripts/deploy.mjs @agent-kit/server /out
+RUN node scripts/deploy.mjs @miso-agent-stack/server /out
 
 FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 WORKDIR /srv/kit

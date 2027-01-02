@@ -76,7 +76,7 @@ const MENU = [
 ];
 
 export default defineConfig({
-  title: "Agent Kit",
+  title: "Miso Agent Stack",
   description:
     "Product SDKs and infrastructure for apps that people and AI agents work in together.",
   base,

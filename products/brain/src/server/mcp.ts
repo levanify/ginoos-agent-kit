@@ -6,9 +6,9 @@
  * Approving is not here on purpose. An agent reads mail written by strangers; only a person, in the
  * dashboard or the command line, can say yes to a merge, a new kind of thing or a skill.
  */
-import { product, type Refusal } from "@agent-kit/product/effect";
-import { textFile } from "@agent-kit/product/effect/node";
-import { panelPage } from "@agent-kit/product/page";
+import { product, type Refusal } from "@miso-agent-stack/product/effect";
+import { textFile } from "@miso-agent-stack/product/effect/node";
+import { panelPage } from "@miso-agent-stack/product/page";
 import { GUIDED, guides, instructions, title } from "../actions/shelf.js";
 import { tools } from "../actions/tools.js";
 import { Invalid, NotFound, sayIssues } from "../errors.js";

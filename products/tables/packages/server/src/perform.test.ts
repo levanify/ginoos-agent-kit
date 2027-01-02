@@ -1,5 +1,11 @@
 /** What Agent Access hears of the calls that do not work, and what the caller hears. */
-import { type Entered, type Product, perform, product, reply } from "@agent-kit/product/effect";
+import {
+  type Entered,
+  type Product,
+  perform,
+  product,
+  reply,
+} from "@miso-agent-stack/product/effect";
 import { Context, Effect } from "effect";
 import { beforeAll, expect, test, vi } from "vitest";
 import { actions } from "./actions/index.ts";
@@ -80,7 +86,7 @@ test("a panel that looks for news is no agent that did something, but what it ch
   expect(people.actions).toMatchObject(
     ["read_base", "edit_base", "edit_base"].map((action) => ({ action, organization: home })),
   );
-  // Agent Kit and chat apps keep it from the model.
+  // Miso Agent Stack and chat apps keep it from the model.
   const [shown] = product({ ...tables, actions: [{ ...read, hidden: true }] }).tools;
   expect(shown?.tool).toMatchObject({ _meta: { ui: { visibility: ["app"] } } });
 });

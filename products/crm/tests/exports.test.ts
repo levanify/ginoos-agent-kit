@@ -1,6 +1,6 @@
 /** What other apps import, from the client and for React. */
 import assert from "node:assert/strict";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { Effect, Fiber, type Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { createElement, type FunctionComponent, type ReactElement } from "react";

@@ -1,4 +1,4 @@
-import type { DatabaseError } from "@agent-kit/database/effect";
+import type { DatabaseError } from "@miso-agent-stack/database/effect";
 import { Deferred, Effect } from "effect";
 import { Going } from "./going.ts";
 import { Time } from "./time.ts";

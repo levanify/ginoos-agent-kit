@@ -85,12 +85,12 @@ export interface About<Name extends string = string> {
   readonly opensPanel?: boolean;
   /** Only the panel and the page call it. Models do not see it. */
   readonly hidden?: boolean;
-  /** For Agent Kit. `false`: Kit does not offer it. */
+  /** For Miso Agent Stack. `false`: Kit does not offer it. */
   readonly kit?: Omit<KitTool, "v" | "scope"> | false;
   /** Tells agents the schema of the answer too. It is part of the released shape. */
   readonly announced?: boolean;
 }
-/** What any action can end in, such as the errors of `@agent-kit/database`, so none lists it. */
+/** What any action can end in, such as the errors of `@miso-agent-stack/database`, so none lists it. */
 export type Anywhere = Refusal & { readonly anywhere: true };
 type Definition<
   Name extends string,

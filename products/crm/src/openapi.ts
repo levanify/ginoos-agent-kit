@@ -1,5 +1,5 @@
 /** OpenAPI for programs, made from the routes of src/actions.ts. */
-import { inputJsonSchema } from "@agent-kit/product/effect/schema";
+import { inputJsonSchema } from "@miso-agent-stack/product/effect/schema";
 import { bodyOf } from "./actions.ts";
 import { REFUSALS } from "./codes.ts";
 import { kinds } from "./model.ts";

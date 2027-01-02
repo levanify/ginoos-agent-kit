@@ -1,12 +1,12 @@
 /** What goes wrong with every server one day. `tried` says how this one is tried, and what is left out and why. */
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import {
   type Example,
   failureTests,
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
+} from "@miso-agent-stack/testing/failures";
 import { describe, test } from "vitest";
 import type { ActionName } from "../../src/actions/index.ts";
 import { openStore } from "../../src/store.ts";

@@ -1,7 +1,7 @@
 /** For tests: servers with a database of their own, time that stands still, and what is closed when a test is over. */
 
-import { Database as DatabaseService } from "@agent-kit/database/effect";
-import { testDatabase } from "@agent-kit/database/testing";
+import { Database as DatabaseService } from "@miso-agent-stack/database/effect";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { Effect, Layer } from "effect";
 import { afterAll, afterEach } from "vitest";
 import type { Clock } from "./server.ts";

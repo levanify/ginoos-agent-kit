@@ -1,5 +1,5 @@
 /** Links with which an agent's shell sends and gets whole sites. */
-import { int, withDefault } from "@agent-kit/product/effect/schema";
+import { int, withDefault } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Schema } from "effect";
 import { Transfer } from "../../contracts.ts";
 import { openSite, siteInput, tool } from "../tool.ts";

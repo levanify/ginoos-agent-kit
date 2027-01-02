@@ -26,7 +26,7 @@ Write the answers into the first lines of `README.md`, in the words of the peopl
 5. **Who may do what?** The least role for each: viewer, commenter, editor or owner. What only a person may do, such as
    sharing or paying, gets no action. It goes into `src/sharing.ts` or a file like it, with an address below `/api` in `src/server.ts`.
 6. **What if the answer gets lost?** An edit names a revision. Something that adds takes a `changeId`. Work that takes longer than
-   20 seconds becomes a job (`Jobs` of `@agent-kit/database/effect`): one action starts it, another looks it up, and `retry` says
+   20 seconds becomes a job (`Jobs` of `@miso-agent-stack/database/effect`): one action starts it, another looks it up, and `retry` says
    `"job"`.
 
 ## 2. Write it, in this order

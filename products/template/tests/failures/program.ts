@@ -1,8 +1,8 @@
 /** The server as it runs, with pretend people, for the failure tests. They start it as a process of its own. */
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { Database } from "@agent-kit/database/effect";
-import { runProduct, serve } from "@agent-kit/product/effect/node";
-import { ready } from "@agent-kit/testing/program";
+import { Database } from "@miso-agent-stack/database/effect";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
+import { ready } from "@miso-agent-stack/testing/program";
 import { Effect, Layer } from "effect";
 import { liveWith } from "../../src/live.ts";
 import { product, projectAt } from "../../src/product.ts";

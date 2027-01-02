@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { isRefusal } from '@office/core'
 import { type Office } from '@office/server'
 import { chromium, type BrowserContext } from 'playwright-core'

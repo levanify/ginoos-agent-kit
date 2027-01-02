@@ -5,8 +5,8 @@ import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { freePort, until } from "@agent-kit/testing";
 import { journey } from "@agent-sites/core/testing";
+import { freePort, until } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createBucket, isClosed, needs, s3Keys } from "./support.ts";
 

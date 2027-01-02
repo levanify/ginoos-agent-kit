@@ -1,6 +1,13 @@
 /** The server over HTTP. */
 import { People } from "@agent-access/client/effect";
 import {
+  type Conversation,
+  Invalid,
+  NotFound,
+  type PartFailed,
+  type Refused,
+} from "@levanify/harness-core/effect";
+import {
   type Ask,
   explain,
   httpApp,
@@ -9,14 +16,7 @@ import {
   route,
   events as serverEvents,
   usualRefusals,
-} from "@agent-kit/product/effect";
-import {
-  type Conversation,
-  Invalid,
-  NotFound,
-  type PartFailed,
-  type Refused,
-} from "@levanify/harness-core/effect";
+} from "@miso-agent-stack/product/effect";
 import { Effect, Result, Schema, Stream } from "effect";
 import { type Asked, asking, type Needs, whatBroke } from "./asking.ts";
 import * as bodies from "./bodies.ts";
@@ -165,7 +165,7 @@ export function harnessApp(setup: AppSetup) {
       Response.json(body, { status });
 
   return httpApp({
-    // Two names: `/healthz` is what every product of Agent Kit has.
+    // Two names: `/healthz` is what every product of Miso Agent Stack has.
     open: (["/health", "/healthz"] as const).map((path) =>
       route("GET", path, () => Effect.succeed(Response.json({ ok: true }))),
     ),

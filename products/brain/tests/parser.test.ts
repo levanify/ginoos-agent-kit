@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { docParser } from "@agent-doc-parser/client";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { Brain } from "../src/index.js";

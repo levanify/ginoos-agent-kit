@@ -1,6 +1,6 @@
-import { Database } from "@agent-kit/database/effect";
 import { type AppName, appNames, type Kept, keptIn } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
 import { fromJson } from "../data/stored.ts";

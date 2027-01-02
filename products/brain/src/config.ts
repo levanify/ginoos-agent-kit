@@ -2,7 +2,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DocParser } from "@agent-doc-parser/client/effect";
-import { explain, reading, urlOf, withDefault } from "@agent-kit/product/effect/schema";
+import { explain, reading, urlOf, withDefault } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Redacted, Result, Schema } from "effect";
 import { number, object, whole } from "./fields.js";
 

@@ -2,7 +2,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect, Schema, Stream } from "effect";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, expect, it } from "vitest";

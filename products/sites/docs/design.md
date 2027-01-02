@@ -69,7 +69,7 @@ sends what is still to be reported, and closes the database. A source that was b
 the next server fetches it at once. A Worker is never told to stop, so its scope stays open.
 
 Whatever the server waits for has a limit: a minute for a statement to Postgres and for a file in S3 or Azure, 15
-seconds for a source. On Postgres the server uses the connections of `@agent-kit/database`, as the other products do.
+seconds for a source. On Postgres the server uses the connections of `@miso-agent-stack/database`, as the other products do.
 
 Expected failures are `SiteError`s, one class for each code, and are in the type of what can fail with them.
 The code decides the HTTP status everywhere: 413 `limit` for something too large, 429 `too_many` for

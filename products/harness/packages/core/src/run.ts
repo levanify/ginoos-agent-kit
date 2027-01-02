@@ -1,5 +1,5 @@
 /** Runs one turn: starts or finds the process, tells it the message, and saves how it ended. */
-import { isRefusal, newId } from "@agent-kit/product/effect";
+import { isRefusal, newId } from "@miso-agent-stack/product/effect";
 import { Cause, DateTime, Deferred, Effect, Exit, FiberSet, Schedule, type Scope } from "effect";
 import type {
   Credential,

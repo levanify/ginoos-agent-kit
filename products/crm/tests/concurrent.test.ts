@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { pretendPeople } from "@agent-access/client/testing";
-import { testDatabase } from "@agent-kit/database/testing";
-import { atEnd } from "@agent-kit/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { Database } from "../src/database.ts";
 import { codeOf, crmOf, directoryOf, membersOf, rowsOf } from "./crew.ts";

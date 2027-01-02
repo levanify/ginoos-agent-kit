@@ -1,7 +1,7 @@
 /** Everything that whoever runs Video can set, from the environment. */
 import { existsSync } from "node:fs";
-import { bucketSettings, databaseSettings } from "@agent-kit/database/effect";
-import { settings } from "@agent-kit/product/effect";
+import { bucketSettings, databaseSettings } from "@miso-agent-stack/database/effect";
+import { settings } from "@miso-agent-stack/product/effect";
 import { Config, Effect, Option } from "effect";
 
 /** Up to 0.3.0 it was the file video.sqlite. What was moved from there is in the folder beside it. */

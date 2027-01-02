@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import type { TestContext } from "vitest";
 import type { SdkId } from "../kit/src/folders.ts";
 import { checkoutFolder, PINS, sdkFolder } from "../kit/src/pins.ts";

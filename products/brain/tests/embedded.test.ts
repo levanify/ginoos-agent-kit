@@ -1,6 +1,6 @@
 /** The package inside your own server: every method of a brain, for each role, and what else it exports. */
 import { AccessError, answerSharing } from "@agent-access/client";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   docParser,

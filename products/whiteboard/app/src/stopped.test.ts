@@ -1,6 +1,6 @@
 import { connect } from "node:net";
 import { join } from "node:path";
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { gate, listenTo, startBucket } from "../../packages/server/src/stopped.testing.ts";
 import { folder, start } from "./start.testing.ts";

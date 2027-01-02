@@ -138,7 +138,7 @@ describe('chat apps of an earlier day', () => {
       }),
     ).toBe(true)
   })
-  it('C02 tells Agent Kit which tools to offer, and lists a file once however many places in it match', async () => {
+  it('C02 tells Miso Agent Stack which tools to offer, and lists a file once however many places in it match', async () => {
     const { tools } = Schema.decodeUnknownSync(Tools)((await mcp('tools/list')).json).result,
       kitOf = (name: string) => tools.find((tool) => tool.name === name)?.['_meta']
     for (const { name } of tools) expect(kitOf(name), name).toMatchObject({ kit: { v: 1 } })

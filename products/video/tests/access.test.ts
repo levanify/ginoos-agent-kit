@@ -1,7 +1,7 @@
 /** Who gets in, and what they may do there. tests/actions.test.ts tries each action as each role. */
 import assert from "node:assert/strict";
 import { readPeople } from "@agent-access/client";
-import { atEnd, must } from "@agent-kit/testing";
+import { atEnd, must } from "@miso-agent-stack/testing";
 import { test } from "vitest";
 import { z } from "zod";
 import { createVideo } from "../src/server.ts";

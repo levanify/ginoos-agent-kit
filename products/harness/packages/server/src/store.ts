@@ -1,5 +1,3 @@
-/** Conversations in Postgres. Images go where the files of the database go. */
-import { Database, Files } from "@agent-kit/database/effect";
 import {
   type Binding,
   type Conversation,
@@ -9,6 +7,8 @@ import {
   type PartFailed,
   Store,
 } from "@levanify/harness-core/effect";
+/** Conversations in Postgres. Images go where the files of the database go. */
+import { Database, Files } from "@miso-agent-stack/database/effect";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { failed, written } from "./rows.ts";
 

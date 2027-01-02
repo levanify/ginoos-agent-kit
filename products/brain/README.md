@@ -62,7 +62,7 @@ On your own computer you need none of them: the server makes an owner key once a
 
 ## Set up Agent Access
 
-[Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it to share a brain with other people. Alone, an owner key is enough.
+[Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) is a small server of its own. It keeps the accounts, groups and invitations for every Miso Agent Stack product, so people sign in once for all of them. You need it to share a brain with other people. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 

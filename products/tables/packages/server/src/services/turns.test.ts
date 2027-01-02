@@ -1,5 +1,5 @@
-import { Database } from "@agent-kit/database/effect";
-import { testLayer } from "@agent-kit/database/effect/testing";
+import { Database } from "@miso-agent-stack/database/effect";
+import { testLayer } from "@miso-agent-stack/database/effect/testing";
 import { Deferred, Effect, Fiber, Layer, ManagedRuntime } from "effect";
 import { expect, test } from "vitest";
 import { closing } from "../test-server.ts";

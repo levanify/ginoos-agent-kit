@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { connect } from "node:net";
 import { setTimeout as pause } from "node:timers/promises";
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { afterAll, afterEach } from "vitest";
 import { createMail, type Draft, type Provider } from "../src/sdk.ts";
 import {

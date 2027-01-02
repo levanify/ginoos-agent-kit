@@ -16,7 +16,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { ConfigProvider, Effect } from "effect";
 import { test, type TestContext } from "vitest";
 import { settings } from "../src/settings.ts";

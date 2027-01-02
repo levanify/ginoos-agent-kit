@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { taking, actionClient, isRefusal, type OfficeActionClient } from '@office/core'

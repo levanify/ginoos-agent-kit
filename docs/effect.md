@@ -1,4 +1,4 @@
-# Effect in Agent Kit
+# Effect in Miso Agent Stack
 
 Every product is written with `effect` 4.2.3. This page has only our choices, each with its smallest example. For the rest read
 `node_modules/effect/AGENTS.md` and look in `node_modules/effect/src`. Do not write Effect from memory: many names changed in version 4.
@@ -16,7 +16,7 @@ The product package has common ones ready: `NotFound`, `Conflict`, `Invalid`, `N
 
 ```ts
 // src/note.ts
-import { refusal } from "@agent-kit/product/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 
 export const NoteId = Schema.String.pipe(Schema.brand("NoteId"));
@@ -52,7 +52,7 @@ package and the file. Methods are `Effect.fn("Notes.append")`, so a trace shows 
 
 ```ts
 // src/notes.ts
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { Note, type NoteId, NoteNotFound, type NoteTooLong } from "./note.ts";
 import { append } from "./rules.ts";
@@ -110,7 +110,7 @@ database need no mention. A new ID is `yield* newId` of the product package, and
 
 ```ts
 // src/actions.ts
-import { action } from "@agent-kit/product/effect";
+import { action } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { Note, NoteId, NoteNotFound, NoteTooLong } from "./note.ts";
 import { Notes } from "./notes.ts";
@@ -136,7 +136,7 @@ How the edge puts actions behind HTTP and MCP (`product`, `httpApp`, `mcpRoute`)
 
 ```ts
 // src/settings.ts
-import { settings } from "@agent-kit/product/effect";
+import { settings } from "@miso-agent-stack/product/effect";
 import { Config } from "effect";
 
 export const readSettings = settings({
@@ -150,8 +150,8 @@ class of errors if that extends `Error`. Old code that has not moved calls new c
 
 ```ts
 // src/promises.ts
-import { Database } from "@agent-kit/database/effect";
-import { bridge } from "@agent-kit/product/effect";
+import { Database } from "@miso-agent-stack/database/effect";
+import { bridge } from "@miso-agent-stack/product/effect";
 import { Effect, Layer } from "effect";
 import type { Note, NoteId } from "./note.ts";
 import { Notes, notesLayer } from "./notes.ts";

@@ -30,7 +30,7 @@ export const OPTIONS = {
 const rows = Object.entries(OPTIONS).map(
   ([name, { value, says }]) => `  ${`--${name} ${value}`.padEnd(25)} ${says}`,
 );
-export const HELP = `Sets up Agent Kit: asks a few questions, then connects and starts the products you want.
+export const HELP = `Sets up Miso Agent Stack: asks a few questions, then connects and starts the products you want.
 
   node dist/main.js [folder]   the file of a release. Without a folder it is ./agent-kit
   pnpm run kit [folder]        the same, from apps/demo in the repository
@@ -42,7 +42,7 @@ With these it asks nothing, for agents and scripts:
 
 ${rows.join("\n")}
 
-For an Agent Access on a server, set AGENT_ACCESS_OWNER_KEY, and KIT_ORIGIN to the address of Agent Kit.
+For an Agent Access on a server, set AGENT_ACCESS_OWNER_KEY, and KIT_ORIGIN to the address of Miso Agent Stack.
 Keys for models go in .env in the folder: ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY.`;
 
 const parsed = (args: string[]) => parseArgs({ args, allowPositionals: true, options: OPTIONS });

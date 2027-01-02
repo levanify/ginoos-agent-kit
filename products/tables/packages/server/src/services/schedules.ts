@@ -1,5 +1,5 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { type Base, nextAfter, type Workflow } from "@agent-tables/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { Time } from "./time.ts";
 

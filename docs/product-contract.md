@@ -7,7 +7,7 @@ normal MCP answers. Models do not see that, and other clients ignore it.
 ## Connect a product of your own
 
 1. Serve MCP over HTTP at `/mcp`, and take people and agents from Agent Access with `@agent-access/client`.
-2. Give each tool a contract, as below. The types are in `@agent-kit/product`.
+2. Give each tool a contract, as below. The types are in `@miso-agent-stack/product`.
 3. Commit a snapshot of the tools, and compare it in a test, as below.
 4. Report what agents did, as below.
 5. `agent-access connect --name Invoices --url https://invoices.example.com --handle invoices`, then
@@ -15,7 +15,7 @@ normal MCP answers. Models do not see that, and other clients ignore it.
 
 [Agent Video](../products/video) is the smallest complete example.
 
-A product on Effect gets the steps 1 to 4 from `@agent-kit/product/effect`: it lists its actions once, and the package makes
+A product on Effect gets the steps 1 to 4 from `@miso-agent-stack/product/effect`: it lists its actions once, and the package makes
 MCP, the HTTP routes, OpenAPI, the contract and the reports from them. See the
 [README of the package](../packages/product/README.md).
 
@@ -56,7 +56,7 @@ address of its own, so two products can use the same one. It writes the handle i
 the panel works in Kit and without it:
 
 ```ts
-import { toolName } from "@agent-kit/product/panel";
+import { toolName } from "@miso-agent-stack/product/panel";
 app.callServerTool({ name: toolName("edit_base"), arguments: { base, revision, edits } });
 ```
 
@@ -65,16 +65,16 @@ every panel has to get right: it empties itself when access ends, keeps what som
 answer was lost as the same change, and asks less often when nobody looks.
 
 ```ts
-import { panelPage } from "@agent-kit/product/page";
+import { panelPage } from "@miso-agent-stack/product/page";
 const panel = panelPage("agent-invoices", "Invoices", readFileSync("panel.js", "utf8"));
 // panel.resource goes into resources/list, panel.contents into resources/read, and panel.resource.uri into
 // `_meta.ui.resourceUri` of the tool that opens it.
 ```
 
-In TypeScript, keep the script in a folder of its own with `"types": ["@agent-kit/product/bridge"]` in its
+In TypeScript, keep the script in a folder of its own with `"types": ["@miso-agent-stack/product/bridge"]` in its
 tsconfig.json. Then the names of the connection, such as `boot` and `draw`, have types there and nowhere else.
 
-`showPanel` of `@agent-kit/product/testing` shows any panel in a real browser with a stand-in for the chat app.
+`showPanel` of `@miso-agent-stack/product/testing` shows any panel in a real browser with a stand-in for the chat app.
 
 Put a version or a hash into the address of the panel when its page changes, because chat apps keep pages.
 
@@ -84,7 +84,7 @@ Products are released without asking Kit, so each checks itself. In a test of th
 to somebody who may do everything:
 
 ```ts
-import { checkContract } from "@agent-kit/product/check";
+import { checkContract } from "@miso-agent-stack/product/check";
 checkContract("tests/kit-contract.json", { tools, resources });
 ```
 

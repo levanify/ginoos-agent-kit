@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, test } from "vitest";
 import { freePort } from "../../kit/src/ports.ts";
 import { promised } from "../promised.ts";

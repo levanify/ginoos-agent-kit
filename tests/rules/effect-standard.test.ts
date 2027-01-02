@@ -138,7 +138,10 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     (product) => {
       alone(product);
       product.edit("package.json", (text) =>
-        text.replace('"dependencies": {', '"dependencies": { "@agent-kit/product": "file:x.tgz",'),
+        text.replace(
+          '"dependencies": {',
+          '"dependencies": { "@miso-agent-stack/product": "file:x.tgz",',
+        ),
       );
     },
   ],

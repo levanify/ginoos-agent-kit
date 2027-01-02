@@ -1,6 +1,6 @@
 # SDKs overview
 
-Every SDK runs independently. Combine them with Access for single sign-in, and connect them to [Agent Kit](/integrate/kit) so agents reach everything through one address.
+Every SDK runs independently. Combine them with Access for single sign-in, and connect them to [Miso Agent Stack](/integrate/kit) so agents reach everything through one address.
 
 | SDK | Summary | Available in Kit |
 | --- | --- | --- |

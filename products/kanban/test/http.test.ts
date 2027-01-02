@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { failOnce } from "@agent-kit/database/testing";
-import { atEnd } from "@agent-kit/testing";
+import { failOnce } from "@miso-agent-stack/database/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { test, vi } from "vitest";
 import { Kanban } from "../src/index.ts";
 import { toolNames } from "../src/tools.ts";

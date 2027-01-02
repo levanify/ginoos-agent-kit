@@ -119,20 +119,20 @@ test("refuses a circle, a name that is there twice, and a second version number 
   );
 });
 test("the test kit stays in tests", () => {
-  const kit = { "packages/testing": { name: "@agent-kit/testing" } };
+  const kit = { "packages/testing": { name: "@miso-agent-stack/testing" } };
   const crm = (kind: "dependencies" | "devDependencies") => ({
     ...kit,
-    "products/crm": { name: "crm", [kind]: use("@agent-kit/testing") },
+    "products/crm": { name: "crm", [kind]: use("@miso-agent-stack/testing") },
   });
-  const text = 'import "@agent-kit/testing/node";';
+  const text = 'import "@miso-agent-stack/testing/node";';
   assert.deepEqual(says("products/crm/test/a.test.ts", text, crm("devDependencies")), []);
   assert.match(
     says("products/crm/src/a.ts", text, crm("devDependencies")).join(),
-    /src\/a\.ts: Use @agent-kit\/testing in tests only/,
+    /src\/a\.ts: Use @miso-agent-stack\/testing in tests only/,
   );
   assert.match(
     says("products/crm/test/a.test.ts", text, crm("dependencies")).join(),
-    /package\.json: Move @agent-kit\/testing to devDependencies/,
+    /package\.json: Move @miso-agent-stack\/testing to devDependencies/,
   );
 });
 test("a product that is cut out of the repository leaves the test kit behind", (t) => {
@@ -145,9 +145,12 @@ test("a product that is cut out of the repository leaves the test kit behind", (
 test("keeps the tools for AI out of Mail", () => {
   assert.match(
     says("a.ts", "", {
-      "products/mail": { name: "mail", dependencies: { "@agent-kit/product": "workspace:*" } },
+      "products/mail": {
+        name: "mail",
+        dependencies: { "@miso-agent-stack/product": "workspace:*" },
+      },
     }).join(),
-    /Remove @agent-kit\/product. Mail has no tools for AI/,
+    /Remove @miso-agent-stack\/product. Mail has no tools for AI/,
   );
 });
 test("refuses a folder that nothing looks at", () => {

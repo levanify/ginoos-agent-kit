@@ -10,8 +10,8 @@ import {
   route,
   SignedOut,
   within,
-} from "@agent-kit/product/effect";
-import { files, textFile } from "@agent-kit/product/effect/node";
+} from "@miso-agent-stack/product/effect";
+import { files, textFile } from "@miso-agent-stack/product/effect/node";
 import { Context, Effect } from "effect";
 import { Actor } from "./actor.ts";
 import { notesProduct } from "./mcp.ts";

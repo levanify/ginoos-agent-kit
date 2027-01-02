@@ -79,11 +79,11 @@ export interface Queue {
 }
 
 export interface Tried {
-  /** The test program: the real server with pretend people, that calls `ready` of `@agent-kit/testing/program`. */
+  /** The test program: the real server with pretend people, that calls `ready` of `@miso-agent-stack/testing/program`. */
   readonly program: URL;
   /** More settings for it. It always gets `PORT`, `HOST` and `DATABASE_URL`. */
   readonly env?: Readonly<Record<string, string>>;
-  /** `testDatabase` of `@agent-kit/database/testing`. */
+  /** `testDatabase` of `@miso-agent-stack/database/testing`. */
   readonly database: () => Promise<{ readonly url: string; remove(): Promise<unknown> }>;
   /** The address of MCP, or why there is none. Then each action has `at`. `/mcp` if left out. */
   readonly mcp?: string;

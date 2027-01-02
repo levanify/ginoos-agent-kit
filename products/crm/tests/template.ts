@@ -2,7 +2,7 @@
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDatabase } from "@agent-kit/database";
+import { openDatabase } from "@miso-agent-stack/database";
 import type { TestProject } from "vitest/node";
 import { MIGRATIONS } from "../src/migrations.ts";
 

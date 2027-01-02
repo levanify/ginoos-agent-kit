@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { limits } from '@office/server'
 import { Browser } from '../server/browser.ts'

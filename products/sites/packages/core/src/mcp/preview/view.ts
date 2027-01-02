@@ -1,9 +1,9 @@
+import { findPath } from "@agent-sites/format/paths";
 /**
  * What a chat shows for `preview_site`, as MCP Apps describes it: a page that talks to the chat with
  * JSON-RPC messages. The site itself runs in a frame inside, which can reach only this script.
  */
-import { toolName } from "@agent-kit/product/panel";
-import { findPath } from "@agent-sites/format/paths";
+import { toolName } from "@miso-agent-stack/product/panel";
 import { buildPage } from "./page.ts";
 import { described, type PreviewFiles, type ToFrame } from "./shared.ts";
 

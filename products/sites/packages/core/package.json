@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@agent-sites/client": "workspace:*",
     "@agent-sites/format": "workspace:*",
     "croner": "11.2.0",

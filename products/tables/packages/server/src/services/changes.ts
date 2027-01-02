@@ -1,4 +1,3 @@
-import { Database } from "@agent-kit/database/effect";
 import {
   atLeast,
   type Base,
@@ -20,6 +19,7 @@ import {
   wasAt,
 } from "@agent-tables/engine";
 import { savedAs } from "@agent-tables/engine/parts";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
 import {

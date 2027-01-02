@@ -1,6 +1,6 @@
 /** Who sent a request: with Agent Access, and in a CRM of one computer that runs without it. */
 import { type AgentIdentity, type Identity, People, traceOf } from "@agent-access/client/effect";
-import { type Done, Respond } from "@agent-kit/product/effect";
+import { type Done, Respond } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Layer, Redacted, Result } from "effect";
 import { Crm } from "./crm.ts";
 import { away, Directory, OUTSIDE } from "./directory.ts";

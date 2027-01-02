@@ -1,6 +1,6 @@
 /** The server as it runs, with pretend people, for the failure tests. They start it as a process of its own. */
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { ready } from "@agent-kit/testing/program";
+import { ready } from "@miso-agent-stack/testing/program";
 import { Effect } from "effect";
 import { run } from "../../src/run.ts";
 import { readSettings } from "../../src/settings.ts";

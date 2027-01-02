@@ -1,4 +1,4 @@
-import { roleStep } from "@agent-kit/database";
+import { roleStep } from "@miso-agent-stack/database";
 
 /** The rules on rows hold for this role, and every query runs as it. See src/database.ts. */
 export const ROLE = "agent_crm_app";

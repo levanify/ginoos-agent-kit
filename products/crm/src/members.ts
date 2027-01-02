@@ -3,8 +3,8 @@
  * receipts name it. So nobody is deleted: whoever left is not active.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { newId } from "@agent-kit/product/effect";
-import { trimmed } from "@agent-kit/product/effect/schema";
+import { newId } from "@miso-agent-stack/product/effect";
+import { trimmed } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Redacted, Schema } from "effect";
 import { NotFound } from "./errors.ts";
 import type { Member } from "./model.ts";

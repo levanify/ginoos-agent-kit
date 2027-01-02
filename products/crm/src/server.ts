@@ -1,5 +1,5 @@
 /** Serves the CRM: the page, the API for programs, and MCP for agents. */
-import { runProduct, serve } from "@agent-kit/product/effect/node";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer, Redacted } from "effect";
 import { seed } from "./demo.ts";
 import { CannotRun } from "./errors.ts";

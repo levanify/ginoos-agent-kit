@@ -14,10 +14,10 @@ Use a TypeScript domain library, PostgreSQL and a background worker. Ship a self
 | React             | Contact picker, timeline, follow-up queue, deal board, import review and activity composer with accessible forms                        |
 | Worker            | Scheduled reminders and transactional outbox, followed by connector sync, derived views and webhook retries                             |
 
-### Agent Kit integration
+### Miso Agent Stack integration
 
 - Use [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/products/access) for sign-in, organizations, groups and shared grants. CRM checks deal membership, field restrictions and action permissions on every request. Keep CRM contacts distinct from authenticated users.
-- Follow the [Agent Kit product contract](../../../docs/product-contract.md). Advertise version 1 under `_meta.kit`, declare scopes and a single home search tool, and return at most 30 authorized items. Verify product passes on each call. Register CRM in Kit after standalone tests pass.
+- Follow the [Miso Agent Stack product contract](../../../docs/product-contract.md). Advertise version 1 under `_meta.kit`, declare scopes and a single home search tool, and return at most 30 authorized items. Verify product passes on each call. Register CRM in Kit after standalone tests pass.
 - Evaluate [Agent Tables](https://github.com/levanify/miso-agent-stack/tree/main/products/tables) for grid and board components. Test whether components can render authorized CRM results without copying restricted rows into a shared base. Keep CRM authoritative for transitions and history.
 - Allow opt-in references to [Agent Brain](https://github.com/levanify/miso-agent-stack/tree/main/products/brain) sources and [Agent Office](https://github.com/levanify/miso-agent-stack/tree/main/products/office) memos. Check source access at read time. Do not silently import private memories or publish a document when a deal is shared.
 

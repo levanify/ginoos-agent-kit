@@ -23,7 +23,7 @@ await build({
 });
 
 // Their types come along too, or `Boards` and `People` would be `any` for a host.
-const SHARED = ["@agent-kit/product", "@agent-kit/database", "@agent-access/client"];
+const SHARED = ["@miso-agent-stack/product", "@miso-agent-stack/database", "@agent-access/client"];
 const places = new Map();
 for (const name of SHARED) {
   const from = "node_modules/" + name;

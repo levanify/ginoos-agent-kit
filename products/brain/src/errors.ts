@@ -1,6 +1,6 @@
 /** What a caller can do something about. Each has the status and the word that programs look at. Everything else that goes wrong is a fault of ours. */
-import { Conflict, NotFound, refusal } from "@agent-kit/product/effect";
-import { explain, reading } from "@agent-kit/product/effect/schema";
+import { Conflict, NotFound, refusal } from "@miso-agent-stack/product/effect";
+import { explain, reading } from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 
 export { Conflict, NotFound };

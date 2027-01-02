@@ -1,4 +1,4 @@
-/** For Node's own test runner: `node --import @agent-kit/testing/node --test`. */
+/** For Node's own test runner: `node --import @miso-agent-stack/testing/node --test`. */
 import { after, afterEach } from "node:test";
 import { isMainThread } from "node:worker_threads";
 import { guard } from "./guard.ts";

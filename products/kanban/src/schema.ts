@@ -1,4 +1,4 @@
-import { roleStep, type SqliteSource } from "@agent-kit/database";
+import { roleStep, type SqliteSource } from "@miso-agent-stack/database";
 
 /** Every query for a visitor runs as this role, and the rules on rows below hold for it. */
 export const ROLE = "agent_kanban_app";

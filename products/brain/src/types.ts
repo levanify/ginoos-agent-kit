@@ -19,7 +19,7 @@ import {
   trimmed,
   urlOf,
   withDefault,
-} from "@agent-kit/product/effect/schema";
+} from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema, SchemaTransformation, Struct } from "effect";
 import { atMost, date, flag, line, list, object, small, upTo, whole, yesNo } from "./fields.js";
 import type { ClaimId, EntityId, Id, SkillId, SourceId } from "./ids.js";

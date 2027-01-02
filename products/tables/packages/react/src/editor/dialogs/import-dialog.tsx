@@ -1,4 +1,3 @@
-import { DropFiles } from "@agent-kit/controls";
 import {
   type Base,
   type Column,
@@ -13,6 +12,7 @@ import {
   readCsv,
   type Table,
 } from "@agent-tables/engine";
+import { DropFiles } from "@miso-agent-stack/controls";
 import { type ReactNode, useState } from "react";
 import { useMayBuild, useMayWrite } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";

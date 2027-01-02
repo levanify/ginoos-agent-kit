@@ -2,9 +2,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
-import { testDatabase } from "@agent-kit/database/testing";
 import { type ServerType, serve } from "@hono/node-server";
 import { createHarnessClient, type HarnessEvent } from "@levanify/harness-client";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { completed, fakeHarness, say } from "../../core/test/fake.ts";
 import {

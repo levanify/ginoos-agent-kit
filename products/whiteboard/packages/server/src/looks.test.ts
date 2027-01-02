@@ -40,7 +40,7 @@ test("an agent draws a process, looks at it, checks it and puts right what is wr
     to: { id: to, side: "left" },
     label: "",
   });
-  // What Agent Kit goes by: docs/product-contract.md there.
+  // What Miso Agent Stack goes by: docs/product-contract.md there.
   const forKit = async (name: string, input: Record<string, unknown>) =>
     (await client.callTool({ name, arguments: input }))._meta?.["kit"];
   const { tools } = await client.listTools();

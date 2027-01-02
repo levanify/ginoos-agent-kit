@@ -5,7 +5,7 @@ import {
   DatabaseUnavailable,
   FILES_STEP,
   Files,
-} from "@agent-kit/database/effect";
+} from "@miso-agent-stack/database/effect";
 import { type Redacted, Schema } from "effect";
 import { upgradeSqlite } from "./old-sqlite.ts";
 

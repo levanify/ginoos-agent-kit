@@ -1,6 +1,6 @@
 import { Effect, Result } from 'effect'
 import { readAs } from '@office/core'
-import { toolName } from '@agent-kit/product/panel'
+import { toolName } from '@miso-agent-stack/product/panel'
 import type { Lifetime } from '@office/draw/editor'
 import { Message } from './host-forms.ts'
 

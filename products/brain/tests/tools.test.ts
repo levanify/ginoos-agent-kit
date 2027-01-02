@@ -95,7 +95,7 @@ const names = Object.keys(EXAMPLES) as ToolName[];
 const changes = (name: ToolName) => tools.find((tool) => tool.name === name)?.scope === "write";
 const TRACE = "6d0e3f6e-2f0b-4c0e-9a3e-1f2d3c4b5a69";
 
-/** Calls a tool as Agent Kit does, with a trace, and tells what was reported about it. */
+/** Calls a tool as Miso Agent Stack does, with a trace, and tells what was reported about it. */
 async function use(token: string, name: string, args: Record<string, unknown>) {
   const before = people.actions.length;
   const r = await app.request("http://brain.test/mcp", {

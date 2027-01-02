@@ -1,6 +1,6 @@
-/** What agents see: the tools for everybody who connects directly, and those for Agent Kit, with the record view. */
-import { product, type Refusals, type Tool } from "@agent-kit/product/effect";
-import { uuid } from "@agent-kit/product/effect/schema";
+/** What agents see: the tools for everybody who connects directly, and those for Miso Agent Stack, with the record view. */
+import { product, type Refusals, type Tool } from "@miso-agent-stack/product/effect";
+import { uuid } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Option, Schema } from "effect";
 import { routes, tools } from "./actions.ts";
 import { Broken, NotFound, NotJson, TooLarge } from "./errors.ts";

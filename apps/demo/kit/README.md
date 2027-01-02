@@ -1,4 +1,4 @@
-# The setup of Agent Kit
+# The setup of Miso Agent Stack
 
 Asks a few questions, then gets the products you want, connects them to one sign-in and starts them.
 

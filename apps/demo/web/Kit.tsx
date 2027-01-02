@@ -36,7 +36,7 @@ export function Kit({ model, me, tell }: { model: Model; me: Me; tell: Tell }) {
       <header>
         <h1>Your kit</h1>
         <p>
-          Choose the products to connect through Agent Kit. You can also install each SDK
+          Choose the products to connect through Miso Agent Stack. You can also install each SDK
           independently.
         </p>
       </header>
@@ -46,14 +46,14 @@ export function Kit({ model, me, tell }: { model: Model; me: Me; tell: Tell }) {
         </p>
       )}
 
-      <h2>Agent Kit in new chats</h2>
+      <h2>Miso Agent Stack in new chats</h2>
       <p>
         One connection for this organization. Select products and review personal Memory separately
         in Access.
       </p>
       {me.kit.allowPage && (
         <a href={me.kit.allowPage} className="button">
-          {me.kit.allowed ? "Review permissions" : "Connect Agent Kit"}
+          {me.kit.allowed ? "Review permissions" : "Connect Miso Agent Stack"}
         </a>
       )}
       {me.kit.allowed && (
@@ -166,7 +166,7 @@ export function Kit({ model, me, tell }: { model: Model; me: Me; tell: Tell }) {
 
       <h2>Managed connections</h2>
       <p>
-        New chats use the Agent Kit endpoint. Earlier chats retain their original connection
+        New chats use the Miso Agent Stack endpoint. Earlier chats retain their original connection
         choices. Start a new chat to use the managed connection.
       </p>
       {connections.length > 0 && <p>Saved personal connections are inactive in this workspace.</p>}

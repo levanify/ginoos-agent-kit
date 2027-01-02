@@ -1,4 +1,4 @@
-import { type Child, raw } from "@agent-kit/product/html/jsx-runtime";
+import { type Child, raw } from "@miso-agent-stack/product/html/jsx-runtime";
 import type { SiteError } from "../errors.ts";
 import { STYLES } from "./styles.ts";
 

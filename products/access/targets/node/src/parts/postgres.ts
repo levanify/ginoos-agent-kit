@@ -24,7 +24,7 @@ const types = {
 } as pg.CustomTypesConfig;
 
 /**
- * For one statement, in milliseconds, and the same as in `@agent-kit/database`. Postgres itself ends a statement after
+ * For one statement, in milliseconds, and the same as in `@miso-agent-stack/database`. Postgres itself ends a statement after
  * half of it, so only a server that says nothing any more takes this long. Whether it still saved is not known then.
  */
 const LONGEST_SILENCE = 60_000;

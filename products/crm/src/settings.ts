@@ -1,6 +1,6 @@
 /** Everything that the programs are told from outside. README.md explains each. */
-import { databaseSettings } from "@agent-kit/database/effect";
-import { settings } from "@agent-kit/product/effect";
+import { databaseSettings } from "@miso-agent-stack/database/effect";
+import { settings } from "@miso-agent-stack/product/effect";
 import { Config, Option, Schema } from "effect";
 
 const given = <A>(config: Config.Config<A>) =>

@@ -1,8 +1,12 @@
 /** Why something was not done. An engine rule gives a `Refusal` as a value; from a service on it is one of these errors. */
 import type { AccessFailure } from "@agent-access/client/effect";
-import type { DatabaseError, FileTooLarge, StorageUnavailable } from "@agent-kit/database/effect";
-import { refusal } from "@agent-kit/product/effect";
 import { isRefusal, type Reason, type Refusal } from "@agent-tables/engine";
+import type {
+  DatabaseError,
+  FileTooLarge,
+  StorageUnavailable,
+} from "@miso-agent-stack/database/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 
 export class Invalid extends refusal<Invalid>()("Invalid", { status: 400, code: "invalid" }) {}

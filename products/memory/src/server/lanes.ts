@@ -1,5 +1,5 @@
 /** One user's burst may fill a queue of its own, not the database connections everyone shares. */
-import { makeLanes } from "@agent-kit/product/effect";
+import { makeLanes } from "@miso-agent-stack/product/effect";
 import { Effect } from "effect";
 import { Busy } from "../errors.js";
 

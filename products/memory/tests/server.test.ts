@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { layerFrom, People } from "@agent-access/client/effect";
 import { pretendPeople } from "@agent-access/client/testing";
-import { webHandler } from "@agent-kit/product/effect";
+import { webHandler } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Layer } from "effect";
 import { expect, it } from "vitest";
 import { MemoryClient } from "../src/client/index.js";

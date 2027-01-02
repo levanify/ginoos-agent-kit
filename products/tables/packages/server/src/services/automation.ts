@@ -1,4 +1,3 @@
-import { Database } from "@agent-kit/database/effect";
 import {
   type Answers as FormAnswers,
   type AppName,
@@ -26,6 +25,7 @@ import {
   tryOut,
 } from "@agent-tables/engine";
 import { explain, strictly } from "@agent-tables/engine/schema";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Clock, Context, Effect, Layer, Result } from "effect";
 import { orNo, unlessNo } from "../data/as-values.ts";
 import { type Fails, isRefused, orRefuse, refuse } from "../data/refusals.ts";

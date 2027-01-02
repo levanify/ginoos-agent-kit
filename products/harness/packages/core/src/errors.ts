@@ -1,5 +1,5 @@
 /** What can go wrong, as values. `promises.ts` turns them into the errors that programs with promises know. */
-import { refusal } from "@agent-kit/product/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 
 /** Every expected failure. `message` says what is wrong and what to do next. */

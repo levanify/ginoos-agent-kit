@@ -1,8 +1,8 @@
 /** What one member can do in one organization. HTTP, MCP and the demo all go through here. */
 import { createHash } from "node:crypto";
-import { type DatabaseError, once, type Receipts } from "@agent-kit/database/effect";
-import { newId } from "@agent-kit/product/effect";
-import { int, isoDate, record } from "@agent-kit/product/effect/schema";
+import { type DatabaseError, once, type Receipts } from "@miso-agent-stack/database/effect";
+import { newId } from "@miso-agent-stack/product/effect";
+import { int, isoDate, record } from "@miso-agent-stack/product/effect/schema";
 import { Context, DateTime, Effect, Layer, Result, Schema } from "effect";
 import { Imported, RowOf } from "./answers.ts";
 import { Directory } from "./directory.ts";

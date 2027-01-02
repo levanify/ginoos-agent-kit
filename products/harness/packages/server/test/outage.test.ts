@@ -1,4 +1,4 @@
-import { DatabaseUnavailable } from "@agent-kit/database/effect";
+import { DatabaseUnavailable } from "@miso-agent-stack/database/effect";
 import { expect, it, vi } from "vitest";
 import { createApp, createVault } from "../src/index.ts";
 import { cookieOf, db, key, ORIGIN, people, server } from "./support.ts";

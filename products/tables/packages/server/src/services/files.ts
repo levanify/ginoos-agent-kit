@@ -1,12 +1,4 @@
 import { createHash } from "node:crypto";
-import type { Bucket } from "@agent-kit/database";
-import {
-  Database,
-  type DatabaseError,
-  Files as Contents,
-  type FileTooLarge,
-  type StorageUnavailable,
-} from "@agent-kit/database/effect";
 import {
   aboutContent,
   cleanName,
@@ -19,6 +11,14 @@ import {
   sizeText,
 } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import type { Bucket } from "@miso-agent-stack/database";
+import {
+  Database,
+  type DatabaseError,
+  Files as Contents,
+  type FileTooLarge,
+  type StorageUnavailable,
+} from "@miso-agent-stack/database/effect";
 import { Clock, Context, Effect, Layer } from "effect";
 import { orRefuse, type Refused, refuse, type TooLarge } from "../data/refusals.ts";
 import { fromJson } from "../data/stored.ts";

@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { byDefault, fileFormats, fileKinds } from '@office/core'
 import { OfficePackage } from '@office/ooxml'
 import { Contract, describeAll, joinedTypes, registryOf } from '@office/server'

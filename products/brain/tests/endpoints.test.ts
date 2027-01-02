@@ -2,7 +2,7 @@
  * Every address of the server: that it does what it is for, who may use it, and what a second try does.
  * An address without an entry here fails the first test, so nothing is added without saying who may.
  */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Role } from "../src/index.js";
 import { VERSION } from "../src/version.js";

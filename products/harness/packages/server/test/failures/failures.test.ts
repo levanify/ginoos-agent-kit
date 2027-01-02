@@ -1,15 +1,15 @@
 /** What goes wrong with every server one day. `tried` says how this one is tried, and what is left out and why. */
 import { createHash } from "node:crypto";
-import { testDatabase } from "@agent-kit/database/testing";
-import { until } from "@agent-kit/testing";
+import type { LogEvent } from "@levanify/harness-core/effect";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import { until } from "@miso-agent-stack/testing";
 import {
   type Example,
   failureTests,
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
-import type { LogEvent } from "@levanify/harness-core/effect";
+} from "@miso-agent-stack/testing/failures";
 import pg from "pg";
 import { describe, test } from "vitest";
 import { openDatabase } from "../../src/index.ts";

@@ -1,4 +1,4 @@
-import { until as eventually } from "@agent-kit/testing";
+import { until as eventually } from "@miso-agent-stack/testing";
 import { expect, it, vi } from "vitest";
 import {
   applyEvent,
