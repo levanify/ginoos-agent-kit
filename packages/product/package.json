@@ -1,6 +1,6 @@
 {
   "name": "@agent-kit/product",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "license": "Apache-2.0",
   "description": "What a product needs to work in Agent Kit: the contract of its tools, a check for its CI, and its panel's connection to the chat.",
