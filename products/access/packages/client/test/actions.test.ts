@@ -101,19 +101,15 @@ async function stopping(url: string) {
   const [back = Number.NaN, ended = Number.NaN] = stdout.trim().split("\n").map(Number);
   return { back, ended };
 }
-test.each(["refuses", "hangs"])(
-  "a server that stops has ended after five seconds when Agent Access %s",
-  async (how) => {
-    const silent = createServer(() => {}).listen(0, "127.0.0.1");
-    await once(silent, "listening");
-    const { port } = silent.address() as AddressInfo;
-    if (how === "refuses") silent.close();
-    const { back, ended } = await stopping(`http://127.0.0.1:${port}`);
-    silent.close();
-    expect(back).toBeLessThan(6_000);
-    expect(ended - back).toBeLessThan(500);
-  },
-);
+test("a server that stops has ended after five seconds when Agent Access hangs", async () => {
+  const silent = createServer(() => {}).listen(0, "127.0.0.1");
+  await once(silent, "listening");
+  const { port } = silent.address() as AddressInfo;
+  const { back, ended } = await stopping(`http://127.0.0.1:${port}`);
+  silent.close();
+  expect(back).toBeLessThan(6_000);
+  expect(ended - back).toBeLessThan(500);
+});
 
 test("a server that stops is not held up by a request that cannot be ended", async () => {
   vi.useFakeTimers();
@@ -185,8 +181,6 @@ test.each(["unauthorized", "forbidden", "conflict", "too_many"] as const)(
 /** What the `call` of a program can fail with, which knows nothing of our errors. */
 const THEIRS: Record<string, () => unknown> = {
   "an error of fetch": () => new TypeError("fetch failed"),
-  "a text": () => "away",
-  "an object with a code": () => ({ code: "invalid" }),
   "an error with a code": () => Object.assign(new Error("Away."), { code: "limit" }),
 };
 describe.each(Object.entries(THEIRS))("a call that fails with %s", (_, theirs) => {

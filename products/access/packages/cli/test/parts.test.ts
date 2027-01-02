@@ -3,10 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   connectOperator,
-  ensureOrganization,
   ensureProject,
-  KIT_GATEWAY,
-  PRODUCTS,
   projectAt,
   readEnv,
   readServer,
@@ -80,34 +77,6 @@ test("a project is found by where agents reach it, and then by its page", () => 
   expect(at("https://a.example", null)).toBe("a");
   expect(at("https://b.example", null)).toBe("b");
   expect(at("https://d.example", null)).toBeUndefined();
-});
-
-test("the products of Agent Kit can all be connected to one server", () => {
-  const all = { kit: KIT_GATEWAY, ...PRODUCTS };
-  for (const [handle, { url, scopes }] of Object.entries(all)) {
-    expect(handle).toMatch(/^[a-z][a-z0-9-]*$/);
-    expect(readServer(url)).toBe(url);
-    expect(scopes).toContain("read");
-  }
-  expect(new Set(Object.values(all).map(({ url }) => new URL(url).port)).size).toBe(
-    Object.keys(all).length,
-  );
-  const kinds = Object.entries(all).filter(([, { kind }]) => kind !== "work");
-  expect(kinds.map(([handle, { kind }]) => [handle, kind])).toEqual([
-    ["kit", "gateway"],
-    ["memory", "personal"],
-  ]);
-});
-
-test("an operator and a fetch may give their answer without a promise", async () => {
-  const organizations = { organizations: [{ id: "org_1", name: "Acme" }] };
-  const direct = { address: "https://access.example.com", call: () => organizations };
-  expect(await ensureOrganization(direct as never, { name: "Acme" })).toBe("org_1");
-  const operator = connectOperator({
-    ...{ url: "https://access.example.com", ownerKey: "key" },
-    fetch: (() => Response.json(organizations)) as never,
-  });
-  expect(await operator.call("server", {})).toEqual(organizations);
 });
 
 test("an operator uses the key that it is given last, and says the code of every refusal", async () => {

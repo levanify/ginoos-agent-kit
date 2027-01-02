@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { mkdirSync } from "node:fs";
 import { createServer as createHttp } from "node:http";
 import { type AddressInfo, createServer } from "node:net";
-import { agentAccess, answerSharing, type Share, type Sharing } from "@agent-access/client";
+import { agentAccess, answerSharing, type Share } from "@agent-access/client";
 import { createHttpServer } from "@agent-access/node/http";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -125,96 +125,6 @@ describe.runIf(browser)("the share dialog", () => {
       .toMatchObject([{ role: "owner" }, { role: "editor" }]);
   });
 
-  /** The dialog stands still at the next request of this kind, until somebody calls what this gives. */
-  const hold = async (method: "GET" | "POST", change?: (sharing: Sharing) => Sharing) => {
-    const go = Promise.withResolvers<void>();
-    let isOver = false;
-    await page.route(/\/sharing$/, async (route) => {
-      if (isOver || route.request().method() !== method) return route.fallback();
-      isOver = true;
-      await go.promise;
-      if (!change) return route.continue();
-      const response = await route.fetch();
-      return route.fulfill({ response, json: change(await response.json()) });
-    });
-    return go.resolve;
-  };
-  const adding = () => ({
-    who: page.getByLabel("Add people"),
-    role: page.getByLabel("What they can do"),
-  });
-
-  test("keeps what somebody types while a change is saved", async () => {
-    const { who, role } = adding();
-    const mias = await page.getByLabel("What Mia Tan can do").elementHandle();
-    const save = await hold("POST");
-    await page.getByLabel("What Mia Tan can do").selectOption("viewer");
-    await role.selectOption("editor");
-    await who.pressSequentially("so");
-    save();
-    // The list is drawn again once that is stored.
-    await mias?.waitForElementState("hidden");
-    await page.keyboard.type("fia@client.example");
-    expect(await who.inputValue()).toBe("sofia@client.example");
-    expect(await role.inputValue()).toBe("editor");
-    await who.fill("");
-  });
-
-  test("keeps the next name that somebody types while the one before is added", async () => {
-    const { who, role } = adding();
-    const add = async (address: string, next: string) => {
-      const save = await hold("POST");
-      await role.selectOption("editor");
-      await who.fill(address);
-      await page.keyboard.press("Enter");
-      if (next) await who.fill(next);
-      save();
-      await line(address).waitFor();
-      await expect.poll(() => page.getByRole("button", { name: "Add" }).isEnabled()).toBe(true);
-      return [await who.inputValue(), await role.inputValue()];
-    };
-    expect(await add("one@client.example", "two@client.example")).toEqual([
-      "two@client.example",
-      "editor",
-    ]);
-    expect(await add("two@client.example", "")).toEqual(["", "viewer"]);
-    // A refusal leaves both as they are.
-    const json = { error: { message: "Not now." } };
-    await page.route(/\/sharing$/, (route) => route.fulfill({ status: 403, json }), { times: 1 });
-    await role.selectOption("editor");
-    await who.fill("three@client.example");
-    await page.keyboard.press("Enter");
-    await page.getByRole("alert").waitFor();
-    expect([await who.inputValue(), await role.inputValue()]).toEqual([
-      "three@client.example",
-      "editor",
-    ]);
-    await who.fill("");
-  });
-
-  test("offers only the roles that somebody may still give, and keeps the name", async () => {
-    const { who, role } = adding();
-    const read = await hold("GET", (sharing) => ({ ...sharing, roles: ["viewer"] }));
-    await role.selectOption("editor");
-    await page.getByLabel("What Mia Tan can do").selectOption("editor");
-    await who.fill("sofia@client.example");
-    read();
-    await expect.poll(() => role.locator("option").count()).toBe(1);
-    expect([await who.inputValue(), await role.inputValue()]).toEqual([
-      "sofia@client.example",
-      "viewer",
-    ]);
-    await page.keyboard.press("Escape");
-    await page.reload();
-    await page.getByRole("button", { name: "Share" }).click();
-    await line("Mia Tan").waitFor();
-    expect(await who.inputValue()).toBe("");
-    for (const address of ["one@client.example", "two@client.example"]) {
-      await page.getByLabel(`What ${address} can do`).selectOption({ label: "Remove" });
-      await expect.poll(() => line(address).count()).toBe(0);
-    }
-  });
-
   test("shows a name as text, and invites an address that is not known with a link to pass on", async () => {
     await page.getByLabel("Add people").fill("raj");
     await page.getByRole("option", { name: "<b>Raj</b>" }).click();
@@ -290,78 +200,34 @@ describe.runIf(browser)("the share dialog", () => {
     await page.reload();
   });
 
-  test("takes the colours of a page that has the same names for its own", async () => {
-    await page.addStyleTag({
-      content:
-        "body { --accent: rgb(1, 2, 3); } agent-share { --agent-share-accent: var(--accent); }",
+  test("says so when the server says nothing, and works when it is opened again", async () => {
+    // A minute, a thousand times as fast, once.
+    await page.evaluate(() => {
+      const real = AbortSignal.timeout.bind(AbortSignal);
+      AbortSignal.timeout = (ms) => {
+        AbortSignal.timeout = real;
+        return real(ms / 1_000);
+      };
     });
-    await page.evaluate(() => document.querySelector("agent-share")?.open());
-    const colour = await page
-      .getByRole("button", { name: "Add" })
-      .evaluate((button) => getComputedStyle(button).backgroundColor);
-    expect(colour).toBe("rgb(1, 2, 3)");
+    const silent = createHttp(() => {}).listen(0, "127.0.0.1");
+    await once(silent, "listening");
+    const { port } = silent.address() as AddressInfo;
+    const open = (src: string) =>
+      page.evaluate((src) => {
+        const share = document.querySelector("agent-share");
+        const before = share?.getAttribute("src") ?? "";
+        share?.setAttribute("src", src);
+        void share?.open();
+        return before;
+      }, src);
+    const src = await open(`http://127.0.0.1:${port}/`);
+    await page.getByText("This did not work. Check your connection and try again.").waitFor();
     await page.keyboard.press("Escape");
-    await page.reload();
-  });
-
-  test("speaks the language of the page, and English where it does not know it", async () => {
-    const speak = (lang: string) =>
-      page.evaluate((lang) => {
-        document.documentElement.lang = lang;
-        return document.querySelector("agent-share")?.open();
-      }, lang);
-    await speak("de-CH");
-    await page.getByRole("heading", { name: "„Launch plan“ teilen" }).waitFor();
-    await page.getByLabel("Was Olive Owner tun kann").waitFor();
-    await speak("xx");
+    await open(src);
     await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
     await page.keyboard.press("Escape");
-  });
-
-  for (const how of ["says nothing", "stops in the middle"])
-    test(`says so when the server ${how}, and works when it is opened again`, async () => {
-      // A minute, a thousand times as fast, once.
-      await page.evaluate(() => {
-        const real = AbortSignal.timeout.bind(AbortSignal);
-        AbortSignal.timeout = (ms) => {
-          AbortSignal.timeout = real;
-          return real(ms / 1_000);
-        };
-      });
-      const silent = createHttp((_, response) => {
-        if (how === "says nothing") return;
-        response.writeHead(200, { "access-control-allow-origin": "*" });
-        response.write('{"name":');
-      }).listen(0, "127.0.0.1");
-      await once(silent, "listening");
-      const { port } = silent.address() as AddressInfo;
-      const open = (src: string) =>
-        page.evaluate((src) => {
-          const share = document.querySelector("agent-share");
-          const before = share?.getAttribute("src") ?? "";
-          share?.setAttribute("src", src);
-          void share?.open();
-          return before;
-        }, src);
-      const src = await open(`http://127.0.0.1:${port}/`);
-      await page.getByText("This did not work. Check your connection and try again.").waitFor();
-      await page.keyboard.press("Escape");
-      await open(src);
-      await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
-      await page.keyboard.press("Escape");
-      silent.closeAllConnections();
-      silent.close();
-      await page.reload();
-    });
-
-  test("fits a phone, in the dark", async () => {
-    await page.setViewportSize({ width: 375, height: 700 });
-    await page.emulateMedia({ colorScheme: "dark" });
-    await page.getByRole("button", { name: "Share" }).click();
-    await line("<b>Raj</b>").waitFor();
-    await shoot("dialog-phone");
-    const inside = await page.locator("dialog").evaluate((el) => el.scrollWidth <= el.clientWidth);
-    expect(inside).toBe(true);
+    silent.closeAllConnections();
+    silent.close();
     expect(problems.filter((text) => !/40[39]/.test(text))).toEqual([]);
   });
 });

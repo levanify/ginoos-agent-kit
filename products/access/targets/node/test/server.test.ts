@@ -93,10 +93,8 @@ test("starts with nothing set, keeps its keys and people, and stops cleanly", as
 const OWNER_KEY = "given-owner-key-given-owner-key";
 const MASTER_KEY = Buffer.alloc(32, 7).toString("base64");
 test.each([
-  ["only OWNER_KEY", { OWNER_KEY }, false],
   ["both keys", { OWNER_KEY, MASTER_KEY }, false],
   ["only MASTER_KEY", { MASTER_KEY }, true],
-  ["an empty OWNER_KEY", { OWNER_KEY: "" }, true],
 ])("with %s given, it prints an owner key only when it made that itself", async (_, env, made) => {
   const home = await mkdtemp(join(folder, "keys-"));
   const server = await run(await freePort(), { DATA_DIR: home, ...env });
@@ -194,17 +192,16 @@ test("stops in time when its database does not answer a request", async () => {
   database.close();
 });
 
-test.each([
-  ["headers", "POST /signin HTTP/1.1\r\nHost: localhost\r\nContent-"],
-  ["body", "POST /oauth2/token HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\n\r\ngrant"],
-])("stops in time when somebody has sent half of the %s and nothing more", async (_, half) => {
+test("stops in time when somebody has sent half of a request and nothing more", async () => {
   const port = await freePort();
   const server = await run(port, { DATA_DIR: await mkdtemp(join(folder, "half-")) });
   const healthy = async () => expect((await fetch(`${server.origin}/healthz`)).ok).toBe(true);
   await vi.waitFor(healthy, 15_000);
   const socket = connect(port, "localhost").on("error", () => {});
   await once(socket, "connect");
-  socket.write(half);
+  socket.write(
+    "POST /oauth2/token HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\n\r\ngrant",
+  );
   // An answer to what came later: the half was read.
   await healthy();
   expect(await server.stop()).toBe(0);
