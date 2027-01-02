@@ -179,7 +179,7 @@ if (!isInside) {
   if (!files.includes(GUARD)) report("guard", GUARD, "Put it back. It lets the standard of `main` judge a pull request.");
   // Git keeps a link as a line of its own. Read through it, any file could look right.
   else if (tracked.some((line) => line.startsWith("120000") && line.endsWith(`\t${GUARD}`))) report("guard", GUARD, "Put the file itself here, and not a link to it.");
-  else if (!/^on:\s*\n {2}pull_request:\s*$/m.test(read(GUARD)) || !/^ {4}uses: levanify\/(ginoos-agent-kit|miso-stack)\/\.github\/workflows\/judge\.yml@main\s*$/m.test(read(GUARD)) || /^\s*(if|paths|paths-ignore|branches|types|continue-on-error):/m.test(read(GUARD)))
+  else if (!/^on:\s*\n {2}pull_request:\s*$/m.test(read(GUARD)) || !/^ {4}uses: levanify\/(ginoos-agent-kit|miso-agent-stack)\/\.github\/workflows\/judge\.yml@main\s*$/m.test(read(GUARD)) || /^\s*(if|paths|paths-ignore|branches|types|continue-on-error):/m.test(read(GUARD)))
     report("guard", GUARD, "Let it call `judge.yml@main` for every pull request, without a condition.");
 }
 
