@@ -51,7 +51,7 @@ These results come from the build of 20 December. The files that real Office ope
 | Distribution | Eight local packages. An empty project following the guide passed 5/5 checks, including TypeScript compilation, sign-in during file opening and saving an edit. The Linux ARM64 bundle with picture support passed 70/70 checks, backup and restore 21/21, and upgrade and rollback against `dd92f9f` 116/116. The dependency inventory checked 126 libraries. |
 | Contract | The first local baseline records 13 actions, 181 edits and 188 kinds of history step. The comparison found no breaking changes or changes needing review. |
 
-The local artifacts are in `packaging/dist/archives/` and `packaging/dist/office-0.6.0-arm64.tar.gz`. They stay outside Git.
+The local artifacts are in `packaging/dist/archives/` and `packaging/dist/office-0.7.0-arm64.tar.gz`. They stay outside Git.
 
 ## Where it does not reach its own limits
 

@@ -46,5 +46,7 @@
   "046-pdf-bates.sql": "90835856a05b78e2c0f5872f54e33700f221e7acc71e116c002be15acce67dcf",
   "047-sheet-filter-view.sql": "f052d675d6e148b47887a70715980b560faa5d8d5695676c84f8086bbf2a348d",
   "048-filters-of-one-person.sql": "194e03ad95fcb053569b21d33895ed382a9194d32b1ea10495c37c82a8b32bcf",
-  "049-agent-access.sql": "74ed10a389951cfe4521c4c055376ce330958c4da2fabedff5ff369d021b411a"
+  "049-agent-access.sql": "74ed10a389951cfe4521c4c055376ce330958c4da2fabedff5ff369d021b411a",
+  "050-unclear-letters.sql": "2e9a219d802992f27edd905dc882609175fb6ed9bf81b6420587b3a25cf5bbff",
+  "051-no-password-that-waits.sql": "3b22e1c8d505345589a5755df8bb8cb1c2a21efb9ee85c124967d0100e75afa2"
 }
