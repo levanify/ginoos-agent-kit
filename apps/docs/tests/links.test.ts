@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { folderOf, IDS, oldRepositoryOf } from "../.vitepress/sdks.ts";
 import { REPOSITORY, SITE } from "../.vitepress/site.ts";
 import { film } from "../.vitepress/theme/film.ts";
-import { root, whole } from "../scripts/catalogue.ts";
+import { root, whole } from "../scripts/places.ts";
 import { headings, isHere, read, sources } from "./site.ts";
 
 const dist = join(root, ".vitepress/dist");

@@ -49,7 +49,7 @@ What each file holds stands in `map` of `standard.json`.
 | Products on servers | `kit/src/elsewhere.ts` |
 | The copy of the data before an upgrade | `kit/src/backup.ts` |
 | Starting the demo, and its made-up people | `server/started.ts`, `server/prepare.ts` |
-| An endpoint of the demo | `server/actions.ts` and `server/app.ts`, then `catalogue.json` |
+| An endpoint of the demo | `server/actions.ts` and `server/app.ts` |
 | What the demo has from Agent Harness | `server/harness.ts`, and nothing else in `server/` |
 | A step of the tour | `server/story/types.ts`, then `server/story/steps/` |
 | What the page does | `web/state.ts` and `web/update.ts`, with `test/page.test.ts` |
@@ -70,7 +70,6 @@ What each file holds stands in `map` of `standard.json`.
 | A secret is in a file for its owner only, and is not printed | `test/kit.test.ts`, `test/elsewhere.test.ts` |
 | A step of the tour writes once, and only with what the person allowed | `test/app.test.ts` |
 | The page has no code of the server, and `kit/` none of the demo | `test/architecture.test.ts` |
-| Every command and endpoint has a test | `catalogue.json`, `test/kit.test.ts`, `test/app.test.ts` |
 | `SETUP.md` names only options that exist | `test/kit.test.ts` |
 
 These need judgment:
