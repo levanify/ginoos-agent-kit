@@ -4,6 +4,7 @@
 
 Agent Video is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/video`. New releases are there, under names such as `video-v1.2.3`. Older ones stay where they are.
+If you build the image yourself, do it at the top of that repository: `docker build --file products/video/Dockerfile .`
 
 **To go back to 0.5.1:** the new version adds a column to the database when it starts. Then 0.5.1 refuses to start with that
 database, and changes nothing in it. A server of 0.5.1 that runs already goes on, and cannot start again later. So copy the
@@ -38,6 +39,20 @@ still takes as long as it needs. Who serves Video with a renderer of their own h
 
 Fixed: when the server stopped while FFmpeg worked, FFmpeg could go on without it. Now it ends with the server, and so does
 everything that it started itself.
+
+Fixed: when the connection to the database was lost in the middle of a change that has several steps, the answer was a 500.
+Now it is 503 `unavailable`, as everywhere else. It says so when the change may have been saved.
+
+Fixed: a film that was saved in the same moment in which old files are removed could be lost. Now it always stays.
+
+Fixed: the share dialog in Studio waited for ever when the server said nothing. Now it says after a minute that it did not
+work. What somebody types into it stays while another change is saved.
+
+An idle connection to the server stays open for 250 seconds, which is longer than load balancers keep one. It was 5 seconds,
+and then a load balancer in front of Video answered 502 now and then. When the server stops, they close at once.
+
+`compose.yaml` has a fixed name, `agent-video-sdk`, so that Docker finds the same volume in every folder. If you started it in
+a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 
 ## 0.5.1 (1 January 2027)
 

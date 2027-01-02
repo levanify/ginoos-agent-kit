@@ -29,7 +29,7 @@ import { withLength } from "./length.ts";
 import { Logs, withoutWords } from "./logs.ts";
 import { answerLine } from "./mcp.ts";
 import type { Entered, Product } from "./product.ts";
-import { LONGEST_STOP, STOPPED } from "./underway.ts";
+import { LONGEST_IDLE, LONGEST_STOP, STOPPED } from "./underway.ts";
 
 /** What was asked before gets this long, and the rest is for reports and the database. */
 const LAST_ANSWERS = Duration.seconds(5);
@@ -82,7 +82,10 @@ export const serve = <R>(
   Effect.gen(function* () {
     const { port, host = "127.0.0.1", lastAnswers = LAST_ANSWERS } = options;
     // Nobody here speaks anything else, so a wish for it is an ordinary request.
-    const http = createServer({ shouldUpgradeCallback: () => false });
+    const http = createServer({
+      shouldUpgradeCallback: () => false,
+      keepAliveTimeout: Duration.toMillis(LONGEST_IDLE),
+    });
     const wrongMethod = wrongMethodOf(app);
     http.on("connect", (_, socket) => {
       // Node leaves the connection to us. It has to go, or the server would wait for it when it stops.

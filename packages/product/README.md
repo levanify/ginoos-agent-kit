@@ -173,7 +173,8 @@ code 0. If it takes longer, it is cut off with exit code 1, and the log names wh
 `serve` refuses what cannot be a web `Request`, before a route or a hook sees it: `CONNECT` and `TRACE` with 405, and a path or a `Host` that is no
 address with 400, in the form of `refusals`, with the `headers` of the app and without its `after`. A path with `\`, or with dots written as `%2e`, is none
 either: a proxy in front can miss where it leads. Plain `/../` is worked out. Nothing of it is logged. A wish for another protocol (`Upgrade`) is answered as
-an ordinary request.
+an ordinary request. An idle connection stays open for 250 s, longer than load balancers keep one, or they answer `502` now and then. At the end
+it closes at once.
 
 Give the services to `runProduct`, or say `Effect.provide(Effect.scoped(main), services)`. `Effect.provide(main, services)` around `serve` closes the
 database while the server still answers its last calls. Services that need the settings: `Layer.unwrap(Effect.map(readSettings(), (settings) => …))`.
@@ -199,8 +200,7 @@ is in the log without the address. It listens on every network, and until the sc
 
 - **The address** is `scheme` and the `Host` header. `x-forwarded-for` holds one address that the server vouches for. With `trustProxy`
   it believes `X-Forwarded-Proto` and the last `X-Forwarded-For`, so set it only behind a proxy that writes them.
-- **Time.** A request may take 5 minutes to arrive, or `longestRequest`. An idle connection stays open for 250 s, longer than load
-  balancers keep one, or they answer `502` now and then.
+- **Time.** A request may take 5 minutes to arrive, or `longestRequest`. An idle connection stays open as long as with `serve`.
 - **Who leaves** ends `request.signal`, and the work goes on. A body that nobody reads is not read on after the answer.
 
 `webServer(handle, options, run)` gives the same as a `Server` of Node that does not listen yet.
