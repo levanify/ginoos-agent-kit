@@ -1,3 +1,4 @@
+import { DropFiles } from "@agent-kit/controls";
 import {
   type Base,
   type Column,
@@ -15,9 +16,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { useMayBuild, useMayWrite } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
-import { DropFiles } from "../../controls/choose-files.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { attempt } from "../../resource.ts";
 import { say, sayCount } from "../../words/say.ts";
 import { kindNames } from "../fields.ts";
@@ -63,6 +63,7 @@ export function ImportDialog({
     <Dialog title={say("Import into {name}", { name: table.name })} close={close} problem={problem}>
       <DropFiles
         says={say("Choose a CSV, TSV or Excel file")}
+        hint={say("or drop it here")}
         accept={tableFiles}
         onFiles={([chosen]) => {
           if (chosen !== undefined) attempt(() => readTableFile(chosen), read, setProblem);

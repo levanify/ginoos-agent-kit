@@ -1,8 +1,7 @@
 import { type Connector, framesOf } from "@agent-whiteboard/engine";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useId, useState } from "react";
 import { bringIn, useRowsInSight } from "../controls/hooks/rows-in-sight.ts";
-import { Icon, type IconName } from "../controls/icon.tsx";
-import { Press } from "../controls/press.tsx";
+import { Icon, type IconName, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { hiding, locking } from "./changes.ts";
 import type { Chosen } from "./chosen.ts";

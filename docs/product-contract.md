@@ -71,6 +71,9 @@ const panel = panelPage("agent-invoices", "Invoices", readFileSync("panel.js", "
 // `_meta.ui.resourceUri` of the tool that opens it.
 ```
 
+In TypeScript, keep the script in a folder of its own with `"types": ["@agent-kit/product/bridge"]` in its
+tsconfig.json. Then the names of the connection, such as `boot` and `draw`, have types there and nowhere else.
+
 `showPanel` of `@agent-kit/product/testing` shows any panel in a real browser with a stand-in for the chat app.
 
 Put a version or a hash into the address of the panel when its page changes, because chat apps keep pages.

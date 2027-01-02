@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 
 /** What somebody was writing in a cell that is not there any more. The field has the focus, so typing goes on in it. */

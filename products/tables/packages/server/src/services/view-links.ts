@@ -295,7 +295,8 @@ export const viewLinksLayer = ({
         list,
         add: Effect.fn("ViewLinks.add")(function* (actor, base, asked) {
           const password = asked.password == null ? null : yield* hashPassword(asked.password),
-            id = madeId("l_", actor.person.id, asked.changeId);
+            // What was asked has the password in it, and editors see the ID. Without our key they could try passwords on it.
+            id = madeId("l_", actor.person.id, asked.changeId && signed(`made ${asked.changeId}`));
           // Here and in `change`, every refusal comes before the one thing that is written.
           yield* turn(actor, base, () =>
             Effect.gen(function* () {

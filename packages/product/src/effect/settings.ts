@@ -56,3 +56,7 @@ function whyOf(exit: Exit.Failure<unknown, Config.ConfigError>, field: string) {
     why: message === "Expected string" ? "It is missing" : message,
   }));
 }
+
+/** Whether only programs on this computer reach this host. `[::1]` is how an address writes `::1`. */
+export const isOnThisComputer = (host: string): boolean =>
+  ["127.0.0.1", "localhost", "::1", "[::1]"].includes(host);

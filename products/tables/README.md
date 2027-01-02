@@ -304,7 +304,7 @@ that does not allow opening things to the internet has no open forms and no publ
 | `SQLITE_FILE` | Fills a new, empty database on that server from the SQLite file of an earlier version |
 | `LINK_SECRET` | At least 32 letters that addresses of shared views are made with. Without it, they are in a file beside `DATABASE`. To keep the addresses you have, take what is in that file |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | A bucket for the contents of files, at Cloudflare R2, Amazon S3 or another service that works the same way. Without it, they are in the database. Files from before stay in the database |
-| `PROXIES` | How many proxies stand in front, such as `1`. Without it, everybody behind a proxy shares one limit on tries and uploads of forms and shared views. Set too high, visitors can get round the limits |
+| `PROXIES` | How many proxies stand in front, such as `1`. Without it, everybody behind a proxy shares one limit on tries and uploads of forms and shared views. Set too high, visitors can get round the limits. When you set it, make sure that nobody can reach the server around the proxy |
 | `SEND_TO` | Hosts that workflows and change webhooks may send to and tables may be filled from, such as `hooks.slack.com,api.github.com`. None by default |
 | `SMTP_URL`, `MAIL_FROM` | The mail server for emails of workflows and notifications, such as `smtps://user:password@smtp.example.com`, and the address they come from. Without them, there is no email |
 | `MAX_FILE_MB` | How large one file may be. 25 by default, 200 at most, or 500 with a bucket. The proxy in front has to let it through too |

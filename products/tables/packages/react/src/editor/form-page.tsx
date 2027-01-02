@@ -15,7 +15,7 @@ import { Effect } from "effect";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import { ValueInput } from "../cells/input.tsx";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { program, useProgram } from "../program.ts";
 import { messageOf } from "../resource.ts";
 import { say, sayHeard } from "../words/say.ts";

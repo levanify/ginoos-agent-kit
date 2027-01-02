@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Icon } from "../controls/icon.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { Icon, IconPress } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 import { type Extension, Guard, useExtensionProps } from "./extension.tsx";
 

@@ -7,7 +7,9 @@ import { until } from "@agent-kit/testing";
 import {
   type Changes,
   type Example,
+  FAILURES,
   failureTests,
+  type Losing,
   type Reads,
   type Thing,
   type Tried,
@@ -164,6 +166,7 @@ const AGENTS = {
       const { rules } = await ask<{ rules: Rule[] }>(world, `GET ${at(thing)}/rules`);
       return rules.some(({ id, lastRunAt }) => id === thing.id && lastRunAt) ? 1 : 0;
     },
+    keeps: "Only whoever made a rule can say that it was done, and here that is not `losing`.",
   },
   correct: {
     ...correct,
@@ -214,11 +217,12 @@ const overview = (world: World, thing: Thing) =>
   ask<{ brain: Brain; on: { facts: boolean } }>(world, `GET ${at(thing)}/overview`);
 const which = ({ brain, id }: Thing) => ({ brain, id });
 const SPAM = [{ do: "leave_out", from: ["spam.example"] }];
+const EVERYBODY = "Everybody who is signed in may ask it, and gets what is theirs.";
 /** What somebody can do on the page with a brain, with the role that they have in it. */
 const BRAINS = {
-  me: { at: "GET /v1/me" },
-  brains: { at: "GET /v1/brains" },
-  connecting: { at: "GET /v1/connecting" },
+  me: { at: "GET /v1/me", keeps: EVERYBODY },
+  brains: { at: "GET /v1/brains", keeps: EVERYBODY },
+  connecting: { at: "GET /v1/connecting", keeps: EVERYBODY },
   "make a brain":
     "Nothing that is sent says which brain it is, so the same request again makes another one, and its owner sees both.",
   "change a brain": {
@@ -415,36 +419,54 @@ const queue: Tried["queue"] = {
     (await look(world, fed.get(text) ?? {}, "facts", text)).claims.length > 0,
 };
 
+/** Brain itself keeps whom a brain is shared with, so a change that is under way is refused too. */
+const unshared = (role: string) =>
+  ({
+    give: (world, thing) =>
+      ask(world, `POST ${at(thing)}/sharing`, { principal: world.more.losing, role }),
+    take: (world, thing) =>
+      ask(world, `DELETE ${at(thing)}/sharing`, { principal: world.more.losing }),
+  }) satisfies Losing;
+/** They leave the organization, and the brain stays shared with who they were there. */
+const left = (role: string): Losing => ({
+  ...{ give: unshared(role).give, take: ({ tell }) => tell("leave") },
+  restore: ({ tell }) => tell("come"),
+  underWay:
+    "Agent Access says who somebody is and where they belong, and is asked once per request.",
+});
 const ON_PAGE = "Agents use the tools, and these addresses are for people on the page.";
 const all = {
   "what agents do": {
+    role: "editor",
     env: { CALLERS: "agents" },
     queue: "It is the same one as with what people do with a brain.",
     actions: AGENTS,
   },
   "what people do with a brain": {
+    role: "owner",
     env: { CALLERS: "people" },
     queue,
     actions: BRAINS,
     mcp: ON_PAGE,
   },
   "what people do with what is in it": {
+    role: "owner",
     env: { CALLERS: "people" },
     queue: "It is the same one as with what people do with a brain.",
     actions: CONTENTS,
     mcp: ON_PAGE,
   },
-} satisfies Record<string, Partial<Tried>>;
+} satisfies Record<string, Partial<Tried> & { role: string }>;
 // Each has a server and a database of its own, and mostly waits.
 describe.for(Object.entries(all))(
   "what goes wrong one day with %s",
   { concurrent: true },
-  ([, part]) => {
-    const tests = failureTests({
+  ([, { role, ...part }]) => {
+    const tried: Tried = {
       ...part,
       program: new URL("program.ts", import.meta.url),
       database,
-      losing: "Not run yet: how this is tested is not decided.",
+      losing: unshared(role),
       async programs(world) {
         const thing = await aBrain(world, { facts: true });
         await ask(world, `POST ${at(thing)}/feed`, aNote("silent"));
@@ -463,7 +485,9 @@ describe.for(Object.entries(all))(
             ),
           ),
         ),
-    });
-    for (const { name, options, run } of tests) test(name, options, run);
+    };
+    for (const { name, options, run } of failureTests(tried)) test(name, options, run);
+    for (const { name, options, run } of failureTests({ ...tried, losing: left(role) }))
+      if (name === FAILURES.refuse) test(`${name}, in Agent Access`, options, run);
   },
 );

@@ -1,7 +1,9 @@
 /** What only a program on Node needs: a server, standard input, and an orderly end. */
-import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, STATUS_CODES } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
+import { dirname } from "node:path";
 // Not from the index, which also starts Redis, workers and more: that takes twice as long.
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -29,7 +31,7 @@ import { withLength } from "./length.ts";
 import { Logs, withoutWords } from "./logs.ts";
 import { answerLine } from "./mcp.ts";
 import type { Entered, Product } from "./product.ts";
-import { LONGEST_STOP, STOPPED } from "./underway.ts";
+import { LONGEST_IDLE, LONGEST_STOP, STOPPED } from "./underway.ts";
 
 /** What was asked before gets this long, and the rest is for reports and the database. */
 const LAST_ANSWERS = Duration.seconds(5);
@@ -82,7 +84,10 @@ export const serve = <R>(
   Effect.gen(function* () {
     const { port, host = "127.0.0.1", lastAnswers = LAST_ANSWERS } = options;
     // Nobody here speaks anything else, so a wish for it is an ordinary request.
-    const http = createServer({ shouldUpgradeCallback: () => false });
+    const http = createServer({
+      shouldUpgradeCallback: () => false,
+      keepAliveTimeout: Duration.toMillis(LONGEST_IDLE),
+    });
     const wrongMethod = wrongMethodOf(app);
     http.on("connect", (_, socket) => {
       // Node leaves the connection to us. It has to go, or the server would wait for it when it stops.
@@ -297,4 +302,22 @@ export function runProduct<R, E, E2>(
       return end(1);
     },
   });
+}
+
+/**
+ * The secret in this file, for the eyes of this user only. The first time it is made, with its folder. So a server on
+ * somebody's own computer starts without any setting, and has the same key after a restart. Throws what `node:fs` throws,
+ * and for an empty file, because nobody may get in without a secret.
+ */
+export function secretIn(file: string): string {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  try {
+    // Fails if there is one already, which is then used. Another start can be as fast as this one.
+    writeFileSync(file, `${randomBytes(32).toString("base64url")}\n`, { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+  }
+  const secret = readFileSync(file, "utf8").trim();
+  if (!secret) throw new Error(`${file} is empty. Delete it, and the next start makes a new one.`);
+  return secret;
 }

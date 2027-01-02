@@ -3,6 +3,7 @@ export type { Extensions, Row, Value } from "../driver.ts";
 export type { Bucket } from "../bucket.ts";
 export { FILES_STEP } from "../files.ts";
 export { isSqlite, type Moved, type SqliteSource } from "../sqlite.ts";
+export { asOwner } from "./as-owner.ts";
 export type { Isolation } from "./client.ts";
 export {
   type AboutOrganization,

@@ -5,6 +5,7 @@
  */
 import {
   AccessRefused,
+  type Check,
   roleFrom,
   type AgentIdentity,
   type Identity,
@@ -24,7 +25,7 @@ import {
   type SourceId,
   type Switches,
 } from "../types.js";
-import { always } from "./db.js";
+import { always, asDatabaseOwner, inBrain, notShared } from "./db.js";
 import { newSecret, newUuid } from "./random.js";
 import type { Acting } from "./report.js";
 
@@ -32,6 +33,8 @@ import type { Acting } from "./report.js";
 export interface Caller {
   brain: Brain;
   member: Member;
+  /** What the brain is shared with that lets them in. A change is only made while it still does. Left out for upkeep. */
+  principals?: readonly string[] | undefined;
   /** The agent that acts for them, for the list of what agents did. */ acting?: Acting | undefined;
 }
 export type Who = Identity | AgentIdentity;
@@ -72,6 +75,7 @@ function callerOf(row: BrainRow & { shares: Share[] }, who: Who): Caller | null 
       role: RANK[role] > RANK[most] ? most : role,
       agent: "agent" in who ? oneLine(who.agent.name, 100) : null,
     },
+    principals: who.principals,
     acting:
       "agent" in who
         ? { organization: who.organization, person: { id }, agent: { id: who.agent.id } }
@@ -93,13 +97,9 @@ export const listBrains = Effect.fn("access.listBrains")(function* (
   return rows.flatMap((row) => callerOf(row, who) ?? []);
 });
 
-/** One that is not shared with them is answered like one that does not exist. */
 export const openBrain = Effect.fn("access.openBrain")(function* (who: Who, id: string) {
   const [found] = UUID.test(id) ? yield* listBrains(who, id) : [];
-  if (!found)
-    return yield* new NotFound({
-      message: "There is no such brain, or it is not shared with you.",
-    });
+  if (!found) return yield* notShared();
   return found;
 });
 
@@ -168,9 +168,17 @@ function homeOf(
   return Result.succeed(asked ?? organizations[0]?.id ?? null);
 }
 
-export const deleteBrain = Effect.fn("access.deleteBrain")(function* (id: string) {
+/** `first` happens before, and if it fails, the brain is still there. */
+export const deleteBrain = Effect.fn("access.deleteBrain")(function* <E, R>(
+  id: string,
+  first: Effect.Effect<unknown, E, R>,
+) {
   const db = yield* Database;
-  yield* db.run("delete from brains where id = $1", [id]);
+  yield* inBrain(
+    id,
+    Effect.andThen(first, asDatabaseOwner(db.run("delete from brains where id = $1", [id]))),
+    { alone: true },
+  );
 });
 
 export const sharesOf = Effect.fn("access.sharesOf")(function* (brainId: string) {
@@ -180,6 +188,7 @@ export const sharesOf = Effect.fn("access.sharesOf")(function* (brainId: string)
 export const share = Effect.fn("access.share")(function* (
   brainId: string,
   { principal, role: said }: Share,
+  check?: Check,
 ) {
   const db = yield* Database;
   const role = yield* Effect.fromResult(readAs(Role)(said));
@@ -189,69 +198,76 @@ export const share = Effect.fn("access.share")(function* (
       "insert into shares (brain_id, principal, role) values ($1, $2, $3) on conflict (brain_id, principal) do update set role = excluded.role",
       [brainId, principal, role],
     ),
+    check,
   );
 });
 export const unshare = Effect.fn("access.unshare")(function* (
   brainId: string,
   principal: Share["principal"],
+  check?: Check,
 ) {
   const db = yield* Database;
   yield* keepingAnOwner(
     brainId,
     db.run("delete from shares where brain_id = $1 and principal = $2", [brainId, principal]),
+    check,
   );
 });
 
-/** Two owners who remove each other at once must not leave the brain without one. */
+/** Two owners who remove each other at once must not leave the brain without one. `check` is that of `answerSharing`. */
 const keepingAnOwner = Effect.fn("access.keepingAnOwner")(function* <A, E, R>(
   brainId: string,
   change: Effect.Effect<A, E, R>,
+  check?: Check,
 ) {
-  const db = yield* Database;
-  yield* db.transaction(
-    Effect.gen(function* () {
-      yield* db.run("select 1 from brains where id = $1 for update", [brainId]);
-      yield* change;
-      if (!(yield* sharesOf(brainId)).some((s) => s.role === "owner"))
-        return yield* new AccessRefused({
-          code: "conflict",
-          message: "Somebody has to own it. Make another person owner first.",
-        });
-    }),
-  );
+  const changed = Effect.gen(function* () {
+    if (check) {
+      const shares = yield* sharesOf(brainId);
+      yield* Effect.fromResult(check(shares));
+    }
+    yield* change;
+    if (!(yield* sharesOf(brainId)).some((s) => s.role === "owner"))
+      return yield* new AccessRefused({
+        code: "conflict",
+        message: "Somebody has to own it. Make another person owner first.",
+      });
+  });
+  yield* inBrain(brainId, asDatabaseOwner(changed), { alone: true });
 });
 
 /** What a link lets whoever holds it do, for a few minutes: fetch one original, or feed files as the one who asked for the link. */
 export type Errand = { fetch: SourceId } | { feed: true };
 const LINK_MINUTES = 15;
+/** Who asked for the link, as they were then. */
+type Ticket = Omit<Caller, "brain"> & { errand: Errand };
 export const linkFor = Effect.fn("access.linkFor")(function* (caller: Caller, errand: Errand) {
   const db = yield* Database;
   const token = yield* newSecret;
-  yield* db.run("delete from tickets where expires_at < now()");
-  yield* db.run(
-    `insert into tickets (hash, brain_id, what, expires_at) values ($1, $2, $3::jsonb, now() + interval '${LINK_MINUTES} minutes')`,
-    [
-      sha(token),
-      caller.brain.id,
-      JSON.stringify({ member: caller.member, acting: caller.acting, errand }),
-    ],
+  const { brain, ...kept } = caller;
+  const made = Effect.andThen(
+    db.run("delete from tickets where expires_at < now()"),
+    db.run(
+      `insert into tickets (hash, brain_id, what, expires_at) values ($1, $2, $3::jsonb, now() + interval '${LINK_MINUTES} minutes')`,
+      [sha(token), brain.id, JSON.stringify({ ...kept, errand } satisfies Ticket)],
+    ),
   );
+  yield* inBrain(brain.id, asDatabaseOwner(made));
   return token;
 });
 export const openLink = Effect.fn("access.openLink")(function* (token: string) {
   const db = yield* Database;
-  const row = yield* db.one<
-    BrainRow & { what: { member: Member; acting?: Acting; errand: Errand } }
-  >(
-    `select ${BRAIN}, t.what from tickets t join brains b on b.id = t.brain_id where t.hash = $1 and t.expires_at > now()`,
+  const row = yield* db.one<BrainRow & { what: Ticket; roles: Role[] }>(
+    `select ${BRAIN}, t.what, array(select s.role from shares s where s.brain_id = b.id and t.what->'principals' ? s.principal) as roles
+       from tickets t join brains b on b.id = t.brain_id where t.hash = $1 and t.expires_at > now()`,
     [sha(token)],
   );
-  if (!row)
+  // What they could do then, they have to be allowed to now.
+  if (!row?.roles.some((role) => RANK[role] >= RANK[row.what.member.role]))
     return yield* new NotFound({
       message: `This link is not valid, or is older than ${LINK_MINUTES} minutes. Ask for a new one.`,
     });
-  const caller: Caller = { brain: toBrain(row), member: row.what.member, acting: row.what.acting };
-  return { caller, errand: row.what.errand };
+  const { errand, ...kept } = row.what;
+  return { caller: { ...kept, brain: toBrain(row) }, errand };
 });
 
 /** For upkeep in the background, which nobody asked for. The colon keeps its id apart from everybody's. */

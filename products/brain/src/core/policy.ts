@@ -15,7 +15,7 @@ import {
   type SourceId,
 } from "../types.js";
 import { nameOf } from "./audit.js";
-import { InBrain, always, inBrain, stored } from "./db.js";
+import { InBrain, always, tending, stored } from "./db.js";
 import { schemaFor, UnusableAnswer, type Organiser } from "./models.js";
 import { unlessEnding } from "./together.js";
 
@@ -275,7 +275,7 @@ export const screen = Effect.fn("policy.screen")(function* <E>(
   let unusable = 0;
   for (;;) {
     yield* unlessEnding;
-    const rows = yield* inBrain(
+    const rows = yield* tending(
       brainId,
       InBrain.use((sql) =>
         sql.all<Row>(
@@ -293,7 +293,7 @@ export const screen = Effect.fn("policy.screen")(function* <E>(
       ? [first]
       : rows.filter((r) => r.fed_by === first.fed_by && !r.read_tries);
     for (const m of mails) judged.add(m.id);
-    const wanted = (yield* inBrain(brainId, policyFor(first.fed_by))).screen;
+    const wanted = (yield* tending(brainId, policyFor(first.fed_by))).screen;
     // Whoever wrote the instructions may have taken them back since.
     if (!wanted) {
       for (const m of mails) yield* admit(m.id);

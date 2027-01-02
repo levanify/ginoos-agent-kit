@@ -2,7 +2,7 @@ import { type Field, isByAi, type Row, type Table } from "@agent-tables/engine";
 import type { ReactNode } from "react";
 import { type AiHome, aiCellNow } from "../ai-host.ts";
 import { PopupPress } from "../controls/popup.tsx";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import type { BaseHost } from "../host.ts";
 import { messageOf, useResource } from "../resource.ts";
 import { say } from "../words/say.ts";

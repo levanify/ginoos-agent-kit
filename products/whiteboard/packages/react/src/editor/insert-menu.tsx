@@ -1,5 +1,5 @@
 import { type ReactNode, useId } from "react";
-import { Icon, type IconName } from "../controls/icon.tsx";
+import { Icon, type IconName } from "../controls/press.ts";
 import { walkMenu } from "./context-menu.tsx";
 import { roomNow } from "./room.ts";
 

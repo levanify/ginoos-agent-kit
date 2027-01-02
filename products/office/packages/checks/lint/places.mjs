@@ -380,8 +380,7 @@ export const places = [
     pattern: /^packages\/checks\/factory\/([a-z0-9-]+\/)*[a-z0-9-]+(\.data|\.test)?\.ts$/,
     path: 'packages/checks/factory',
     folder: '',
-    holds:
-      'the software factory: reports, the closed place, the gate, the record of mistakes, the nightly run and the drill',
+    holds: 'the program that runs the tests, and the comparison with real Office',
     runs: 'anywhere',
     uses: 'all',
     loose: true,
@@ -400,7 +399,7 @@ export const find = (file) => {
 export const isTest = (file) => /\.(cases|test)\.tsx?$/.test(file)
 export const isEditor = (file) => /\/src\/editor\/public\.ts$/.test(file)
 const notes =
-  /^((README|AGENTS|CLAUDE)\.md|(packages\/[\w-]+|app|plugin)\/README\.md|packages\/draw\/src\/editor\/writing\/README\.md|packages\/checks\/factory\/(steps|second-look)\.md|docs\/[\w/-]+\.md|plugin\/skills\/[\w/-]+\.md)$/
+  /^((README|AGENTS|CLAUDE)\.md|(packages\/[\w-]+|app|plugin)\/README\.md|packages\/draw\/src\/editor\/writing\/README\.md|docs\/[\w/-]+\.md|plugin\/skills\/[\w/-]+\.md)$/
 const vague =
   /(^|\/)(utils?|helpers?|common|misc|shared|types|constants|base|manager|services?|lib|index|temp|new|old)(\/|\.|$)/
 /** Judged by its path alone, before anyone opens it. */

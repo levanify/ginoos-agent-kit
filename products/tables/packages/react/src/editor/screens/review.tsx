@@ -22,8 +22,7 @@ import {
   useState,
 } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
-import { Icon } from "../../controls/icon.tsx";
-import { IconPress } from "../../controls/press.tsx";
+import { Icon, IconPress } from "../../controls/press.ts";
 import { say } from "../../words/say.ts";
 import { Comments } from "../comments.tsx";
 import { FieldOfRecord } from "../record-panel.tsx";

@@ -24,7 +24,6 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | Actions of others at a commit, with the version as a comment | Whoever has a tag can move it, and it runs with our rights |
 | The Node, TypeScript and Bun versions named in `standard.mjs`, and no corepack, which Node 26 does not have | One toolchain. An upgrade changes one file |
 | Jobs on a pull request end within 10 minutes, and older runs are cancelled. Aim for less than 5 | An agent waits for them |
-| `catalogue.json` | Nothing that others use can break or disappear unnoticed |
 | Plain version numbers such as `0.3.0`, and no prereleases | Every release is newer than the last, and installs without a flag |
 | Eight strict compiler settings | They catch what agents get wrong most |
 | Tests take the browser from `CHROMIUM` | One setting works for every product |
@@ -46,7 +45,7 @@ One command checks types, the rules about Effect, general rules and our own: `ef
 The formatter is `oxfmt`, for code, JSON, YAML and CSS. Both are installed once, at the top, in exact versions that belong together.
 
 **The rules stand once**, in `.oxlintrc.json` at the top. A rule is an error or it is off, and a comment says why one is off.
-Our own rules are in `scripts/lint/`, each with good and bad code in `tests/lint.test.ts`. Each message says what to write instead.
+Our own rules are in `scripts/lint/`, each with good and bad code in `tests/rules/lint.test.ts`. Each message says what to write instead.
 
 **A product** has a small `.oxlintrc.json` that extends the top. `node ../../scripts/standard.mjs --write` makes it from the map: which
 rules do not hold follows from the kind of the code, and nobody writes it by hand. A product can add a plugin of its own under `jsPlugins`,
@@ -71,12 +70,12 @@ A silenced line where nothing is wrong is an error too. `kit/no-database-die` ha
 - `lintsData`: the linter reads its `*.data.*` files too, because people write them.
 
 **To change a rule**, change the top. To loosen one, open a pull request that changes only the rules and says why. So nobody loosens a rule to
-get other code through. A new version of `@effect/tsgo` can bring new rules. `tests/lint.test.ts` fails until each is listed.
+get other code through. A new version of `@effect/tsgo` can bring new rules. `tests/rules/lint.test.ts` fails until each is listed.
 
 **Each run proves itself.** With versions that do not belong together the linter once left files out and said that all was fine. So the
 standard names the versions, and plants one mistake for each part of the linter in every `check`.
 
-**Products that have not changed yet** keep `biome.json`, `effect.json` and the catalogue with titles, and are judged as before. Who has
+**Products that have not changed yet** keep `biome.json` and `effect.json`, and are judged as before. Who has
 changed cannot go back.
 `node scripts/join/tools.mjs products/mail` does the part of the change that needs no thought, and says what is left.
 
@@ -133,33 +132,6 @@ process that must not load Effect, it runs on a page without Effect, or it is a 
 - Services and start files may import such a rule. Around its promise they write `Effect.tryPromise` with an error of their own.
 - Once `main` has a map, `plain` only takes what was in `old`.
 
-## The catalogue
-
-`catalogue.json` lists everything that others can call, by kind:
-
-```json
-{
-  "tools": ["edit_base", "read_base"],
-  "endpoints": ["POST /v1/bases/:base/edits"],
-  "functions": ["agent-tables-sdk createTables"],
-  "commands": ["agent-tables backup"],
-  "panels": ["read_base"]
-}
-```
-
-A product on Biome names the tests behind each entry.
-
-- **Complete.** A test takes the names from the code itself, such as the answer of `tools/list`, the routes of the app and the
-  exports of the package, and compares them with the file. Something new fails until it is listed, and something that
-  disappears fails until somebody takes it out on purpose.
-- **Proven.** A test calls each entry the way its users do, and checks what they get. To find out if there is one, break the
-  entry: a test has to fail. One loop over all entries is fine if it really runs each.
-- **Exhaustive where it can be.** Rules with few cases, such as role by action or the states of a job, are checked in every
-  combination. Rules with endless input, such as merging edits or parsing, are checked with random input (`fast-check`)
-  against a statement that must always hold: a repeat changes nothing, undo gives back what was there.
-
-A product with nothing to list says why in `standard.json`: `"catalogue": "Only documents."`.
-
 ## Fast checks
 
 A pull request runs what finds most mistakes in less than 5 minutes: `check`, with browser tests and containers in jobs
@@ -182,14 +154,14 @@ An agent that cannot meet a rule could change the rule. Three things stop that:
 - **The guard.** `.github/workflows/guard.yml` calls `judge.yml` at `main`. That runs the standard of `main` over Kit and every product
   of the pull request. So a new rule comes in one pull request, with all that changes because of it. `check` holds the
   change to the new rules, and the guard to those of `main`.
-- **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, the catalogue cannot be switched off, and there are no
+- **Only stricter.** Limits in `maxLines` can only fall, `skip` cannot grow, and there are no
   new exceptions. If a rule is wrong, change it here, for every product.
 - **Planted mistakes.** Settings can look right and do nothing. So when scripts, lint or compiler settings change, the standard
   writes an `any`, a lost promise and a wrong type into each part of the code. `lint` and `typecheck` have to name each of them.
   With Effect it adds one mistake of each kind, such as an effect that never runs, in every part that has moved.
   Run it yourself with `node scripts/standard.mjs --prove`.
 
-`tests/standard.test.ts`, `tests/new-tools.test.ts`, `tests/effect-standard.test.ts` and `tests/effect-patterns.test.ts` try each known way around. This is made for an agent that is stuck and
+The tests in `tests/rules/` try each known way around. This is made for an agent that is stuck and
 takes a shortcut, not for somebody who attacks. What stays open: whoever has the rights of an administrator on GitHub can
 switch the protection of `main` off, and a test can still check too little. For the second, break the code on purpose.
 

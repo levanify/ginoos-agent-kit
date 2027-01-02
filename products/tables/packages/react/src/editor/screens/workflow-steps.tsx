@@ -12,7 +12,7 @@ import {
 import { withPart } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
-import { IconPress } from "../../controls/press.tsx";
+import { IconPress } from "../../controls/press.ts";
 import { type BaseHost, newId, type Secrets } from "../../host.ts";
 import type { Resource } from "../../resource.ts";
 import { say } from "../../words/say.ts";

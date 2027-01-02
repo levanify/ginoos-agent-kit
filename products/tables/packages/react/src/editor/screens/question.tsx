@@ -13,7 +13,7 @@ import {
   type Table,
 } from "@agent-tables/engine";
 import type { ReactNode } from "react";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { whenChosen } from "../../controls/when-chosen.ts";
 import { say } from "../../words/say.ts";
 import { Rules } from "../dialogs/rules.tsx";

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { until } from "@agent-kit/testing";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { createTestHarness } from "wrangler";
 
 const asked: string[] = [];
@@ -17,10 +17,18 @@ const WANTED = new Map([
 ]);
 const begun = async (person: string) =>
   Number(await (await server.fetch(`http://people/begun?person=${person}`)).text());
-/** An Agent Access that answers once all of them have begun. */
+/** What it was told that agents did, also when it did not take it. */
+const told: unknown[] = [];
+/** An Agent Access that answers once all of them have begun. What agents did it takes only at the second try. */
 const access = createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
+  if (request.url === "/v1/record") {
+    told.push(JSON.parse(body));
+    response.statusCode = told.length === 1 ? 503 : 200;
+    response.end("{}");
+    return;
+  }
   const { person } = JSON.parse(body) as { person: string };
   asked.push(person);
   await until(async () => (await begun(person)) === WANTED.get(person));
@@ -70,4 +78,11 @@ test("requests that want the same answer at once share one question", async () =
 test("a request that ends early leaves nobody waiting for the answer it asked for", async () => {
   expect(await ask("gone", "bob")).toBe(200);
   expect(await ask("who", "bob")).toEqual(identity("bob"));
+});
+
+test("what an agent did is told again after its request is over", async () => {
+  expect(await ask("did", "cyd")).toBe(200);
+  await vi.waitFor(() => expect(told).toHaveLength(2), 20_000);
+  expect(told[1]).toEqual(told[0]);
+  expect(told[0]).toMatchObject({ actions: [{ person: "cyd", action: "create_site" }] });
 });

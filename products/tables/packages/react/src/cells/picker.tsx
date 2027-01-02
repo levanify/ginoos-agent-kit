@@ -10,7 +10,7 @@ import {
   recordsOf,
 } from "@agent-tables/engine";
 import { type ReactNode, useDeferredValue, useState } from "react";
-import { Icon } from "../controls/icon.tsx";
+import { Icon } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 import { Chip } from "./show.tsx";
 

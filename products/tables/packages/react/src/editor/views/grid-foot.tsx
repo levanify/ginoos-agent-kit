@@ -1,6 +1,6 @@
 import { type Base, cell, type Field, type Row, type Table } from "@agent-tables/engine";
 import type { ReactNode } from "react";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { say, sayCount } from "../../words/say.ts";
 
 const mostAdded = 100_000;

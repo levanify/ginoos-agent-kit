@@ -1,5 +1,6 @@
 /** The two provider formats, against a stand-in for the network. */
 
+import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,4 +149,42 @@ it.skipIf(process.platform === "win32")(
     await Effect.runPromise(Fiber.interrupt(reading));
     await expect.poll(() => pids.map(isAlive), { timeout: 5000 }).toEqual([false, false]);
   },
+);
+
+it.skipIf(process.platform === "win32").each(["SIGINT", "SIGTERM", "SIGHUP", "SIGKILL"] as const)(
+  "ends it too when %s ends this program",
+  async (signal) => {
+    const folder = mkdtempSync(join(tmpdir(), "am-model-"));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    const [program, told, host] = [
+      join(folder, "stubborn.mjs"),
+      join(folder, "pids.json"),
+      join(folder, "host.mts"),
+    ];
+    writeFileSync(program, STUBBORN);
+    writeFileSync(
+      host,
+      `
+import { Effect, Result } from ${JSON.stringify(import.meta.resolve("effect"))};
+import { distillerFrom } from ${JSON.stringify(new URL("../src/core/models.ts", import.meta.url))};
+import { readProviders } from ${JSON.stringify(new URL("../src/settings.ts", import.meta.url))};
+const model = Result.getOrThrow(distillerFrom(${JSON.stringify(`command:${process.execPath} ${program} ${told}`)}, readProviders(process.env)));
+Effect.runFork(model.complete({ system: "Read.", user: "Kestrel sells cranes.", schema: {} }));
+`,
+    );
+    const running = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), host], {
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+    onTestFinished(() => void running.kill("SIGKILL"));
+    await expect.poll(() => existsSync(told), { timeout: 30_000 }).toBe(true);
+    const pids = JSON.parse(readFileSync(told, "utf8")) as number[];
+    onTestFinished(() => {
+      for (const pid of pids.filter(isAlive)) process.kill(pid, "SIGKILL");
+    });
+    expect(pids.map(isAlive)).toEqual([true, true]);
+    running.kill(signal);
+    await expect.poll(() => pids.map(isAlive), { timeout: 10_000 }).toEqual([false, false]);
+    expect(running.signalCode).toBe(signal);
+  },
+  60_000,
 );

@@ -14,7 +14,7 @@ import { type ReactNode, use, useState } from "react";
 import { MayNow } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { BaseHost } from "../../host.ts";
 import { attempt } from "../../resource.ts";
 import { say } from "../../words/say.ts";

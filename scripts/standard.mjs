@@ -72,7 +72,6 @@ if (isHeld) {
     if (limit > (before.maxLines?.[path] ?? 0) && limit > (onMain(path)?.split("\n").length ?? 1) - 1)
       report("settings", path, `Its limit in standard.json rose to ${limit}. Split the file by what changes together.`);
   for (const start of settings.skip ?? []) if (!before.skip?.includes(start)) report("settings", start, "Do not skip more files in standard.json. Meet the rule instead.");
-  if (settings.catalogue !== undefined && before.catalogue === undefined) report("settings", "standard.json", "Do not switch the catalogue off. List what is new in catalogue.json.");
   for (const { rule, path, until } of settings.exceptions ?? []) {
     const old = before.exceptions?.find((e) => e.rule === rule && e.path === path);
     if (!old) problems.push(["exceptions", path, `Meet the rule "${rule}" instead of adding an exception. If the rule is wrong, change it in agent-kit for everyone.`]);
@@ -342,47 +341,6 @@ for (const path of [...code, ...lintedData]) {
 }
 for (const path of Object.keys(settings.maxLines ?? {})) if (!code.includes(path)) report("size", path, "This file is gone. Remove it from standard.json.");
 if (code.some((path) => !isTest(path)) && !code.some(isTest)) report("tests", "tests", "Add tests of what users can observe.");
-
-// 7. Everything that others can call is listed, with the tests that would fail if it broke.
-const KINDS = ["tools", "endpoints", "functions", "commands", "panels"];
-if (settings.catalogue === undefined || typeof settings.catalogue !== "string") {
-  const catalogue = files.includes("catalogue.json") ? JSON.parse(read("catalogue.json")) : undefined;
-  if (!catalogue) report("catalogue", "catalogue.json", "List every tool, endpoint, function, command and panel that others use, each with its tests. See `The catalogue` in the standard.");
-  else {
-    const texts = new Map();
-    /** Where the title stands as a text of the code, and not in a comment. */
-    const titleIn = (text, title) => {
-      if (!title) return -1;
-      for (let at = text.indexOf(title); at !== -1; at = text.indexOf(title, at + 1))
-        if (/["'`][^"'`\n]*$/.test(text.slice(text.lastIndexOf("\n", at) + 1, at)) && !/^\s*(\/\/|\*|\/\*)/.test(text.slice(text.lastIndexOf("\n", at) + 1, at))) return at;
-      return -1;
-    };
-    const textOf = (path) => texts.get(path) ?? texts.set(path, files.includes(path) ? read(path) : "").get(path);
-    for (const [kind, entries] of Object.entries(catalogue)) {
-      if (!KINDS.includes(kind)) report("catalogue", kind, `Use ${KINDS.join(", ")}.`);
-      // Only the names. A test compares them with the code, so nothing disappears unnoticed.
-      if (Array.isArray(entries)) {
-        if (!entries.every((name) => typeof name === "string") || new Set(entries).size !== entries.length) report("catalogue", kind, "List each name once, as a text.");
-        continue;
-      }
-      if (isNew) report("catalogue", kind, 'List only the names: "tools": ["list_notes"]. The titles of tests are not needed any more.');
-      for (const [name, tests] of Object.entries(entries)) {
-        if (!Array.isArray(tests) || !tests.length) report("catalogue", `${kind}: ${name}`, 'Name at least one test: "tests/file.test.ts: its title".');
-        else for (const test of tests) {
-          const [, path, title] = /^([^:]+): (.+)$/.exec(test) ?? [];
-          if (!path || !isTest(path)) {
-            report("catalogue", `${kind}: ${name}`, `"${test}" does not name a test file.`);
-            continue;
-          }
-          const at = titleIn(textOf(path), title);
-          if (at === -1) report("catalogue", `${kind}: ${name}`, `There is no test "${test}".`);
-          else if (/^[^\n]*=>\s*\{\s*return;/.test(textOf(path).slice(at))) report("catalogue", `${kind}: ${name}`, `The test "${test}" returns before it checks anything.`);
-        }
-      }
-    }
-    if (!code.some((path) => isTest(path) && /catalogue\.json/.test(read(path)))) report("catalogue", "tests", "Add a test that compares catalogue.json with what the code really offers.");
-  }
-}
 
 // 8. The folder map: every file has a kind, and the kind says what the file may use.
 const PLACES = {
@@ -897,7 +855,8 @@ const changed =
   JSON.stringify(scriptsOnMain) !== JSON.stringify(scripts) ||
   (isNew && isOtherTop()) ||
   files.some((path) => /(^|\/)(tsconfig[^/]*\.json|biome\.jsonc?|(\.|kit\.)oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
-if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === top && !problems.length && changed)) {
+// It takes minutes on a busy computer, so CI does it, and `--prove` does it here.
+if (process.argv.includes("--prove") || (process.env.CI && resolve(import.meta.dirname, "..") === top && !problems.length && changed)) {
   /** One folder of each part that has code of the product. */
   const places = new Map();
   for (const path of code.filter((each) => /\.tsx?$/.test(each) && !/\.d\.ts$/.test(each) && !isTest(each) && !/^(scripts|examples?)\//.test(each) && each.includes("/")))

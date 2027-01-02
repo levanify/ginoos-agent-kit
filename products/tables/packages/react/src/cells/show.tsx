@@ -15,7 +15,7 @@ import {
   textOf,
 } from "@agent-tables/engine";
 import type { ReactNode } from "react";
-import { Icon } from "../controls/icon.tsx";
+import { Icon } from "../controls/press.ts";
 import { say, sayWhen } from "../words/say.ts";
 import { dateShown } from "./dates.ts";
 import { FilesShow } from "./files.tsx";

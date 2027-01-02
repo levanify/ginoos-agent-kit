@@ -11,14 +11,21 @@ Agent Brain is now in the repository [ginoos-agent-kit](https://github.com/levan
   one brain held up those of all other teams for five minutes, and again for each of its documents. More brains than one can
   now ask your model at once.
 - A program that answers for a model (`AGENT_BRAIN_LLM=command:…` or `claude/…`) ends with the server, and so does all that
-  it started. Before, what it started went on running, and so did the program itself if it did not listen.
+  it started, also when the server is killed or its terminal is closed. Before, what it started went on running, and so did the
+  program itself if it did not listen.
 - One brain has at most two hours in a round of the work in the background. A model that your program brings has ten minutes
   for an answer.
 - The command line waits two minutes, or an hour for `feed`, `tend` and `fetch`. The dashboard waits one minute, or ten for
   a change. Then both say that no answer came, and that a change may have been made.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
-  steps. It was a 500 before. When a brain was switched, or a topic was added, and the database fails after that was saved,
-  the answer says that it may have been saved.
+  steps. It was a 500 before.
+- What belongs to one change is saved together or not at all, such as switching a brain and the note about it.
+- What somebody may do in a brain is checked together with the change that they make. If it has just changed, the answer is
+  404 or 409, and nothing is saved.
+- A link to a file, or to send files to, works as long as the brain is shared with whoever asked for it, and 15 minutes at
+  most. Links from before this update have to be asked for again.
+- For programs with Brain inside: `put` and `remove` of `sharing()` take a check as their last argument, which is asked
+  together with the change.
 - `planFromInventory` finds a selector whose name has spaces around it. Before, it failed.
 
 `compose.yaml` has a fixed name, `agent-brain-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.

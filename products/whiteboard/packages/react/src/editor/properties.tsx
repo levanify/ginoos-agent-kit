@@ -7,7 +7,7 @@ import {
 } from "@agent-whiteboard/engine";
 import { type ReactNode, useId } from "react";
 import type { Herald } from "../controls/herald.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { Tabs } from "../controls/tabs.tsx";
 import { phrase } from "../language/phrase.ts";
 import type { Action } from "./actions.ts";

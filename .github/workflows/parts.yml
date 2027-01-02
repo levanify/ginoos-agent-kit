@@ -27,8 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # With the old contents of the files. Without a login git cannot get them later.
-          fetch-depth: ${{ contains(matrix.needs, 'history') && '0' || '1' }}
+          # With the commit before, so that a script can see what the change brings.
+          fetch-depth: 2
           persist-credentials: false
       - uses: ./.github/actions/prepare
         with:

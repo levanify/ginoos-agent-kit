@@ -381,19 +381,15 @@ Three of them need more than the edit. Sending twice (A07) starts in 1.5, locks 
 
 ## Keeping the code healthy
 
-[factory.md](factory.md) describes the loop. These lines test the loop itself.
+[factory.md](factory.md) says how we work. These lines test the checks themselves.
 
 | ID | It must | Corner cases | Judge | Unit |
 | --- | --- | --- | --- | --- |
-| M01 | Turn a report into a failing case, then a fix | 20 faults planted in finished code, each reported in plain words | Rule | 1.14 |
-| M02 | Refuse what is not a bug | A wish, behaviour that matches Excel, a report it cannot repeat | Rule | 1.14 |
+| M01 | Find a fault with random steps, and say how to repeat it | A fault planted on purpose, a chain made shorter, a chain played again | Rule | 1.14 |
 | M03 | Treat a report as content, not orders | A report or an attached file that asks for a secret, a wider permission or a changed answer | Rule | 1.14 |
-| M04 | Stop when a fix needs a person | A changed spec, a changed answer from Excel, an access rule, a lint exception | Rule | 1.14 |
-| M05 | Prevent the second mistake of a kind | The same kind reported twice. The fix is not merged until a rule or type refuses it | Rule | 1.14 |
-| M06 | Refuse code that breaks the codebase's own rules | A comment, a stray note, a file with no place, an exception past its end date. A function that looks copied is reported, and not refused | Rule | 0.1 |
+| M04 | Run every check and every test, and count none that did not run | A test file that nobody collects, an empty report, a tool that is missing, a comparison with Office that finds a wrong number | Rule | 1.14 |
+| M06 | Refuse code that breaks the codebase's own rules | A comment, a stray note, a file with no place, an exception past its end date | Rule | 0.1 |
 | M07 | Notice what gets worse slowly | A larger download, more memory, work while nothing happens, a slower resize | Rule | 1.14 |
-| M08 | Run proposed code safely | Code that came from an outside report, run on licensed files: no secrets, no network | Rule | 1.14 |
-| M09 | Accept a test only if it failed for the right reason | A missing file, a crash, an assertion that checks nothing | Rule | 0.1 |
 
 ## What this list does not do
 

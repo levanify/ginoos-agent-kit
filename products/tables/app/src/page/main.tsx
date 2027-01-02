@@ -3,7 +3,7 @@ import "./page.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import { speakHere } from "./language.tsx";
-import { Mishap } from "./mishap.tsx";
+import { Mishap } from "./parts.ts";
 
 const place = document.getElementById("page");
 if (place === null) throw new Error("The page has no place for the app");

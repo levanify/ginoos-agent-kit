@@ -307,10 +307,7 @@ export class DeckCharts implements ChartWriter<string> {
       slide.path,
       changeShape(tree, shape.id, (e) => framedFor(e, files.xml, path, around)),
     )
-    const was =
-      old === undefined || type === undefined || chartPartKind(before).needs === undefined
-        ? undefined
-        : aroundIn(old, type)
+    const was = old === undefined || type === undefined ? undefined : aroundIn(old, type)
     return was === undefined ? undefined : keptAround(was)
   }
   readonly add = (seat: ChartSeat, files: ChartFiles): KeptXml | undefined => {

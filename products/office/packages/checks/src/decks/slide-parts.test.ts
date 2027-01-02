@@ -1,4 +1,4 @@
-import { notesOf, readDeck } from '@office/deck'
+import { notesOf, readDeck, saveSnapshot } from '@office/deck'
 import { checkPackage, OfficePackage } from '@office/ooxml'
 import { expect, it } from 'vitest'
 import { asFile, TryDeck } from './try-deck.ts'
@@ -58,4 +58,22 @@ it('D06 keeps the chart, workbook, jump and speaker notes independent after move
   expect(inspect(draft)).toEqual([copy])
   draft.shared.takeBack(gone)
   expect(inspect(draft)).toEqual([copy, original])
+})
+
+it('D06 leaves no relation to a deleted slide in a slide that has one without using it', () => {
+  const draft = new TryDeck(),
+    add = (title: string) => ({ edit: 'addSlide', layout: 'Title Only', where: 'end', title })
+  draft.does(add('First'), add('Second'))
+  const pack = OfficePackage.open(asFile(draft.deck)),
+    [first, second] = draft.deck.slides.map((s) => s.path)
+  if (first === undefined || second === undefined) throw new Error('Missing slides')
+  pack.relate(first, 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide', second)
+  expect(checkPackage(pack)).toEqual([])
+  const file = new TryDeck(saveSnapshot(readDeck(pack.save()).deck)),
+    gone = file.does({ edit: 'deleteSlides', slides: ['Slide 2'] }),
+    saved = OfficePackage.open(asFile(file.deck))
+  expect(checkPackage(saved)).toEqual([])
+  expect(saved.text(first)).toEqual(pack.text(first))
+  file.shared.takeBack(gone)
+  expect(OfficePackage.open(asFile(file.deck)).relations(first)).toEqual(pack.relations(first))
 })

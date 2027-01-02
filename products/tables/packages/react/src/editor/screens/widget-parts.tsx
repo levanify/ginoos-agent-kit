@@ -19,7 +19,7 @@ import { cellOf, keysOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { DraftValue } from "../../cells/draft.tsx";
 import { ValueInput } from "../../cells/input.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { colorNames } from "../../words/names.ts";
 import { say } from "../../words/say.ts";
 import { Choose, ChooseField } from "./chart-fields.tsx";

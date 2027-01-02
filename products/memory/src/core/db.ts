@@ -1,5 +1,6 @@
 /** The database, a server (`postgres://...`) or built into this process with its files in a folder. The SQL is the same for both. */
 import {
+  asOwner,
   Database,
   type DatabaseError,
   DatabaseNotOpened,
@@ -91,6 +92,10 @@ export const oneWriter = Effect.flatMap(OneMemory, ({ userId }) =>
   Effect.flatMap(Database, (db) => db.lock(userId)),
 );
 
+const ROLE = "agent_memory_app";
+/** In the transaction of `asUser`, for what its role does not reach: who is connected, and what each may do. */
+export const asDatabaseOwner = asOwner(ROLE);
+
 /** Many rows as one value, for `jsonb_to_recordset`. Postgres takes no character 0 in text, so another one says that there was something. */
 export const asJson = (rows: readonly object[]) =>
   JSON.stringify(rows, (_, value: unknown) =>
@@ -107,7 +112,7 @@ export const asUser =
     Effect.flatMap(Database, (db) =>
       db.transaction(Effect.provideService(work, OneMemory, { userId }), {
         as: {
-          role: "agent_memory_app",
+          role: ROLE,
           settings: { "app.user_id": userId, statement_timeout: "15s", lock_timeout: "10s" },
         },
       }),

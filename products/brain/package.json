@@ -90,7 +90,7 @@
     "CHANGELOG.md",
     "dist",
     "web",
-    "!web/tsconfig.json",
+    "!web/**/tsconfig.json",
     "plugin"
   ],
   "repository": {

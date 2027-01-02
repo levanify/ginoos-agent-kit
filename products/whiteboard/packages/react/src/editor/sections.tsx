@@ -9,7 +9,7 @@ import {
   sectionProportions,
 } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { type Action, type ActionId, pick } from "./actions.ts";
 import type { Chosen } from "./chosen.ts";

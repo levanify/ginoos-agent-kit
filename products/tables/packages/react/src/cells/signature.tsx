@@ -11,7 +11,7 @@ import {
 import { cellOf } from "@agent-tables/engine/parts";
 import { type PointerEvent, type ReactNode, useState } from "react";
 import { Dialog } from "../controls/dialog.tsx";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 import { inkFrom, inkPath } from "./ink.ts";
 
@@ -165,7 +165,7 @@ export function SignatureField({
         icon="pen"
         look="plain"
         says={value === undefined ? say("Sign") : say("Sign again")}
-        label={`${value === undefined ? say("Sign") : say("Sign again")}: ${field.name}`}
+        whole={`${value === undefined ? say("Sign") : say("Sign again")}: ${field.name}`}
         onPress={() => setOpen(true)}
       />
       {isOpen ? (

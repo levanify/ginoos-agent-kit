@@ -1,7 +1,7 @@
 import { type Color, planOf, type Row, type Scale } from "@agent-tables/engine";
 import { keysOf } from "@agent-tables/engine/parts";
 import { type ReactNode, useRef } from "react";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { say } from "../../words/say.ts";
 import { addMonths, monthStart, said, today, weekday } from "./days.ts";
 import type { ViewProps } from "./grid.tsx";

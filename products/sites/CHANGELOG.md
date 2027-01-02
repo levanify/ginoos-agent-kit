@@ -2,6 +2,7 @@
 
 Agent Sites is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/sites`. New releases are there, under names such as `sites-v1.2.3`. Older ones stay where they are.
+If you build the image yourself, do it at the top of that repository: `docker build --file products/sites/Dockerfile .`
 
 - `compose.yaml` has a fixed name, `agent-sites-sdk`, so that Docker finds the same volumes in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 - A service that takes connections and says nothing no longer stops a server for good. A statement to Postgres, and a
@@ -19,6 +20,9 @@ Agent Sites is now in the repository [ginoos-agent-kit](https://github.com/levan
   second one. Through Agent Kit it is needed. A new site whose first files were saved no longer goes to the trash when
   only the answer of the database was lost.
 - A server that was told to stop ends within nine seconds, before Docker ends it. It was 25.
+- A request that breaks off is answered with status 400 and "The request arrived damaged. Send it again." Before, it was a 500.
+- The share dialog says after a minute that it did not work, and keeps what somebody types into it while another change is
+  saved.
 - An address that a source may not fetch from is refused in shorter words.
 - A damaged `keys.json` is named when the server does not start because of it.
 - With Postgres there is a new table, `schema_version`, in which nothing is kept yet. An older version does not mind it.

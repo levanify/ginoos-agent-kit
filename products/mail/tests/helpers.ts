@@ -76,13 +76,15 @@ afterAll(async () => {
     await remove();
   }
 });
+/** More than the database has connections, which is ten. */
+const EVERY_CONNECTION = Array.from({ length: 12 });
 /**
- * Lets whatever runs beside the test go on. The database answers in the order in which it was asked, so others have got
+ * Lets whatever runs beside the test go on. Every connection of the database has answered each time, so others have got
  * what they asked for meanwhile, however slow this computer is.
  */
 export async function giveWay({ db }: Store) {
   for (let i = 0; i < 40; i++) {
-    await db.run("SELECT 1");
+    await Promise.all(EVERY_CONNECTION.map(() => db.run("SELECT 1")));
     await new Promise(setImmediate);
   }
 }

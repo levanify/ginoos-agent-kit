@@ -50,7 +50,7 @@ const servers = {
   serveWeb: (
     t: TestContext,
     answer: Answer,
-    options: Partial<WebServerOptions & { readonly lastAnswers: "1 second" }> = {},
+    options: Partial<WebServerOptions & { readonly lastAnswers: "1 second" | "1 minute" }> = {},
   ) =>
     open(
       t,
@@ -60,11 +60,11 @@ const servers = {
         ...options,
       }),
     ),
-  serve: (t: TestContext, answer: Answer) => {
+  serve: (t: TestContext, answer: Answer, options: { readonly lastAnswers?: "1 minute" } = {}) => {
     const all = route(METHODS, "/*", ({ request }) => handled(answer)(request), {
       maxBytes: Number.POSITIVE_INFINITY,
     });
-    return open(t, serve(httpApp({ routes: [all] }), { port: 0 }));
+    return open(t, serve(httpApp({ routes: [all] }), { port: 0, ...options }));
   },
 };
 
@@ -136,6 +136,53 @@ for (const [name, start] of Object.entries(servers)) {
   });
 }
 
+for (const [name, start] of Object.entries(servers)) {
+  test(`${name}: a proxy hangs up before we do`, async (t) => {
+    const { url } = await start(t, () => new Response("ok"));
+    const [, seconds] =
+      /^timeout=(\d+)$/.exec((await fetch(url)).headers.get("keep-alive") ?? "") ?? [];
+    // 240 s is how long Azure and the load balancer of Sites in AWS keep an idle connection.
+    assert.ok(Number(seconds) > 240, seconds);
+  });
+
+  test(
+    `${name}: it ends at once when all is answered, although connections are kept`,
+    { timeout: 20_000 },
+    async (t) => {
+      const go = Promise.withResolvers<void>();
+      const arrived = Promise.withResolvers<void>();
+      const { port, stop } = await start(
+        t,
+        async ({ url }) => {
+          if (!url.endsWith("/slow")) return new Response("ok");
+          arrived.resolve();
+          await go.promise;
+          return new Response("in time");
+        },
+        // Much longer than this test may take.
+        { lastAnswers: "1 minute" },
+      );
+      /** Asks once, and keeps its connection for more. */
+      const ask = (path: string) => {
+        const socket = connect(port, "127.0.0.1").on("error", () => {});
+        t.after(() => socket.destroy());
+        socket.write(`GET ${path} HTTP/1.1\r\nHost: a.example\r\n\r\n`);
+        return { said: once(socket, "data").then(String), gone: once(socket, "close") };
+      };
+      const idle = ask("/");
+      assert.match(await idle.said, /keep-alive/i);
+      const slow = ask("/slow");
+      await arrived.promise;
+      const stopping = stop();
+      await idle.gone;
+      go.resolve();
+      assert.match(await slow.said, /^HTTP\/1.1 200/);
+      await slow.gone;
+      await stopping;
+    },
+  );
+}
+
 const echo = ({ url, headers }: Request) =>
   new Response(`${url} from ${headers.get("x-forwarded-for")}`);
 
@@ -177,12 +224,7 @@ test("behind a trusted proxy, its scheme and the address it saw are used, never 
   assert.match(said, /http:\/\/a\.example\/ from 9\.9\.9\.9\r/);
 });
 
-test("a proxy hangs up before we do, and an upload may take as long as it is told", async (t) => {
-  const { url } = await servers.serveWeb(t, echo);
-  const [, seconds] =
-    /^timeout=(\d+)$/.exec((await fetch(url)).headers.get("keep-alive") ?? "") ?? [];
-  // 240 s is how long Azure and the load balancer of Sites in AWS keep an idle connection.
-  assert.ok(Number(seconds) > 240, seconds);
+test("an upload may take as long as it is told", () => {
   const limitOf = (longestRequest?: "15 minutes") =>
     webServer(handled(echo), { scheme: "http:", trustProxy: false, longestRequest }, () => {})
       .requestTimeout;

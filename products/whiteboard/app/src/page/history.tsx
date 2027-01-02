@@ -3,7 +3,7 @@ import { BoardEditor, Press, phrase } from "@agent-whiteboard/react";
 import { type ReactNode, useState } from "react";
 import { begin, everyone, type Message, queryOf, update } from "./history-model.ts";
 import { useModel } from "./model.ts";
-import { openDialog, useAction, Wrong, when } from "./parts.tsx";
+import { openDialog, useAction, Wrong, when } from "./parts.ts";
 import { Resource, useResource } from "./resource.ts";
 import { ask, type Changed, changed, history, made, nothing, versions } from "./server.ts";
 import { Timeline } from "./timeline.tsx";

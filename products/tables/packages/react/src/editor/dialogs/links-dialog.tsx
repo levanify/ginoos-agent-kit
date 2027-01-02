@@ -1,7 +1,7 @@
 import type { Table, View } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { LinkSettings, ViewLink, ViewLinks } from "../../host.ts";
 import { Resource, useAction, useResource } from "../../resource.ts";
 import { say, sayWhen } from "../../words/say.ts";

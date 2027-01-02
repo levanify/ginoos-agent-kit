@@ -12,7 +12,7 @@ import { type ReactNode, useDeferredValue } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { program, useProgram } from "../../program.ts";
 import { say, sayCount } from "../../words/say.ts";
 import { keyOf, start, update } from "./find-state.ts";

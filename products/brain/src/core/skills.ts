@@ -15,7 +15,7 @@ import { asSource, clip, day, oneLine, quotes } from "../rules/text.js";
 import { TRUST, type Skill, type SkillId, type SourceId, type Trust } from "../types.js";
 import type { Member } from "../types.js";
 import { note } from "./audit.js";
-import { InBrain, inBrain } from "./db.js";
+import { InBrain, tending } from "./db.js";
 import { schemaFor, type Organiser } from "./models.js";
 import { newId } from "./random.js";
 
@@ -223,14 +223,14 @@ export const seekSkills = Effect.fn("skills.seekSkills")(function* <E>(
   model: Organiser<E>,
   by: Member,
 ) {
-  const rows = yield* inBrain(brainId, material);
+  const rows = yield* tending(brainId, material);
   if (!rows) return 0;
-  const have = yield* inBrain(
+  const have = yield* tending(
     brainId,
     listSkills(["approved", "proposed", "suspended", "rejected"]),
   );
   const drafts = yield* derive(model, rows, [...new Set(have.map((s) => s.name))]);
-  return yield* inBrain(
+  return yield* tending(
     brainId,
     Effect.gen(function* () {
       let n = 0;

@@ -1,4 +1,5 @@
 /** Everything that this server is told from outside. README.md explains each setting. */
+import { isOnThisComputer } from "@agent-kit/product/effect";
 import { bucketFrom } from "@agent-tables/server";
 import { Config, Effect, Schema } from "effect";
 
@@ -80,7 +81,6 @@ const allowed = <T>(read: () => T) =>
     try: read,
     catch: (error) => wrong(error instanceof Error ? error.message : "A setting is wrong"),
   });
-const isLocal = (host: string) => ["127.0.0.1", "localhost", "::1"].includes(host);
 
 export const readSettings = Effect.gen(function* () {
   const people = yield* peopleSettings,
@@ -109,7 +109,7 @@ export const readSettings = Effect.gen(function* () {
     people,
     /** On your own computer it starts without any setting, with a key that only this computer shows. */
     makesOwnerKey:
-      isLocal(host) &&
+      isOnThisComputer(host) &&
       people.AGENT_ACCESS_URL === "" &&
       people.HOST_APP_URL === "" &&
       people.OWNER_KEY === "",

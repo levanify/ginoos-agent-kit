@@ -2,7 +2,7 @@ import type { FieldOf } from "@agent-tables/engine";
 import { Effect, Schedule } from "effect";
 import { type ReactNode, type RefCallback, useState } from "react";
 import { Popup } from "../controls/popup.tsx";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 
 type Code = FieldOf<"barcode">["code"];

@@ -1,7 +1,15 @@
 /** Which parts a change can break. What is left out here is not checked before a merge. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { affected, type Change, jobs, type Lock, lost } from "../scripts/changed.ts";
+import {
+  affected,
+  type Change,
+  type Hit,
+  JOBS,
+  jobs,
+  type Lock,
+  lost,
+} from "../scripts/changed.ts";
 import { linked, type Manifest, type Packages } from "../scripts/parts.ts";
 
 const use = (...names: string[]) => Object.fromEntries(names.map((name) => [name, "workspace:*"]));
@@ -87,18 +95,50 @@ test("the documentation is checked when the words of anything change, because it
     ["products/crm"],
   );
 });
-test("code after words runs every job", () => {
-  assert.equal(
-    hits(["products/crm/README.md", "products/crm/src/a.ts"]).get("products/crm")?.only,
-    "all",
-  );
-  assert.equal(
-    hits(["products/crm/src/a.ts", "products/crm/README.md"]).get("products/crm")?.only,
-    "all",
-  );
+const why = (...files: string[]) =>
+  Object.fromEntries([...hits(files)].map(([part, { only }]) => [part, only]));
+test("words, code and packing run more and more, in whatever order the files come", () => {
+  const [words, code, packing] = ["README.md", "src/a.ts", "Dockerfile"].map(
+    (name) => `products/crm/${name}`,
+  ) as [string, string, string];
+  for (const [files, only] of [
+    [[words], "check"],
+    [[words, code], "own"],
+    [[code, words], "own"],
+    [[packing, code, words], "packed"],
+    [["products/crm/package.json"], "packed"],
+  ] as const)
+    assert.deepEqual(why(...files), { "products/crm": only }, files.join());
 });
 test("a change in shared code checks Kit and whoever uses it, also through another package", () => {
   assert.deepEqual(hit(["packages/words/src/a.ts"]), [".", "products/crm", "products/tables"]);
+});
+test("shared code runs the tests of whoever uses it, and only the template packs it", () => {
+  const withTemplate = graph({
+    "products/template": { name: "template", scripts: check, dependencies: use("database") },
+  });
+  const found = (...files: string[]) =>
+    Object.fromEntries(
+      [...affected({ files, now: withTemplate })].map(([part, { only }]) => [part, only]),
+    );
+  const shared = "packages/database/src/a.ts";
+  const users = {
+    "products/crm": "tests",
+    "products/tables": "tests",
+    "products/template": "packed",
+  };
+  assert.deepEqual(found(shared), { ".": "own", ...users });
+  // Its own code changed too.
+  assert.deepEqual(found(shared, "products/crm/src/a.ts"), {
+    ".": "own",
+    ...users,
+    "products/crm": "own",
+  });
+  // The package of another product is shared code for everybody else.
+  const { "products/access": own, "products/tables": user } = found(
+    "products/access/packages/client/src/a.ts",
+  );
+  assert.deepEqual([own, user], ["own", "tests"]);
 });
 test("a change in Kit checks Kit", () => {
   assert.deepEqual(
@@ -121,13 +161,12 @@ test("a change in what runs everything runs everything, also in a file that nobo
     "scripts/deploy.mjs",
     "lint/rules.js",
     ".npmrc",
-  ]) {
+  ])
     assert.deepEqual(hit([path]), EVERYTHING, path);
-    assert.ok(
-      [...hits([path]).values()].every(({ only }) => only === "all"),
-      path,
-    );
-  }
+  assert.deepEqual(why(".github/workflows/ci.yml"), {
+    ...Object.fromEntries(EVERYTHING.map((part) => [part, "tests"])),
+    ".": "rules",
+  });
 });
 test("a change in what judges the code runs only `check` of everything", () => {
   for (const path of [
@@ -139,8 +178,15 @@ test("a change in what judges the code runs only `check` of everything", () => {
   ])
     assert.deepEqual(
       [...hits([path])].map(([part, { only }]) => `${part} ${only}`).sort(),
-      EVERYTHING.map((part) => `${part} check`),
+      EVERYTHING.map((part) => `${part} ${part === "." ? "rules" : "check"}`),
       path,
+    );
+});
+test("what judges the code of one product runs only its `check`", () => {
+  for (const name of ["standard.json", ".oxlintrc.json", ".oxfmtrc.json"])
+    assert.deepEqual(
+      [...hits([`products/crm/${name}`])].map(([part, { only }]) => [part, only]),
+      [["products/crm", "check"]],
     );
 });
 test("a new version in the catalog counts through the lockfile, and another setting counts for everyone", () => {
@@ -217,7 +263,7 @@ test("a new version in the lockfile checks only whoever gets it", () => {
 });
 
 const all = { why: "", only: "all" } as const;
-const names = (packages: Packages, part: string, only: "all" | "check" = "all", isNight = false) =>
+const names = (packages: Packages, part: string, only: Hit["only"] = "all", isNight = false) =>
   jobs(packages, [[part, { why: "", only }]], isNight).map(({ name }) => name);
 test("each part has the jobs that it has scripts for, and `check` comes first", () => {
   assert.deepEqual(
@@ -228,6 +274,16 @@ test("each part has the jobs that it has scripts for, and `check` comes first", 
     ["mail check", "crm check", "mail test:browser"],
   );
   assert.deepEqual(names(now, "products/mail", "check"), ["mail check"]);
+});
+test("a pull request waits for the jobs that matter, and the night runs all", () => {
+  const scripts = Object.fromEntries(JOBS.map((name) => [name, "x"]));
+  const mail = graph({ "products/mail": { name: "mail", scripts } });
+  const runs = (only: Hit["only"]) =>
+    names(mail, "products/mail", only).map((name) => name.slice("mail ".length));
+  assert.deepEqual(runs("tests"), ["check", "test:postgres"]);
+  assert.deepEqual(runs("own"), ["check", "test:postgres", "test:browser"]);
+  assert.deepEqual(runs("packed"), [...runs("own"), "test:package", "test:image"]);
+  assert.deepEqual(runs("all"), JOBS);
 });
 test("a job can be split, and say what it needs", () => {
   const office = graph({

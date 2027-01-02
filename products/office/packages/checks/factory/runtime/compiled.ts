@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { must } from '../closed/programs.ts'
+import { must } from './programs.ts'
 
 export const compiled = join(tmpdir(), 'agent-office-tests', 'compiled')
 const workers = join('packages', 'checks', 'factory', 'runtime', 'compiled-workers.ts')
