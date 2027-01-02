@@ -231,6 +231,7 @@ const checkedOr = (pack: OfficePackage, path: string): Effect.Effect<Checked> =>
     Effect.flatMap(Effect.fromResult),
     Effect.catchTags({
       NotChecked: () => Effect.succeed(unknown),
+      // oxlint-disable-next-line kit/no-or-die -- damage is named in isDamaged, so any other error is a bug of ours
       Unreadable: ({ cause }) => (isDamaged(cause) ? Effect.succeed(unknown) : Effect.die(cause)),
     }),
   )
@@ -266,6 +267,7 @@ export const signaturesInWords = (bytes: Uint8Array): Effect.Effect<readonly str
       : said
   }).pipe(
     Effect.catchTag('Unreadable', ({ cause }) =>
+      // oxlint-disable-next-line kit/no-or-die -- a file of another kind is answered, and any other error is a bug of ours
       cause instanceof NotAnOfficeFile ? Effect.succeed([]) : Effect.die(cause),
     ),
   )

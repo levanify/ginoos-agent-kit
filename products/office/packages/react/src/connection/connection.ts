@@ -297,9 +297,12 @@ export class Connection<E extends Extension = never> {
     const watching = new Lifetime()
     this.#watching = watching
     const everyWhile = (milliseconds: number, go: () => void): void => {
-      const looks = Effect.sync(() => {
-        if (document.visibilityState === 'visible') go()
-      })
+      const looks = Effect.ignoreCause(
+        Effect.sync(() => {
+          if (document.visibilityState === 'visible') go()
+        }),
+        { log: true },
+      )
       begin(Effect.forever(Effect.delay(looks, milliseconds)), watching)
     }
     everyWhile(everySoOften, () => {

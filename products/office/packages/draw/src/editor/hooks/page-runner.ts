@@ -17,6 +17,7 @@ export const asked = <T>(start: () => PromiseLike<T>): Asked<T> =>
 export const guarded = <T>(work: Asked<T>): Asked<T> =>
   Effect.catchDefect(work, (defect) => Effect.fail(refusedWith(defect)))
 export const answered = <T>(work: Asked<T>): Promise<T> =>
+  // oxlint-disable-next-line kit/no-or-die -- here Effect ends, and the promise is refused with the first error itself
   Effect.runPromise(Effect.catchTag(work, 'NotDone', ({ cause, message }) => Effect.die(cause ?? new Error(message))))
 
 export function begin(work: Effect.Effect<unknown>, life?: Lifetime): Stop {

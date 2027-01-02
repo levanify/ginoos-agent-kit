@@ -55,6 +55,7 @@ const isDiskRefused = Schema.is(DiskRefused)
 export const asItCame = <T, E, R>(
   work: Effect.Effect<T, E | DiskRefused, R>,
 ): Effect.Effect<T, Exclude<E, DiskRefused>, R> => {
+  // oxlint-disable-next-line kit/no-or-die -- a program with promises gets the error of the disk itself, as Node gives it
   const itself = Effect.catchIf(work, isDiskRefused, ({ cause }) => Effect.die(cause))
   return itself
 }
