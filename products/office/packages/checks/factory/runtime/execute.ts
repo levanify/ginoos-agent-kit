@@ -27,7 +27,7 @@ export function argumentsFor(
   return [
     'node_modules/vitest/vitest.mjs',
     'run',
-    '--config=' + (tools === undefined ? here('guarded.config.ts') : join(tools, 'tests.config.ts')),
+    '--config=' + (tools === undefined ? here('guarded-config.ts') : join(tools, 'tests.config.ts')),
     sharesModules ? '--no-isolate' : '--isolate',
     '--maxWorkers=' + String(Math.min(files.length, workers)),
     '--reporter=default',

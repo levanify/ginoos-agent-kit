@@ -1,9 +1,9 @@
-import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import type {} from '@agent-kit/testing/vitest'
 import { defineConfig, mergeConfig } from 'vitest/config'
 import usual from '../closed/run/tests.config.ts'
 
-const { resolve } = createRequire(import.meta.url)
+const resolve = (name: string): string => fileURLToPath(import.meta.resolve(name))
 export default mergeConfig(
   usual,
   defineConfig({
