@@ -16,6 +16,10 @@ Fixed: an agent that sent `import_media` again after a lost answer got the file 
 MiB of the project. The tool takes an `operationKey` now, as uploads over HTTP do: the same key gives the first answer
 again. Without one everything is as before.
 
+Fixed: a film that did not go on any more, such as when Chromium hangs, kept the encoder for up to 12 hours, and everybody
+else heard that it is busy. Now it has failed when HyperFrames did not go on for 10 to 20 minutes. A film that is only slow
+still takes as long as it needs. Who serves Video with a renderer of their own has to end that one themselves.
+
 ## 0.5.1 (1 January 2027)
 
 Fixed: when a program that serves Video itself closes it while a change is under way, whoever sent the change now
