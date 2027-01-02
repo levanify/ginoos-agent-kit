@@ -7,6 +7,9 @@ Agent Brain is now in the repository [ginoos-agent-kit](https://github.com/levan
 
 - A store for files or a document parser that is slow or silent holds up only files, and not the other brains. A request to
   a store has a limit now, and is tried three times.
+- Four brains are organised at a time in the background. Before, it was one after the other, so a model that was silent about
+  one brain held up those of all other teams for five minutes, and again for each of its documents. More brains than one can
+  now ask your model at once.
 - A program that answers for a model (`AGENT_BRAIN_LLM=command:…` or `claude/…`) ends with the server, and so does all that
   it started. Before, what it started went on running, and so did the program itself if it did not listen.
 - One brain has at most two hours in a round of the work in the background. A model that your program brings has ten minutes
