@@ -422,19 +422,6 @@
       }
     },
     {
-      "files": ["targets/node/src/http.ts"],
-      "rules": {
-        "effecttsgo/global-fetch-in-effect": "error",
-        "kit/imports": [
-          "error",
-          {
-            "kind": "edge"
-          }
-        ],
-        "kit/no-catch-all": "off"
-      }
-    },
-    {
       "files": [
         "packages/cli/src/contents.ts",
         "packages/cli/src/errors.ts",

@@ -436,7 +436,7 @@
     {
       "path": "targets/node/src/parts/",
       "kind": "services",
-      "holds": "the database, mail, outbound requests, HTTP and settings on Node"
+      "holds": "the database, mail, outbound requests and settings on Node"
     },
     {
       "path": "targets/node/src/parts/dialect.ts",

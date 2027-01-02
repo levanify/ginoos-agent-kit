@@ -126,6 +126,11 @@
       "holds": "requests that cannot reach private systems"
     },
     {
+      "path": "packages/product/src/effect/web-server.ts",
+      "kind": "edge",
+      "holds": "a server on Node in front of one function"
+    },
+    {
       "path": "packages/product/src/effect/bridge.ts",
       "kind": "runtime",
       "holds": "from Effect to promises"
