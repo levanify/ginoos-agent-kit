@@ -80,6 +80,8 @@ export const savedTemplatesLayer = Layer.effect(
           );
         const { id: person } = actor.person,
           add = Effect.gen(function* () {
+            // Reading the frames took a while, and who asked may have lost the board since.
+            yield* boards.access(actor, board);
             const before = yield* db.one("SELECT 1 FROM templates WHERE id = $1", [id]);
             if (before !== undefined) return;
             const has = yield* db.one<{ count: number }>(
