@@ -2,7 +2,7 @@
 import type { TurnOutcome } from "@levanify/harness-core/effect";
 
 /** How we introduce ourselves to a program that asks. */
-export const client = { name: "agent-harness-sdk", version: "0.7.0" };
+export const client = { name: "agent-harness-sdk", version: "0.8.0" };
 
 export const noServer = (name: string) =>
   `Could not connect to "${name}". Its tools are missing in this turn.`;

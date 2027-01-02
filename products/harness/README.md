@@ -88,17 +88,17 @@ To run it inside your own Node server, use `createHarnessServer` from `@levanify
 ```json
 {
   "dependencies": {
-    "@agent-access/client": "file:files/agent-access-client-0.6.0.tgz",
-    "@levanify/harness-server": "file:files/levanify-harness-server-0.7.0.tgz",
-    "@levanify/harness-client": "file:files/levanify-harness-client-0.7.0.tgz"
+    "@agent-access/client": "file:files/agent-access-client-0.6.1.tgz",
+    "@levanify/harness-server": "file:files/levanify-harness-server-0.8.0.tgz",
+    "@levanify/harness-client": "file:files/levanify-harness-client-0.8.0.tgz"
   },
   "pnpm": {
     "overrides": {
-      "@agent-access/client": "file:files/agent-access-client-0.6.0.tgz",
-      "@miso-agent-stack/database": "file:files/miso-agent-stack-database-0.2.1.tgz",
-      "@miso-agent-stack/product": "file:files/miso-agent-stack-product-0.2.2.tgz",
-      "@levanify/harness-core": "file:files/levanify-harness-core-0.7.0.tgz",
-      "@levanify/harness-adapters": "file:files/levanify-harness-adapters-0.7.0.tgz"
+      "@agent-access/client": "file:files/agent-access-client-0.6.1.tgz",
+      "@miso-agent-stack/database": "file:files/miso-agent-stack-database-0.4.0.tgz",
+      "@miso-agent-stack/product": "file:files/miso-agent-stack-product-0.4.0.tgz",
+      "@levanify/harness-core": "file:files/levanify-harness-core-0.8.0.tgz",
+      "@levanify/harness-adapters": "file:files/levanify-harness-adapters-0.8.0.tgz"
     }
   }
 }
