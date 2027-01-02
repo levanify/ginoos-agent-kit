@@ -13,6 +13,8 @@ Agent Access is now in the repository [ginoos-agent-kit](https://github.com/leva
 - Two people who share one item with the same address at the same moment make one invitation. Before, there were two.
 - When the database breaks off while something is saved, the page says that it may have been saved. Before, it said only
   "Try again soon."
+- When Postgres says nothing any more, such as after a cable is cut, a request fails after a minute, and the next one gets
+  another connection. Before, it could wait for many minutes.
 - After a sign-out that the database refused, the later tries go on whatever goes wrong, and each has five seconds. If none
   works, the log says so.
 - What agents did is sent again when Agent Access or a `call` of your own does not answer for 15 seconds. Before, one call

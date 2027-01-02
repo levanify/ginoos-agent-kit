@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conformance } from "@agent-access/core/testing";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openPostgres, toPostgres } from "../src/postgres.ts";
 import { startServer } from "../src/server.ts";
 import { readSettings } from "../src/settings.ts";
 import { startPooler } from "./pooler.ts";
+import { startSilent } from "./silent.ts";
 import { needs } from "./support.ts";
 
 const url = needs("TEST_DATABASE_URL", "Postgres");
@@ -112,6 +113,84 @@ describe.runIf(url)("a server", () => {
     const [limit] = await db.batch([{ sql: "SELECT current_setting('statement_timeout') AS is" }]);
     expect(limit?.rows).toEqual([{ is: "30s" }]);
     await db.close();
+  });
+});
+
+describe.runIf(url)("a database that says nothing any more", () => {
+  let own: Awaited<ReturnType<typeof ordinary>>;
+  let way: Awaited<ReturnType<typeof startSilent>>;
+  beforeAll(async () => {
+    own = await ordinary();
+  });
+  beforeEach(async () => {
+    way = await startSilent(await own.database());
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    await way.close();
+  });
+  afterAll(() => own.remove());
+
+  /** What becomes of `asked` a minute after the answers have stopped, and not before. */
+  const aMinuteLater = async <A>(asked: Promise<A>, silent: Promise<void>) => {
+    let isOver = false;
+    const ended = Promise.allSettled([asked]).finally(() => {
+      isOver = true;
+    });
+    await silent;
+    await vi.advanceTimersByTimeAsync(55_000);
+    expect(isOver).toBe(false);
+    // And a moment to find out that nothing can be taken back.
+    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.waitFor(() => expect(isOver).toBe(true), 10_000);
+    const [end] = await ended;
+    return end;
+  };
+
+  test("fails who waits for it, and the next one gets another connection", async () => {
+    const db = openPostgres(way.url, 1);
+    await db.batch([{ sql: "SELECT 1 AS up" }]);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const silent = way.after(/SELECT 2/);
+    const end = await aMinuteLater(db.batch([{ sql: "SELECT 2 AS up" }]), silent);
+    expect(end).toMatchObject({ status: "rejected" });
+    const [result] = await db.batch([{ sql: "SELECT 3 AS up" }]);
+    expect(result?.rows).toEqual([{ up: 3 }]);
+    await db.close();
+  });
+
+  test("while it saves, people hear that it may have been saved", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "agent-access-silent-"));
+    const key = "o".repeat(48);
+    const settings = readSettings({
+      ...{ DATA_DIR: dataDir, DATABASE_URL: way.url, DATABASE_POOL: "1", OWNER_KEY: key },
+    });
+    const server = await startServer({ ...settings, port: 0 });
+    const signIn = (name: string) =>
+      fetch(`http://localhost:${server.port}/signin`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { origin: settings.config.appOrigin },
+        body: new URLSearchParams({
+          ...{ with: "owner-key", key, name, email: "olive@example.com" },
+        }),
+      });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const silent = way.after(/COMMIT/);
+    const end = await aMinuteLater(
+      signIn("Olive").then(async (answer) => [answer.status, await answer.text()]),
+      silent,
+    );
+    expect(end).toEqual({
+      status: "fulfilled",
+      value: [500, expect.stringContaining("What you sent may have been saved")],
+    });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect((await signIn("Olive")).status).toBe(303);
+    await server.close();
+    await rm(dataDir, { recursive: true });
   });
 });
 
