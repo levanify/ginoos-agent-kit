@@ -258,8 +258,8 @@ export class Papers {
     }))
   readonly #history = (id: string): Work<readonly PastChange[]> =>
     Effect.gen({ self: this }, function* () {
-      let changes: readonly PastChange[] = [],
-        after: string | undefined
+      const changes: PastChange[] = []
+      let after: string | undefined
       for (let page = 0; page < pages; page++) {
         const reply = yield* this.#wire.calls.act('fetch', {
           id,
@@ -267,11 +267,11 @@ export class Papers {
           limit: 100,
           ...(after === undefined ? {} : { after }),
         })
-        changes = [...changes, ...(reply.changes ?? [])]
+        changes.push(...(reply.changes ?? []))
         after = reply.next
         if (after === undefined) break
       }
-      return [...changes].sort((a, b) => b.revision - a.revision)
+      return changes.sort((a, b) => b.revision - a.revision)
     })
   readonly #compare = (
     id: string,

@@ -50,11 +50,7 @@ export class Looking {
   }
 
   ask(organisation: string): Effect.Effect<void, LookTrouble> {
-    return this.#its.database.atTheDoor((tx) =>
-      Effect.gen(function* () {
-        yield* tx.tell(ending.askToLook, { organisation })
-      }),
-    )
+    return this.#its.database.atTheDoor((tx) => Effect.asVoid(tx.tell(ending.askToLook, { organisation })))
   }
   closeAgain(): Effect.Effect<void, LookTrouble> {
     return Effect.gen({ self: this }, function* () {

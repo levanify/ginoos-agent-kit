@@ -87,14 +87,15 @@ it('D12 ends the shared show when it was stopped before the server had answered,
 })
 
 it('D12 ends the shared show and says why when the show on this computer breaks in the middle', async () => {
-  const { local, calls, channel } = shared(),
+  const { calls, channel } = shared(),
+    local = new PresentationSession(),
     problems: unknown[] = [],
     broken = new Error('The slide could not be drawn')
+  local.begin(['a', 'b', 'c'], 'a', (screen) => {
+    if (screen?.slide === 'b') throw broken
+  })
   followShow(local, channel, (problem) => {
     problems.push(problem)
-  })
-  vi.spyOn(local, 'read').mockImplementation(() => {
-    throw broken
   })
   await vi.advanceTimersByTimeAsync(3_000)
   expect(calls).toEqual(['start', 'close'])

@@ -261,6 +261,7 @@ export function Toolbar({ view, onInsert }: Open & { readonly onInsert: (name: I
         event.preventDefault()
     }
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the buttons inside take the keyboard, and the bar moves it between them
     <div data-round="bar" className="ao-bar ao-doc-bar" role="toolbar" aria-label="Editing" onMouseDown={keep}>
       {look.canEdit ? (
         <>

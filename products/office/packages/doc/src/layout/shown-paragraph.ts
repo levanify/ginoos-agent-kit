@@ -235,7 +235,7 @@ function build(p: Element, label: ListLabel | undefined, work: LayoutWork): Show
     write(piece.text, look, piece, link)
   })
   const last = breaks.at(-1)
-  if (last !== undefined && last.at === at - 1 && (work.rules.version >= 15 || runs.length === 1)) {
+  if (last?.at === at - 1 && (work.rules.version >= 15 || runs.length === 1)) {
     runs.pop()
     at--
   }

@@ -38,8 +38,7 @@ export const imageOrder: Edit<PlacementState, PlacementState, 'imageOrder', type
     },
     check: ({ placements: state }, update) => {
       const { target, before, after } = update
-      if (state === undefined || !state.targets.includes(target))
-        return refuse('deleted', 'The selected page is unavailable')
+      if (!state?.targets.includes(target)) return refuse('deleted', 'The selected page is unavailable')
       if (!sameIds(pagePictures(state.images, target), before)) return refuse('changed_since', 'The pictures changed')
       if (
         new Set(after).size !== before.length ||

@@ -40,6 +40,7 @@ it('E03 walks the history of a long task once, and leaves the file as it was [ca
   const took = (what: () => void): number => {
     const from = performance.now()
     what()
+    // oxlint-disable-next-line kit/no-real-clock -- it compares two amounts of work, each measured here
     return performance.now() - from
   }
   expect(held.walked((asOf) => [1, 7, 3, count].map((revision) => asOf(revision, lines)))).toEqual(

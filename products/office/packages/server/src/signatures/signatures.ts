@@ -261,7 +261,10 @@ export const signaturesInWords = (bytes: Uint8Array): Effect.Effect<readonly str
       }),
     )
     const said: string[] = []
-    for (const path of paths.slice(0, mostSignatures)) said.push(inWords(yield* checkedOr(pack, path)))
+    for (const path of paths.slice(0, mostSignatures)) {
+      const checked = yield* checkedOr(pack, path)
+      said.push(inWords(checked))
+    }
     return paths.length > mostSignatures
       ? [...said, `${paths.length - mostSignatures} more signatures were not checked`]
       : said

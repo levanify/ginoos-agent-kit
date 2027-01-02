@@ -2,45 +2,121 @@ import { child, elementsOf, textOf, withChildren, type Element } from '@office/o
 import { fieldName, isLinkedControl, readInline, wrappers, type Piece } from './inline.ts'
 import { changeRuns, nodesAt } from './inline-tree.ts'
 
-export interface Reach { readonly from: number; readonly to: number }
-interface FieldThere extends Reach { readonly nodes: readonly Element[]; readonly code: string }
+export interface Reach {
+  readonly from: number
+  readonly to: number
+}
+interface FieldThere extends Reach {
+  readonly nodes: readonly Element[]
+  readonly code: string
+}
+interface Open {
+  readonly from: number
+  readonly start: Element
+  readonly code: string
+}
 export function fieldsIn(p: Element): readonly FieldThere[] {
   const out: FieldThere[] = []
-  let open: readonly FieldThere[] = []
+  const open: Open[] = [],
+    nodes = new Map<Element, Element[]>()
   for (const { node, at } of nodesAt(p)) {
-    const kind = node.name === 'w:fldChar' ? node.attributes['w:fldCharType'] : undefined, last = open.at(-1)
-    if (kind === 'begin') open = [...open, { nodes: [node], code: '', from: at, to: at }]
-    else if (last !== undefined && kind === 'end') { open = open.slice(0, -1); out.push({ ...last, nodes: [...last.nodes, node], to: at }) }
-    else if (last !== undefined && (kind === 'separate' || node.name === 'w:instrText')) open = [...open.slice(0, -1), { ...last, nodes: [...last.nodes, node], code: last.code + (node.name === 'w:instrText' ? textOf(node) : '') }]
+    const kind = node.name === 'w:fldChar' ? node.attributes['w:fldCharType'] : undefined,
+      last = open.at(-1)
+    if (kind === 'begin') {
+      open.push({ start: node, code: '', from: at })
+      nodes.set(node, [node])
+    } else if (last !== undefined && kind === 'end') {
+      open.pop()
+      out.push({ from: last.from, to: at, code: last.code, nodes: [...(nodes.get(last.start) ?? []), node] })
+    } else if (last !== undefined && (kind === 'separate' || node.name === 'w:instrText')) {
+      nodes.get(last.start)?.push(node)
+      if (node.name === 'w:instrText')
+        open.splice(-1, 1, { start: last.start, from: last.from, code: last.code + textOf(node) })
+    }
   }
   return out
 }
-export const withoutNodes = (p: Element, gone: ReadonlySet<Element>, left: (run: Element) => Element = (run) => run): Element => (gone.size === 0 ? p : changeRuns(p, (run) => {
-  const stays = elementsOf(run).filter((n) => !gone.has(n))
-  return stays.length === run.children.length ? [run] : stays.every((n) => n.name === 'w:rPr') ? [] : [left(withChildren(run, stays))]
-}).element)
+export const withoutNodes = (
+  p: Element,
+  gone: ReadonlySet<Element>,
+  left: (run: Element) => Element = (run) => run,
+): Element =>
+  gone.size === 0
+    ? p
+    : changeRuns(p, (run) => {
+        const stays = elementsOf(run).filter((n) => !gone.has(n))
+        return stays.length === run.children.length
+          ? [run]
+          : stays.every((n) => n.name === 'w:rPr')
+            ? []
+            : [left(withChildren(run, stays))]
+      }).element
 
-const worked: ReadonlySet<string> = new Set(['PAGE', 'NUMPAGES', 'SECTIONPAGES', 'SECTION', 'PAGEREF', 'SEQ', 'REF', 'NOTEREF'])
+const worked: ReadonlySet<string> = new Set([
+  'PAGE',
+  'NUMPAGES',
+  'SECTIONPAGES',
+  'SECTION',
+  'PAGEREF',
+  'SEQ',
+  'REF',
+  'NOTEREF',
+])
 const isWorkedOut = (code: string): boolean => worked.has(fieldName(code))
-const ownersOf = ({ controls, field }: Piece): readonly Element[] => [...controls.filter(isLinkedControl), ...(field?.simple === true ? [field.start] : [])]
+const ownersOf = ({ controls, field }: Piece): readonly Element[] => [
+  ...controls.filter(isLinkedControl),
+  ...(field?.simple === true ? [field.start] : []),
+]
 function wrapped(p: Element): ReadonlyMap<Element, Reach> {
   const out = new Map<Element, Reach>()
-  for (const piece of readInline(p).pieces) for (const owner of ownersOf(piece)) out.set(owner, { from: out.get(owner)?.from ?? piece.from, to: piece.to })
+  for (const piece of readInline(p).pieces)
+    for (const owner of ownersOf(piece)) out.set(owner, { from: out.get(owner)?.from ?? piece.from, to: piece.to })
   return out
 }
-const reaches = (s: Reach, from: number, to: number): boolean => (from < to ? s.from < to && s.to > from : s.from < from && from < s.to)
+const reaches = (s: Reach, from: number, to: number): boolean =>
+  from < to ? s.from < to && s.to > from : s.from < from && from < s.to
 
 export function wholeStretch(p: Element, { from, to }: Reach): Reach {
-  const all = [...[...wrapped(p)].flatMap(([e, reach]) => (e.name === 'w:sdt' || isWorkedOut(e.attributes['w:instr'] ?? '') ? [reach] : [])), ...fieldsIn(p).filter((f) => isWorkedOut(f.code))].filter((s) => reaches(s, from, to))
+  const all = [
+    ...[...wrapped(p)].flatMap(([e, reach]) =>
+      e.name === 'w:sdt' || isWorkedOut(e.attributes['w:instr'] ?? '') ? [reach] : [],
+    ),
+    ...fieldsIn(p).filter((f) => isWorkedOut(f.code)),
+  ].filter((s) => reaches(s, from, to))
   const end = Math.max(to, ...all.map((s) => s.to))
   return { from: from === to ? end : Math.min(from, ...all.map((s) => s.from)), to: end }
 }
 export function opened(p: Element, from: number, to: number): Element {
-  const going = new Set([...wrapped(p)].flatMap(([e, reach]) => (reaches(reach, from, to) && (e.name === 'w:sdt' || isWorkedOut(e.attributes['w:instr'] ?? '') || (from <= reach.from && to >= reach.to)) ? [e] : [])))
-  return unwrapped(withoutNodes(p, new Set(fieldsIn(p).filter((f) => isWorkedOut(f.code) && reaches(f, from, to)).flatMap((f) => f.nodes))), going)
+  const going = new Set(
+    [...wrapped(p)].flatMap(([e, reach]) =>
+      reaches(reach, from, to) &&
+      (e.name === 'w:sdt' || isWorkedOut(e.attributes['w:instr'] ?? '') || (from <= reach.from && to >= reach.to))
+        ? [e]
+        : [],
+    ),
+  )
+  return unwrapped(
+    withoutNodes(
+      p,
+      new Set(
+        fieldsIn(p)
+          .filter((f) => isWorkedOut(f.code) && reaches(f, from, to))
+          .flatMap((f) => f.nodes),
+      ),
+    ),
+    going,
+  )
 }
 function unwrapped(parent: Element, going: ReadonlySet<Element>): Element {
   if (going.size === 0) return parent
-  const children = parent.children.flatMap((c): readonly (Element | string)[] => (typeof c === 'string' || !wrappers.has(c.name) ? [c] : going.has(c) ? unwrapped(child(c, 'w:sdtContent') ?? c, going).children : [unwrapped(c, going)]))
-  return children.length === parent.children.length && children.every((c, i) => c === parent.children[i]) ? parent : withChildren(parent, children)
+  const children = parent.children.flatMap((c): readonly (Element | string)[] =>
+    typeof c === 'string' || !wrappers.has(c.name)
+      ? [c]
+      : going.has(c)
+        ? unwrapped(child(c, 'w:sdtContent') ?? c, going).children
+        : [unwrapped(c, going)],
+  )
+  return children.length === parent.children.length && children.every((c, i) => c === parent.children[i])
+    ? parent
+    : withChildren(parent, children)
 }

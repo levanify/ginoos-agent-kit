@@ -93,8 +93,7 @@ export function grown(
   lost: number,
   work: PageWork,
 ): ShapePosition {
-  if (ready === undefined || ready.settings.fit !== 'grow' || !ready.settings.changed || !ready.settings.wrap)
-    return position
+  if (ready?.settings.fit !== 'grow' || !ready.settings.changed || !ready.settings.wrap) return position
   const height = grownHeight(ready, frameWidth, work.cache) + lost,
     { anchor } = ready.settings,
     up = anchor === 'top' ? 0 : anchor === 'middle' ? (height - position.height) / 2 : height - position.height

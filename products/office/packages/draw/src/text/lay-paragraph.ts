@@ -198,12 +198,7 @@ export class ParagraphCache {
   }
   readonly lay = (paragraph: Paragraph, width: number, scale: TextScale = fullSize): LaidParagraph => {
     const known = this.#laid.get(paragraph)
-    if (
-      known !== undefined &&
-      known.width === width &&
-      known.scale.font === scale.font &&
-      known.scale.spacing === scale.spacing
-    )
+    if (known?.width === width && known.scale.font === scale.font && known.scale.spacing === scale.spacing)
       return known.laid
     const laid = layParagraph(paragraph, width, this.#fonts, scale)
     this.#laid.set(paragraph, { width, scale, laid })

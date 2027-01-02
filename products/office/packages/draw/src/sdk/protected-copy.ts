@@ -16,7 +16,7 @@ export async function protectedCopy(
   const now = opened === undefined ? undefined : await rightsOn(opened.source, opened.protection)
   if (isRefusal(now)) return now
   if (now !== undefined && !now.edit) return refuse('not_allowed', 'You may read this file but not save it')
-  const own = opened !== undefined && protection === opened.protection
+  const own = protection === opened?.protection
   if (now !== undefined && !now.export && (policy !== undefined || !own))
     return refuse('not_allowed', 'You may not change who can use this file')
   const { rights } = protection.provider

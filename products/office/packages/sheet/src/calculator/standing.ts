@@ -140,7 +140,7 @@ export class Standing {
   #wanders(table: CellNode): boolean {
     const mayMove = this.#moving.size > 0 || this.#cells.rust?.mayHaveLists === true,
       plan = !mayMove ? undefined : planOf(this.#cells, this.#ripple, table)
-    return plan !== undefined && plan.reached.some((n) => this.#moving.has(n))
+    return plan?.reached.some((n) => this.#moving.has(n)) === true
   }
   #watch(node: CellNode, ranges: readonly Range[]): void {
     for (const range of ranges) this.#cells.watched(range.sheet)?.watch(range).add(node)

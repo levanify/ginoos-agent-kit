@@ -90,7 +90,7 @@ const sameLine = (a: Line, b: Line): boolean =>
 function joined(runs: readonly Run[], from: number, to: number, line: Line | undefined): readonly Run[] {
   if (line === undefined || line.kind === 'none') return runs
   const last = runs.at(-1)
-  return last !== undefined && last.to === from && sameLine(last.line, line)
+  return last?.to === from && sameLine(last.line, line)
     ? [...runs.slice(0, -1), { ...last, to }]
     : [...runs, { line, from, to }]
 }

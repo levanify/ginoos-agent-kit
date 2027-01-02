@@ -171,7 +171,7 @@ function PlacePart({ view, off }: Open & { readonly off: boolean }): ReactNode {
           set({ follows: to }, 'How a drawing follows the cells')
         }}
       />
-      <label className="ao-field">What it shows, for people who cannot see it</label>
+      <span className="ao-field">What it shows, for people who cannot see it</span>
       <WritingBox
         key={id}
         says={`Describe ${name}`}

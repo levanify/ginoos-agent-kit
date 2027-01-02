@@ -73,7 +73,7 @@ export function FindPanel({ view }: Open): ReactNode {
   }
   return (
     <>
-      <div className="ao-panel-part" onKeyDown={keys}>
+      <div className="ao-panel-part" role="presentation" onKeyDown={keys}>
         <Entry
           says="Find"
           value={text}

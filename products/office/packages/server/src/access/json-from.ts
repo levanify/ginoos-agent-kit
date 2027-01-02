@@ -24,14 +24,15 @@ function whyNot(bytes: Buffer): Refusal | undefined {
   if (!isUtf8(bytes)) return refuse('invalid', 'This is not UTF-8')
   for (let at = 0; at < bytes.length; at++) {
     const byte = bytes[at] ?? 0
-    if (isText && byte === quote) isText = false
-    else if (isText && byte === backslash) {
-      const code = codeAt(bytes, at),
-        isPair = isHigh(code) && isLow(codeAt(bytes, at + 6))
-      if (code === 0 || isLow(code) || (isHigh(code) && !isPair)) return broken
-      at += isPair ? 11 : 1
-    } else if (isText) continue
-    else if (byte === quote) isText = true
+    if (isText) {
+      if (byte === quote) isText = false
+      else if (byte === backslash) {
+        const code = codeAt(bytes, at),
+          isPair = isHigh(code) && isLow(codeAt(bytes, at + 6))
+        if (code === 0 || isLow(code) || (isHigh(code) && !isPair)) return broken
+        at += isPair ? 11 : 1
+      }
+    } else if (byte === quote) isText = true
     else if (byte === comma) {
       if (++values > limits.json.values)
         return refuse(

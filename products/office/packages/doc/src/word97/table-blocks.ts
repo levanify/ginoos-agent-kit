@@ -143,7 +143,7 @@ function tableOf(rows: readonly MadeRow[]): Element | undefined {
         spans = next - at
       at = next
       const last = blocks.at(-1),
-        words = last === undefined || last.name !== 'w:p' ? [...blocks, element('w:p')] : blocks
+        words = last?.name !== 'w:p' ? [...blocks, element('w:p')] : blocks
       return element('w:tc', {}, [spans === 1 ? own : put(own, setting('w:gridSpan', spans)), ...words])
     })
     const borders = row.shape?.borders ?? [],

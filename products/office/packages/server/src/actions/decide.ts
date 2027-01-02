@@ -148,8 +148,10 @@ const inReview = Effect.fn('inReview')(function* (
   if (new Set(decisions.map((d) => d.item)).size < decisions.length)
     return refuse('invalid', 'Name every item only once')
   const sources = new Set<string>()
-  for (const file of new Set([...items.values()].flatMap(comesFrom)))
-    if (!isRefusal(yield* work.about(file))) sources.add(file)
+  for (const file of new Set([...items.values()].flatMap(comesFrom))) {
+    const source = yield* work.about(file)
+    if (!isRefusal(source)) sources.add(file)
+  }
   const chosen = allOrNone<Decision, Chosen>(decisions, ({ item: which, choice, why = '' }) => {
     const item = items.get(which)
     if (item === undefined)

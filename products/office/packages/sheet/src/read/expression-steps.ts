@@ -60,7 +60,7 @@ export function expressionSteps(book: WorkbookReader, at: Spot): Evaluation | un
   }
   const input = (index: number): Result => {
     const ref = refs[index]
-    if (!ref || ref.shape !== 'cell' || ref.lastSheet !== undefined) return 'unsupported'
+    if (ref?.shape !== 'cell' || ref.lastSheet !== undefined) return 'unsupported'
     const sheet = ref.sheet === undefined ? at.sheet : book.sheet(ref.sheet)
     const row = sheet?.rows.positionOf(ref.area.fromRow),
       column = sheet?.columns.positionOf(ref.area.fromColumn)

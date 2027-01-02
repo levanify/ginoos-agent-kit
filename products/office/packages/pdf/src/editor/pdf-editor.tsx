@@ -225,13 +225,16 @@ function Reader({
         <div
           className="pdf-pages"
           ref={view.attach}
+          role="group"
+          aria-label="Pages"
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- what scrolls has to take the keyboard, or only a mouse could scroll it
           tabIndex={0}
           onKeyDown={(event) => {
             if (event.target !== event.currentTarget && event.target instanceof HTMLInputElement) return
             if (pressed(desk, event)) event.preventDefault()
           }}
         >
-          <div className="pdf-papers" ref={view.hold} onClick={() => pick('')}>
+          <div className="pdf-papers" role="presentation" ref={view.hold} onClick={() => pick('')}>
             {shown.map((number) => (
               <PageSheet
                 key={number}

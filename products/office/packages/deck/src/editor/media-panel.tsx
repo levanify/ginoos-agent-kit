@@ -35,7 +35,10 @@ function add(view: DeckView, slide: string, file: File, kind: Clip['kind'], post
         ? undefined
         : posterFile === undefined
           ? yield* videoPoster(file)
-          : new Uint8Array(yield* asked(() => posterFile.arrayBuffer()))
+          : yield* Effect.map(
+              asked(() => posterFile.arrayBuffer()),
+              (buffer) => new Uint8Array(buffer),
+            )
     const poster = cover === undefined ? undefined : yield* send(posterFile?.name ?? 'Frame.png', cover)
     const upload = yield* send(file.name, bytes)
     insertMedia(view, slide, file.name, upload, poster)

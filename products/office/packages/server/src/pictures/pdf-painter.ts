@@ -139,7 +139,7 @@ export class PdfPainter {
       .lineCap(cap ?? 'butt')
       .lineJoin(join ?? 'miter')
       .strokeOpacity(this.#alpha * (opacity ?? 1))
-    if (dash !== undefined && dash.some((d) => d > 0)) this.#document.dash(dash.map((d) => Math.max(0.001, d)))
+    if (dash?.some((d) => d > 0)) this.#document.dash(dash.map((d) => Math.max(0.001, d)))
     else this.#document.undash()
     this.#document.stroke(colour)
   }

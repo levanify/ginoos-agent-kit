@@ -67,7 +67,7 @@ function cells(to: Recording, sheet: SheetId, styles: readonly CellStyle[], list
       if (now !== undefined && now.style === inheritedStyle(here, row, column)) to.cell(sheet, row, column, undefined)
       else to.content(sheet, row, column, undefined)
     } else if (absent === 'style') {
-      if (now !== undefined && now.typed === null && now.formula === undefined && now.rich === undefined)
+      if (now?.typed === null && now.formula === undefined && now.rich === undefined)
         to.cell(sheet, row, column, undefined)
       else to.style(sheet, row, column, inheritedStyle(here, row, column))
     } else if (content === undefined) {

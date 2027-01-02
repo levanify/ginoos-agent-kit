@@ -51,8 +51,7 @@ export function columnRuns({ sheet }: View): readonly SizeRun[] {
     runs: SizeRun[] = []
   for (const [at, size] of placed) {
     const last = runs.at(-1)
-    if (last !== undefined && last.to === at - 1 && sameSize(last.size, size))
-      runs[runs.length - 1] = { ...last, to: at }
+    if (last?.to === at - 1 && sameSize(last.size, size)) runs[runs.length - 1] = { ...last, to: at }
     else runs.push({ from: at, to: at, size })
   }
   return runs

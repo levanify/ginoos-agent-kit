@@ -30,7 +30,7 @@ export function captionOf(doc: DocReader, at: FoundBlock): Caption | undefined {
   if (own !== undefined || n === undefined || !canHaveCaption(doc, at)) return own
   for (const beside of at.element.name === 'w:tbl' ? [n - 1, n + 1] : [n + 1, n - 1]) {
     const b = doc.blocks[beside],
-      caption = b === undefined || b.kind !== 'paragraph' ? undefined : captionIn(doc, b.id, b.element)
+      caption = b?.kind !== 'paragraph' ? undefined : captionIn(doc, b.id, b.element)
     if (caption !== undefined) return caption
   }
   return undefined

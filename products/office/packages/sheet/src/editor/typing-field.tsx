@@ -68,6 +68,7 @@ export function Field({ view, id }: Open): ReactNode {
       data-bar={bar ? 'yes' : 'no'}
       style={bar ? undefined : place.style}
       aria-label={`Cell ${name}`}
+      // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- it does not know aria-description, which is allowed everywhere since ARIA 1.3
       aria-description={wayRound}
       aria-activedescendant={
         typing === undefined ? cellId(id, active) : listed === undefined ? undefined : `${id}-choice-${listed}`

@@ -31,10 +31,8 @@ export function shapePath(shape: ShapeView) {
   const geometry = geometryIn(look, frame.width, frame.height)
   const outline = geometry?.paths[0]
   if (
-    !geometry ||
-    geometry.paths.length !== 1 ||
-    !outline ||
-    outline.fill !== 'norm' ||
+    geometry?.paths.length !== 1 ||
+    outline?.fill !== 'norm' ||
     !outline.path.endsWith('Z') ||
     outline.path.length > 16000
   )

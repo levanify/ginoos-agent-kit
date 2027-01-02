@@ -49,6 +49,7 @@ function Keys({ view }: Open): ReactNode {
     <textarea
       ref={keys}
       className="ao-slide-keys"
+      // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- it does not know aria-description, which is allowed everywhere since ARIA 1.3
       aria-description={wayRound}
       data-none={says === '' ? 'yes' : undefined}
       aria-label={says === '' ? `Slide ${number}` : says}
@@ -117,6 +118,7 @@ export function SlideArea({ view }: Open): ReactNode {
       <div
         ref={scroller}
         className="ao-slide-scroll"
+        role="presentation"
         data-holds={holds ? 'yes' : undefined}
         onScroll={view.ask}
         onPointerDown={pointer.down}

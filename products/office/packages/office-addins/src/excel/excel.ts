@@ -79,7 +79,7 @@ export function openExcel(office?: OfficeRuntime, excel?: ExcelRuntime): Promise
     const writable = () => office.context.document.mode === 'readWrite'
     const log = approvalLog()
     let current: { readonly selection: Selection; readonly canCreate: boolean } | undefined
-    const approved = (preview: Selection) => current !== undefined && preview === current.selection
+    const approved = (preview: Selection) => preview === current?.selection
     let revision = 0
     const supports14 = office.context.requirements.isSetSupported('ExcelApi', '1.4')
     const supports19 = office.context.requirements.isSetSupported('ExcelApi', '1.9')

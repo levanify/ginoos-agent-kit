@@ -112,16 +112,15 @@ const privateStore = (key: CryptoKey, additionalData: Uint8Array<ArrayBuffer>): 
     const digest = yield* fromPromise(() => crypto.subtle.digest('SHA-256', additionalData)),
       id = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
     const first = yield* access(id)
+    const opened =
+      first === undefined
+        ? undefined
+        : yield* fromPromise(() =>
+            crypto.subtle.decrypt({ name: 'AES-GCM', iv: first.nonce, additionalData }, key, first.data),
+          )
     let current = first,
       isBroken = false,
-      text =
-        first === undefined
-          ? undefined
-          : new TextDecoder('utf-8', { fatal: true }).decode(
-              yield* fromPromise(() =>
-                crypto.subtle.decrypt({ name: 'AES-GCM', iv: first.nonce, additionalData }, key, first.data),
-              ),
-            )
+      text = opened === undefined ? undefined : new TextDecoder('utf-8', { fatal: true }).decode(opened)
     const sealed = (next: string): Work<Envelope> => {
       const nonce = crypto.getRandomValues(new Uint8Array(12)),
         algorithm = { name: 'AES-GCM', iv: nonce, additionalData }

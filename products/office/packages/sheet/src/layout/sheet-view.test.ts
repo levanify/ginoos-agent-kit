@@ -93,7 +93,7 @@ interface Seen {
   readonly size: number
 }
 function flat(instructions: readonly Instruction[], x = 0, y = 0): readonly Seen[] {
-  return instructions.flatMap((i): readonly Seen[] => {
+  const seen = (i: Instruction): readonly Seen[] => {
     const none = { of: 'of' in i ? i.of : undefined, text: '', left: x, right: x, y, colour: '', bold: false, size: 0 }
     switch (i.kind) {
       case 'clip':
@@ -127,7 +127,8 @@ function flat(instructions: readonly Instruction[], x = 0, y = 0): readonly Seen
       case 'link':
         return [{ ...none, kind: i.kind }]
     }
-  })
+  }
+  return instructions.flatMap(seen)
 }
 const usual: SheetWindow = { left: 0, top: 0, width: 480, height: 300 }
 const seen = ({ book, sheet }: Made, window = usual, metrics = new SheetMetrics(book, sheet, fonts)): readonly Seen[] =>

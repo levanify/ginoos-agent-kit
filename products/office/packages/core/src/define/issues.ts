@@ -96,13 +96,13 @@ function broken(rule: Rule, value: unknown, path: Path): Issue {
   return { kind: 'says', text: rule.message ?? usual, path, goesOn: true }
 }
 function afterRules(ast: SchemaAST.AST, value: unknown, path: Path, found: readonly Issue[]): readonly Issue[] {
-  let all = found
+  const all = [...found]
   for (const rule of rulesOf(ast)) {
     if (rule.id === 'isFinite') continue
     const isAsked = ofLength.has(rule.id)
       ? typeof value === 'string' || Array.isArray(value)
       : all.every((i) => i.goesOn)
-    if (isAsked && !rule.holds(value)) all = [...all, broken(rule, value, path)]
+    if (isAsked && !rule.holds(value)) all.push(broken(rule, value, path))
   }
   return all
 }

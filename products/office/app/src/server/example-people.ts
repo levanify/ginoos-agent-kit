@@ -38,7 +38,7 @@ export class ExamplePeople {
       const answer = yield* requested(`${this.#office}/v1/me`, { headers: { authorization: `Bearer ${key}` } })
       if (!answer.ok)
         return yield* Effect.die(new Error(`Office refused the agent: ${yield* outside(() => answer.text())}`))
-      const answered = yield* outside(() => answer.json())
+      const answered: unknown = yield* outside(() => answer.json())
       const { generation } = yield* readMe(answered)
       return { office: this.#office, key, generation }
     })

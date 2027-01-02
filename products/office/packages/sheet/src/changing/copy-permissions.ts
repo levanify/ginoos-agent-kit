@@ -47,7 +47,7 @@ export function whyNotCopyParts(
   bring: CopiedParts | undefined,
 ): WhyNot<'not_allowed'> | undefined {
   const target = book.sheet(pasted.sheet)
-  if (target === undefined || target.parts.protection === null) return undefined
+  if (target?.parts.protection == null) return undefined
   if (pasted.looks !== undefined) {
     for (const { row, column, style } of pasted.looks.cells) {
       const current = book.style(target.cell(row, column)?.style ?? inheritedStyle(target, row, column))

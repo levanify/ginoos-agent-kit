@@ -70,10 +70,10 @@ function inCall(home: Home, name: string, inputs: readonly Tree[], words: readon
     return true
   }
   if (name === 'LET' || name === 'LAMBDA') {
-    let known = words
+    const known = [...words]
     for (const [i, input] of inputs.entries()) {
       if (input.kind === 'name' && i < inputs.length - 1 && (name === 'LAMBDA' || i % 2 === 0))
-        known = [...known, input.name.toLowerCase()]
+        known.push(input.name.toLowerCase())
       else if (!givesFunction(i, known)) inTree(home, input, known)
     }
     home.take({ kind: 'function', name })

@@ -16,7 +16,6 @@ function target(id: string, frame: Frame, to: string, follow: Activate): ReactNo
   return (
     <a
       key={id}
-      role="link"
       tabIndex={0}
       aria-label={number === undefined ? to : 'Go to slide ' + number}
       href={to}

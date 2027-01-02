@@ -5,7 +5,7 @@ import { child, element, type Element } from '@office/ooxml'
 import { value } from './assembled.ts'
 import { clustered, isRound, linesOf, ruleOf, type Chart, type Wrong } from './chart.ts'
 import { kindRules } from './chart-rules.data.ts'
-import type { ChartSpec, Legend, Name, Plot, SlicePin } from './chart-spec.ts'
+import type { ChartSpec, Dots, Legend, Line, Name, Plot, SlicePin } from './chart-spec.ts'
 import { chartTitle, faint, legendAt, type House } from './defaults.ts'
 import { settled } from './derived.ts'
 import { branchesIn } from './block-tree.ts'
@@ -46,6 +46,7 @@ const styleOf = (rich: Element | undefined): Element | undefined => {
       ])
 }
 
+const withLabels = <S extends Line | Dots>(s: S, labels: S['labels']): S => ({ ...s, labels })
 export interface TextChange {
   readonly title?: Name | null | undefined
   readonly titleWords?: WordChange | undefined
@@ -102,10 +103,9 @@ export function withText(chart: Chart, change: TextChange, house: House): Chart 
           .filter((s) => !derived.has(s.number))
           .reduce<Plot>(
             (p, s) =>
-              changedSeries({ ...spec, plot: p }, s.number, (x, drawn) => ({
-                ...x,
-                labels: labelsWith(x.labels, labels, drawn, size),
-              })),
+              changedSeries({ ...spec, plot: p }, s.number, (x, drawn) =>
+                withLabels(x, labelsWith(x.labels, labels, drawn, size)),
+              ),
             plot,
           )
   const base =

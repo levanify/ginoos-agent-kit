@@ -65,7 +65,9 @@ export class FileHistory {
   }
   reach(tx: Transaction, held: HeldFile, revision: number): Effect.Effect<void, Trouble> {
     return Effect.gen({ self: this }, function* () {
-      if (revision < held.oldest) held.remember(yield* this.between(tx, held.key, revision, held.oldest))
+      if (revision >= held.oldest) return
+      const older = yield* this.between(tx, held.key, revision, held.oldest)
+      held.remember(older)
     })
   }
 }

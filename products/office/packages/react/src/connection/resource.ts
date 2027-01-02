@@ -88,9 +88,11 @@ export class Resource<T> {
         onSuccess: (value): Loaded<T> => ({ state: 'ready', value }),
         onFailure: (failure): Loaded<T> => ({ state: 'failed', failure }),
       }),
-      Effect.map((next) => {
-        if (round === this.#round) this.#answered(next)
-      }),
+      Effect.flatMap((next) =>
+        Effect.sync(() => {
+          if (round === this.#round) this.#answered(next)
+        }),
+      ),
       Effect.ensuring(Deferred.succeed(end, undefined)),
     )
     begin(asking, this.#asking)

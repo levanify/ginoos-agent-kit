@@ -288,7 +288,7 @@ export function read(
         const shown = ask.place === undefined ? entry : objectOf(doc, entry, original, pagesFor, form)
         const id = inspect === undefined ? undefined : readBlockId(entry.id)
         const p = id === undefined ? undefined : doc.find(id)
-        const fields = p === undefined || p.name !== 'w:p' ? undefined : inspect?.(p)
+        const fields = p?.name !== 'w:p' ? undefined : inspect?.(p)
         return fields === undefined || fields.length === 0 ? shown : { ...shown, wordFields: fields.map((f) => f.info) }
       }
       return {

@@ -53,6 +53,7 @@ function Opened(input: SpreadsheetEditorInput): ReactNode {
     <div
       ref={root}
       className="ao ao-sheet"
+      role="presentation"
       onKeyDown={(event) => {
         goRound(event, view.takeKeys)
       }}

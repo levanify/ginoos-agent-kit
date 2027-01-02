@@ -47,6 +47,7 @@ export function ChooseFile({
     <>
       <div
         className="ao-cells-entry"
+        role="presentation"
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault()

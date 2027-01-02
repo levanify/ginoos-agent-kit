@@ -204,15 +204,16 @@ const add = Effect.fn('add')(function* (
 ): Effect.fn.Return<Last, DatabaseTrouble> {
   const { last, isCutOff } = yield* kept.endFrom(known.number),
     highest = Math.max(last?.number ?? 0, known.number, (yield* kept.noted()) ?? 0),
-    isWhole = last !== undefined && last.number === highest
+    isWhole = last?.number === highest
   if (isWhole && taken.length === 0) return known
-  const first: Taken = {
+  const now = yield* DateTime.now,
+    first: Taken = {
       what: highest === 0 ? 'begins' : 'gap',
       organisation: '',
       about: '',
       whose: null,
       role: null,
-      at: DateTime.formatIso(yield* DateTime.now),
+      at: DateTime.formatIso(now),
     },
     entries: Entry[] = []
   for (const its of isWhole ? taken : [first, ...taken]) {

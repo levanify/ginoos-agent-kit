@@ -219,17 +219,13 @@ export class Story {
     const path = this.#parents.pathTo(top, id),
       target = path?.at(-1)
     if (path === undefined || target === undefined) throw new Error('That block is not in this document')
-    this.#put(
-      at,
-      at + 1,
-      path.reduceRight<readonly Element[]>((made, e, i) => {
-        const inner = path[i + 1],
-          seat = inner === undefined ? -1 : e.children.indexOf(inner)
-        return seat < 0
-          ? made
-          : [withChildren(e, [...e.children.slice(0, seat), ...made, ...e.children.slice(seat + 1)])]
-      }, change(target)),
-    )
+    const into = (made: readonly Element[], e: Element, i: number): readonly Element[] => {
+      const inner = path[i + 1],
+        seat = inner === undefined ? -1 : e.children.indexOf(inner)
+      return seat < 0 ? made : [withChildren(e, e.children.toSpliced(seat, 1, ...made))]
+    }
+    const made = path.reduceRight(into, change(target))
+    this.#put(at, at + 1, made)
   }
   #put(from: number, to: number, next: readonly Node[]): void {
     const before = this.#children.slice(from, to),

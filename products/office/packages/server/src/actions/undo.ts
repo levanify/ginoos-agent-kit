@@ -89,7 +89,10 @@ const mayOpenAll = Effect.fn('mayOpenAll')(function* (
   work: Work,
   files: readonly string[],
 ): Effect.fn.Return<boolean, Trouble> {
-  for (const file of new Set(files)) if (isRefusal(yield* work.about(file))) return false
+  for (const file of new Set(files)) {
+    const about = yield* work.about(file)
+    if (isRefusal(about)) return false
+  }
   return true
 })
 const gather = Effect.fn('gather')(function* (

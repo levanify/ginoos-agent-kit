@@ -49,6 +49,7 @@ export function Toolbar({ view }: Open): ReactNode {
   )
   if (look.parts.chartTab === true) {
     return (
+      // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the buttons inside take the keyboard, and the bar moves it between them
       <div data-round="bar" className="ao-bar ao-sheet-bar" role="toolbar" aria-label="Chart tab" onMouseDown={keep}>
         <HistoryControls view={view} />
         <BarGap />
@@ -68,6 +69,7 @@ export function Toolbar({ view }: Open): ReactNode {
   }
   const still = frozenRows > 0 || frozenColumns > 0
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the buttons inside take the keyboard, and the bar moves it between them
     <div data-round="bar" className="ao-bar ao-sheet-bar" role="toolbar" aria-label="Formatting" onMouseDown={keep}>
       <CurrentFilter view={view} />
       <HistoryControls view={view} />

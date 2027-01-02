@@ -192,7 +192,7 @@ describe('what defines an edit, an action and a type', () => {
     type Takes<Given, Asked> = Given extends Asked ? true : false
     type Recorded = Parameters<typeof undoWith<Writer, typeof Nothing.Type>>[1]
     const takes: readonly [
-      Takes<{}, Recorded>,
+      Takes<Record<never, never>, Recorded>,
       Takes<{ readonly wrong: 123 }, Recorded>,
       Takes<'text', Recorded>,
       Takes<{ readonly wrong: 123 }, typeof Nothing.Type>,

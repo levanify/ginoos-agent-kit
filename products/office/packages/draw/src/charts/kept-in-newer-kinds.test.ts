@@ -146,6 +146,7 @@ describe('newer charts with many rows', () => {
         const chart = opened(filesOf(shelf).xml),
           start = performance.now()
         drawChart(chart, { x: 0, y: 0, width: 480, height: 300 }, fonts, plainTheme())
+        // oxlint-disable-next-line kit/no-real-clock -- it compares two amounts of work, each measured here
         return performance.now() - start
       }
       timeOf(200)

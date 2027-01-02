@@ -63,7 +63,7 @@ function shapeOf(record: OldRecord, { outline, room }: Around, members: readonly
     atom = ofKind(all, kinds.shapeAtom)
   if (atom === undefined || atom.data.byteLength < 8) damaged('A shape has no number')
   const client = ofKind(all, kinds.clientData),
-    data = client === undefined || client.version !== 0xf ? [] : recordsIn(client),
+    data = client?.version !== 0xf ? [] : recordsIn(client),
     box = ofKind(all, kinds.textBox),
     words = box === undefined ? [] : recordsIn(box),
     reference = ofKind(words, kinds.outlineText),

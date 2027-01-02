@@ -226,9 +226,8 @@ export const outputOf = Effect.fn('outputOf')(function* <T>(response: Response, 
     return yield* new ChatFailure({
       message: `OpenAI returned HTTP ${response.status}. ${response.status === 429 ? 'Check the API usage limit or try again later.' : response.status === 401 ? 'Check the server API key and project region.' : 'Please try again.'}`,
     })
-  const answer = yield* Schema.decodeUnknownEffect(Answer)(yield* outside(() => response.json())).pipe(
-    Effect.mapError(unusable),
-  )
+  const sent: unknown = yield* outside(() => response.json())
+  const answer = yield* Schema.decodeUnknownEffect(Answer)(sent).pipe(Effect.mapError(unusable))
   const output = answer.output
     .find((item) => item.type === 'message')
     ?.content?.find((part) => part.type === 'output_text')?.text

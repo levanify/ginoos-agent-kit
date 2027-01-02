@@ -48,9 +48,12 @@ const localSecret = Effect.fn('localSecret')(function* (folder: string) {
 const start = Effect.gen(function* () {
   const here = yield* environment,
     providers = yield* artifactProviders(here)
+  const keyInFile = Effect.map(
+    outside(() => readFile('.env', 'utf8')),
+    (text) => parseEnv(text)['OPENAI_API_KEY'],
+  )
   const folder = `${localFolder()}chat`,
-    openAIKey =
-      filledIn(here, 'OPENAI_API_KEY') ?? parseEnv(yield* outside(() => readFile('.env', 'utf8')))['OPENAI_API_KEY']
+    openAIKey = filledIn(here, 'OPENAI_API_KEY') ?? (yield* keyInFile)
   if (openAIKey === undefined || openAIKey.trim() === '')
     return yield* Effect.die(new Error('Set OPENAI_API_KEY in the project .env file'))
   yield* outside(() => mkdir(folder, { recursive: true, mode: 0o700 }))

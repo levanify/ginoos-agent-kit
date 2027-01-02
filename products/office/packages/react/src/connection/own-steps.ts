@@ -83,7 +83,7 @@ export class OwnSteps {
   readonly undo = (): Promise<void> => this.#undo(this.#done.at(-1))
   undoFor(scope: string): (() => Promise<void>) | undefined {
     const step = this.#done.findLast((s) => s.scope === scope)
-    if (step === undefined || step.change === undefined || this.#running > 0) return undefined
+    if (step?.change === undefined || this.#running > 0) return undefined
     const saved = step.change
     return () =>
       this.#running === 0 && this.#done.includes(step) && step.change === saved ? this.#undo(step) : Promise.resolve()

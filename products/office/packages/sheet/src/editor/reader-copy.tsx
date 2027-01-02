@@ -7,11 +7,42 @@ import type { Spot } from './states/choosing.ts'
 export const cellId = (id: string, { row, column }: Spot): string => `${id}-r${row}c${column}`
 export function ReaderCopy({ view, id }: { readonly view: SheetView; readonly id: string }): ReactNode {
   const { sheet, rows, columns, rowCount, columnCount, says } = usePart(view.followers, 'read', () => view.read.now)
-  return <div className="ao-unseen">
-    <table role="grid" id={`${id}-cells`} aria-label={sheet} aria-rowcount={rowCount} aria-colcount={columnCount}>
-      <thead><tr><td />{columns.map((column) => <th key={column} scope="col" aria-colindex={column}>{columnLetters(column)}</th>)}</tr></thead>
-      <tbody>{rows.map(({ row, cells }) => <tr key={row} aria-rowindex={row}><th scope="row">{row}</th>{cells.map(({ column, text, chosen }) => <td key={column} role="gridcell" id={cellId(id, { row, column })} aria-colindex={column} aria-selected={chosen}>{text}</td>)}</tr>)}</tbody>
-    </table>
-    <p role="status">{says}</p>
-  </div>
+  return (
+    <div className="ao-unseen">
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role -- a grid of ARIA is a table with cells that can be chosen */}
+      <table role="grid" id={`${id}-cells`} aria-label={sheet} aria-rowcount={rowCount} aria-colcount={columnCount}>
+        <thead>
+          <tr>
+            {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the empty corner above the numbers of the rows says nothing */}
+            <td />
+            {columns.map((column) => (
+              <th key={column} scope="col" aria-colindex={column}>
+                {columnLetters(column)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ row, cells }) => (
+            <tr key={row} aria-rowindex={row}>
+              <th scope="row">{row}</th>
+              {cells.map(({ column, text, chosen }) => (
+                <td
+                  key={column}
+                  // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- our browser tools find a cell by this role
+                  role="gridcell"
+                  id={cellId(id, { row, column })}
+                  aria-colindex={column}
+                  aria-selected={chosen}
+                >
+                  {text}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p role="status">{says}</p>
+    </div>
+  )
 }

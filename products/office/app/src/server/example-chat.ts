@@ -63,7 +63,8 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
     })
   const chat = (request: IncomingMessage, response: ServerResponse) =>
     Effect.gen(function* () {
-      const asked = readAs(Schema.fromJsonString(Asked), yield* outside(() => text(request)))
+      const sent = yield* outside(() => text(request)),
+        asked = readAs(Schema.fromJsonString(Asked), sent)
       if (Result.isFailure(asked) || asked.success.text.trim() === '') {
         response.writeHead(400).end()
         return
@@ -131,17 +132,15 @@ export const startExampleChat = Effect.fn('startExampleChat')(function* ({
         response.writeHead(403).end()
         return
       }
-      if (own && pathname === '/office-token')
-        response
-          .writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' })
-          .end(yield* people.tokenFor(person))
-      else if (own && pathname === '/chat') yield* chat(request, response)
+      if (own && pathname === '/office-token') {
+        const token = yield* people.tokenFor(person)
+        response.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end(token)
+      } else if (own && pathname === '/chat') yield* chat(request, response)
       else if (request.method === 'GET' && pathname === '/') yield* page(response)
-      else if (request.method === 'GET' && pathname.startsWith('/assets/'))
-        response
-          .writeHead(200, { 'content-type': kinds[extname(pathname)] ?? 'application/octet-stream' })
-          .end(yield* outside(() => readFile(join(folder, 'assets', basename(pathname)))))
-      else response.writeHead(404).end()
+      else if (request.method === 'GET' && pathname.startsWith('/assets/')) {
+        const file = yield* outside(() => readFile(join(folder, 'assets', basename(pathname))))
+        response.writeHead(200, { 'content-type': kinds[extname(pathname)] ?? 'application/octet-stream' }).end(file)
+      } else response.writeHead(404).end()
     })
   const server = createServer((request, response) => {
     begin(

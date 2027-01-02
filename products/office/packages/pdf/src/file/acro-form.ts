@@ -57,7 +57,7 @@ function control(
     return unsupported()
   if (data.has('/P') && data.get('/P') !== sheet.id) return invalid()
   const coords = list(data.get('/Rect'))
-  if (coords === undefined || coords.length !== 4) return invalid()
+  if (coords?.length !== 4) return invalid()
   const [left, bottom, right, top] = coords
   if (
     typeof left !== 'number' ||
@@ -175,7 +175,7 @@ function terminal(
     if (value !== '' && index < 0) return invalid()
     if (data.has('/I')) {
       const indices = list(data.get('/I'))
-      if (!indices || indices.length !== 1 || indices[0] !== index) return invalid()
+      if (indices?.length !== 1 || indices[0] !== index) return invalid()
     }
   }
   if (!button && typeof value === 'string' && widgets.some((w) => sizeFor(w, value) < 6)) return unsupported()

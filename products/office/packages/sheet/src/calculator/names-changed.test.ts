@@ -79,13 +79,11 @@ describe('names and sheets that change', () => {
         Step_0: '=S!$A$1',
         ...Object.fromEntries(steps.map((i) => [`Step_${i}`, `=(Step_${i - 1}+Step_${i - 1}+Step_${i - 1})/3`])),
       },
-      started = performance.now(),
       made = worked({ A1: 2, B1: '=IF(A1>100,Step_24,Step_3)' }, { names })
     expect(made.value('B1')).toBe(2)
     made.type({ A1: 7 })
     expect(made.value('B1')).toBe(7)
-    expect(performance.now() - started).toBeLessThan(5_000)
-  })
+  }, 5_000)
   it('N02 gives the same as working out everything, through random changes of names, sheets and cells', () => {
     const names = ['One', 'Two', 'Three'],
       addresses = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'C1', 'C2'],

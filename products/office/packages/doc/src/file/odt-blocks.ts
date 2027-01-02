@@ -49,9 +49,7 @@ export class OdtBlocks {
   }
   static firstMaster(body: Element, scope: OdtScope): string | undefined {
     const first = elementsOf(body).find((e) => ['text:p', 'text:h', 'table:table', 'text:list'].includes(e.name))
-    return first === undefined || !first.name.startsWith('text:')
-      ? undefined
-      : scope.paragraph(first.attributes['text:style-name']).master
+    return !first?.name.startsWith('text:') ? undefined : scope.paragraph(first.attributes['text:style-name']).master
   }
   read(parent: Element): readonly Element[] {
     return this.#many(elementsOf(parent), undefined, this.#host.room)

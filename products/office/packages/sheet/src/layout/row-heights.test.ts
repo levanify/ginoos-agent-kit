@@ -162,6 +162,8 @@ it('S05 rows keep the right height through every kind of change, as if they were
 })
 
 it('S05 N15 one change in a sheet of 200,000 rows measures one row', () => {
+  // oxlint-disable-next-line kit/no-real-clock -- it compares two amounts of work, each measured here
+  const passedSince = (start: number): number => performance.now() - start
   const { sheet, put, metrics, fresh } = made(200_000),
     before = metrics.rows,
     took: number[] = []
@@ -170,13 +172,13 @@ it('S05 N15 one change in a sheet of 200,000 rows measures one row', () => {
     put(150_000 + i, i)
     metrics.changed()
     const { used } = sheet
-    took.push(performance.now() - start)
+    took.push(passedSince(start))
     expect(used.rows).toBe(200_000)
   }
   const middle = took.toSorted((a, b) => a - b)[10] ?? 0,
     start = performance.now()
   fresh()
-  const whole = performance.now() - start
+  const whole = passedSince(start)
   expect(sheet.filledRows.size).toBe(200_000)
   expect(metrics.rows).toBe(before)
   expect(middle * 10).toBeLessThan(whole)

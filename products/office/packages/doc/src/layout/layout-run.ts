@@ -230,8 +230,7 @@ export class LayoutRun {
       kept = all.get(key)
     if (all !== known) edges.set(nodes, all)
     if (
-      kept !== undefined &&
-      kept.formatting === formatting &&
+      kept?.formatting === formatting &&
       kept.rules === rules &&
       kept.labels === labels &&
       kept.resources === resources

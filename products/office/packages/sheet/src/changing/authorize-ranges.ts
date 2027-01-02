@@ -64,7 +64,7 @@ export function authorizeRanges(
   for (const sheet of book.sheets) {
     const rules = sheet.parts.rangePolicies
     if (rules === undefined || rules.length === 0) continue
-    if (principal === undefined || !principal.member(principal.person)) return denied()
+    if (!principal?.member(principal.person)) return denied()
     if (
       change.kind === 'edit' &&
       change.edit === 'copySheet' &&

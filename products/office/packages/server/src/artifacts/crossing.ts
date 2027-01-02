@@ -63,7 +63,7 @@ export const unconfirmed = Effect.fn('unconfirmed')(function* (
   const out: Crossing[] = []
   for (const [id, { source, names, people: their }] of by) {
     const its = yield* work.tx.one(artifact.one, { id: source })
-    if (its === undefined || its.role === null)
+    if (its?.role == null)
       return refuse(
         'not_allowed',
         'This shows a number from a file that you cannot open. Somebody who can open it has to do this',

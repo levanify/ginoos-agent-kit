@@ -32,11 +32,9 @@ export class TableLook {
     this.#size = size
     this.#parts = new TableParts(table, size, work.doc.formatting)
     this.#own = readBorders(sheet.theme, child(settings, 'w:tblBorders'))
-    this.#margin = this.#parts.layers.reduce(
-      (m, l) => ({ ...m, ...readEdges(child(l.table, 'w:tblCellMar')) }),
-      usualMargin,
-    )
-    this.#margin = { ...this.#margin, ...readEdges(child(settings, 'w:tblCellMar')) }
+    const margin = { ...usualMargin }
+    for (const layer of this.#parts.layers) Object.assign(margin, readEdges(child(layer.table, 'w:tblCellMar')))
+    this.#margin = Object.assign(margin, readEdges(child(settings, 'w:tblCellMar')))
   }
   get margin(): Edges<number> {
     return this.#margin
@@ -64,26 +62,26 @@ export class TableLook {
     const { sheet } = this.#work.doc.formatting,
       { theme } = sheet,
       own = child(seat.cell, 'w:tcPr'),
-      layers = this.#parts.over(seat)
-    let lines: Partial<Edges<Line | undefined>> = {},
-      fill: string | undefined,
-      vertical = 'top',
-      margin = this.#margin
+      layers = this.#parts.over(seat),
+      lines: Partial<Edges<Line | undefined>> = {},
+      margin = { ...this.#margin }
+    let fill: string | undefined,
+      vertical = 'top'
     for (const { part, table, cell } of layers) {
-      lines = {
-        ...lines,
-        ...this.#edges(readBorders(theme, child(table, 'w:tblBorders')), part, seat, deep),
-        ...this.#edges(readBorders(theme, child(cell, 'w:tcBorders')), part, seat, deep),
-      }
+      Object.assign(
+        lines,
+        this.#edges(readBorders(theme, child(table, 'w:tblBorders')), part, seat, deep),
+        this.#edges(readBorders(theme, child(cell, 'w:tcBorders')), part, seat, deep),
+      )
       const shade = child(cell, 'w:shd')
       if (shade !== undefined)
         fill = colourIn(theme, shade, 'fill') ?? (shade.attributes['w:fill'] === 'auto' ? undefined : fill)
       vertical = valueOf(cell, 'w:vAlign') ?? vertical
-      margin = { ...margin, ...readEdges(child(cell, 'w:tcMar')) }
+      Object.assign(margin, readEdges(child(cell, 'w:tcMar')))
     }
     const shade = child(own, 'w:shd'),
       mine = readBorders(theme, child(own, 'w:tcBorders'))
-    lines = { ...lines, ...this.#edges(this.#own, 'wholeTable', seat, deep), ...mine }
+    Object.assign(lines, this.#edges(this.#own, 'wholeTable', seat, deep), mine)
     if (shade !== undefined) fill = colourIn(theme, shade, 'fill')
     return {
       lines: { top: lines.top, left: lines.left, bottom: lines.bottom, right: lines.right },

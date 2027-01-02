@@ -36,6 +36,15 @@ const wrapping: ReadonlySet<string> = new Set([
 ])
 const emptyParagraph = (): Element => element('w:p')
 const isEmpty = (look: object): boolean => Object.keys(look).length === 0
+const edgesOf = (widths: readonly number[]): readonly number[] => {
+  const edges = [0]
+  let reach = 0
+  for (const width of widths) {
+    reach += width
+    edges.push(reach)
+  }
+  return edges
+}
 const clean = (text: string): string => text.replaceAll(/[^\P{Cc}\t]/gu, ' ')
 
 export class StoryWriter {
@@ -282,7 +291,7 @@ export class StoryWriter {
       seats = rows.map(seatsOf),
       count = columnCount(table),
       widths = columnWidths(table, count, room, seats),
-      edges = widths.reduce<readonly number[]>((all, width) => [...all, (all.at(-1) ?? 0) + width], [0]),
+      edges = edgesOf(widths),
       look = new TableLook(table, { rows: rows.length, columns: count }, { doc: { formatting } }),
       indent = child(child(table, 'w:tblPr'), 'w:tblInd'),
       left =

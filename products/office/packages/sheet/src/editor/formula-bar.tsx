@@ -95,7 +95,7 @@ export function FormulaBar({ view }: Open): ReactNode {
   return (
     <div data-round="bar" className="ao-formula-bar">
       <NameBox view={view} />
-      <div className="ao-formula-keys" onMouseDown={keep}>
+      <div className="ao-formula-keys" role="presentation" onMouseDown={keep}>
         {field === undefined ? (
           <IconPress
             says="Functions"
@@ -128,6 +128,7 @@ export function FormulaBar({ view }: Open): ReactNode {
       <div className="ao-formula-room">
         <div
           className="ao-formula"
+          role="presentation"
           data-typing={field === undefined ? 'no' : field.place === 'bar' ? 'here' : 'cell'}
           onMouseDown={look.canEdit ? begin : undefined}
         >

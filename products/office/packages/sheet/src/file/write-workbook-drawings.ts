@@ -169,7 +169,7 @@ export class WorkbookDrawings {
   #freshCaches(part: string): void {
     const raw = this.#out.text(part),
       text = raw === undefined ? undefined : canonicalXml(raw)
-    if (text === undefined || !text.includes('Cache>')) return
+    if (!text?.includes('Cache>')) return
     const tree = readXml(text),
       onlyVisible = plotsOnlyVisible(tree),
       next = refreshed(tree, {

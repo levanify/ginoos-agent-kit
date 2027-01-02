@@ -93,8 +93,9 @@ export const migrate = Effect.fn('migrate')(function* (
         readDone((yield* client.query('select name, print from migration')).rows).map((d) => [d.name, d.print]),
       )
       const folder = folderOf(),
+        names = yield* ownMigrations(),
         own = yield* Effect.forEach(
-          yield* ownMigrations(),
+          names,
           (name) =>
             Effect.gen(function* () {
               const text = yield* onDisk(() => readFile(`${folder}${name}`, 'utf8'))

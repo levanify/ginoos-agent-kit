@@ -122,12 +122,11 @@ export const doneWith = Effect.fn('doneWith')(function* (
       ...also,
       ...notes,
     ].slice(0, mostNotes)
-  const { dependents: others } = dependentsSaid(
-      yield* everyDependent(
-        work,
-        all.filter((m) => m.opened.draft === undefined).map((m) => m.opened.held),
-      ),
+  const dependents = yield* everyDependent(
+      work,
+      all.filter((m) => m.opened.draft === undefined).map((m) => m.opened.held),
     ),
+    { dependents: others } = dependentsSaid(dependents),
     whole: Answer['body'] = {
       ...body,
       ...(moved === undefined ? {} : { moved }),

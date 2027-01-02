@@ -253,7 +253,7 @@ export class Settings {
               : [
                   {
                     on: file.workspace_id,
-                    from: space === undefined || space.role === null ? 'its workspace' : space.name,
+                    from: space?.role == null ? 'its workspace' : space.name,
                   },
                 ]),
           ]

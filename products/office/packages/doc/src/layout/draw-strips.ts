@@ -87,13 +87,16 @@ interface Filling {
   readonly width: number
   readonly fill: string | undefined
 }
-const fillsOf = ({ cells }: RowStrip): readonly Filling[] =>
-  cells.reduce<readonly Filling[]>((out, { x, width, fill }) => {
+function fillsOf({ cells }: RowStrip): readonly Filling[] {
+  const out: Filling[] = []
+  for (const { x, width, fill } of cells) {
     const last = out.at(-1)
-    return last !== undefined && last.fill === fill && Math.abs(last.x + last.width - x) < 0.01
-      ? [...out.slice(0, -1), { ...last, width: last.width + width }]
-      : [...out, { x, width, fill }]
-  }, [])
+    if (last !== undefined && last.fill === fill && Math.abs(last.x + last.width - x) < 0.01)
+      out.splice(-1, 1, { x: last.x, width: last.width + width, fill })
+    else out.push({ x, width, fill })
+  }
+  return out
+}
 function drawRow(strip: RowStrip, x: number, y: number, next: Strip | undefined): readonly Instruction[] {
   const below = next?.kind !== 'row' || next.table !== strip.table
   return [

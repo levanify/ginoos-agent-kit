@@ -100,7 +100,7 @@ function labelFault(labels: Labels | undefined, rule: KindRule, keys: ReadonlySe
     return bad(
       `Labels cannot stand ${labels.place.replace('_', ' ')} in this kind of chart${rule.places.length === 0 ? '' : `. They can stand: ${rule.places.join(', ')}`}`,
     )
-  if (labels.format !== undefined && labels.format.code === '') return bad('A number format cannot be blank')
+  if (labels.format?.code === '') return bad('A number format cannot be blank')
   if (new Set(labels.points.map((p) => p.key)).size < labels.points.length) return bad('One point has two labels')
   if (labels.points.some((p) => !keys.has(p.key))) return bad('A label belongs to a point that is not there')
   for (const p of labels.points) {
@@ -172,7 +172,7 @@ function axisFault(axis: Axis, where: string): Refusal<Wrong> | undefined {
     return refuse('bad_limits', 'On a log scale, both limits have to be above zero')
   if ((axis.every !== undefined && axis.every <= 0) || (axis.minorEvery !== undefined && axis.minorEvery <= 0))
     return refuse('bad_limits', 'The step of an axis has to be above zero')
-  if (axis.format !== undefined && axis.format.code === '') return bad('A number format cannot be blank')
+  if (axis.format?.code === '') return bad('A number format cannot be blank')
   if (axis.unit !== undefined && axis.unit.size <= 0) return bad('The unit of an axis has to be above zero')
   if (axis.kind !== 'numbers' && (log !== undefined || axis.unit !== undefined))
     return bad('Only an axis with numbers has a log scale or a unit')

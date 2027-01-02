@@ -57,8 +57,12 @@ export const listenOn = (
         return
       }
       const request = requestFrom(incoming, outgoing, limits.bytes.upload)
-      if (request === undefined) only(outgoing, 400)
-      else yield* sendBack(yield* answerOf(() => answer(request, incoming.socket.remoteAddress ?? '')), outgoing)
+      if (request === undefined) {
+        only(outgoing, 400)
+        return
+      }
+      const response = yield* answerOf(() => answer(request, incoming.socket.remoteAddress ?? ''))
+      yield* sendBack(response, outgoing)
     })
     const server = createServer(
       {

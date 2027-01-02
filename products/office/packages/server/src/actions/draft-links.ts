@@ -93,7 +93,7 @@ export const draftLinks = Effect.fn('draftLinks')(function* (
     )
       continue
     const its = yield* work.tx.one(artifact.one, { id: source })
-    if (its === undefined || its.role === null || (its.restricted && its.role < 4))
+    if (its?.role == null || (its.restricted && its.role < 4))
       return refuse(
         'not_allowed',
         `The draft shows a number at ${shownAt} from a file whose owner has to agree to this`,
