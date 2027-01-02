@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeStream } from "node:stream/web";
 import { Data, Duration, Effect, FiberSet } from "effect";
+import { LONGEST_IDLE } from "./underway.ts";
 
 /** The address cannot be listened on, such as a port that another program has. */
 export class CannotListen extends Data.TaggedError("CannotListen")<{ readonly cause: unknown }> {}
@@ -23,11 +24,6 @@ export interface WebServerOptions {
   readonly longestRequest?: Duration.Input | undefined;
 }
 
-/**
- * Longer than a load balancer keeps an idle connection (240 s on Azure, and in infra/aws of Sites). With the 5 seconds of
- * Node it now and then sends a request on one that we are closing, and answers 502.
- */
-const IDLE = Duration.seconds(250);
 const REQUEST = Duration.minutes(5);
 
 /** It does not listen yet. `run` starts the answer to each request, which never fails. */
@@ -38,7 +34,7 @@ export const webServer = <E, R>(
 ): Server => {
   const limits = {
     requestTimeout: Duration.toMillis(options.longestRequest ?? REQUEST),
-    keepAliveTimeout: Duration.toMillis(IDLE),
+    keepAliveTimeout: Duration.toMillis(LONGEST_IDLE),
   };
   return createServer(limits, (incoming, outgoing) => {
     run(answer(handler, options, incoming, outgoing));
