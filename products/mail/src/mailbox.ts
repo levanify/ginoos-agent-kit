@@ -20,12 +20,11 @@ import {
   newAccount,
   publicAccount,
   same,
-  summary,
   verified,
   type Who,
 } from "./accounts.ts";
 import { checkFiles } from "./content.ts";
-import { demoDraft, demoUpdate } from "./demo.ts";
+import { demo } from "./demo.ts";
 import * as failures from "./failures.ts";
 import { gmail } from "./gmail.ts";
 import { graph } from "./graph.ts";
@@ -37,10 +36,9 @@ import {
   MessageId,
   type SendKey,
 } from "./inputs.ts";
-import { renewWatch, unsubscribe } from "./notifications.ts";
+import { unsubscribe } from "./notifications.ts";
 import { Outside } from "./outside.ts";
 import { type Mailbox, Remotes, type Trouble } from "./remote.ts";
-import { mentions } from "./search.ts";
 import { Setup } from "./setup.ts";
 import { Store } from "./store.ts";
 import type { Detail, Grant, Local, Submission, Summary } from "./stored.ts";
@@ -61,7 +59,6 @@ type Named = { readonly draftId: DraftId; readonly revision: string };
 /** For what else works with a mailbox to end, such as a first sync. */
 const longestWait = "1 minute";
 const newAccountId = Effect.map(Effect.sync(randomUUID), (id) => AccountId.make(id));
-const newMessage = Effect.map(Effect.sync(randomUUID), (id) => MessageId.make(id));
 
 export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mailbox/Mailboxes", {
   make: Effect.gen(function* () {
@@ -95,7 +92,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
         return yield* Effect.raceFirst(inside, tooLate);
       });
     const mailbox = (a: Local): Effect.Effect<Mailbox> =>
-      Effect.map(remotes.of(a), a.provider === "gmail" ? gmail : graph);
+      Effect.map(remotes.of(a), a.demo ? demo : a.provider === "gmail" ? gmail : graph);
 
     /** Stores a mailbox, or its new access when the person already has it for that organization. */
     const attach: Attach = Effect.fn("Mailboxes.attach")(function* (who, provider, found) {
@@ -120,15 +117,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
       return yield* Effect.catchTag(again, "Missing", () => attach(who, provider, found));
     });
 
-    const findIn = Effect.fn("Mailboxes.findIn")(function* (a: Local, term: string) {
-      if (a.demo) {
-        const items = (yield* store.all(a)).filter((m) => mentions(m, term));
-        return { items: items.map(summary), partial: false };
-      }
-      const found = yield* (yield* mailbox(a)).find(term);
-      for (const m of found.items) yield* store.put(a, m);
-      return found;
-    });
+    const findIn = (a: Local, term: string) => Effect.flatMap(mailbox(a), (box) => box.find(term));
     /** Asks the providers. An account that cannot answer is named, and holds up no other. */
     const find = Effect.fn("Mailboxes.find")(function* (
       who: Who,
@@ -159,7 +148,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
     /** Looks at the provider how a send ended. Never sends again. */
     const reconcile = Effect.fn("Mailboxes.reconcile")(function* (a: Local, s: Submission) {
       const id = s.messageId ?? (a.provider === "outlook" ? MessageId.make(s.draftId) : undefined);
-      if (a.demo || !isOpen(s) || !id) return s;
+      if (!isOpen(s) || !id) return s;
       const look = Effect.gen(function* () {
         const row = yield* (yield* mailbox(a)).metadata(id);
         if (row.folder !== "sent" && !(a.provider === "gmail" && row.tags.includes("SENT")))
@@ -178,13 +167,10 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
       const began = yield* Clock.currentTimeMillis;
       if (isPaused(a, began)) return yield* failures.coolingDown();
       const work = Effect.gen(function* () {
-        if (a.demo) return;
         const box = yield* mailbox(a);
         yield* box.sync;
         for (const s of (yield* store.pending(a)).slice(0, 5)) yield* reconcile(a, s);
-        // Without notifications the mail comes a minute later, and the account says so.
-        const watched = yield* Effect.result(renewWatch(box.remote));
-        a.pushError = Result.isFailure(watched);
+        yield* box.watch;
       });
       yield* work.pipe(
         Effect.onExit((exit) => {
@@ -215,7 +201,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
     });
 
     const open = Effect.fn("Mailboxes.open")(function* (a: Local, id: MessageId) {
-      const m = a.demo ? yield* store.whole(a, id) : yield* (yield* mailbox(a)).open(id);
+      const m = yield* (yield* mailbox(a)).open(id);
       yield* store.put(a, m);
       return m;
     });
@@ -225,9 +211,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
       id: DraftId,
       revision?: string,
     ) {
-      const current = a.demo
-        ? yield* store.whole(a, MessageId.make(id))
-        : yield* (yield* mailbox(a)).draft(id);
+      const current = yield* (yield* mailbox(a)).draft(id);
       const isTheSame = current.draftId === id && current.revision === revision;
       return isTheSame ? current : yield* failures.draftChanged();
     });
@@ -238,8 +222,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
       const prior = d.draftId ? yield* checkDraft(a, d.draftId, d.revision) : undefined;
       const parent = !prior && d.parent ? yield* open(a, d.parent) : undefined;
       const { save: write, remote } = yield* mailbox(a);
-      const made = a.demo ? demoDraft(a, d, parent, prior) : write(d, parent, prior);
-      const saved = yield* Effect.result(made);
+      const saved = yield* Effect.result(write(d, parent, prior));
       if (Result.isFailure(saved))
         return yield* (yield* remote.touched) ? failures.saveUnclear() : Effect.fail(saved.failure);
       const m = saved.success;
@@ -272,24 +255,6 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
       yield* store.record(a, after);
       return after;
     }, Effect.uninterruptible);
-    const sendSample = Effect.fn("Mailboxes.sendSample")(function* (
-      a: Local,
-      s: Submission,
-      current: Detail,
-    ) {
-      const id = yield* newMessage,
-        date = yield* Clock.currentTimeMillis;
-      const after: Submission = { ...s, messageId: id, state: "sent" };
-      yield* store.reserve(a, s);
-      yield* store.transaction(
-        Effect.gen(function* () {
-          yield* store.drop(a, current.id);
-          yield* store.put(a, { ...current, id, date, draftId: undefined, folder: "sent" });
-          yield* store.record(a, after);
-        }),
-      );
-      return after;
-    });
     const submit = Effect.fn("Mailboxes.submit")(function* (
       a: Local,
       key: SendKey,
@@ -314,7 +279,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
         at,
         subject: current.subject,
       };
-      const answered = yield* a.demo ? sendSample(a, s, current) : sendOnce(a, s, current);
+      const answered = yield* sendOnce(a, s, current);
       return yield* reconcile(a, answered);
     });
     const status = Effect.fn("Mailboxes.status")(function* (a: Local, key: SendKey) {
@@ -331,7 +296,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
         x = asked;
       const box = yield* mailbox(a);
       if (x.type === "undo") {
-        if (!a.demo) m = yield* box.metadata(m.id);
+        m = yield* box.metadata(m.id);
         if (m.folder !== x.folder) return yield* failures.movedThere();
         x = { type: "restore" };
       }
@@ -339,10 +304,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
       const known = (wanted: string, isMove: boolean) =>
         a.collections.some((c) => c.id === wanted && (c.kind === "folder") === isMove);
       if ("id" in x && !known(x.id, x.type === "move")) return yield* failures.missing();
-      const change = x;
-      const changed = yield* a.demo
-        ? Effect.map(store.get(a, m.id), (kept) => demoUpdate(kept, change))
-        : box.update(m, change);
+      const changed = yield* box.update(m, x);
       if (changed.id !== m.id) yield* store.drop(a, m.id);
       yield* store.put(a, changed);
     });
@@ -365,10 +327,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
     );
 
     const thread = Effect.fn("Mailboxes.thread")(function* (a: Local, id: string) {
-      const rows = a.demo
-        ? (yield* store.list(a)).filter((m) => m.thread === id)
-        : yield* (yield* mailbox(a)).thread(id);
-      if (!a.demo) for (const m of rows) yield* store.put(a, m);
+      const rows = yield* (yield* mailbox(a)).thread(id);
       return rows.sort((x, y) => x.date - y.date);
     });
     const discard = Effect.fn("Mailboxes.discard")(function* (
@@ -376,12 +335,12 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
       { draftId, revision }: Named,
     ) {
       const m = yield* checkDraft(a, draftId, revision);
-      if (!a.demo) yield* (yield* mailbox(a)).discard(draftId);
+      yield* (yield* mailbox(a)).discard(draftId);
       yield* store.drop(a, m.id);
     });
     const disconnect = Effect.fn("Mailboxes.disconnect")(function* (a: Local) {
       // What the provider still sends ends by itself, and nobody hears it.
-      if (!a.demo) yield* Effect.result(unsubscribe((yield* mailbox(a)).remote));
+      yield* Effect.result(unsubscribe((yield* mailbox(a)).remote));
       yield* store.remove(a);
       if (a.provider !== "gmail" || !a.grant) return;
       const body = new URLSearchParams({ token: Redacted.value(a.grant.refresh) });

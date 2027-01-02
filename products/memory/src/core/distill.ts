@@ -18,7 +18,7 @@ import { FactKind, MAX_FACT_CHARS, TRUST } from "../types.js";
 import { heard, wordPrefix } from "./access.js";
 import { whose as whoseIs } from "./connections.js";
 import { admin, asUser, oneWriter, query } from "./db.js";
-import { closeFacts, insertFact, saidAgain } from "./facts.js";
+import { closeFacts, insertFact, reviewed, saidAgain } from "./facts.js";
 import { drawnIsGone } from "./gone.js";
 import type { Completion, Distils, Usage } from "./models.js";
 import { mutedIn } from "./muting.js";
@@ -501,10 +501,7 @@ const keep = Effect.fnUntraced(function* (
     "update events set distilled_at = now() where user_id = $1 and id = any($2::text[])",
     [userId, eventIds],
   );
-  yield* query(
-    "update facts set reviewed_at = now() where user_id = $1 and id = any($2::text[]) and reviewed_at is null",
-    [userId, knownIds],
-  );
+  yield* reviewed(userId, knownIds);
   return { events: eventIds.length, facts: added };
 });
 

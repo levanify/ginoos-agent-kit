@@ -12,6 +12,13 @@
     "**/*.data.*",
     "public/**"
   ],
+  "settings": {
+    "jsx-a11y": {
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
   "overrides": [
     {
       "files": [".vitepress/**", "examples/**", "scripts/**"],

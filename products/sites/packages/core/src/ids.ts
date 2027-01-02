@@ -15,6 +15,13 @@ function random(length: number): string {
 /** `site_k3v9…`: 20 characters of 36, about 103 bits. */
 export const newId = (prefix: string) => `${prefix}_${random(20)}`;
 
+/** As long as the others, and the same each time for the same parts. */
+export const idFrom = (prefix: string, parts: readonly string[]) =>
+  Effect.map(
+    hashBytes(new TextEncoder().encode(JSON.stringify(parts))),
+    (hash) => `${prefix}_${hash.slice(0, 32)}`,
+  );
+
 /** For links, codes and keys. About 206 bits. */
 export const newToken = (prefix: string) => `${prefix}_${random(40)}`;
 

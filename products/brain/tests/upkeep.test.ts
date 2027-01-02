@@ -136,6 +136,20 @@ it("a store that is silent is not asked for every file of a brain in turn", asyn
   });
   expect(store.asked.length).toBeLessThanOrEqual(8);
 });
+it("a model that never answers about one brain holds up no other", async () => {
+  await brainWith("a note");
+  const other = await brainWith("a note");
+  let asked = 0;
+  // Of the brain that came first.
+  models.organiser = {
+    name: "slow",
+    complete: (input) => (asked++ ? model.complete(input) : silent()),
+  };
+  start();
+  await until("the other brain is organised", isTended(other.id));
+  // And not because the model was given up, which takes ten minutes.
+  expect(log.filter((line) => line.includes("did not answer"))).toEqual([]);
+});
 it.each<[string, () => Promise<never>]>([
   ["a model that is down", () => Promise.reject(new Error("fetch failed"))],
   ["a model that never answers", silent],

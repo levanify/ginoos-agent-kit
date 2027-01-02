@@ -11,7 +11,7 @@ const ALL = "office,sites,tables,whiteboard,brain,memory,video,kanban,crm,harnes
 /** One product after the other, because several start and stop at the same time. */
 const sorted = (lines: string[]) => [...lines].sort();
 
-test("every program gets the settings of the released version, and nothing of others", (t) => {
+test("every program gets the settings of the released version, and nothing of others", async (t) => {
   const setup = pretendSetup(t);
   setup.put(
     "kit/.env",
@@ -21,7 +21,11 @@ test("every program gets the settings of the released version, and nothing of ot
     ...setup.first(ALL),
     ...["--app", "Shop=http://localhost:3000", "--app-env", "shop/.env", "--background"],
   );
-  assert.equal(status, 0, stderr);
+  assert.equal(status, 0, stdout + stderr);
+  // The command does not wait for Doc Parser, which takes as long as it takes. After it, only the log has this.
+  const parser = "Doc Parser is started.";
+  await setup.says(parser);
+  const says = stdout.includes(parser) ? stdout : `${stdout}${parser}\n`;
   const given = setup.given();
   assert.equal(JSON.stringify(given).includes("not for a product"), false);
   const path = `${join(setup.home, "bin")}:${process.env.PATH}`;
@@ -32,8 +36,8 @@ test("every program gets the settings of the released version, and nothing of ot
   sameAsReleased("programs", JSON.parse(setup.named(JSON.stringify(given))));
   sameAsReleased("start", {
     stderr,
-    // They are ready in any order, and Doc Parser takes as long as it takes.
-    says: sorted(setup.named(stdout).split("\n")),
+    // They are ready in any order.
+    says: sorted(setup.named(says).split("\n")),
     docker: sorted(setup.named(setup.read("docker")).split("\n")),
   });
   for (const secret of readdirSync(join(setup.at, ".agent-kit/secrets"))) {

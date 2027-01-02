@@ -115,6 +115,47 @@ test("a renderer that does not end when it is told to does not keep the encoder 
   );
 });
 
+test("a film that does not go on any more fails, and a slow one does not", async (t) => {
+  const video = { ...input, id: "v", revision: 1, updated: "2027-01-01T00:00:00.000Z" };
+  const began = Promise.withResolvers<void>();
+  const seen = { stopped: false, goesOn: () => {} };
+  const slow: typeof HyperFrames.Service = (_project, _out, stop, goesOn) => {
+    seen.goesOn = goesOn;
+    began.resolve();
+    return new Promise((done) =>
+      stop.addEventListener("abort", () => {
+        seen.stopped = true;
+        done("It was stopped");
+      }),
+    );
+  };
+  const work = Effect.gen(function* () {
+    const making = yield* Effect.forkDetach(renderVideo(video, [], () => Effect.succeed(film)));
+    yield* Effect.promise(() => began.promise);
+    const minutes = Effect.fnUntraced(function* (count: number) {
+      for (let minute = 0; minute < count; minute++) {
+        yield* TestClock.adjust("1 minute");
+        yield* Effect.promise(() => giveWay());
+      }
+    });
+    for (let minute = 0; minute < 3 * 60; minute += 5) {
+      seen.goesOn();
+      yield* minutes(5);
+    }
+    assert.equal(seen.stopped, false, "It still went on");
+    yield* minutes(20);
+    assert.equal(seen.stopped, true);
+    return yield* Effect.flip(Fiber.join(making));
+  });
+  const failure = await work.pipe(
+    Effect.provideService(HyperFrames, slow),
+    Effect.provide(TestClock.layer()),
+    silent,
+    (all) => Effect.runPromise(all, { signal: t.signal }),
+  );
+  assert.equal(failure._tag, "RenderFailed");
+});
+
 /** A server that takes each request and never answers, and a clock that the test moves. */
 function neverAnswers() {
   vi.useFakeTimers({ toFake: ["setTimeout"] });

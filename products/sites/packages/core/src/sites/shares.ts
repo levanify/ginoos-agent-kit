@@ -3,12 +3,12 @@ import type { Principal } from "@agent-access/client";
 import { Effect } from "effect";
 import { attribute, requirePerson, requireScope } from "../actors.ts";
 import type { Actor, Role, SitesService } from "../contracts.ts";
-import { guard, guarded, run, sql } from "../db/sql.ts";
+import { guard, guarded, sql } from "../db/sql.ts";
 import { refuse } from "../errors.ts";
 import { Control, consoleUrl, Settings, type Statement } from "../ports.ts";
 import { nowText } from "../time.ts";
 import { People } from "../who.ts";
-import { SiteAccess } from "./access.ts";
+import { SiteAccess, stillAllowed } from "./access.ts";
 import { logged } from "./activity.ts";
 import { Versions } from "./versions.ts";
 
@@ -35,6 +35,7 @@ export const makeShares = Effect.gen(function* () {
     yield* guarded(
       control,
       [
+        stillAllowed(site, actor, "owner"),
         statement(site.id, at),
         // After the change: of two owners who remove each other at the same moment, one stays.
         guard(sql`EXISTS (SELECT 1 FROM shares WHERE site_id = ${site.id} AND role = 'owner')`),
@@ -45,7 +46,12 @@ export const makeShares = Effect.gen(function* () {
         }),
       ],
       () =>
-        Effect.fail(refuse("conflict", "Somebody has to own it. Make another person owner first.")),
+        Effect.andThen(
+          access.open(actor, site.id, "owner"),
+          Effect.fail(
+            refuse("conflict", "Somebody has to own it. Make another person owner first."),
+          ),
+        ),
     );
   });
 
@@ -102,7 +108,7 @@ export const makeShares = Effect.gen(function* () {
           return yield* refuse("invalid", `"${host}" is not in the "hosts" list of site.json.`);
       }
       const at = yield* nowText;
-      yield* run(control, [
+      yield* access.change(site, person, "owner", [
         approved
           ? sql`INSERT INTO approved_hosts (site_id, host, approved_by, approved_at)
               VALUES (${site.id}, ${host}, ${person.userId}, ${at}) ON CONFLICT (site_id, host) DO NOTHING`

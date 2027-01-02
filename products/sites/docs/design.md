@@ -73,7 +73,7 @@ seconds for a source. On Postgres the server uses the connections of `@agent-kit
 
 Expected failures are `SiteError`s, one class for each code, and are in the type of what can fail with them.
 The code decides the HTTP status everywhere: 413 `limit` for something too large, 429 `too_many` for
-something too often, 503 `unavailable` while the database does not answer. Everything else is a defect: it is logged by its name and place, and answered with 500.
+something too often, 503 `unavailable` while the database or the storage for files does not answer or is too busy. Everything else is a defect: it is logged by its name and place, and answered with 500.
 
 ## Upgrades
 

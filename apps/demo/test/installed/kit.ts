@@ -7,7 +7,10 @@ import { outside } from "../outside.ts";
 import { operatorOf } from "../person.ts";
 import { connectAgent } from "./agent.ts";
 
-/** It downloads the products. So it does not get the setting that keeps tests from the internet. */
+/**
+ * As people start it, with the internet that other tests do not have. The test kit has taken away the settings that
+ * `pnpm` gives to what it runs, which a version from before would use for its installs.
+ */
 const { NODE_OPTIONS: _, ...asPeople } = outside;
 /** This version, as a release has it. */
 export const thisOne = join(import.meta.dirname, "../../kit/dist/main.js");

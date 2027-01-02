@@ -1,6 +1,6 @@
 // How the providers say that there is new mail, and how we know that it was them.
 import { randomBytes } from "node:crypto";
-import { Clock, DateTime, Effect, Redacted, Schema } from "effect";
+import { Clock, DateTime, Effect, Redacted, Result, Schema } from "effect";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { numeric } from "./outside.ts";
 import type { Remote } from "./remote.ts";
@@ -18,7 +18,7 @@ export const renewWatch = Effect.fn("Notifications.renewWatch")(function* ({
 }: Remote) {
   const { push, origin } = yield* Setup,
     now = yield* Clock.currentTimeMillis;
-  if (!push || a.demo || (a.watch && a.watch.renew > now)) return;
+  if (!push || (a.watch && a.watch.renew > now)) return;
   if (a.provider === "gmail" && push.google) {
     const body = { topicName: push.google.topic };
     const { expiration } = yield* read(Expiration, "/watch", { method: "POST", body });
@@ -58,6 +58,11 @@ export const renewWatch = Effect.fn("Notifications.renewWatch")(function* ({
     yield* store.change(a, { watch: { id: r.id, secret: Redacted.make(secret), renew } });
   }
 }, Effect.uninterruptible);
+/** Without notifications the mail comes a minute later, and the account says so. */
+export const keepWatching = (remote: Remote) =>
+  Effect.map(Effect.result(renewWatch(remote)), (watched) => {
+    remote.a.pushError = Result.isFailure(watched);
+  });
 export const unsubscribe = Effect.fn("Notifications.unsubscribe")(function* ({
   a,
   request,

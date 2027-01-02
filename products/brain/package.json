@@ -16,6 +16,7 @@
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
     "test:postgres": "AGENT_BRAIN_TEST_DB=\"${TEST_DATABASE_URL:?}\" vitest run --project unit",
+    "test:failures": "vitest run --project failures",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-brain ../.. && scripts/image.sh agent-brain",
     "test:nightly": "RUNS=1000 vitest run --project unit tests/random.test.ts && node --import tsx evals/intelligence/replay.ts",
@@ -23,6 +24,9 @@
     "format": "oxfmt"
   },
   "ci": {
+    "test:failures": {
+      "shards": 4
+    },
     "nightly:postgres-16": {
       "postgres": "pgvector/pgvector:pg16"
     }
