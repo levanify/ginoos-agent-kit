@@ -8,7 +8,7 @@ import { fromJson, textOrNull } from "../data/stored.ts";
 import { momentOf } from "../rules/moments.ts";
 import type { Actor } from "../rules/people.ts";
 import { type Answer, notAllowed, signatureOf } from "../rules/sending.ts";
-import { newId } from "../rules/tokens.ts";
+import { madeId, newId } from "../rules/tokens.ts";
 import { type HookInput, wanted } from "../rules/work.ts";
 import { Bases } from "./bases.ts";
 import { Crowd } from "./crowd.ts";
@@ -49,13 +49,13 @@ export class ChangeHooks extends Context.Service<
   {
     /**
      * In a turn with the base. The caller has checked that all of it is open to the actor. The secret is shown this
-     * once.
+     * once, and to who asks once more with the same `changeId` of their own.
      */
     readonly add: (
       actor: Actor,
       id: string,
       base: Base,
-      asked: HookInput,
+      asked: HookInput & { readonly changeId?: string | undefined },
     ) => Effect.Effect<{ readonly hook: string; readonly secret: string }, Fails>;
     readonly remove: (base: string, hook: string) => Effect.Effect<void, Fails>;
     readonly list: (id: string, base: Base) => Effect.Effect<readonly ListedHook[], DatabaseError>;
@@ -168,10 +168,13 @@ export const changeHooksLayer = Layer.effect(
         if (!post.sendTo.includes(host)) return yield* refuse("invalid", notAllowed(host));
         if (username !== "" || password !== "")
           return yield* refuse("invalid", "Leave the password out of the address");
-        if ((yield* rowsOf(id)).length >= mostHooks)
+        const hook = madeId("l_", actor.person.id, asked.changeId),
+          all = yield* rowsOf(id),
+          before = all.find((row) => row.id === hook);
+        if (before !== undefined) return { hook, secret: String(before.secret) };
+        if (all.length >= mostHooks)
           return yield* refuse("too_large", `A base has at most ${mostHooks} of these`);
-        const hook = newId("l_"),
-          secret = `whsec_${randomBytes(32).toString("base64")}`,
+        const secret = `whsec_${randomBytes(32).toString("base64")}`,
           about = {
             ...(table === undefined ? {} : { table: table.id }),
             kinds: [...new Set(asked.kinds ?? reportKinds)],

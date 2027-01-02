@@ -2213,7 +2213,8 @@
         "properties": {
          "address": "as in the tool",
          "table": "as in the tool",
-         "kinds": "as in the tool"
+         "kinds": "as in the tool",
+         "changeId": "as in the tool"
         },
         "required": [
          "address"

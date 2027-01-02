@@ -437,6 +437,7 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
       address: "https://hooks.example.com/more",
       table: "Teas",
       kinds: ["added"],
+      changeId: "hook-1",
     }),
     gives: () => ({ hook: id("l"), secret: expect.stringMatching(/^whsec_/) }),
     after: ({ base, hook }) => [
@@ -444,7 +445,6 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
       { base },
       { hooks: [{ hook }, { host: "hooks.example.com", kinds: ["added"] }] },
     ],
-    repeats: "It sends everything twice. list_change_webhooks shows both.",
   },
   list_change_webhooks: {
     least: "viewer",

@@ -3430,6 +3430,12 @@
        },
        "minItems": 1,
        "description": "All of them without it"
+      },
+      "changeId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "Your own ID for this change. The same request sent twice with the same one happens once"
       }
      },
      "required": [

@@ -126,7 +126,7 @@ test("Agent Kit can work with every tool, and a released one stays as it is or g
       "list_connections(base)",
       "set_connection(base, name, app, address?, account?, token?)",
       "remove_connection(base, name)",
-      "add_change_webhook(base, address, table?, kinds?)",
+      "add_change_webhook(base, address, table?, kinds?, changeId?)",
       "list_change_webhooks(base)",
       "remove_change_webhook(base, hook)",
       "run_ai_field(base, table, view?, filter?, search?, field, records?, all?)",

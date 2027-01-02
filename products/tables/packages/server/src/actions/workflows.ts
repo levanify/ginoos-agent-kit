@@ -8,7 +8,7 @@ import { connectionInput, hookInput } from "../rules/work.ts";
 import { Automation } from "../services/automation.ts";
 import { Bases } from "../services/bases.ts";
 import { act } from "./action.ts";
-import { base } from "./inputs.ts";
+import { base, changeId } from "./inputs.ts";
 import { optional, part } from "./shapes.ts";
 import { Site } from "./site.ts";
 
@@ -221,7 +221,7 @@ export const workflowActions = [
       'Have every change of a base sent to an address, as it happens and in order: which records were added, changed or deleted, which fields changed with their new values, and new comments. The host has to be allowed by this server. The reply has a secret, shown this once. Each report is signed with it as standardwebhooks.com says: webhook-signature is "v1," and the base64 of the HMAC with SHA-256 of "{webhook-id}.{webhook-timestamp}.{body}", and the key is the base64 after "whsec_".',
     scope: "write",
     path: "/bases/:base/change-webhooks",
-    input: { base, ...hookInput },
+    input: { base, ...hookInput, changeId },
     answer: Schema.Struct({ hook: Schema.String, secret: Schema.String }),
     run: Effect.fnUntraced(function* ({ base, ...asked }, actor) {
       return yield* (yield* Automation).addChangeHook(actor, base, asked);
