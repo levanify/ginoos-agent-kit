@@ -13,6 +13,13 @@ export interface Statement {
   /** How many rows it changed, or 1 for a new table. Set when its answer came. */
   rows: number;
   readonly at: number;
+  /** What else came in the same transaction. Undefined for a statement that is alone. */
+  readonly among: Among | undefined;
+}
+/** Whose statements a transaction has: those that an action sent, and those that the program sends by itself. */
+interface Among {
+  asked: number;
+  idle: number;
 }
 /** A statement is found again by its text, and by how often the same one came before. */
 export interface Place {
@@ -52,6 +59,11 @@ export interface Tap {
 }
 
 const WRITES = /^(INSERT|UPDATE|DELETE|MERGE|COPY)\b.*?(\d+)$/;
+const BEGINS = /^(BEGIN|START TRANSACTION)\b/i;
+const ENDS = /^(COMMIT|ROLLBACK)\b(?! TO\b)/i;
+const isEdge = (text: string) => BEGINS.test(text) || ENDS.test(text);
+/** A program can write an ID into its statement, another one each time. It is the same statement all the same. */
+const AN_ID = /'[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}'/gi;
 const MAKES = /^(CREATE|ALTER|DROP|TRUNCATE)\b/;
 /** How long nothing may come until all is done. A server that looks for work now and then needs longer. */
 const QUIET = 50;
@@ -125,6 +137,8 @@ export async function tapped(
     /** What the transaction changed, which is nothing until it is saved. */
     let changed: string[] = [];
     let isLost = false;
+    /** The transaction that is open. */
+    let among: Among | undefined;
 
     const fromClient = async () => {
       let bytes = Buffer.alloc(0);
@@ -142,10 +156,13 @@ export async function tapped(
         const { whole, rest } = messagesIn(bytes);
         bytes = Buffer.from(rest);
         for (const message of whole) {
-          const text = statementIn(message)?.text.trim();
+          const text = statementIn(message)?.text.trim().replace(AN_ID, "'an ID'");
           if (text) {
-            const statement: Statement = { text, rows: 0, at: performance.now() };
+            if (BEGINS.test(text)) among = { asked: 0, idle: 0 };
+            const statement: Statement = { text, rows: 0, at: performance.now(), among };
             const isOwn = idle.has(text);
+            if (among && !isEdge(text)) among[isOwn ? "idle" : "asked"] += 1;
+            if (ENDS.test(text)) among = undefined;
             if (!isOwn) seen?.push(statement);
             const moves = () => {
               if (!isOwn) last = performance.now();
@@ -221,7 +238,9 @@ export async function tapped(
       try {
         const answer = await work();
         await tap.quiet();
-        return { answer, statements };
+        // A transaction in which the program only looked for work is its own too.
+        const isAsked = ({ among }: Statement) => !among || among.asked > 0 || among.idle === 0;
+        return { answer, statements: statements.filter(isAsked) };
       } finally {
         seen = undefined;
       }
@@ -251,7 +270,8 @@ export async function tapped(
       seen = statements;
       await pause(milliseconds);
       seen = undefined;
-      for (const { text } of statements) idle.add(text);
+      // How its transactions begin and end, those of an action do as well.
+      for (const { text } of statements) if (!isEdge(text)) idle.add(text);
       const rhythm = 2 * longestGap(statements.map(({ at }) => at));
       quiet = Math.min(Math.max(QUIET, rhythm), LONGEST_QUIET);
     },

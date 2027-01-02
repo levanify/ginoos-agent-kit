@@ -88,7 +88,7 @@
     {
       "path": "src/remote.ts",
       "kind": "services",
-      "holds": "the signed requests that Gmail and Graph share"
+      "holds": "what a mailbox can do, and the signed requests that Gmail and Graph share"
     },
     {
       "path": "src/gmail.ts",
@@ -113,7 +113,7 @@
     {
       "path": "src/demo.ts",
       "kind": "services",
-      "holds": "sample mail for a look around"
+      "holds": "sample mail behind the interface of a mailbox"
     },
     {
       "path": "src/mailbox.ts",

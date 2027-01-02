@@ -102,7 +102,6 @@ export const importPage: PageHandler = Effect.fn("console.import")(function* (
           />
           {organizations.length > 1 && (
             <div class="field">
-              {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the pages of the Kit write `for`, and the rule knows only `htmlFor` */}
               <label for="organization">Belongs to</label>
               <select id="organization" name="organization" aria-describedby="organization-hint">
                 {organizations.map(({ id, name }) => (

@@ -18,7 +18,7 @@ import { publishSources } from "../sources/store.ts";
 import { storedBy, storedFiles } from "../stored.ts";
 import { later, now, nowText } from "../time.ts";
 import { atLeast } from "../who.ts";
-import { newestReadable, SiteAccess } from "./access.ts";
+import { newestReadable, SiteAccess, stillAllowed } from "./access.ts";
 import { logged } from "./activity.ts";
 import { checkFiles, checkMessage, readManifest } from "./check.ts";
 
@@ -181,6 +181,7 @@ const make = Effect.gen(function* () {
     yield* guarded(
       control,
       [
+        stillAllowed(site, actor, "editor"),
         guard(sql`EXISTS (SELECT 1 FROM sites
           WHERE id = ${site.id} AND draft_version = ${baseVersion} AND trashed_at IS NULL)`),
         sql`INSERT INTO versions (site_id, number, message, attribution, files, manifest, file_count, created_at)
@@ -190,7 +191,7 @@ const make = Effect.gen(function* () {
         sql`DELETE FROM unsaved_files WHERE site_id = ${site.id} AND id = ${announced}`,
         logged(site.id, at, by, "version.committed", { version: number, files: files.size }),
       ],
-      // Reopening it reports a site trashed in the meantime as not found.
+      // Reopening it reports a site that was trashed or taken from them in the meantime as not found.
       () =>
         Effect.flatMap(access.open(actor, site.id, "editor"), ({ draftVersion }) =>
           Effect.fail(conflict(baseVersion, draftVersion)),
@@ -316,6 +317,7 @@ const make = Effect.gen(function* () {
         yield* guarded(
           control,
           [
+            stillAllowed(site, actor, "editor"),
             guard(
               sql`EXISTS (SELECT 1 FROM sites WHERE id=${site.id} AND slug=${site.slug} AND draft_version=${draft} AND COALESCE(live_version,0)=${live ?? 0} AND trashed_at IS NULL)`,
             ),
@@ -325,7 +327,11 @@ const make = Effect.gen(function* () {
               version: draft,
             }),
           ],
-          () => Effect.fail(refuse("conflict", "Review the newest draft.")),
+          () =>
+            Effect.andThen(
+              access.open(actor, site.id, "editor"),
+              Effect.fail(refuse("conflict", "Review the newest draft.")),
+            ),
         );
       },
     ),
@@ -354,6 +360,7 @@ const make = Effect.gen(function* () {
       yield* guarded(
         control,
         [
+          stillAllowed(site, actor, "editor"),
           guard(sql`EXISTS (SELECT 1 FROM sites WHERE id = ${site.id} AND trashed_at IS NULL)`),
           ...(expected
             ? [
@@ -377,7 +384,7 @@ const make = Effect.gen(function* () {
           ...publishSources(site.id, manifest, date),
         ],
         () =>
-          // Reports a site trashed in the meantime as not found.
+          // Reports a site that was trashed or taken from them in the meantime as not found.
           Effect.andThen(
             access.open(actor, site.id, "editor"),
             Effect.fail(

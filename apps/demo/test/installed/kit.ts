@@ -9,6 +9,13 @@ import { connectAgent } from "./agent.ts";
 
 /** This version, as a release has it. */
 export const thisOne = join(import.meta.dirname, "../../kit/dist/main.js");
+/**
+ * For a version from before, as people start it. `pnpm` gives the settings of this repository to what it runs: this
+ * version keeps them from the installs of the products, and an old one does not.
+ */
+const withoutPnpm = Object.fromEntries(
+  Object.entries(outside).filter(([name]) => !/^p?npm_config_/i.test(name)),
+);
 
 export function newKit(first = thisOne) {
   let main = first;
@@ -16,7 +23,8 @@ export function newKit(first = thisOne) {
   const read = (file: string) => readFileSync(join(folder, file), "utf8");
   function run(...options: string[]) {
     const { status, stdout, stderr } = spawnSync(process.execPath, [main, folder, ...options], {
-      ...{ cwd: folder, encoding: "utf8", env: outside, maxBuffer: 1e8 },
+      ...{ cwd: folder, encoding: "utf8", maxBuffer: 1e8 },
+      env: main === thisOne ? outside : withoutPnpm,
     });
     return { ok: status === 0, says: stdout + stderr };
   }

@@ -1,9 +1,11 @@
 // Sample mail for a look around, and what a provider would do with it. Nothing here leaves the server.
 import { randomUUID } from "node:crypto";
 import { Clock, Effect } from "effect";
-import { newAccount } from "./accounts.ts";
+import { newAccount, summary } from "./accounts.ts";
 import { plain, safe } from "./content.ts";
 import { AccountId, type Action, type Draft, DraftId, MessageId } from "./inputs.ts";
+import type { Mailbox, Remote } from "./remote.ts";
+import { mentions } from "./search.ts";
 import type { Store } from "./store.ts";
 import type { Detail, Local, Summary } from "./stored.ts";
 import type { Address } from "./types.ts";
@@ -185,7 +187,7 @@ export const seed = Effect.fn("Demo.seed")(function* (
 });
 const address = (email: string): Address => ({ email });
 /** What a provider would keep of a draft. */
-export const demoDraft = Effect.fn("Demo.draft")(function* (
+const written = Effect.fn("Demo.written")(function* (
   a: Local,
   d: Draft,
   parent?: Detail,
@@ -216,7 +218,7 @@ export const demoDraft = Effect.fn("Demo.draft")(function* (
     text: d.text || plain(d.html ?? ""),
   };
 });
-export function demoUpdate<M extends Summary>(m: M, x: Action): M {
+function changed<M extends Summary>(m: M, x: Action): M {
   switch (x.type) {
     case "read":
       return { ...m, unread: !x.value };
@@ -238,3 +240,32 @@ export function demoUpdate<M extends Summary>(m: M, x: Action): M {
       return m;
   }
 }
+/**
+ * A mailbox with sample mail. Our own database is all that there is of it, so a sync and a watch have nothing to do, and
+ * what is sent goes nowhere but to Sent. It asks nobody, so the `remote` is only for the account and the database.
+ */
+export const demo = (remote: Remote): Mailbox => {
+  const { a, store } = remote;
+  const draft: Mailbox["draft"] = (id) => store.whole(a, MessageId.make(id));
+  return {
+    ...{ remote, draft, sync: Effect.void, watch: Effect.void, discard: () => Effect.void },
+    metadata: (id) => store.get(a, id),
+    open: (id) => store.whole(a, id),
+    save: (d, parent, prior) => written(a, d, parent, prior),
+    send: Effect.fn("Demo.send")(function* (draftId) {
+      const current = yield* draft(draftId),
+        id = yield* Effect.map(fresh, (text) => MessageId.make(text)),
+        date = yield* Clock.currentTimeMillis;
+      const sent: Detail = { ...current, id, date, draftId: undefined, folder: "sent" };
+      yield* store.transaction(Effect.andThen(store.drop(a, current.id), store.put(a, sent)));
+      return id;
+    }),
+    update: (m, x) => Effect.map(store.get(a, m.id), (kept) => changed(kept, x)),
+    find: (term) =>
+      Effect.map(store.all(a), (all) => ({
+        items: all.filter((m) => mentions(m, term)).map(summary),
+        partial: false,
+      })),
+    thread: (id) => Effect.map(store.list(a), (all) => all.filter((m) => m.thread === id)),
+  };
+};

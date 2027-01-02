@@ -1,6 +1,5 @@
 /** The connection to Agent Access. One per process: it remembers who people are for a minute. */
 import { Context, Effect, Layer, Option, Redacted, Schedule } from "effect";
-// oxlint-disable-next-line kit/imports -- this is the shared package that wraps it for the products
 import {
   FetchHttpClient,
   HttpBody,

@@ -11,8 +11,21 @@
     "**/*.generated.*",
     "**/*.data.*"
   ],
+  "settings": {
+    "jsx-a11y": {
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
   "rules": {
-    "import/extensions": ["error", "always", { "ignorePackages": true }]
+    "import/extensions": [
+      "error",
+      "always",
+      {
+        "ignorePackages": true
+      }
+    ]
   },
   "overrides": [
     {
@@ -82,6 +95,29 @@
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/restrict-template-expressions": "off",
         "typescript/unbound-method": "off"
+      }
+    },
+    {
+      "files": ["packages/client/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "",
+            "isShared": true
+          }
+        ]
       }
     },
     {
@@ -176,7 +212,6 @@
     {
       "files": [
         "packages/cli/src/parts/**",
-        "packages/client/src/effect/**",
         "packages/core/src/db/**",
         "packages/core/src/directory/**",
         "targets/node/src/parts/**"
@@ -260,7 +295,6 @@
         "packages/cli/src/products.ts",
         "packages/cli/src/projects.ts",
         "packages/cli/src/wanted.ts",
-        "packages/client/src/roles.ts",
         "packages/core/src/config.ts",
         "packages/core/src/currency.ts",
         "packages/core/src/network.ts",
@@ -281,11 +315,6 @@
     {
       "files": [
         "packages/cli/src/index.ts",
-        "packages/client/src/access.ts",
-        "packages/client/src/actions.ts",
-        "packages/client/src/agents.ts",
-        "packages/client/src/contracts.ts",
-        "packages/client/src/index.ts",
         "packages/core/src/effect.ts",
         "packages/core/src/ids.ts",
         "packages/core/src/index.ts",
@@ -366,8 +395,6 @@
         "packages/cli/src/commands.ts",
         "packages/cli/src/errors.ts",
         "packages/cli/src/types.ts",
-        "packages/client/src/api.ts",
-        "packages/client/src/types.ts",
         "packages/core/src/errors.ts",
         "packages/core/src/host.ts",
         "packages/core/src/inputs.ts",
@@ -445,7 +472,6 @@
     {
       "files": [
         "packages/cli/src/promises.ts",
-        "packages/client/src/promises.ts",
         "packages/core/src/promises.ts",
         "targets/node/src/promises.ts"
       ],
@@ -457,6 +483,127 @@
           "error",
           {
             "kind": "runtime"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/cli/src/environment.ts", "targets/node/src/environment.ts"],
+      "rules": {
+        "effecttsgo/process-env": "off",
+        "effecttsgo/process-env-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "settings"
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/client/src/api.ts", "packages/client/src/types.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data",
+            "isShared": true
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/client/src/effect/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
+      ],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "services",
+            "isShared": true
+          }
+        ],
+        "kit/no-clock-in-rules": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/core/src/db/sql.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index"
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/client/src/roles.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "rules",
+            "isShared": true
+          }
+        ],
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/client/src/access.ts",
+        "packages/client/src/actions.ts",
+        "packages/client/src/agents.ts",
+        "packages/client/src/contracts.ts",
+        "packages/client/src/index.ts"
+      ],
+      "rules": {
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index",
+            "isShared": true
           }
         ],
         "kit/no-catch-all": "off",
@@ -551,81 +698,7 @@
       }
     },
     {
-      "files": ["packages/cli/src/environment.ts", "targets/node/src/environment.ts"],
-      "rules": {
-        "effecttsgo/process-env": "off",
-        "effecttsgo/process-env-in-effect": "off",
-        "kit/imports": [
-          "error",
-          {
-            "kind": "settings"
-          }
-        ],
-        "kit/no-clock-in-rules": "off",
-        "kit/no-throw-in-rules": "off"
-      }
-    },
-    {
-      "files": ["packages/client/src/share-element.ts", "packages/client/src/share-words.ts"],
-      "rules": {
-        "effecttsgo/async-function": "off",
-        "effecttsgo/crypto-random-uuid": "off",
-        "effecttsgo/extends-native-error": "off",
-        "effecttsgo/global-console": "off",
-        "effecttsgo/global-date": "off",
-        "effecttsgo/global-fetch": "off",
-        "effecttsgo/global-fetch-in-effect": "off",
-        "effecttsgo/global-random": "off",
-        "effecttsgo/global-timers": "off",
-        "effecttsgo/missing-concurrency-option": "off",
-        "effecttsgo/new-promise": "off",
-        "effecttsgo/schema-sync": "off",
-        "effecttsgo/strict-effect-provide": "off",
-        "kit/imports": [
-          "error",
-          {
-            "kind": "pages"
-          }
-        ],
-        "kit/no-catch-all": "off",
-        "kit/no-clock-in-rules": "off",
-        "kit/no-effect-promise": "off",
-        "kit/no-json-parse": "off",
-        "kit/no-promise-lock": "off",
-        "kit/no-run": "off",
-        "kit/no-throw": "off",
-        "kit/no-throw-in-rules": "off"
-      }
-    },
-    {
-      "files": ["packages/client/src/effect/index.ts", "packages/core/src/db/sql.ts"],
-      "rules": {
-        "effecttsgo/global-fetch-in-effect": "error",
-        "kit/full-effect-names": "off",
-        "kit/imports": [
-          "error",
-          {
-            "kind": "index"
-          }
-        ],
-        "kit/no-catch-all": "off",
-        "kit/no-database-die": "off",
-        "kit/no-detached-work": "off",
-        "kit/no-effect-promise": "off",
-        "kit/no-json-parse": "off",
-        "kit/no-or-die": "off",
-        "kit/no-promise-lock": "off",
-        "kit/no-run": "off",
-        "kit/no-throw": "off"
-      }
-    },
-    {
-      "files": [
-        "packages/client/src/effect/errors.ts",
-        "packages/client/src/effect/schemas.ts",
-        "packages/core/src/db/schema.ts",
-        "packages/core/src/directory/types.ts"
-      ],
+      "files": ["packages/core/src/db/schema.ts", "packages/core/src/directory/types.ts"],
       "rules": {
         "effecttsgo/global-date": "off",
         "effecttsgo/global-fetch-in-effect": "error",
@@ -692,6 +765,32 @@
           }
         ],
         "kit/no-catch-all": "error"
+      }
+    },
+    {
+      "files": ["packages/client/src/promises.ts"],
+      "rules": {
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "runtime",
+            "isShared": true
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
       }
     },
     {
@@ -858,6 +957,79 @@
       }
     },
     {
+      "files": ["packages/client/src/share-element.ts", "packages/client/src/share-words.ts"],
+      "rules": {
+        "effecttsgo/async-function": "off",
+        "effecttsgo/crypto-random-uuid": "off",
+        "effecttsgo/extends-native-error": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-fetch-in-effect": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/missing-concurrency-option": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "pages",
+            "isShared": true
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-clock-in-rules": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "off"
+      }
+    },
+    {
+      "files": ["packages/client/src/effect/index.ts"],
+      "rules": {
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/full-effect-names": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index",
+            "isShared": true
+          }
+        ],
+        "kit/no-catch-all": "off",
+        "kit/no-database-die": "off",
+        "kit/no-detached-work": "off",
+        "kit/no-effect-promise": "off",
+        "kit/no-json-parse": "off",
+        "kit/no-or-die": "off",
+        "kit/no-promise-lock": "off",
+        "kit/no-run": "off",
+        "kit/no-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/client/src/effect/errors.ts", "packages/client/src/effect/schemas.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-fetch-in-effect": "error",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data",
+            "isShared": true
+          }
+        ],
+        "kit/no-clock-in-rules": "error",
+        "kit/no-throw": "off",
+        "kit/no-throw-in-rules": "error"
+      }
+    },
+    {
       "files": ["packages/client/src/effect/testing.ts"],
       "rules": {
         "effecttsgo/abort-controller-in-effect": "off",
@@ -941,7 +1113,8 @@
         "kit/imports": [
           "error",
           {
-            "kind": "settings"
+            "kind": "settings",
+            "isShared": true
           }
         ]
       }

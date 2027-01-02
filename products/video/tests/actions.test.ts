@@ -21,8 +21,6 @@ type Example = {
   white?: true;
   /** Who may do it in a project that is shared with them. */
   least: "viewer" | "commenter" | "editor" | "anyone";
-  /** For the rare write that does its work once more when it is sent again. Say why that is harmless. */
-  repeats?: string;
 };
 const opening = { text: "Opening", seconds: 3 };
 
@@ -63,10 +61,9 @@ const examples: Record<ActionName, Example> = {
     least: "editor",
     input: ({ video }) => ({
       ...{ video, name: "short.wav", type: "audio/wav" },
-      base64: sound.toString("base64"),
+      ...{ base64: sound.toString("base64"), operationKey: "import-short" },
     }),
     gives: () => ({ name: "short.wav", type: "audio/wav", duration: 1, hasAudio: true }),
-    repeats: "A second copy of a file changes no timeline.",
   },
   add_voiceover: {
     least: "editor",
@@ -265,7 +262,7 @@ const light = (image: string) =>
     )[0],
   );
 
-for (const [name, { input, gives, white, least, repeats }] of Object.entries(examples)) {
+for (const [name, { input, gives, white, least }] of Object.entries(examples)) {
   const title = (text: string) => name + ": " + text;
 
   test(title("works the same over MCP, HTTP and in the browser"), async (t) => {
@@ -340,13 +337,10 @@ for (const [name, { input, gives, white, least, repeats }] of Object.entries(exa
     const once = await everything();
     const second = await call(key, name, given);
     const twice = await everything();
-    if (repeats) assert.notDeepEqual(twice, once, "It no longer repeats, so remove `repeats`");
-    else {
-      assert.deepEqual(twice, once);
-      if (second.isError) assert.match(must(second.content[0]?.text), /changed_since/);
-      else if ("operationKey" in given)
-        assert.deepEqual(second.structuredContent, first.structuredContent);
-    }
+    assert.deepEqual(twice, once);
+    if (second.isError) assert.match(must(second.content[0]?.text), /changed_since/);
+    else if ("operationKey" in given)
+      assert.deepEqual(second.structuredContent, first.structuredContent);
     if (must((await tools()).find((tool) => tool.name === name)).annotations.readOnlyHint)
       assert.deepEqual(once, before, "A read changed something");
     // A render makes the same file again. tests/media.test.ts looks at what it saves.

@@ -21,7 +21,7 @@ Inside `core/`, a request goes through `engine.ts`, which decides who may do wha
 ```
 engine.ts      one connection's view of one person's memory. Every rule about access is here.
   access.ts      what a connection may see, as SQL
-  facts.ts       the only code that adds or closes a fact
+  facts.ts       the only code that writes a fact: says, closes, archives, revises, puts back, erases, mutes
   search.ts      ranking; candidates.ts finds what is ranked, when.ts reads dates, meaning.ts compares meaning
   transfer.ts    export and restore
 distill.ts     turns into facts, in the background
@@ -113,7 +113,7 @@ Erasing a turn removes it, every fact resting on it, and those facts' vectors an
 
 One file, `src/core/gone.ts`, knows what is gone, and every way in asks it: a hook, an import, an export put back, and the model that reads turns again. Erasing a conversation marks the conversation up to that moment too, because an import may find turns in it that never arrived. An import also leaves out a fact that was forgotten, or replaced later than the file says. Whoever says it again in person means it, and the mark goes.
 
-Muting a connection hides what it wrote. `src/core/muting.ts` also undoes what it did to others: a fact that only it had replaced is believed again, a fact that somebody else said too becomes theirs, and one that rests on its turns and on those of others is drawn again from the others. Unmuting turns all of that around.
+Muting a connection hides what it wrote. `src/core/muting.ts`, with `facts.ts`, also undoes what it did to others: a fact that only it had replaced is believed again, a fact that somebody else said too becomes theirs, and one that rests on its turns and on those of others is drawn again from the others. Unmuting turns all of that around.
 
 ## Left out on purpose
 

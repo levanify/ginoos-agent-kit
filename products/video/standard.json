@@ -181,6 +181,11 @@
       "holds": "the server inside another program"
     },
     {
+      "path": "src/listening.ts",
+      "kind": "start",
+      "holds": "the server with settings from the environment, for the people that it is given"
+    },
+    {
       "path": "src/main.ts",
       "kind": "start",
       "holds": "the start of the server"
