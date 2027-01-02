@@ -272,7 +272,7 @@ export const startServer = Effect.fn('startServer')(function* ({
     const kept = yield* promisesAt(place, withoutEarly(own))
     yield* writeDown(place, kept)
     yield* orSay(office.listen({ port, ...(host === undefined ? {} : { host }) }))
-  }).pipe(Effect.onError(() => office.close))
+  }).pipe(Effect.onError(() => Effect.exit(office.close)))
   tell(`Large workbooks are calculated by the ${engine === undefined ? 'usual' : 'Rust'} engine`)
   const remind = (): void => {
     const notice = office.licence?.notice(true)

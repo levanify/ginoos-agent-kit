@@ -23,7 +23,7 @@ it('M07 gives a test no settings of the computer, and fails one that tries the i
     expect((await start(settings)).code).toBe(0)
     const tried = await start(internet)
     expect(tried.code).not.toBe(0)
-    expect(tried.out + tried.err).toContain('192.0.2.1')
+    expect(tried.out).toContain('192.0.2.1')
   } finally {
     await repo.remove()
   }

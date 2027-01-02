@@ -30,6 +30,7 @@ export class Resource<T> {
       this.near()
       if (staysFresh)
         begin(
+          // oxlint-disable-next-line kit/no-dying-loop -- each round only starts a refresh, which keeps its own errors
           Effect.forever(
             Effect.delay(
               Effect.sync(() => {
