@@ -31,20 +31,22 @@ test("a script has no way out and cannot hold up the server, however it goes abo
   let ticks = 0;
   const ticking = setInterval(() => ticks++, 5);
   closing.push(() => clearInterval(ticking));
-  const slow = /took longer than a second/;
-  expect(await run("while (true) {}")).toEqual({ problem: expect.stringMatching(slow) });
-  expect(await run('/^(a+)+$/.test("a".repeat(40) + "b")')).toEqual({
-    problem: expect.stringMatching(slow),
-  });
-  expect(await run("[].indexOf.call({length: 2 ** 53 - 1}, 1)")).toEqual({
-    problem: expect.stringMatching(slow),
-  });
+  for (const code of [
+    "while (true) {}",
+    '/^(a+)+$/.test("a".repeat(40) + "b")',
+    "[].indexOf.call({length: 2 ** 53 - 1}, 1)",
+  ]) {
+    ticks = 0;
+    expect(await run(code)).toEqual({
+      problem: expect.stringMatching(/took longer than a second/),
+    });
+    // It took a second somewhere else, so this thread could go on all the while.
+    expect(ticks, code).toBeGreaterThan(20);
+  }
   // Whichever limit it meets first.
   expect(await run("const again = () => Promise.resolve().then(again); again()")).toHaveProperty(
     "problem",
   );
-  // Each of them took a second somewhere else, so this thread could go on all the while.
-  expect(ticks).toBeGreaterThan(50);
   expect(
     await run("const a = []; for (;;) a.push(new Array(10_000).fill(a.length))"),
   ).toHaveProperty("problem");

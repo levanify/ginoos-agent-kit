@@ -66,7 +66,7 @@ test("three changes that are on their way are answered and kept", async () => {
   expect([Object.keys(base.tables).sort(), revision]).toEqual([["t_1", "t_2", "t_3"], 3]);
   await close();
 });
-test("a server far away that never answers holds it up for ten seconds, and no longer", async () => {
+test("a server far away that never answers does not hold it up, and whoever waits for that hears so", async () => {
   let calls = 0;
   const far = createServer(() => {
     calls++;
@@ -82,14 +82,19 @@ test("a server far away that never answers holds it up for ten seconds, and no l
     { start } = setUp(async () => database, [host]),
     { ask, close } = await start(),
     { id } = (await ask("POST", "", { title: "Studio" })).said;
+  let heard: unknown;
   const answer = ask("POST", `/${id}/syncs`, {
     name: "Stock",
     csv: { url: `http://${host}/stock.csv`, minutes: 60 },
+  }).then((said) => {
+    heard = said;
   });
-  answer.catch(() => undefined);
   await expect.poll(() => calls).toBe(1);
-  // Without an end to its patience the test would not end either.
   await close();
+  // Otherwise closing gives up, and this comes only when nobody waits for that server any more.
+  const message = `${host} did not answer`;
+  expect(heard).toEqual({ status: 404, said: { refused: "not_there", message } });
+  await answer;
   const next = await start();
   expect((await next.ask("GET", `/${id}`)).said.revision).toBe(0);
   await next.close();
