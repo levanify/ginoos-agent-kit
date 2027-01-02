@@ -3,7 +3,6 @@
  * in. Every function that a project calls without Effect is here.
  */
 import { Clock, Context, Effect, Redacted, Result, Scheduler } from "effect";
-// oxlint-disable-next-line kit/imports -- this is the shared package that wraps it for the products
 import { FetchHttpClient } from "effect/http";
 import {
   type ActionRecord,

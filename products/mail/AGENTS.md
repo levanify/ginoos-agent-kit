@@ -40,6 +40,7 @@ What each file holds stands in `map` of `standard.json`.
 | Something a person can do with an account | `operations` in `src/actions.ts`, its input in `src/inputs.ts`, the work in `src/mailbox.ts`, a call in `src/calls.ts` for both SDKs, a row in `docs/sdk.md`. The compiler then asks for an example in `tests/operations.test.ts`, the requests in `tests/requests.test.ts` and an input in `tests/helpers.ts` |
 | An endpoint, a function or a command that others use | The code, a test, and its line in `catalogue.json` |
 | What Gmail or Outlook is asked, and what may come back | `src/gmail.ts`, `src/graph.ts`: one schema for each answer |
+| What a mailbox can do, whoever has it | `Mailbox` in `src/remote.ts`. Gmail, Outlook and the sample mail each have a version of it, and one story in `tests/mailboxes.test.ts` holds for all three |
 | Sign-in to a provider and tokens | `src/oauth.ts` |
 | Every request that leaves the server | `src/outside.ts`. `src/remote.ts` signs those to a mailbox |
 | What goes wrong, and what a person reads then | `src/failures.ts` |

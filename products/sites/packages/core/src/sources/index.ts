@@ -6,6 +6,7 @@ import type { Manifest, Source } from "@agent-sites/format";
 import { Effect, Exit, Layer, Option } from "effect";
 import { requireScope } from "../actors.ts";
 import {
+  type Actor,
   Data,
   Sites,
   type SiteWithRole,
@@ -13,10 +14,11 @@ import {
   Sources,
   type SourcesService,
 } from "../contracts.ts";
-import { all, first, rowsOf, run, sql } from "../db/sql.ts";
+import { all, first, guarded, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { contained, logDefect } from "../log.ts";
 import { Control, consoleUrl, Outbound, Settings, SiteData, type Statement } from "../ports.ts";
+import { accessChanged, stillAllowed } from "../sites/access.ts";
 import { dateOf, later, latest, now, nowText } from "../time.ts";
 import { containsSecret } from "./echo.ts";
 import { fetchJson } from "./fetch.ts";
@@ -87,11 +89,12 @@ const make = Effect.gen(function* () {
     siteId: string,
     name: string,
     condition: Statement,
-    manual: boolean,
+    /** Somebody asks for it, and may still do that when their turn comes. */
+    by?: { actor: Actor; site: SiteWithRole },
   ): Effect.fn.Return<Claim | null, SiteError> {
     const at = yield* now;
     const leaseUntil = later(at, LEASE_MS);
-    const [update, read] = yield* run(control, [
+    const statements = [
       {
         sql: `UPDATE sources SET lease_until = ? WHERE site_id = ? AND name = ?
               AND (lease_until IS NULL OR lease_until <= ?) AND (${condition.sql})`,
@@ -104,10 +107,17 @@ const make = Effect.gen(function* () {
         ],
       },
       sql`SELECT * FROM sources WHERE site_id = ${siteId} AND name = ${name}`,
-    ]);
+    ];
+    const allowed = by ? [stillAllowed(by.site, by.actor, "editor")] : [];
+    const done = yield* guarded(control, [...allowed, ...statements], () =>
+      by
+        ? Effect.andThen(sites.get(by.actor, siteId, "editor"), Effect.fail(accessChanged()))
+        : Effect.die(new Error("Nothing but the right of a person can fail here.")),
+    );
+    const [update, read] = done.slice(allowed.length);
     const [row] = rowsOf<SourceRow>(read);
     if (!update?.changes || !row) return null;
-    return { row, leaseUntil, manual };
+    return { row, leaseUntil, manual: by !== undefined };
   });
 
   const storeResponse = Effect.fnUntraced(function* (
@@ -198,7 +208,7 @@ const make = Effect.gen(function* () {
 
   /** Whether it ran: another server may have been faster, or the source may be gone. */
   const runScheduled = Effect.fn("Sources.runScheduled")(function* (siteId: string, name: string) {
-    const claimed = yield* claim(siteId, name, sql`next_run_at <= ${yield* nowText}`, false);
+    const claimed = yield* claim(siteId, name, sql`next_run_at <= ${yield* nowText}`);
     if (!claimed) return false;
     const site = yield* sites.get({ kind: "system", reason: "schedule" }, siteId);
     const manifest = yield* manifestOf(site);
@@ -236,7 +246,7 @@ const make = Effect.gen(function* () {
         site.id,
         name,
         sql`last_run_at IS NULL OR last_run_at <= ${before} OR state = 'waiting'`,
-        true,
+        { actor, site },
       );
       if (!claimed)
         return yield* refuse(

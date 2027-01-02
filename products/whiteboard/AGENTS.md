@@ -25,65 +25,19 @@ one, as CI does each night.
 
 <!-- map: made from standard.json by `node ../../scripts/standard.mjs --write` -->
 
-| Path | Kind | Holds |
-| --- | --- | --- |
-| `packages/engine/src/kernel/define/must-be.ts` | rules | what stops everything if it does not fit |
-| `packages/engine/src/kernel/define/edit.ts` | rules | how an edit is written |
-| `packages/engine/src/kernel/define/place.ts` | rules | where something goes, and when two edits clash |
-| `packages/engine/src/kernel/define/type.ts` | rules | how a kind of thing on a board is made |
-| `packages/engine/src/kernel/define/` | data | how schemas are made and read, who may do what, and why something was not done |
-| `packages/engine/src/index.ts` | index | what others use of the engine |
-| `packages/engine/src/pairs/` | tests | what the tests share |
-| `packages/engine/src/published.ts` | runtime | the published functions that read the clock |
-| `packages/engine/src/` | rules | what a board is, and all that is worked out from one: edits, undo, layout, drawing, imports, exports |
-| `packages/server/src/data/` | data | why something is refused |
-| `packages/server/src/edge/` | edge | HTTP, MCP and the live connection |
-| `packages/server/src/actions/` | actions | what people and agents can do |
-| `packages/server/src/rules/people.ts` | data | who asks, and in which organization |
-| `packages/server/src/rules/` | rules | who asks, what a change does, what is counted |
-| `packages/server/src/services/` | services | boards with their changes, meetings, and the work that goes on beside them |
-| `packages/server/src/process/main.ts` | start | the second process itself |
-| `packages/server/src/process/` | services | the second process, which draws pictures and files and reads Office files |
-| `packages/server/src/effect.ts` | start | the server as services, and in which order they end |
-| `packages/server/src/panel.js` | client | the board beside a chat |
-| `packages/server/src/sqlite-steps.ts` | start | takes over the file of an earlier version |
-| `packages/server/src/index.ts` | runtime | the published server with promises |
-| `packages/server/src/logs.ts` | start | where errors are written |
-| `packages/server/src/store.ts` | start | opens the database |
-| `packages/server/src/crew.ts` | tests | what the tests share |
-| `packages/react/src/index.ts` | index | what others use of the editor |
-| `packages/react/src/` | pages | the editor of a board, and its live connection |
-| `app/src/settings.ts` | settings | what the server is told when it starts |
-| `app/src/page-files.ts` | start | the built page as addresses |
-| `app/src/main.ts` | start | the server of its own |
-| `app/src/page/` | pages | the page of the app |
-| `app/src/worker/` | pages | the page without a connection |
-| `app/src/texts/` | script | words in other languages |
-| `app/` | script | how the page is built |
-| `evals/` | script | how long typical jobs take |
-| `scripts/` | script | packs a release, and tries the package and the image |
+| Kind | Where | What it is | May import |
+| --- | --- | --- | --- |
+| data | `packages/engine/src/kernel/define/`, `packages/server/src/data/`, `packages/server/src/rules/people.ts` | schemas, IDs and errors | data |
+| rules | `packages/engine/src/kernel/define/must-be.ts`, `packages/engine/src/kernel/define/edit.ts`, `packages/engine/src/kernel/define/place.ts`, `packages/engine/src/kernel/define/type.ts` and 2 more | product logic and calculations, as plain functions | rules, data |
+| settings | `app/src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
+| services | `packages/server/src/services/`, `packages/server/src/process/` | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| actions | `packages/server/src/actions/` | one definition for each thing that an agent or a program can do | actions, services, rules, data |
+| edge | `packages/server/src/edge/` | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| client | `packages/server/src/panel.js` | what other programs import to call the product | client, rules, data |
+| pages | `packages/react/src/`, `app/src/page/`, `app/src/worker/` | what runs in a browser | pages, client, rules, data |
+| start, runtime | `packages/engine/src/published.ts`, `packages/server/src/process/main.ts`, `packages/server/src/effect.ts`, `packages/server/src/sqlite-steps.ts` and 5 more | starts the program and puts all services together | everything |
 
-| Stays without Effect | Why |
-| --- | --- |
-| `packages/engine/src/` | its published functions give promises |
-| `packages/server/src/panel.js` | it runs on a page that has no Effect |
-| `packages/engine/src/kernel/define/must-be.ts` | it is the published function that throws, as every caller expects |
-
-| Kind | What it is | May import |
-| --- | --- | --- |
-| rules | product logic and calculations, as plain functions | rules, data |
-| data | schemas, IDs and errors | data |
-| index | what a package shows to others: only export lines | what it shows |
-| tests | tests, and what only they use | everything |
-| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
-| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
-| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
-| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
-| start | starts the program and puts all services together | everything |
-| client | what other programs import to call the product | client, rules, data |
-| pages | what runs in a browser | pages, client, rules, data |
-| settings | what the program is told from outside, read once with Config | settings, data |
-| script | tools for the people and agents who work here | everything |
+What each file holds stands in `map` of `standard.json`.
 
 <!-- /map -->
 
@@ -110,7 +64,7 @@ one, as CI does each night.
 | What every edit and action takes, refuses and saves stays as it is, and so do the words | `packages/server/src/schemas.test.ts` |
 | Every tool, address and answer to a wrong request stays as it is | `packages/server/src/surface.test.ts` |
 | What an edit does stays as it is | the snapshot of `every-effect.test.ts` |
-| The engine knows no page and no server, and the editor no server | `noRestrictedImports` and `noNodejsModules` in `biome.json` |
+| The engine knows no page and no server, and the editor no server | `no-restricted-imports` and `no-nodejs-modules` in `.oxlintrc.json` |
 | Everything on offer is in `catalogue.json` | `app/src/catalogue.test.ts` |
 | All packages have the version that `CHANGELOG.md` begins with | `app/src/catalogue.test.ts` |
 | Every action works over MCP and HTTP, and a request that is sent again happens once | `packages/server/src/actions.test.ts` |
@@ -120,10 +74,10 @@ one, as CI does each night.
 | A released tool keeps its name and its input | `packages/server/src/kit.test.ts`, with `kit-contract.json` |
 | A step of the database that was released never changes, and one file writes each table | `packages/server/src/architecture.test.ts` |
 | Boards and databases of earlier versions open, and their changes go forward and back | `packages/engine/src/pairs/earlier-saves.test.ts`, `packages/server/src/earlier-rows.test.ts` and `architecture.test.ts` |
-| All data goes through `@agent-kit/database`. SQLite is only read, to take over the file of an earlier version | `noRestrictedImports` |
+| All data goes through `@agent-kit/database`. SQLite is only read, to take over the file of an earlier version | `no-restricted-imports` |
 | Changes at the same moment are saved in order, and memory never says what the database does not | `packages/server/src/saving.test.ts` |
 | An organization cannot see or change anything of another | `packages/server/src/access.test.ts` |
-| No `useEffect`. Load data through `app/src/page/resource.ts` | `noRestrictedImports` |
+| No `useEffect`. Load data through `app/src/page/resource.ts` | `no-restricted-imports` |
 | The React compiler takes every component | `app/src/page/compiled.test.ts` |
 | Every text of the interface goes through `phrase` and is there in every language | `pnpm texts --check` |
 

@@ -902,7 +902,8 @@ th .ao-board-cell {
   height: 16px;
 }
 .ao-look .ao-colour[data-none] {
-  background: linear-gradient(to top right, transparent 46%, var(--bad) 46% 54%, transparent 54%) var(--paper);
+  background: linear-gradient(to top right, transparent 46%, var(--bad) 46% 54%, transparent 54%)
+    var(--paper);
 }
 .ao-look input[type="color"] {
   overflow: hidden;
@@ -1101,7 +1102,7 @@ th .ao-board-cell {
 .ao-board-pad[data-erases] {
   cursor:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='8' fill='white' fill-opacity='.7' stroke='%2314171f'/%3E%3C/svg%3E")
-    10 10,
+      10 10,
     crosshair;
 }
 .ao-board-pad svg {
@@ -1868,7 +1869,8 @@ th .ao-board-cell {
   cursor: grab;
 }
 .ao-board-canvas[data-pans="yes"]:active,
-.ao-board-canvas[data-pans="yes"]:active :is(.ao-board-frame, .ao-board-grab, .ao-line-hit, .ao-line-label) {
+.ao-board-canvas[data-pans="yes"]:active
+  :is(.ao-board-frame, .ao-board-grab, .ao-line-hit, .ao-line-label) {
   cursor: grabbing;
 }
 .ao-board-selection > .ao-board-around {
@@ -2774,7 +2776,8 @@ button.ao-tag:hover {
   }
 }
 /* The bars of a table and of what is written need the lower end of the board. */
-.ao-board[data-touch]:not([data-room="wide"]):has(.ao-table-tools, .ao-board-write-bar) :is(.ao-map, .ao-others-bar) {
+.ao-board[data-touch]:not([data-room="wide"]):has(.ao-table-tools, .ao-board-write-bar)
+  :is(.ao-map, .ao-others-bar) {
   display: none;
 }
 .ao-board[data-room="phone"] .ao-board-top {
@@ -2816,7 +2819,8 @@ button.ao-tag:hover {
 }
 
 /* A finger needs 44 pixels. What looks smaller has a larger place around it that can be pressed. */
-.ao-board[data-touch] :is(.ao-press, .ao-press[data-look], .ao-sides .ao-press, .ao-board-menu button) {
+.ao-board[data-touch]
+  :is(.ao-press, .ao-press[data-look], .ao-sides .ao-press, .ao-board-menu button) {
   min-width: 44px;
   height: auto;
   min-height: 44px;
@@ -2834,7 +2838,8 @@ button.ao-tag:hover {
 .ao-board[data-touch] :is(.ao-board-menu, .ao-board-palette, .ao-board-write-bar) kbd {
   display: none;
 }
-.ao-board[data-touch] :is(.ao-input, .ao-look-row .ao-input, .ao-board-cell, .ao-tree-row .ao-input) {
+.ao-board[data-touch]
+  :is(.ao-input, .ao-look-row .ao-input, .ao-board-cell, .ao-tree-row .ao-input) {
   height: auto;
   min-height: 44px;
   font-size: 16px;
@@ -2846,7 +2851,8 @@ button.ao-tag:hover {
 .ao-board[data-touch] .ao-board-menu button {
   align-items: center;
 }
-.ao-board[data-touch] :is(.ao-colour, .ao-pen-any, .ao-look .ao-colour, .ao-board-write-bar .ao-colour) {
+.ao-board[data-touch]
+  :is(.ao-colour, .ao-pen-any, .ao-look .ao-colour, .ao-board-write-bar .ao-colour) {
   position: relative;
   flex: none;
   width: 30px;
@@ -2995,7 +3001,8 @@ button.ao-tag:hover {
   min-width: 44px;
   min-height: 44px;
 }
-.ao-board[data-short] :is(.ao-board-writing, .ao-line-writing, .ao-table > .ao-table-field, .ao-task-name) {
+.ao-board[data-short]
+  :is(.ao-board-writing, .ao-line-writing, .ao-table > .ao-table-field, .ao-task-name) {
   position: fixed;
   z-index: 60;
   inset: var(--seen-top) 0 auto 0 !important;
@@ -3702,7 +3709,8 @@ button.ao-tag:hover {
 
 /* A board with a colour of its own. What is drawn on it keeps its colours in the dark, as in every export. */
 [data-ground="deep"] > svg,
-[data-ground="deep"] :is(.ao-world, .ao-stage-layer, .ao-line-writing, .ao-board-pad, .ao-board-faded) {
+[data-ground="deep"]
+  :is(.ao-world, .ao-stage-layer, .ao-line-writing, .ao-board-pad, .ao-board-faded) {
   color-scheme: light;
 }
 .ao-stage-screen[data-ground] {
@@ -3806,6 +3814,9 @@ button.ao-tag:hover {
 .ao-panel .ao-look-row:has(.ao-colour) {
   flex-wrap: wrap;
 }
-.ao-board[data-room="phone"] .ao-panel .ao-board-fields label:not(:has(textarea, input[type="checkbox"])) {
+.ao-board[data-room="phone"]
+  .ao-panel
+  .ao-board-fields
+  label:not(:has(textarea, input[type="checkbox"])) {
   flex-basis: 140px;
 }

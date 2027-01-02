@@ -1,4 +1,5 @@
 import { AccessError, type People } from "@agent-access/client";
+import { failOnce } from "@agent-kit/database/testing";
 import { must } from "@agent-kit/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/index.js";
@@ -58,6 +59,33 @@ it("accepts typed metadata on a file upload and rejects a malformed header", asy
     sources: [{ sourceId: file.id, metadata: { series: "sage" } }],
   });
 });
+
+it.for([
+  ["a switch", "/switches", { facts: false }, /insert into people/],
+  [
+    "a topic, which puts the labels on",
+    "/terms",
+    { of: "topic", name: "cranes", about: "Cranes" },
+    /select facts, labels from brains/,
+  ],
+] as const)(
+  "says that %s may be saved when the database fails halfway",
+  async ([, path, body, second], test) => {
+    const id = await made(mei, { name: "Halfway", facts: true });
+    failOnce(test, second);
+    const res = await send("POST", `/v1/brains/${id}${path}`, as(mei), body);
+    expect([res.status, await res.json()]).toEqual([
+      503,
+      {
+        error: {
+          code: "unavailable",
+          message: "The database stopped answering. The change may have been saved.",
+        },
+      },
+    ]);
+    expect((await send("POST", `/v1/brains/${id}${path}`, as(mei), body)).status).toBe(200);
+  },
+);
 
 it("says nothing of a rule of the database that is broken, and writes it down without what was sent", async () => {
   const id = await made(mei, { name: "Broken" });

@@ -56,13 +56,13 @@ import * as types from "./types.js";
 /** An error the caller can act on. `code` says which status it has over HTTP. */
 export class BrainError extends Error {
   override name = "BrainError";
-  /** `issues` names each field that is wrong, if the input itself was. */
-  constructor(
-    readonly code: "invalid" | "unauthorized" | "forbidden" | "not_found" | "conflict",
-    message: string,
-    readonly issues?: Invalid["issues"],
-  ) {
+  readonly code: "invalid" | "unauthorized" | "forbidden" | "not_found" | "conflict";
+  /** Names each field that is wrong, if the input itself was. */
+  readonly issues?: Invalid["issues"];
+  constructor(code: BrainError["code"], message: string, issues?: Invalid["issues"]) {
     super(message);
+    this.code = code;
+    this.issues = issues;
   }
 }
 const isWrapped = Schema.is(Schema.Union([model.ModelFailed, store.StoreFailed, Theirs]));
@@ -448,15 +448,13 @@ let insideOf: (brain: Brain) => { own: own.Brain; db: Db };
 export class Brain {
   readonly #db: Db;
   readonly #own: own.Brain;
+  readonly caller: access.Caller;
   static {
     insideOf = (brain) => ({ own: brain.#own, db: brain.#db });
   }
-  constructor(
-    db: Db,
-    models: Models,
-    readonly caller: access.Caller,
-  ) {
+  constructor(db: Db, models: Models, caller: access.Caller) {
     this.#db = db;
+    this.caller = caller;
     this.#own = own.brainFor(modelsOf(models), caller);
   }
   #run<A, E>(work: Effect.Effect<A, E, Database>, signal?: AbortSignal): Promise<A> {

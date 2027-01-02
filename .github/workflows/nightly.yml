@@ -60,6 +60,9 @@ jobs:
           text="The nightly run failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label nightly --state open --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$text"
-          else gh issue create --repo "$GITHUB_REPOSITORY" --label nightly --title "The nightly run fails" --body "$text"; fi
+          else
+            gh label create nightly --repo "$GITHUB_REPOSITORY" --description "The nightly run" --force
+            gh issue create --repo "$GITHUB_REPOSITORY" --label nightly --title "The nightly run fails" --body "$text"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}

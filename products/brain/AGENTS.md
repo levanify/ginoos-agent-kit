@@ -7,6 +7,7 @@ A brain that a team feeds on purpose, and that any AI agent can ask: a server wi
 ```bash
 pnpm check                          # what the pull request runs: standard, format, lint with types, tests
 pnpm vitest run tests/feed.test.ts  # one file, while you work
+pnpm test:failures                  # what goes wrong with every server one day. It needs a real Postgres with pgvector in TEST_DATABASE_URL
 pnpm test:browser                   # what people see in the dashboard, in Chrome, or in the browser that CHROMIUM names
 node --import tsx src/cli.ts serve    # the server and dashboard on http://localhost:4747
 ```

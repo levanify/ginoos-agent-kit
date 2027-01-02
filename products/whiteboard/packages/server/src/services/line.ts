@@ -1,14 +1,14 @@
-import type { Change, LiveEvent } from '@agent-whiteboard/engine'
-import { Effect, Latch, Stream } from 'effect'
-import { queued } from '../rules/line.ts'
+import type { Change, LiveEvent } from "@agent-whiteboard/engine";
+import { Effect, Latch, Stream } from "effect";
+import { queued } from "../rules/line.ts";
 
 export interface Line<E> {
   /** Must not be called with a change before it is saved. */
-  readonly put: (event: LiveEvent) => void
+  readonly put: (event: LiveEvent) => void;
   /** Nothing more is said, and not why: whoever listens connects again. */
-  readonly end: () => void
+  readonly end: () => void;
   /** For one reader. It ends after `closed`. */
-  readonly events: Stream.Stream<LiveEvent, E>
+  readonly events: Stream.Stream<LiveEvent, E>;
 }
 
 /**
@@ -19,72 +19,74 @@ export function makeLine<E>(
   after: number,
   changeAfter: (revision: number) => Effect.Effect<Change | undefined, E>,
 ): Line<E> {
-  const news = Latch.makeUnsafe(false)
+  const news = Latch.makeUnsafe(false);
   let queue: readonly LiveEvent[] = [],
     sent = after,
     newest: Change | undefined,
     isBehind = true,
     isChangesTurn = false,
     isClosed = false,
-    isOver = false
+    isOver = false;
 
   /** Changes and all else take turns, so that neither waits for the end of the other. */
   const change = Effect.suspend(() => {
-    if (!isBehind || isClosed || (!isChangesTurn && queue.length > 0)) return Effect.succeed(undefined)
-    isChangesTurn = false
+    if (!isBehind || isClosed || (!isChangesTurn && queue.length > 0)) return Effect.undefined;
+    isChangesTurn = false;
     // Before the change is read, because one that comes meanwhile sets it again.
-    isBehind = false
-    const known = newest
+    isBehind = false;
+    const known = newest;
     return (known?.revision === sent + 1 ? Effect.succeed(known) : changeAfter(sent)).pipe(
       // Whether there is one is as open as before.
       Effect.onError(() =>
         Effect.sync(() => {
-          isBehind = true
+          isBehind = true;
         }),
       ),
       Effect.map((found) => {
         if (found === undefined) {
-          if (!isBehind) newest = undefined
-          return undefined
+          if (!isBehind) newest = undefined;
+          return undefined;
         }
-        isBehind = true
+        isBehind = true;
         // The end came while it was read, and nothing goes after that.
-        if (isClosed) return undefined
-        sent = found.revision
-        return { kind: 'changed' as const, change: found }
+        if (isClosed) return undefined;
+        sent = found.revision;
+        return { kind: "changed" as const, change: found };
       }),
-    )
-  })
+    );
+  });
   const other = (): LiveEvent | undefined => {
-    const [event, ...rest] = queue
-    isChangesTurn = true
-    queue = rest
-    return event
-  }
+    const [event, ...rest] = queue;
+    isChangesTurn = true;
+    queue = rest;
+    return event;
+  };
   const next = Effect.gen(function* () {
     while (!isOver) {
-      news.closeUnsafe()
-      const event = (yield* change) ?? other()
-      if (event !== undefined) return event
-      if (!isBehind || isClosed) yield* news.await
+      news.closeUnsafe();
+      const event = (yield* change) ?? other();
+      if (event !== undefined) return event;
+      if (!isBehind || isClosed) yield* news.await;
     }
-    return undefined
-  })
+    return undefined;
+  });
   return {
     put: (event) => {
-      if (event.kind === 'changed') {
-        newest = event.change
-        isBehind = true
-      } else queue = queued(queue, event)
-      if (event.kind === 'closed') isClosed = true
-      news.openUnsafe()
+      if (event.kind === "changed") {
+        newest = event.change;
+        isBehind = true;
+      } else queue = queued(queue, event);
+      if (event.kind === "closed") isClosed = true;
+      news.openUnsafe();
     },
     end: () => {
-      isOver = true
-      news.openUnsafe()
+      isOver = true;
+      news.openUnsafe();
     },
     events: Stream.unfold(undefined, () =>
-      Effect.map(next, (event) => (event === undefined ? undefined : ([event, undefined] as const))),
-    ).pipe(Stream.takeUntil(({ kind }) => kind === 'closed')),
-  }
+      Effect.map(next, (event) =>
+        event === undefined ? undefined : ([event, undefined] as const),
+      ),
+    ).pipe(Stream.takeUntil(({ kind }) => kind === "closed")),
+  };
 }

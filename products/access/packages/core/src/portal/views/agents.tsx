@@ -94,7 +94,6 @@ export function agentsPage(
                   hint="So that you recognize it here."
                 />
                 <div class="field">
-                  {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the pages of the Kit write `for`, and the rule knows only `htmlFor` */}
                   <label for="project">For</label>
                   <select id="project" name="project">
                     {open

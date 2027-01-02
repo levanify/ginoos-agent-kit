@@ -12,6 +12,13 @@
     "**/*.data.*"
   ],
   "jsPlugins": ["./lint/plugin.ts"],
+  "settings": {
+    "jsx-a11y": {
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
   "rules": {
     "eslint/no-restricted-imports": [
       "error",

@@ -24,6 +24,8 @@ interface Example {
   /** What the same call gives when it is sent once more: nothing changes, or it says why not. */
   again:
     | "changes nothing"
+    /** What the first call made, and nothing more. */
+    | "gives the same"
     /** Say why that is harmless. */
     | { repeats: string }
     | { refuses: RegExp };
@@ -80,9 +82,8 @@ const examples: Record<ToolName, Example> = {
     gives: () => ({ url: expect.stringMatching(/\/transfer\/[\w-]+$/) }),
   },
   create_site: {
-    ...{ scope: "write", least: "anyone" },
-    again: { repeats: "It makes another private draft. It has no key that would tell a retry." },
-    input: () => ({ name: "Second" }),
+    ...{ scope: "write", least: "anyone", again: "gives the same" },
+    input: () => ({ name: "Second", change_id: "second" }),
     gives: () => ({ name: "Second", draft_version: 1, live_version: null, visibility: "private" }),
   },
   edit_files: {
@@ -259,6 +260,10 @@ describe.each(Object.entries(examples))("%s", (name, { scope, least, input, give
     if (again === "changes nothing") {
       expect(second.isError).toBe(false);
       expect(twice).toEqual(before);
+    } else if (again === "gives the same") {
+      expect(second).toMatchObject({ isError: false, data: gives(project) });
+      expect(once).not.toEqual(before);
+      expect(twice).toEqual(once);
     } else if ("refuses" in again) {
       expect(once).not.toEqual(before);
       expect(second).toMatchObject({ isError: true, text: expect.stringMatching(again.refuses) });
