@@ -23,7 +23,6 @@ it('M04 keeps workspace environment files out of every check stage', async () =>
         'run/types.mjs',
         'run/lint.mjs',
         'run/format.mjs',
-        'run/capabilities.mjs',
         'factory/runtime/tests.ts',
       ].map((stage) => 'packages/checks/' + stage),
     ]

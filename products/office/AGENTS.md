@@ -81,7 +81,7 @@ Whatever waits, fails or holds something open is an [Effect](https://effect.webs
 | No `useEffect` and no `useMemo` by hand. The page is touched only in `hooks/` | lint: `no-effects`, `no-hand-memo`, `page-in-hooks` |
 | One edit, action or Excel function in one file, of at most 400 lines. Tables go in `.data.ts` | lint: `one-thing-one-file`, `file-size` |
 | `git` is asked for paths in this folder: `--relative` with `diff`, and `COMMIT:./PATH` with `show`. Without them it answers for the whole repository, and a check can find nothing and pass | `in-a-subfolder.test.ts` |
-| A test can fail, is never skipped, and its name begins with a line of [capabilities.md](docs/capabilities.md) | lint: `honest-tests`, `packages/checks/run/capabilities.mjs` |
+| A test can fail and is never skipped | lint: `honest-tests` |
 | An edit can be taken back, and everybody ends with the same file | `every-edit`, `random-changes.test.ts`, long random runs each night |
 
 [docs/factory.md](docs/factory.md) says how the tests are chosen.

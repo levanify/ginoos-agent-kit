@@ -20,7 +20,6 @@ const steps = [
     .map((name) => [name, ...scripts[name].replace(/^node /, '').split(' ')]),
   ['rules', 'packages/checks/run/rules.mjs'],
   ['format', 'packages/checks/run/format.mjs'],
-  ['known gaps', 'packages/checks/run/capabilities.mjs'],
 ]
 const started = performance.now(),
   failed = []

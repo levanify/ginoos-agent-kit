@@ -49,7 +49,6 @@ it('M07 bounds compiler and test concurrency while collecting every failure', as
       'tsconfig.beside.json',
       'rules.mjs',
       'format.mjs',
-      'capabilities.mjs',
       'tests.ts',
     ]
     expect((await read('steps')).trim().split('\n')).toEqual(steps.flatMap((job) => ['start ' + job, 'end ' + job]))

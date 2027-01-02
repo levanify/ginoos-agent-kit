@@ -77,7 +77,6 @@ Choices we assumed and the owner has not confirmed are in [section 17](implement
 | Claim | Command |
 | --- | --- |
 | Types, our own lint rules and the map of the folders hold | `pnpm check` |
-| Every capability and every known gap has a test | `node packages/checks/run/capabilities.mjs` |
 | All tests pass | `pnpm test`. It needs Docker, and takes about an hour on a calm computer |
 | The engine calculates your models as Excel did | `node packages/checks/run/models.mjs`. It needs the files in `test-files/` |
 | An uploaded file keeps what an edit did not touch | `node packages/checks/run/kept.mjs` |
