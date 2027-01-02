@@ -2,7 +2,7 @@ import { Client } from 'pg'
 import { randomUUID } from 'node:crypto'
 import { addressesOf, CannotStart, migrate } from '@office/server'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { ownDatabase, type OwnDatabase } from '../../factory/closed/own-database.ts'
+import { ownDatabase, type OwnDatabase } from './own-database.ts'
 import { company, good, joins, saying, somePeople, startAt, type Place } from './test-office.ts'
 
 let server: OwnDatabase
