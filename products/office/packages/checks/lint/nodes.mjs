@@ -3,9 +3,19 @@ import { ts } from './parse.mjs'
 import { engines, find, isEditor, isTest, layers } from './places.mjs'
 export const K = ts.SyntaxKind
 export const isText = (n) => n !== undefined && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n))
+/** The rules ask what kind of file this is for every piece of code in it. */
+const once = (judge) => {
+  const known = new Map()
+  return (file) => {
+    if (!known.has(file)) known.set(file, judge(file))
+    return known.get(file)
+  }
+}
+const isFileOfEngine = once(
+  (file) => find(file)?.runs === 'anywhere' && engines.has(owner(file)) && !isEditor(file) && !isTest(file),
+)
 /** Other people's code has no place in our map, so it is judged as if it were an engine. */
-export const isEngine = ({ file, engine }) =>
-  engine ?? (find(file)?.runs === 'anywhere' && engines.has(owner(file)) && !isEditor(file) && !isTest(file))
+export const isEngine = ({ file, engine }) => engine ?? isFileOfEngine(file)
 /** Every way to bring in other code: import, export from, import(), and import types. */
 export const importedFrom = (n) =>
   (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier
@@ -15,8 +25,14 @@ export const importedFrom = (n) =>
       : ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)
         ? n.argument.literal.text
         : undefined
+const commentsIn = new WeakMap()
 /** Every comment, and no text that only looks like one. */
 export function comments(source) {
+  if (!/\/[/*]/.test(source.text)) return []
+  if (!commentsIn.has(source)) commentsIn.set(source, readComments(source))
+  return commentsIn.get(source)
+}
+function readComments(source) {
   const found = new Map(),
     text = source.text,
     add = (list) => list?.forEach((c) => found.set(c.pos, { at: c.pos, text: text.slice(c.pos, c.end) }))
@@ -91,9 +107,11 @@ export const isKey = (n, up) =>
   isOfEffect(n, 'Context')
 export const calls = (n, name) => ts.isCallExpression(n) && said(n.expression) === name
 /** Components, hooks, and everything else that runs in the page. */
-export const isPage = ({ file, engine }) =>
-  engine ??
-  (!isTest(file) && (find(file)?.runs === 'browser' || isEditor(file) || /^(app|packages\/react)\/src\//.test(file)))
+const isFileOfPage = once(
+  (file) =>
+    !isTest(file) && (find(file)?.runs === 'browser' || isEditor(file) || /^(app|packages\/react)\/src\//.test(file)),
+)
+export const isPage = ({ file, engine }) => engine ?? isFileOfPage(file)
 export const inside = (n, test) => {
   let found = false
   const walk = (x) => {
