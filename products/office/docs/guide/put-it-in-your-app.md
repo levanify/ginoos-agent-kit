@@ -32,7 +32,7 @@ Save this as `package.json`:
   "name": "customer",
   "engines": { "node": ">=26" },
   "overrides": {
-    "@agent-access/client": "file:archives/agent-access-client-0.6.0.tgz",
+    "@agent-access/client": "file:archives/agent-access-client-0.6.1.tgz",
     "@miso-agent-stack/product": "file:archives/miso-agent-stack-product-0.4.0.tgz",
     "@office/core": "file:archives/office-core-0.7.0.tgz",
     "@office/ooxml": "file:archives/office-ooxml-0.7.0.tgz",
@@ -45,7 +45,7 @@ Save this as `package.json`:
   "private": true,
   "type": "module",
   "dependencies": {
-    "@agent-access/client": "file:archives/agent-access-client-0.6.0.tgz",
+    "@agent-access/client": "file:archives/agent-access-client-0.6.1.tgz",
     "@office/react": "file:archives/office-react-0.7.0.tgz",
     "@office/server": "file:archives/office-server-0.7.0.tgz",
     "react": "19.3.1",

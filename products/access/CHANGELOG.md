@@ -1,3 +1,12 @@
+# v0.6.1 · The new name (3 January 2027)
+
+Agent Kit is now called **Miso Agent Stack**, and its repository is
+[miso-agent-stack](https://github.com/levanify/miso-agent-stack). The pages, the command and what it says have the
+new name. Nothing else changed. Settings, addresses and data stay as they are, and 0.6.0 starts with the same data again.
+
+`agent-access connect kit` connects the gateway as Miso Agent Stack. One that is connected already keeps its name until you
+change it.
+
 # v0.6.0 · One invitation, one organization
 
 Agent Access is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
