@@ -39,6 +39,12 @@ To update a setup, stop it with `--stop`, get the new setup program, and start i
 3. After each one, sign in and open something that was there before.
 4. If something is wrong, [go back to the version before](/integrate/data#go-back).
 
+### Upgrading to Kit 0.4: the new name {#miso-agent-stack}
+
+Agent Kit is now called Miso Agent Stack. Settings, addresses, tools, and your data stay as they were, and so does the connection `agent-kit` in your chat apps.
+
+If you build a product of your own, `@agent-kit/product` and `@agent-kit/database` are now `@miso-agent-stack/product` and `@miso-agent-stack/database`. Change the name in your `package.json` and your imports. Nothing else in them is different.
+
 ### Upgrading to Office 0.6
 
 Office runs on Node 26 now, in place of Bun. Files, databases, settings, and addresses stay as they were. If you run our container, take the new `compose.yaml` and update as always. If your own program uses the packages, install them with npm and start it with `node`: they no longer run on Bun.

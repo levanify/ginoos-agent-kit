@@ -1,6 +1,6 @@
 {
   "name": "@levanify/create-agent-kit",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Sets up Miso Agent Stack: asks a few questions, then connects and starts the products you want.",
   "type": "module",
   "license": "Apache-2.0",
