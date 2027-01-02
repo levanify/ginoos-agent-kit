@@ -201,25 +201,39 @@ describe.runIf(url)("a batch that others keep getting in front of", () => {
   });
   afterAll(() => own.remove());
 
-  /** Changes ten rows all the time, while `slow` reads all of them, waits, and deletes them. */
+  /** Whether this batch runs alone. */
+  const IS_ALONE = `EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid()
+    AND relation = 'guards'::regclass AND mode = 'ExclusiveLock')`;
+  /**
+   * Waits until others have changed rows since this batch first read them, which is when it has lost. Alone nobody can.
+   * A sequence moves for everybody at once, also for a batch that sees nothing else of what came later.
+   */
+  const OVERTAKEN = `DO $$ DECLARE began bigint := (SELECT last_value FROM changes);
+    BEGIN WHILE (SELECT last_value FROM changes) < began + 5 AND NOT ${IS_ALONE} LOOP
+    PERFORM pg_sleep(0.005); END LOOP; END $$`;
+  /** Changes ten rows all the time, while `slow` reads all of them, is overtaken, and deletes them. */
   const race = async (address: string, isEnding: boolean) => {
     const [db, others] = [openPostgres(address, 2), openPostgres(address, 8)];
     await db.batch([
       { sql: "CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1))" },
       { sql: "CREATE TABLE busy (id INTEGER PRIMARY KEY, n INTEGER NOT NULL)" },
       { sql: "INSERT INTO busy SELECT id, 0 FROM generate_series(1, 10) AS id" },
+      { sql: "CREATE SEQUENCE changes" },
     ]);
     let isOver = false;
     const change = async (id: number): Promise<void> => {
       if (isOver) return;
-      await others.batch([{ sql: "UPDATE busy SET n = n + 1 WHERE id = ?", params: [id] }]);
+      await others.batch([
+        { sql: "UPDATE busy SET n = n + 1 WHERE id = ?", params: [id] },
+        { sql: "SELECT nextval('changes')" },
+      ]);
       return change(id);
     };
     const changes = Promise.all(Array.from({ length: 10 }, (_, at) => change(at + 1)));
     const slow = db
       .batch([
         { sql: "SELECT COUNT(*) AS n FROM busy" },
-        { sql: "SELECT pg_sleep(0.05)" },
+        { sql: OVERTAKEN },
         { sql: "DELETE FROM busy", ...(isEnding && { mustWin: true }) },
       ])
       .finally(() => {
@@ -291,9 +305,7 @@ describe.runIf(url)("a batch that others keep getting in front of", () => {
       const lost = { sql: "DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '40001'; END $$" };
       // Only alone does it need the row, or it would wait for it as long as any batch may.
       const row = {
-        sql: `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid()
-        AND relation = 'guards'::regclass AND mode = 'ExclusiveLock')
-        THEN DELETE FROM busy; END IF; END $$`,
+        sql: `DO $$ BEGIN IF ${IS_ALONE} THEN DELETE FROM busy; END IF; END $$`,
       };
       const began = performance.now();
       const ending = db
