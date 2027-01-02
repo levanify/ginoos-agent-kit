@@ -3,6 +3,7 @@ import { People } from "@agent-access/client/effect";
 import {
   type Conversation,
   NotFound,
+  OWNER_CHECK_MS,
   type PartFailed,
   type Refused,
 } from "@levanify/harness-core/effect";
@@ -108,9 +109,10 @@ export const untilShut = Effect.fnUntraced(function* (
   origin: string,
   request: Request,
   conversation: Conversation,
+  everyMs: number = OWNER_CHECK_MS,
 ) {
   for (let may = true; may;) {
-    yield* Effect.sleep(RECHECK);
+    yield* Effect.sleep(everyMs);
     const still = Effect.flatMap(whoAsks(origin, request), (who) =>
       Effect.map(Effect.fromResult(needScope(who, request.method)), () =>
         mayOpen(who, conversation),
@@ -120,5 +122,3 @@ export const untilShut = Effect.fnUntraced(function* (
     may = Exit.isSuccess(exit) && exit.value;
   }
 });
-/** Between two looks at whether somebody who follows a conversation still may. */
-const RECHECK = "10 seconds";

@@ -233,10 +233,10 @@ export class Doc implements DocReader, WritesMargin {
   readonly putSettled = this.#settled.putSettled
   readonly change = (id: BlockId, change: (e: Element) => Element): void => {
     const story = must(this.storyOf(id)),
-      before = story.find(id)
-    let after: Element | undefined
-    story.change(id, (e) => [(after = change(e))])
-    if (before === undefined || after === undefined || sameTree(before, after)) return
+      before = must(story.find(id)),
+      after = change(before)
+    if (sameTree(before, after)) return
+    story.change(id, () => [after])
     this.#settled.stoodAt(before)
     this.#did({ kind: 'instead', of: idOf(after) ?? id, was: markOfTree(after), xml: keptXml(before) })
   }

@@ -7,7 +7,9 @@ import { until } from "@agent-kit/testing";
 import {
   type Changes,
   type Example,
+  FAILURES,
   failureTests,
+  type Losing,
   type Reads,
   type Thing,
   type Tried,
@@ -193,6 +195,26 @@ const queue: Tried["queue"] = {
   isDone: async (world, text) => (await factsOf(world, waiting.get(text))).length > 0,
 };
 
+/** Agent Access no longer knows who this is. */
+const signedOut: Losing = {
+  take: ({ tell }) => tell("leave"),
+  restore: ({ tell }) => tell("come"),
+  underWay: "Agent Access says who sent a request, and is asked once for each.",
+};
+const mute = async (world: World, muted: boolean) => {
+  const as = owner(world);
+  const { clients } = await ask<{ clients: Client[] }>(world, "GET /v1/clients", undefined, as);
+  // It is there from the first time that it comes.
+  const id =
+    clients.find(({ name }) => name === "Kit")?.id ??
+    (await ask<Me>(world, "GET /v1/me", undefined, world.callers.losing)).clientId;
+  await ask(world, `PATCH /v1/clients/${id}`, { muted }, as);
+};
+/** Memory itself keeps who is muted, so what is under way is refused too. */
+const muted: Losing = {
+  give: (world) => mute(world, false),
+  take: (world) => mute(world, true),
+};
 const both = {
   "what agents do": {
     env: { CALLERS: "agents" },
@@ -202,14 +224,12 @@ const both = {
       coldRead:
         "What an agent was shown is written down, so that a receipt can say later who knows what was erased.",
     },
-    losing: "Not run yet: how this is tested is not decided.",
   },
   "what the person does": {
     env: { CALLERS: "person" },
     queue,
     actions: PERSON,
     mcp: "Agents use the tools, and these addresses are for the person whose memory it is.",
-    losing: "A memory belongs to one person, and nobody can take it from them.",
   },
 } satisfies Record<string, Partial<Tried>>;
 // Each has a server and a database of its own, and mostly waits.
@@ -217,8 +237,9 @@ describe.for(Object.entries(both))(
   "what goes wrong one day with %s",
   { concurrent: true },
   ([, part]) => {
-    const tests = failureTests({
+    const tried: Tried = {
       ...part,
+      losing: signedOut,
       program: new URL("program.ts", import.meta.url),
       database,
       firstUse: {
@@ -249,7 +270,19 @@ describe.for(Object.entries(both))(
             ),
           ),
         ),
-    });
-    for (const { name, options, run } of tests) test(name, options, run);
+    };
+    for (const { name, options, run } of failureTests(tried)) test(name, options, run);
+    if (part.env.CALLERS !== "agents") return;
+    const byUser: Tried = {
+      ...tried,
+      env: { CALLERS: "kit" },
+      losing: muted,
+      actions: {
+        ...AGENTS,
+        events: { ...AGENTS.events, keeps: "A connection of Agent Kit sends no conversations." },
+      },
+    };
+    for (const { name, options, run } of failureTests(byUser))
+      if (name === FAILURES.refuse) test(`${name}, when the user mutes it`, options, run);
   },
 );

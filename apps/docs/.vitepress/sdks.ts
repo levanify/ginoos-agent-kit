@@ -1,6 +1,6 @@
 /** Everything that the site writes about. Its version is in versions.json, and nowhere else. */
 import versions from "../versions.json" with { type: "json" };
-import { REPOSITORY, SOURCE } from "./site.ts";
+import { REPOSITORY } from "./site.ts";
 
 export type Id = keyof typeof versions;
 /** What versions.json has of each. Without a repository, the release is in the old one of its own. */
@@ -35,9 +35,6 @@ export const nameOf = (id: Id): string => NAMES[id];
 /** Where its code is in this repository. Kit is at the top. */
 export const folderOf = (id: Id): string =>
   id === "kit" ? "" : id === "demo" ? "apps/demo/" : `products/${id}/`;
-/** The address of one of its files, as it is now. */
-export const sourceOf = (id: Id, file: string): string =>
-  `${SOURCE}/blob/main/${folderOf(id)}${file}`;
 /** Where each had its releases before it moved in. */
 export const oldRepositoryOf = (id: Id): string =>
   id === "kit" ? "agent-kit" : id === "demo" ? "agent-kit-demo-app" : `agent-${id}-sdk`;
@@ -61,10 +58,6 @@ export function releaseOf(id: Id) {
       `https://raw.githubusercontent.com/${from}/${tag}/${isHere ? folderOf(id) : ""}${file}`,
   };
 }
-
-/** Kit puts this in front of the names of their tools. */
-export const isInKit = (id: Id): boolean =>
-  !["kit", "access", "harness", "doc-parser", "mail", "demo"].includes(id);
 
 /**
  * `%tables%` in a page is the version of Tables, also in a code block. `%tables-release%` is the address of that

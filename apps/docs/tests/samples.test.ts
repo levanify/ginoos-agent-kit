@@ -4,15 +4,15 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vitest";
 import { fillVersions } from "../.vitepress/sdks.ts";
-import { root } from "../scripts/catalogue.ts";
-import { read, written } from "./site.ts";
+import { root } from "../scripts/places.ts";
+import { read, sources } from "./site.ts";
 
 interface Sample {
   page: string;
   language: string;
   code: string;
 }
-const samples: Sample[] = written.flatMap((page) =>
+const samples: Sample[] = sources.flatMap((page) =>
   [...read(page).matchAll(/^```(\w+)[^\n]*\n([\s\S]*?)^```$/gm)].map(
     ([, language = "", code = ""]) => ({
       page,

@@ -97,6 +97,14 @@ test("a call that breaks is reported as failed, and its cause stays here", async
     isError: true,
     content: [{ text: "Something went wrong here. Try again" }],
   });
+  // Of a change nobody knows here whether it was saved.
+  expect(
+    await here.tool(here.agent, "rename_base", { base: stock.base, title: "Teas" }),
+  ).toMatchObject({
+    isError: true,
+    content: [{ text: expect.stringMatching(/not known whether anything was saved/) }],
+    _meta: { kit: { unconfirmed: true } },
+  });
   expect(said).toHaveBeenCalledWith("An MCP tool failed:", expect.any(Error));
   const response = await here.app.request(`/v1/bases/${stock.base}`, {
     headers: { Authorization: `Bearer ${here.agent}` },
@@ -108,6 +116,7 @@ test("a call that breaks is reported as failed, and its cause stays here", async
   said.mockRestore();
   expect(team.people.actions.slice(heard)).toMatchObject([
     { action: "read_base", outcome: "failed", item: stock.base },
+    { action: "rename_base", outcome: "failed", item: stock.base },
     { action: "read_base", outcome: "failed", item: stock.base },
   ]);
 });

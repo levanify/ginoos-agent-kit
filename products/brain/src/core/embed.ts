@@ -1,6 +1,6 @@
 /** Search by meaning, prepared ahead: passages and claims that have no embedding yet get one. */
 import { Effect, Exit } from "effect";
-import { InBrain, inBrain } from "./db.js";
+import { InBrain, tending } from "./db.js";
 import type { Embedder } from "./models.js";
 import { each, failures, paidFor, unlessEnding } from "./together.js";
 
@@ -27,7 +27,7 @@ export const embedPending = Effect.fn("embed.embedPending")(function* (
     for (;;) {
       yield* unlessEnding;
       // Rows embedded by another model count as not embedded, so changing the model just works.
-      const rows = yield* inBrain(
+      const rows = yield* tending(
         brainId,
         InBrain.use((sql) =>
           sql.all<{ id: string; text: string }>(
@@ -48,7 +48,7 @@ export const embedPending = Effect.fn("embed.embedPending")(function* (
         return answer && Exit.isSuccess(answer) ? p : [];
       });
       const vectors = answers.flatMap((a) => (Exit.isSuccess(a) ? a.value : []));
-      yield* inBrain(
+      yield* tending(
         brainId,
         InBrain.use((sql) =>
           sql.run(

@@ -12,7 +12,7 @@ import { type ReactNode, useState } from "react";
 import { type Draft, DraftValues, drafted } from "../../cells/draft.tsx";
 import type { Act } from "../../cells/input.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { newId } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";
 import { say } from "../../words/say.ts";

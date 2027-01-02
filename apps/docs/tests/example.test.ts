@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { People } from "@agent-access/client";
 import { afterAll, beforeAll, describe, test } from "vitest";
 import { NotAllowed, productsFor, signedIn } from "../examples/app/products.js";
-import { root } from "../scripts/catalogue.ts";
+import { root } from "../scripts/places.ts";
 import { freePort } from "../scripts/port.ts";
 
 describe("products.js, which readers copy", () => {

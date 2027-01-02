@@ -1,6 +1,6 @@
 import type { Viewport, Vote } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Together } from "../together.ts";
 import type { WorldFrame } from "./frame-properties.tsx";

@@ -7,6 +7,7 @@ import { action, isAbout, type Anywhere, reply, undescribed } from "@agent-kit/p
 import { int, record } from "@agent-kit/product/effect/schema";
 import { Effect, Schema } from "effect";
 import type { Brain } from "../core/brain.js";
+import { isOfBrain } from "../core/db.js";
 import { guide, guideName, guideUri } from "../core/guide.js";
 import { idIn, untold } from "../core/report.js";
 import { Invalid, NotFound, REFUSALS, sayIssues, type BrainRefusal } from "../errors.js";
@@ -657,19 +658,24 @@ export const tools = [
         });
       }
       const receipts = [];
+      let taken = 0;
       for (const item of items) {
-        // One bad item must not lose the others.
+        // One bad item must not lose the others. Without the brain there are no others.
         const r = yield* brain.feed({ ...item, at: item.at ? momentOf(item.at) : undefined }).pipe(
           Effect.catchIf(isOurs, (e) =>
-            Effect.succeed({
-              id: null,
-              status: `not taken (${e._tag === "Invalid" && e.issues ? sayIssues(e.issues) : e.message})`,
-            }),
+            !taken && isOfBrain(e)
+              ? Effect.fail(e)
+              : Effect.succeed({
+                  id: null,
+                  status: `not taken (${e._tag === "Invalid" && e.issues ? sayIssues(e.issues) : e.message})`,
+                }),
           ),
         );
+        const isTaken = !r.status.startsWith("not taken");
+        if (isTaken) taken++;
         receipts.push({
           sourceId: r.id,
-          status: r.status.startsWith("not taken") ? "rejected" : r.status,
+          status: isTaken ? r.status : "rejected",
         });
         out.push(
           `${item.title}: ${r.status === "erased" ? "left out, because someone removed it from this brain" : r.status === "left_out" ? `left out by a filter of the user or of this brain (${"reason" in r ? r.reason : ""})` : r.status}${r.id ? ` (${r.id})` : ""}${"key" in r && r.key !== item.key ? `. It is kept under the key "${r.key}": name that in attachedTo for its files` : ""}${!item.at && r.status === "added" ? `. No date was given. Unless the text shows one, ${item.kind === "note" ? "it counts as written today" : "its date stays unknown"}` : ""}`,

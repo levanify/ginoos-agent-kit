@@ -1,7 +1,7 @@
 import { Press, phrase } from "@agent-whiteboard/react";
 import { type ReactNode, useState } from "react";
 import type { Change } from "./board-card.tsx";
-import { Dialog, when } from "./parts.tsx";
+import { Dialog, when } from "./parts.ts";
 import type { Boards } from "./server.ts";
 
 export function Trash({

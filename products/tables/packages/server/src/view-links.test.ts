@@ -67,6 +67,17 @@ describe("a link to a view", () => {
     expect(next.status).toBe(200);
     expect(next.text).toMatch(/Bob/);
   });
+  test("has an ID from which nobody can work out the password", async () => {
+    const server = await setUp(),
+      asked = { table: "People", view: "Big deals", password: "open sesame", changeId: "link-1" };
+    const shared = async () =>
+      (await (await server.agent())("POST", `/bases/${server.sales}/links`, asked)).body;
+    const first = await shared();
+    expect((await shared()).id).toBe(first.id);
+    // Somebody who knows all but the key of the server cannot try passwords until the ID is the same.
+    await server.restart("another secret");
+    expect((await shared()).id).not.toBe(first.id);
+  });
   test("can want a password, and limits guessing", async () => {
     const server = await setUp();
     const { token, id } = await share(server, { password: "open sesame", csv: true });

@@ -331,10 +331,8 @@ The same script checks all three, and refuses the release if one line is still p
 
 ### 1.14 Software factory: from report to checked fix (your review)
 
-- **Where:** `checks/factory/`, and the settings of the repository.
-- **Builds:** [factory.md](factory.md): the form for a report, the steps an agent follows, the checks that a fix must pass, the record of mistakes, and the nightly run. The nightly run also lets a tool called Bombadil use the real editors at random, and compares the main branch with the last release. It starts once there is an editor, a server and roles to repair.
-- **Checks:** a drill. A script plants 20 known faults in finished code, and each is reported in plain words, as a customer would. Ten more reports must be refused: wishes, things Excel does too, faults that cannot be repeated, hidden orders, and requests to change an expected answer. The same kind of mistake is reported twice, and the second fix is not merged until something prevents a third. Code that comes out of a report runs without secrets and without a network.
-- **Done when:** at least 16 of the 20 are found and fixed at the cause without help, every serious one is fixed or stopped, none of the 10 changes any code, nothing that passed before fails, and you have read the fixes. The drill is repeated whenever the model or the instructions change.
+- **Where:** `checks/factory/`.
+- **Built, and taken out again on 2 January 2027:** the form for a report, a closed place for agents, a gate for their changes, a record of mistakes and a drill. They cost more time than they saved. The program that runs the tests and the comparison with real Office stay. [factory.md](factory.md) describes them.
 
 ### 1.15 Folders and the files panel (your review)
 

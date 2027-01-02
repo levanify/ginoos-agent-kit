@@ -2,7 +2,7 @@ import { embedCode, type Form } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
 import { useCopied } from "../../controls/hooks/use-copied.ts";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { BaseHost } from "../../host.ts";
 import { attempt, Resource, useResource } from "../../resource.ts";
 import { say } from "../../words/say.ts";

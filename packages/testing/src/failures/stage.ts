@@ -53,6 +53,7 @@ export class Stage {
   readonly tap: Tap;
   running: Running;
   #knowsIdle = false;
+  #neighbour: Promise<World> | undefined;
   private constructor(t: Ending, tried: Tried, url: string, tap: Tap, running: Running) {
     this.#t = t;
     this.#url = url;
@@ -81,6 +82,15 @@ export class Stage {
   async restart() {
     const { program: file, env = {} } = this.#tried;
     this.running = await started(this.#t, { file, env, database: this.tap.url });
+  }
+
+  /** Another server on the same database, as when two of them run. Its statements are not held. */
+  neighbour(): Promise<World> {
+    const { program: file, env = {} } = this.#tried;
+    this.#neighbour ??= started(this.#t, { file, env, database: this.#url }).then((running) =>
+      worldOf(this.#tried, running),
+    );
+    return this.#neighbour;
   }
 
   get world(): World {
@@ -146,13 +156,13 @@ export class Stage {
 }
 
 /**
- * Until the statement comes that a trap waits for. Work in the background can come to it a while after the answer, and
+ * Whether the statement came that a trap waits for. Work in the background can come to it a while after the answer, and
  * then it is not too late.
  */
-export async function caught(trap: Armed, call: Promise<unknown>, name: string, place: Place) {
+export async function caught(trap: Armed, call: Promise<unknown>): Promise<boolean> {
   await Promise.race([trap.hit, call.then(() => pause(LATEST))]);
   trap.disarm();
-  assert(trap.isHit(), `${name} did not come to ${nameOf(place)} this time.`);
+  return trap.isHit();
 }
 async function asking<A>(url: string, work: (client: pg.Client) => Promise<A>): Promise<A> {
   const client = new pg.Client({ connectionString: url });

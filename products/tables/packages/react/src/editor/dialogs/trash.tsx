@@ -2,7 +2,7 @@ import type { InTrash } from "@agent-tables/engine";
 import { Effect } from "effect";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { BaseHost } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";
 import { paged, tried, useResource } from "../../resource.ts";

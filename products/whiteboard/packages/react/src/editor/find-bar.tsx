@@ -9,7 +9,7 @@ import {
 } from "@agent-whiteboard/engine";
 import type { ReactNode } from "react";
 import { useModel } from "../controls/hooks/use-model.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { nameIn, perLanguage, phrase } from "../language/phrase.ts";
 import { foldsAbove } from "./branch-steps.ts";
 import { turnedBy } from "./chosen.ts";

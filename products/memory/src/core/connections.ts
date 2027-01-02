@@ -1,7 +1,7 @@
 /** Memories, and the agents connected to each. Runs before a request's user is known, so as the database owner. */
 import { randomUUID } from "node:crypto";
 import { Clock, Effect } from "effect";
-import { Forbidden, NotFound } from "../errors.js";
+import { Conflict, Forbidden, NotFound } from "../errors.js";
 import { read } from "../input.js";
 import {
   ClientChange,
@@ -12,7 +12,8 @@ import {
   type Role,
   type Scope,
 } from "../types.js";
-import { admin, asUser, oneWriter } from "./db.js";
+import type { View } from "./access.js";
+import { admin, asDatabaseOwner, asUser, oneWriter, query } from "./db.js";
 import { mutedIn, settleMuted } from "./muting.js";
 import type { Whose } from "./whose.js";
 
@@ -132,12 +133,12 @@ export const forPerson = Effect.fn("Connections.forPerson")(function* (whose: Wh
   } satisfies Principal;
 });
 
+const MUTED = "The user muted this connection.";
 /** An agent that the user allowed. Its spaces, and whether it is muted, are the user's choice here. */
 export const forAgent = Effect.fn("Connections.forAgent")(function* (whose: Whose, agent: Caller) {
   const userId = yield* memoryFor(whose);
   const row = yield* client(userId, agent.id, agent);
-  if (agent.delegated && row.muted_at)
-    return yield* new Forbidden({ message: "The user muted this connection." });
+  if (agent.delegated && row.muted_at) return yield* new Forbidden({ message: MUTED });
   if (
     !row.last_seen_at ||
     (yield* Clock.currentTimeMillis) - row.last_seen_at.getTime() > LAST_SEEN_EVERY_MS
@@ -155,6 +156,33 @@ export const forAgent = Effect.fn("Connections.forAgent")(function* (whose: Whos
     readSpaces: row.read_spaces,
   };
   return who;
+});
+
+/**
+ * What a connection may see, at the moment when something is saved: the user may have changed it since the request came
+ * in. Whoever changes it waits for `oneWriter` too, so after that it holds until all is saved.
+ */
+export const stillAllowed = Effect.fn("Connections.stillAllowed")(function* (who: Principal) {
+  const row = (yield* asDatabaseOwner(
+    // The memory itself can go, and then all in it does.
+    query<ClientRow>("select * from clients where user_id = $1 and id = $2 for key share", [
+      who.userId,
+      who.clientId,
+    ]),
+  )).rows[0];
+  if (who.delegated && row?.muted_at) return yield* new Forbidden({ message: MUTED });
+  const reads = row?.read_spaces ?? [];
+  const isNarrower =
+    who.readSpaces !== null &&
+    (who.writeSpace !== row?.write_space || who.readSpaces.some((space) => !reads.includes(space)));
+  if (!row || isNarrower)
+    return yield* new Conflict({
+      message: "The user has just changed what this connection may do. Try again.",
+    });
+  return {
+    spaces: who.readSpaces,
+    muted: yield* asDatabaseOwner(mutedIn(who.userId)),
+  } satisfies View;
 });
 
 /** The other way round, for work that starts from what is stored. */
@@ -179,27 +207,35 @@ export const update = Effect.fn("Connections.update")(function* (
   input: Given<ClientChange>,
 ) {
   const change = yield* Effect.fromResult(readClientChange(input));
-  const row = (yield* admin.query<ClientRow>(
-    `update clients set name = coalesce($3, name), write_space = coalesce($4, write_space), read_spaces = coalesce($5::text[], read_spaces),
+  return yield* asUser(userId)(
+    Effect.gen(function* () {
+      yield* oneWriter;
+      const row = (yield* asDatabaseOwner(
+        query<ClientRow>(
+          `update clients set name = coalesce($3, name), write_space = coalesce($4, write_space), read_spaces = coalesce($5::text[], read_spaces),
        muted_at = case when $6::boolean is null then muted_at when $6 then coalesce(muted_at, now()) else null end
      where user_id = $1 and id::text = $2 and agent is not null returning *`,
-    [
-      userId,
-      id,
-      change.name ?? null,
-      change.writeSpace ?? null,
-      change.readSpaces ? [...change.readSpaces] : null,
-      change.muted ?? null,
-    ],
-  )).rows[0];
-  if (!row) return yield* new NotFound({ message: "No such connection." });
-  if (change.muted !== undefined) yield* settle(userId, change.muted ? id : null);
-  return toClient(row);
+          [
+            userId,
+            id,
+            change.name ?? null,
+            change.writeSpace ?? null,
+            change.readSpaces ? [...change.readSpaces] : null,
+            change.muted ?? null,
+          ],
+        ),
+      )).rows[0];
+      if (!row) return yield* new NotFound({ message: "No such connection." });
+      if (change.muted !== undefined) yield* settle(userId, change.muted ? id : null);
+      return toClient(row);
+    }),
+  );
 });
 
+/** Needs `oneWriter`. */
 const settle = Effect.fnUntraced(function* (userId: string, added: string | null = null) {
-  const muted = yield* mutedIn(userId);
-  yield* asUser(userId)(Effect.andThen(oneWriter, settleMuted(userId, muted, added)));
+  const muted = yield* asDatabaseOwner(mutedIn(userId));
+  yield* settleMuted(userId, muted, added);
 });
 /** Memories in which somebody is muted, brought to what muting means now. Older versions left more behind. */
 export const settleAll = Effect.flatMap(
@@ -207,7 +243,11 @@ export const settleAll = Effect.flatMap(
     "select distinct user_id from clients where muted_at is not null",
   ),
   ({ rows }) =>
-    Effect.forEach(rows, ({ user_id }) => settle(user_id), { concurrency: 1, discard: true }),
+    Effect.forEach(
+      rows,
+      ({ user_id }) => asUser(user_id)(Effect.andThen(oneWriter, settle(user_id))),
+      { concurrency: 1, discard: true },
+    ),
 );
 
 /** Everything in one memory, gone. The foreign keys take it with them. */

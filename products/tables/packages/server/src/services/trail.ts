@@ -58,6 +58,14 @@ export class Trail extends Context.Service<
       revision: number,
     ) => Effect.Effect<readonly Gone[], DatabaseError>;
     readonly reader: (base: string) => Reader;
+    /**
+     * For a look at a base that needs the pointers. If they were behind, it looks once more after they were written,
+     * because whoever asked may have lost their right meanwhile.
+     */
+    readonly caughtUp: <A extends { readonly revision: number }, E, R>(
+      base: string,
+      look: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E | DatabaseError, R>;
   }
 >()("@agent-tables/server/services/trail") {}
 export const trailLayer = Layer.effect(
@@ -110,8 +118,9 @@ export const trailLayer = Layer.effect(
       );
       return to;
     });
+    /** Says whether there was something to write. */
     const catchUp = Effect.fnUntraced(function* (base: string, revision: number) {
-      if ((yield* known(base)) >= revision) return;
+      if ((yield* known(base)) >= revision) return false;
       yield* db.transaction(
         Effect.gen(function* () {
           yield* db.lock(`trail:${base}`);
@@ -119,9 +128,16 @@ export const trailLayer = Layer.effect(
             from = yield* readOn(base, from, revision);
         }),
       );
+      return true;
     });
 
     return Trail.of({
+      caughtUp: (base, look) =>
+        Effect.flatMap(look, (now) =>
+          Effect.flatMap(catchUp(base, now.revision), (isBehind) =>
+            isBehind ? look : Effect.succeed(now),
+          ),
+        ),
       changesOf: Effect.fn("Trail.changesOf")(function* (
         base,
         revision,

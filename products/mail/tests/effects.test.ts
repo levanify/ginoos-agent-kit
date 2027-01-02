@@ -1,11 +1,13 @@
 // What the server does with a provider that is silent, a browser that leaves and a stop, and what it tells meanwhile.
 
 import assert from "node:assert/strict";
+import { Agent, type IncomingMessage, request } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
-import { Effect, Exit, Layer, Logger, Scope, Tracer } from "effect";
+import { Deferred, Effect, Exit, Layer, Logger, Scope, Tracer } from "effect";
 import { test, vi } from "vitest";
 import { createMail } from "../src/client.ts";
 import { listen } from "../src/http.ts";
+import { TooLate } from "../src/outside.ts";
 import {
   client,
   closed,
@@ -49,7 +51,7 @@ const until = async (check: () => boolean) => {
   while (!check()) await pause(5);
 };
 /** Listens as the program does. */
-async function listening(answer: (request: Request) => Effect.Effect<Response>) {
+async function listening(answer: Parameters<typeof listen<never, never>>[1]) {
   const scope = Scope.makeUnsafe();
   const port = await Effect.runPromise(
     Scope.provide(listen({ port: 0, host: "127.0.0.1" }, answer), scope),
@@ -107,6 +109,95 @@ test("a browser that leaves in the middle of a send changes nothing about it", a
   await stopped;
   assert.equal((await box.status("key")).state, "submitted");
   assert.equal(seen.sends, 1);
+});
+
+/** As `src/main.ts` does it. */
+const program =
+  (answer: (request: Request) => Effect.Effect<Response>) =>
+  (request: Request, tooLate: Deferred.Deferred<void>) =>
+    Effect.provideService(answer(request), TooLate, tooLate);
+const asker = (url: string, cookie: string) => (path: string, body: object) =>
+  fetch(url + path, {
+    ...{ method: "POST", body: JSON.stringify(body) },
+    headers: { "x-mail-client": "1", cookie },
+  });
+const codeIn = async (asked: Promise<Response>) => {
+  const answer = await asked;
+  const { code } = (await answer.json()) as { code: string };
+  return [answer.status, code];
+};
+
+test.concurrent("a stop says that a save is unclear, and that nothing was done for who waits behind it", async () => {
+  let writes = 0;
+  const { app, one, a } = await fake("gmail", (path, init) => {
+    if (path.startsWith("/drafts/d?")) return Response.json({ message: draft });
+    if (init.method !== "PUT") return new Response(null, { status: 404 });
+    writes++;
+    return silent(init);
+  });
+  let begun = 0;
+  const server = await listening(
+    program((request) => {
+      begun++;
+      return app.answer(request);
+    }),
+  );
+  const ask = asker(server.url, one.cookie);
+  const saved = codeIn(ask(`/api/${a.id}/draft`, { ...input, draftId: "d", revision: "v1" }));
+  await until(() => writes > 0);
+  const opened = codeIn(ask(`/api/${a.id}/open`, { messageId: "v1" }));
+  await until(() => begun === 2);
+  const stopped = server.close();
+  assert.deepEqual(await saved, [409, "draft_unknown"]);
+  assert.deepEqual(await opened, [409, "busy"]);
+  await stopped;
+  assert.equal(writes, 1);
+});
+
+test.concurrent("a sync that a stop ends does not say that the provider is away", async () => {
+  let asked = 0;
+  const { app, db, one, a } = await fake("gmail", (_, init) => {
+    asked++;
+    return silent(init);
+  });
+  const server = await listening(program(app.answer));
+  const syncing = asker(server.url, one.cookie)(`/api/${a.id}/sync`, {});
+  await until(() => asked > 0);
+  await Promise.all([server.close(), syncing.then((answer) => assert.equal(answer.status, 500))]);
+  assert.equal(must((await db.accounts())[0]).error, undefined);
+});
+
+test("an idle connection stays open for longer than a load balancer keeps it, and ends at once with the server", async () => {
+  let answered = () => {};
+  const slow = new Promise<void>((done) => (answered = done));
+  let wasTooLate = () => true;
+  const server = await listening((request, tooLate) => {
+    wasTooLate = () => Deferred.isDoneUnsafe(tooLate);
+    return Effect.promise(async () => {
+      if (request.url.endsWith("/slow")) await slow;
+      return new Response("here");
+    });
+  });
+  const agent = new Agent({ keepAlive: true });
+  const get = (path: string) =>
+    new Promise<IncomingMessage>((done, fail) => {
+      const asked = request(server.url + path, { agent }, (said) => {
+        said.resume().on("end", () => done(said));
+      });
+      asked.on("error", fail).end();
+    });
+  const first = await get("/");
+  assert.equal(first.headers["keep-alive"], "timeout=250");
+  // One connection is idle when the server stops, and the other one has its last answer after that.
+  const busy = [get("/slow"), get("/")];
+  await busy[1];
+  const stopped = server.close();
+  await closed(server.url);
+  answered();
+  await busy[0];
+  await stopped;
+  assert.equal(wasTooLate(), false, "An idle connection held the server up.");
+  agent.destroy();
 });
 
 test("a body that is too large is refused over HTTP, with its length and without, and answers say theirs", async () => {

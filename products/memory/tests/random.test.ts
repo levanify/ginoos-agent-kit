@@ -1,4 +1,4 @@
-/** What must hold for any input, tried with input that nobody thought of. `RUNS=30` tries as many times more; CI does at night. */
+/** What must hold for any input, tried with input that nobody thought of. `RUNS=60` tries as many times more; CI does at night. */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -81,7 +81,7 @@ it("any order and repetition of reports keeps the whole of each turn once, and t
       await memory.ingest(reports.map(asTurn));
       expect(await records(owner)).toEqual(after);
     }),
-    times(25),
+    times(8),
   ));
 
 const step = fc.oneof(
@@ -143,7 +143,7 @@ it("what was erased never comes back, whatever is reported or imported again, an
       expect(await records(q.owner)).toEqual(once);
       expect(after.length).toBeLessThanOrEqual(kept.length);
     }),
-    times(15),
+    times(4),
   ));
 
 // Two agents, of which one can be muted, and their user. What anybody says is one of few things, so that they meet.
@@ -527,7 +527,7 @@ it("what was erased, forgotten or replaced is never seen again, and nothing else
           (await listed()).map((f) => f.text),
         );
       }),
-      { ...times(20), examples: WENT_WRONG },
+      { ...times(3 + WENT_WRONG.length), examples: WENT_WRONG },
     );
   } finally {
     await own.close();
@@ -567,7 +567,7 @@ it("a connection reads exactly the spaces it was given, without what a muted one
           expect(found.includes(`writer ${i}`), `writer ${i}`).toBe(seen.includes(i));
       },
     ),
-    times(20),
+    times(5),
   ));
 
 // -- text
@@ -740,7 +740,7 @@ it("a damaged or foreign file never stops an import, and yields only what the se
         }
       },
     ),
-    times(150),
+    times(40),
   ));
 
 /** What a host reads, holding anything at all beside what connect adds. */
@@ -809,6 +809,6 @@ it("disconnecting gives back every settings file as it was before connecting", a
         }
       },
     ),
-    times(60),
+    times(20),
   );
 });

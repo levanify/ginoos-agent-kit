@@ -1,11 +1,10 @@
 /** `agent-brain serve`: the server, the dashboard and the work in the background. Loaded only for this command, because all others need no database. */
-import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { layer as peopleLayer, People } from "@agent-access/client/effect";
 import { DocParser } from "@agent-doc-parser/client/effect";
-import { runProduct, serve } from "@agent-kit/product/effect/node";
-import { ConfigProvider, Console, type Duration, Effect, Layer, Redacted, Schema } from "effect";
+import { isOnThisComputer } from "@agent-kit/product/effect";
+import { runProduct, secretIn, serve } from "@agent-kit/product/effect/node";
+import { ConfigProvider, Console, type Duration, Effect, Layer, Redacted } from "effect";
 import { Site } from "../actions/entering.js";
 import type { Settings } from "../config.js";
 import type { Models } from "../core/brain.js";
@@ -17,27 +16,17 @@ import { databaseAt } from "../promises.js";
 import { appAt, projectOf } from "../server/http.js";
 import { linesTo } from "../server/log.js";
 import { pageIn } from "../server/web.js";
-import { attempt, Existing, failed, hostOf, originOf, ownerKeyIn, why } from "./remote.js";
+import { failed, hostOf, originOf, ownerKeyIn, why } from "./remote.js";
 import type { Typed } from "./words.js";
 
-class KeyExists extends Schema.TaggedError<KeyExists, { readonly brand: unique symbol }>()(
-  "KeyExists",
-  {},
-) {}
-/** Alone on this computer it starts without any setting: a key is made once, and kept beside the brains. */
-const ownerKey = Effect.fnUntraced(function* (set: Settings, host: string) {
-  if (Object.keys(set.people).length || !["127.0.0.1", "localhost", "::1"].includes(host))
-    return null;
-  yield* attempt(() => mkdir(set.home, { recursive: true, mode: 0o700 }));
-  const file = ownerKeyIn(set.home);
-  // Fails if there is one already, which is then used.
-  yield* Effect.tryPromise({
-    try: () =>
-      writeFile(file, `${randomBytes(24).toString("base64url")}\n`, { mode: 0o600, flag: "wx" }),
-    catch: (error) => (Schema.is(Existing)(error) ? new KeyExists() : failed(why(error))),
-  }).pipe(Effect.catchTag("KeyExists", () => Effect.void));
-  return (yield* attempt(() => readFile(file, "utf8"))).trim();
-});
+/** Alone on this computer it starts without any setting. The key is beside the brains. */
+const ownerKey = (set: Settings, host: string) =>
+  Object.keys(set.people).length || !isOnThisComputer(host)
+    ? Effect.succeed(null)
+    : Effect.try({
+        try: () => secretIn(ownerKeyIn(set.home)),
+        catch: (error) => failed(why(error)),
+      });
 const parserOf = ({ localOcr: language, parser }: Settings) =>
   language
     ? Effect.fromResult(localOcr(language))

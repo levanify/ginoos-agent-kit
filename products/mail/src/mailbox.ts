@@ -37,7 +37,7 @@ import {
   type SendKey,
 } from "./inputs.ts";
 import { unsubscribe } from "./notifications.ts";
-import { Outside } from "./outside.ts";
+import { isOurStop, Outside, TooLate } from "./outside.ts";
 import { type Mailbox, Remotes, type Trouble } from "./remote.ts";
 import { Setup } from "./setup.ts";
 import { Store } from "./store.ts";
@@ -71,7 +71,7 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
     /**
      * Works with an account of this person while nobody else does, on this server or on another one: a mailbox has one
      * sync, one save, one send and one renewal of its access at a time. The only way to work with an account. Whoever
-     * does not get it within a minute hears that, and then nothing was done.
+     * does not get it within a minute, or before the server stops, hears that, and then nothing was done.
      */
     const alone = <A, E, R>(who: Who, id: AccountId, work: (a: Local) => Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {
@@ -83,7 +83,9 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
           );
           return yield* lane.withPermit(Effect.scoped(Effect.flatMap(claimed, work)));
         }).pipe(Effect.scoped);
-        const tooLate = Effect.sleep(longestWait).pipe(
+        const stop = yield* TooLate;
+        const tooLate = Deferred.await(stop).pipe(
+          Effect.timeoutOption(longestWait),
           Effect.andThen(Deferred.isDone(began)),
           Effect.flatMap((hasBegun) =>
             hasBegun ? Effect.never : Effect.fail(failures.mailboxBusy()),
@@ -178,8 +180,9 @@ export class Mailboxes extends Context.Service<Mailboxes>()("agent-mail-sdk/mail
           if (Exit.isSuccess(exit)) Object.assign(a, { synced: began, error: undefined });
           else if (!Cause.hasInterruptsOnly(exit.cause)) {
             const failure = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
-            a.error =
-              failures.saidIn(failure)?.message ?? "Provider unavailable. Showing cached mail.";
+            if (!isOurStop(failure))
+              a.error =
+                failures.saidIn(failure)?.message ?? "Provider unavailable. Showing cached mail.";
           }
           const {
             synced,

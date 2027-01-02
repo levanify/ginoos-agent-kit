@@ -18,7 +18,7 @@ Every SDK runs independently. Combine them with Access for single sign-in, and c
 | [Doc Parser](./doc-parser) | Extract text from PDFs, scans, and Office files | No (server-side) |
 | [Mail](./mail) | Self-hosted email client for Gmail and Outlook | No |
 
-[Releases](/project/releases) · [Full SDK reference](/reference/sdks/) · [Build your own product](/integrate/your-product)
+[Releases](/project/releases) · [Build your own product](/integrate/your-product)
 
 ## What every SDK shares
 

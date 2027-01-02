@@ -9,7 +9,7 @@ import {
 import { type ReactNode, useState } from "react";
 import type { Act } from "../../cells/input.tsx";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Icon } from "../../controls/icon.tsx";
+import { Icon } from "../../controls/press.ts";
 import { say } from "../../words/say.ts";
 import { Choose } from "../screens/chart-fields.tsx";
 import { Colors } from "../screens/widget-parts.tsx";

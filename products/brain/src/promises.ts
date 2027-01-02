@@ -1,5 +1,11 @@
 /** The same brains for programs with promises. The only file that runs effects for others, with the names that the package has had from the start. */
-import { AccessError, type Done, type People as Directory, type Share } from "@agent-access/client";
+import {
+  AccessError,
+  type Check,
+  type Done,
+  type People as Directory,
+  type Share,
+} from "@agent-access/client";
 import { AccessRefused, AccessUnreachable, layerFrom, People } from "@agent-access/client/effect";
 import { DocParserError, type DocParser, type Parsed } from "@agent-doc-parser/client";
 import { FileUnreadable, ParserRefused, ParserUnavailable } from "@agent-doc-parser/client/effect";
@@ -23,6 +29,7 @@ import * as read from "./core/read.js";
 import { upkeep } from "./core/upkeep.js";
 import { isRefused, readAs, type Invalid } from "./errors.js";
 import {
+  checkOf,
   databaseFrom,
   embedderOf,
   embedders,
@@ -626,8 +633,9 @@ export class Brain {
     return {
       ...about,
       list: () => this.#run(list),
-      put: (to: Share) => this.#run(put(to)),
-      remove: (principal: Share["principal"]) => this.#run(remove(principal)),
+      put: (to: Share, check?: Check) => this.#run(put(to, maybe(check, checkOf) ?? undefined)),
+      remove: (principal: Share["principal"], check?: Check) =>
+        this.#run(remove(principal, maybe(check, checkOf) ?? undefined)),
     };
   }
 

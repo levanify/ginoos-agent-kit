@@ -2,7 +2,7 @@
 
 Structured records, views, forms, dashboards, and workflows that people and agents build together. If you've used Airtable, you'll feel right at home.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables) · [v%tables%](%tables-release%) · Node 26 · port 4500 · [Full reference](/reference/sdks/tables)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/tables) · [v%tables%](%tables-release%) · Node 26 · port 4500
 
 **Use Tables when** you're tracking many items of the same kind as they move through stages—customers, applicants, orders, or assets.
 

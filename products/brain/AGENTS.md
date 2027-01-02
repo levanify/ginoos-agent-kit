@@ -33,7 +33,7 @@ What each file holds stands in `map` of `standard.json`.
 
 | To add | Go to |
 |---|---|
-| something someone can do in a brain | a method in `src/core/brain.ts`: check the role, call a module, note it. Then an action, tool or command, and its name in `catalogue.json` |
+| something someone can do in a brain | a method in `src/core/brain.ts`: check the role, call a module, note it. Then an action, tool or command |
 | a tool | an entry in `tools` in `src/actions/tools.ts`. What it says to the agent is in `src/rules/say.ts` |
 | an address | an action with a `path` in `src/actions/brains.ts`. `src/server/http.ts` has only what is no action: files, links, signing in |
 | a command | `src/cli/commands.ts`, and its help in `src/cli/words.ts` |
@@ -54,18 +54,14 @@ What each file holds stands in `map` of `standard.json`.
 |---|---|
 | The core knows nothing of servers or the command line. The server goes through actions, and they go through `Brain`. | lint, `../../scripts/standard.mjs` |
 | No `any`, no lost promise, no circular import | lint |
-| Nothing in `src` needs tests or evals | `tests/architecture.test.ts` |
 | A released migration never changes | `tests/architecture.test.ts` |
-| Each table is written by the files that own it, and each hides one brain from another | `tests/architecture.test.ts`, `tests/db.test.ts` |
-| Settings are read in one place, few files see every brain at once, and a server makes its brains in one place | `tests/architecture.test.ts` |
+| Each table hides one brain from another, and few files see every brain at once | `tests/architecture.test.ts`, `tests/db.test.ts` |
 | What was fed is always text in the dashboard, never markup | `tests/architecture.test.ts` |
 | Agents have no tool that approves, erases or shares | `tests/architecture.test.ts` |
 | A released tool keeps its name, input and place in Agent Kit | `tests/contract.test.ts` |
 | What an agent does is reported to Agent Access once, by any door: a method of `Brain` needs its name in `ACTIONS` | types, `tests/endpoints.test.ts`, `tests/tools.test.ts` |
 | A tool that breaks tells the agent no internals | `tests/tools.test.ts` |
 | Every address says who may use it, and gives nothing of another brain | `tests/endpoints.test.ts` |
-| Every tool, address, function, command and panel is in `catalogue.json` | `tests/catalogue.test.ts` |
-| All manifests name one release, and `CHANGELOG.md` has it | `tests/catalogue.test.ts` |
 | A file has at most 2000 lines | `../../scripts/standard.mjs` |
 
 `../../scripts/standard.mjs` judges every product.
@@ -83,7 +79,7 @@ No check sees these.
 - Embedded Postgres keeps no statistics, so look rows up by key instead of joining large tables. After changing a query, run `pnpm tsx evals/speed.ts`.
 ## More checks
 
-The pull request also runs the tests of the dashboard in a browser, the others on Postgres 18, installs the package and starts the image: `test:browser`, `test:postgres`, `test:package` and `test:image` in `package.json`. At night the tests run on Postgres 16, with 1000 random inputs for each rule in `tests/random.test.ts` (`RUNS=1000`), and with the replay of ten years of mail.
+The pull request also runs the tests of the dashboard in a browser, those that ask something else of a real server on Postgres 18, installs the package and starts the image: `test:browser`, `test:postgres`, `test:package` and `test:image` in `package.json`. At night the same run on Postgres 16, with 1000 random inputs for each rule in `tests/random.test.ts` (`RUNS=1000`), and with the replay of ten years of mail.
 
 - `AGENT_BRAIN_TEST_DB=postgres://…` runs the tests on a real server with pgvector. Each test file gets a database of its own, with a login that only owns it and behind a pooler in transaction mode (`tests/pooler.ts`), as the hosted service does. It is removed when the test closes it.
 - `AGENT_BRAIN_TEST_S3=s3://<bucket>/<folder>` with `AGENT_BRAIN_TEST_S3_ENDPOINT` runs `tests/files.test.ts` on a real blob store too.

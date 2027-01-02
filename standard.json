@@ -131,6 +131,11 @@
       "holds": "requests that cannot reach private systems"
     },
     {
+      "path": "packages/product/src/programs.ts",
+      "kind": "services",
+      "holds": "programs of others that end with the one that started them"
+    },
+    {
       "path": "packages/product/src/effect/web-server.ts",
       "kind": "edge",
       "holds": "a server on Node in front of one function"
@@ -154,6 +159,11 @@
       "path": "packages/product/src/effect/testing.ts",
       "kind": "script",
       "holds": "what every product tries on its own actions"
+    },
+    {
+      "path": "packages/controls/src/",
+      "kind": "pages",
+      "holds": "buttons, files and dialogs that the pages of several editors have"
     },
     {
       "path": "packages/testing/src/",

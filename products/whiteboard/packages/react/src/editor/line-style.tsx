@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { colourName } from "../controls/colour-name.ts";
 import { PickColour } from "../controls/pick-colour.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import { nameWithin, perLanguage, phrase } from "../language/phrase.ts";
 import type { Command, Controls } from "./frame-properties.tsx";
 import { LineLabels } from "./line-labels.tsx";

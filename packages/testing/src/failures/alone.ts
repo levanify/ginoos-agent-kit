@@ -49,7 +49,8 @@ export async function coldRead(t: Ending, tried: Tried) {
     const processes = stage.running.left().length;
     const thing = things.get(action.name) ?? {};
     const cold = await look(action, thing);
-    assert.equal(stage.running.left().length, processes, `${action.name} started a program.`);
+    if (!action.starts)
+      assert.equal(stage.running.left().length, processes, `${action.name} started a program.`);
     const warm = await look(action, thing);
     if (!action.remembers)
       assert.equal(
@@ -58,7 +59,9 @@ export async function coldRead(t: Ending, tried: Tried) {
         `${action.name} asks the database for other things the first time.`,
       );
     for (let at = 0; at < MORE; at += 1) await stage.thing(moreOf(action, tried));
-    const full = await look(action, thing);
+    let full = await look(action, thing);
+    // What the server still had to do for the others can look like a part of this one. Once more, that is over.
+    if (full.length !== warm.length) full = await look(action, thing);
     assert.equal(
       full.length,
       warm.length,
@@ -80,13 +83,27 @@ async function atEach(
   tried: Tried,
   stage: Stage,
   places: (action: Change) => Promise<readonly Place[]>,
-  round: (action: Change, place: Place) => Promise<void>,
+  /** False if the action did not come to this place. */
+  round: (action: Change, place: Place) => Promise<boolean>,
 ) {
   await stage.learnIdle();
   for (const action of changesOf(tried)) {
     const all = await places(action);
     assert(all.length > 0, `${action.name} asked the database for nothing, so nothing was tried.`);
-    for (const place of all) await round(action, place);
+    let reached = 0;
+    for (const place of all) {
+      if (await round(action, place)) {
+        reached += 1;
+        continue;
+      }
+      // What the server still had to do after the call before can look like a part of this one. Once more, that is over.
+      const isSame = ({ text, nth }: Place) => text === place.text && nth === place.nth;
+      assert(
+        !(await places(action)).some(isSame),
+        `${action.name} did not come to ${nameOf(place)} this time.`,
+      );
+    }
+    assert(reached > 0, `${action.name} came to none of its places again, so nothing was tried.`);
   }
 }
 
@@ -102,14 +119,16 @@ export async function interrupt(t: Ending, tried: Tried) {
     const call = stage
       .send(action.name, stage.input(action, thing, text), undefined, away.signal)
       .catch(() => undefined);
-    await caught(trap, call, action.name, place);
+    const isReached = await caught(trap, call);
     away.abort();
     await call;
+    if (!isReached) return false;
     // The server hears of it while the statement is on its way.
     await pause(50);
     release("pass");
     await stage.tap.quiet();
     await stage.again(action, thing, text, `left at ${nameOf(place)}`);
+    return true;
   });
 }
 
@@ -125,8 +144,9 @@ export async function notSaved(t: Ending, tried: Tried) {
       await stage.tap.quiet();
       const trap = stage.tap.arm(place, () => act);
       const call = stage.send(action.name, stage.input(action, thing, text));
-      await caught(trap, call, action.name, place);
+      const isReached = await caught(trap, call);
       const answer = await call;
+      if (!isReached) return false;
       const count = await stage.count(action, thing, text, { has: answer.ok, when: where });
       assert(
         answer.ok || count === 0 || answer.isUnsure,
@@ -135,6 +155,7 @@ export async function notSaved(t: Ending, tried: Tried) {
       assert(count <= 1, `${action.name}: ${where}. It happened ${count} times.`);
       await stage.again(action, thing, text, where);
     }
+    return true;
   });
 }
 

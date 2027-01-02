@@ -13,7 +13,7 @@ import type { Herald } from "../controls/herald.ts";
 import { watchSize } from "../controls/hooks/frames.ts";
 import { usableIn } from "../controls/hooks/keep-focus.ts";
 import { useModel } from "../controls/hooks/use-model.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { Spoken } from "../controls/spoken.tsx";
 import { phrase } from "../language/phrase.ts";
 import type { Together } from "../together.ts";

@@ -2,7 +2,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Id } from "../.vitepress/sdks.ts";
-import { checkout, PAGES, root } from "../scripts/catalogue.ts";
+import { checkout, root } from "../scripts/places.ts";
 
 export const read = (path: string): string => readFileSync(join(root, path), "utf8");
 
@@ -10,8 +10,6 @@ export const read = (path: string): string => readFileSync(join(root, path), "ut
 export const sources = globSync(["*.md", "{start,integrate,sdks,reference,project}/**/*.md"], {
   cwd: root,
 }).sort();
-/** What `pnpm reference` wrote says what others wrote. */
-export const written = sources.filter((path) => !path.startsWith(PAGES));
 
 export const isHere = (id: Id): boolean => existsSync(checkout(id));
 

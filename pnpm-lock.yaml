@@ -7,6 +7,7 @@ settings:
 overrides:
   unpdf>pdfjs-dist: '-'
   better-auth>vue: '-'
+  '@hyperframes/producer>@aws-sdk/client-s3': '-'
   linkedom@0.18.12: 0.18.15
   htmlparser2@10.1.0>domutils: 4.1.2
 
@@ -199,6 +200,21 @@ importers:
       vue:
         specifier: 3.5.48
         version: 3.5.48(typescript@7.1.2)
+
+  packages/controls:
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.4)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
 
   packages/database:
     dependencies:
@@ -1537,6 +1553,9 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../access/packages/client
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../packages/controls
       '@agent-kit/product':
         specifier: workspace:*
         version: link:../../../packages/product
@@ -1592,6 +1611,9 @@ importers:
 
   products/tables/packages/react:
     dependencies:
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../../packages/controls
       '@agent-tables/engine':
         specifier: workspace:*
         version: link:../engine
@@ -1635,6 +1657,9 @@ importers:
         specifier: 0.32.0
         version: 0.32.0
     devDependencies:
+      '@agent-kit/testing':
+        specifier: workspace:*
+        version: link:../../../../packages/testing
       '@modelcontextprotocol/client':
         specifier: 2.6.0
         version: 2.6.0
@@ -1707,7 +1732,7 @@ importers:
         version: 0.10.82
       '@hyperframes/producer':
         specifier: 0.10.82
-        version: 0.10.82(@aws-sdk/client-s3@3.1197.0)(@types/node@26.6.12)(yauzl@2.10.0)
+        version: 0.10.82(@types/node@26.6.12)(yauzl@2.10.0)
       '@hyperframes/sdk':
         specifier: 0.10.82
         version: 0.10.82
@@ -1778,6 +1803,9 @@ importers:
       '@agent-access/client':
         specifier: workspace:*
         version: link:../../access/packages/client
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../packages/controls
       '@agent-kit/database':
         specifier: workspace:*
         version: link:../../../packages/database
@@ -1861,6 +1889,9 @@ importers:
 
   products/whiteboard/packages/react:
     dependencies:
+      '@agent-kit/controls':
+        specifier: workspace:*
+        version: link:../../../../packages/controls
       '@agent-whiteboard/engine':
         specifier: workspace:*
         version: link:../engine
@@ -2950,7 +2981,7 @@ packages:
     resolution: {integrity: sha512-NIqy/O+3oagbqTFekuyZ+XG7Rpv3r3B0gLF9cydF1NEapu4g8qSWA+widh18pRJ9ZgfIXZExHUpNZKgP2n/mAA==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      '@aws-sdk/client-s3': ^3.729.0
+      '@aws-sdk/client-s3': '*'
     peerDependenciesMeta:
       '@aws-sdk/client-s3':
         optional: true
@@ -8279,7 +8310,7 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@hyperframes/producer@0.10.82(@aws-sdk/client-s3@3.1197.0)(@types/node@26.6.12)(yauzl@2.10.0)':
+  '@hyperframes/producer@0.10.82(@types/node@26.6.12)(yauzl@2.10.0)':
     dependencies:
       '@hono/node-server': 2.1.13(hono@4.13.28)
       '@hyperframes/core': 0.10.82(@types/node@26.6.12)
@@ -8293,8 +8324,6 @@ snapshots:
       postcss: 8.5.35
       puppeteer: 25.13.0(yauzl@2.10.0)
       puppeteer-core: 25.19.0(yauzl@2.10.0)
-    optionalDependencies:
-      '@aws-sdk/client-s3': 3.1197.0
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil

@@ -9,7 +9,7 @@ import {
 import { cellOf } from "@agent-tables/engine/parts";
 import type { ReactNode } from "react";
 import { ValueInput } from "../../cells/input.tsx";
-import { IconPress } from "../../controls/press.tsx";
+import { IconPress } from "../../controls/press.ts";
 import { say } from "../../words/say.ts";
 import { MixedText, type StepNames } from "./workflow-mixed.tsx";
 

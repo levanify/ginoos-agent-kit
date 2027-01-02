@@ -8,10 +8,11 @@ explains the contract itself.
 | `.` | the types of the contract | everywhere |
 | `./check` | `checkContract`, `checkTools`: does Kit still work with the tools, and are they as released | Node |
 | `./panel`, `./page` | what a panel needs in any chat | a browser, everywhere |
+| `./bridge` | types for the script of a `panelPage`: the names that it finds in its page | `types` in a tsconfig.json |
 | `./testing` | `showPanel`: a stand-in for the chat app | Node |
 | `./effect` | actions, errors, edges, schemas, lanes, settings, bridge | Node, Bun, Workers |
 | `./effect/schema` | only the schemas below, `explain`, `problemText`, `inputJsonSchema`, for a page or a worker | everywhere |
-| `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile` | Node |
+| `./effect/node` | `serve`, `serveStdio`, `runProduct`, `files`, `textFile`, `secretIn` | Node |
 | `./effect/web-server` | `serveWeb`, `webServer`, `CannotListen` | Node |
 | `./effect/outbound` | `sendPublic`, `publicLookup`, `isPublicAddress`, `AddressRefused`, `NoAnswer` | Node |
 | `./effect/testing` | `contractCases`, `callTool`, `callRoute`, `listTools`, `askMcp` | any test runner |
@@ -222,6 +223,8 @@ export const readSettings = settings({                 // the only file that rea
   ownerKey: Config.option(Config.Redacted("OWNER_KEY")),
 });
 const { port } = yield* readSettings();                // or readSettings(env); SettingsWrong names every wrong one
+// On somebody's own computer it starts without a key of theirs. `secretIn` is from ./effect/node, and makes it once.
+const key = isOnThisComputer(host) ? secretIn(join(folder, "owner-key")) : undefined;
 
 const lanes = makeLanes<string>();                     // one change at a time for one key, in this process
 yield* lanes.in(noteId, change);                       // inAll(keys, change) for several. Never enter a lane inside itself
@@ -238,6 +241,18 @@ MCP that is an answer with its ID, if the message was read by then. One that com
 cut one and the first late one by method and route. **One change belongs into one `run`**: `close` can come between two of them. What was
 started with `runtime.runFork` is not waited for: end it before. A program that never calls `close()` ends when it is done: the timers of loops that the layer
 started do not keep it alive, and every `run` does until it ends. A loop that has work in its hands must keep the program alive itself.
+
+## Programs of others
+
+```ts
+import { startProgram } from "@agent-kit/product/programs";
+
+const { child, kill } = startProgram("claude", ["-p"]);
+```
+
+`child` is as from `spawn`, with a pipe for each of its three streams and without a shell. `kill` ends it and all that it started. So
+does the end of your program, whatever ended it: Ctrl-C, `SIGTERM`, a closed terminal or `kill -9`. On Windows, which has no groups of
+processes, only `kill` and a usual end do that, and only for the program itself.
 
 ## Requests to addresses that users give
 

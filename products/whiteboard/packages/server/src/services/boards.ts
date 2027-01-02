@@ -129,7 +129,13 @@ export class Boards extends Context.Service<
     readonly create: (
       actor: Actor,
       title: string,
-      place?: Place & { readonly snapshot?: Uint8Array },
+      place?: Place & {
+        readonly snapshot?: Uint8Array;
+        /** From `madeId`. If there is a board with it, that is the answer. */
+        readonly id?: string | undefined;
+        /** The board that it is a copy of. Whoever lost that one meanwhile gets no copy. */
+        readonly from?: string | undefined;
+      },
     ) => Effect.Effect<string, Fails>;
     /** A new board of this person, beside the board as it is or as it was at an earlier revision. */
     readonly duplicate: (
@@ -137,6 +143,7 @@ export class Boards extends Context.Service<
       board: string,
       title: string,
       revision?: number,
+      id?: string,
     ) => Effect.Effect<string, Fails>;
     readonly rename: (actor: Actor, board: string, title: string) => Effect.Effect<void, Fails>;
     readonly delete: (actor: Actor, board: string) => Effect.Effect<void, Fails>;
@@ -263,7 +270,7 @@ export const boardsLayer = Layer.effect(
     const create: Boards["Service"]["create"] = Effect.fn("Boards.create")(function* (
       actor,
       title,
-      { snapshot = boardType.empty(title), ...place } = {},
+      { snapshot = boardType.empty(title), id = newId("a_"), from, ...place } = {},
     ) {
       if (!actor.mayEdit) return yield* refused("not_allowed", mayOnlyRead);
       const organization = yield* home(actor, place);
@@ -272,8 +279,7 @@ export const boardsLayer = Layer.effect(
         Buffer.from(snapshot.buffer, snapshot.byteOffset, snapshot.length).includes('"formula":')
       )
         yield* orRefuse(tooHeavy(weightOf(new OpenArtifact(boardType, snapshot).reader), most));
-      const id = newId("a_"),
-        at = yield* now,
+      const at = yield* now,
         contents = yield* snapshots.upload(snapshot);
       // As part of the organization, so that a board stays with it when this person leaves.
       const owner: Principal =
@@ -282,10 +288,13 @@ export const boardsLayer = Layer.effect(
           : `member:${organization}:${actor.person.id}`;
       yield* db.transaction(
         Effect.gen(function* () {
-          yield* db.run(
-            "INSERT INTO boards (id, organization, title, revision, created, updated) VALUES ($1, $2, $3, 0, $4, $4)",
+          if (from !== undefined) yield* access(actor, from);
+          const made = yield* db.run(
+            `INSERT INTO boards (id, organization, title, revision, created, updated) VALUES ($1, $2, $3, 0, $4, $4)
+             ON CONFLICT (id) DO NOTHING`,
             [id, organization, title, at],
           );
+          if (made === 0) return;
           yield* contents.save(id, 0);
           yield* db.run("INSERT INTO shares (board, principal, role) VALUES ($1, $2, 'owner')", [
             id,
@@ -407,11 +416,11 @@ export const boardsLayer = Layer.effect(
         return [...mine.values()];
       }),
       create,
-      duplicate: Effect.fn("Boards.duplicate")(function* (actor, board, title, revision) {
+      duplicate: Effect.fn("Boards.duplicate")(function* (actor, board, title, revision, id) {
         yield* access(actor, board);
         const seen = yield* version(board, revision),
           copy = yield* orRefuse(copyBoard(seen.snapshot(), title, () => newId("")));
-        return yield* create(actor, title, { beside: board, snapshot: copy });
+        return yield* create(actor, title, { beside: board, from: board, snapshot: copy, id });
       }),
       rename: (actor, board, title) =>
         alone(actor, board, "editor", () =>

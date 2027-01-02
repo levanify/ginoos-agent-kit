@@ -28,6 +28,15 @@ Agent Whiteboard is now in the repository [ginoos-agent-kit](https://github.com/
 - A large file that is saved while old ones are removed always stays. Before, it could be lost in a rare moment.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
   steps. It was a 500 before.
+- An agent can give its own `changeId` when it makes, copies or opens a board, keeps a template or adds a folder. If the
+  answer is lost and it asks again, it gets what is there, and nothing is made twice.
+- When something breaks off in the middle of a change, an agent hears that it is not known whether anything was saved.
+  Before, it was told to try again.
+- The server stops within ten seconds, also when nothing around it answers. It took up to 16, and Docker by itself ends a
+  container after ten.
+- Whoever loses the right to a board while they copy it or keep a template of it gets neither.
+- An agent that asks twice at once to remove the hidden part of a picture hears both times that it is done. Before, the
+  second one could hear that nothing was hidden.
 
 ## 0.9.1 (1 January 2027)
 

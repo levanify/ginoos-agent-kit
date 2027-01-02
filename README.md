@@ -25,7 +25,7 @@ Claude, Codex or ChatGPT yet: see the [checklist](docs/pilot.md#desktop-acceptan
 | --- | --- |
 | The top | **Kit**: the one address in front of all products |
 | [`products/`](products) | One folder for each product. Each works alone, and has a version and releases of its own |
-| [`packages/`](packages) | Code that the products share: [the contract with Kit](packages/product), [the database](docs/database.md) and [the test kit](packages/testing) |
+| [`packages/`](packages) | Code that the products share: [the contract with Kit](packages/product), [the database](docs/database.md), [the controls of editors](packages/controls) and [the test kit](packages/testing) |
 | [`apps/`](apps) | What puts products together: [the demo](apps/demo) with the setup program, and [the documentation](apps/docs) |
 | `scripts/`, `tests/`, `pilot/` | The checks and releases of everything, the tests of Kit, and tests of Kit with the real products |
 

@@ -2,7 +2,7 @@
 
 Personal memory for each user, shared across every agent they connect. Tell Claude Code a preference once, and Codex knows it too.
 
-[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory) · [v%memory%](%memory-release%) · Node 26 · port 7490 · [Full reference](/reference/sdks/memory)
+[Source](https://github.com/levanify/ginoos-agent-kit/tree/main/products/memory) · [v%memory%](%memory-release%) · Node 26 · port 7490
 
 **Use Memory when** you want agents to remember a person across sessions and tools. For shared team knowledge, use [Brain](./brain).
 

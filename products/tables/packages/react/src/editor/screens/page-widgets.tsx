@@ -24,7 +24,7 @@ import { type MayWrite, useMayWrite } from "../../cells/base-now.ts";
 import { DraftValue } from "../../cells/draft.tsx";
 import { keepFiles } from "../../cells/files-input.tsx";
 import type { Act } from "../../cells/input.tsx";
-import { Icon } from "../../controls/icon.tsx";
+import { Icon } from "../../controls/press.ts";
 import { type BaseHost, type BaseView, newId } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";
 import { attempt, tried } from "../../resource.ts";

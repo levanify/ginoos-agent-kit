@@ -40,14 +40,13 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   create_base: {
     least: "anyone",
-    input: () => ({ title: "Cups" }),
+    input: () => ({ title: "Cups", changeId: "cups-1" }),
     gives: () => ({ base: id("a"), revision: 0 }),
     after: (_, { base }) => [
       "read_base",
       { base },
       { title: "Cups", yourRole: "owner", tables: [] },
     ],
-    repeats: "It makes a second base. list_bases shows both.",
   },
   rename_base: {
     least: "editor",
@@ -57,7 +56,7 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   duplicate_base: {
     least: "viewer",
-    input: ({ base }) => ({ base, title: "Copy" }),
+    input: ({ base }) => ({ base, title: "Copy", changeId: "copy-1" }),
     gives: () => ({ base: id("a"), revision: 0 }),
     after: (_, { base }) => [
       "read_base",
@@ -70,7 +69,6 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
         workflows: [{}, {}],
       },
     ],
-    repeats: "It makes a second copy. list_bases shows both.",
   },
   read_base: {
     least: "viewer",
@@ -99,6 +97,7 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
     least: "anyone",
     input: () => ({
       title: "Came in",
+      changeId: "in-1",
       file: {
         ...{ kind: "agent-tables-base", version: 1, title: "Cups" },
         base: { tables: {}, comments: {}, forms: {}, dashboards: {}, workflows: {} },
@@ -106,7 +105,6 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
     }),
     gives: () => ({ base: id("a"), revision: 0 }),
     after: (_, { base }) => ["read_base", { base }, { title: "Came in", tables: [] }],
-    repeats: "It makes a second base. list_bases shows both.",
   },
   undo_change: {
     least: "editor",
@@ -371,10 +369,9 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   run_workflow: {
     least: "editor",
-    input: ({ base }) => ({ base, workflow: "Sold out", records: ["r_sencha"] }),
+    input: ({ base }) => ({ base, workflow: "Sold out", records: ["r_sencha"], changeId: "run-1" }),
     gives: () => ({ workflow: "w_sold", records: 1, problem: null }),
     after: (s) => sencha(s, { Left: 0 }),
-    repeats: "It runs again, as with a button that is pressed twice. workflow_runs shows both.",
   },
   workflow_runs: {
     least: "viewer",
@@ -439,6 +436,7 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
       address: "https://hooks.example.com/more",
       table: "Teas",
       kinds: ["added"],
+      changeId: "hook-1",
     }),
     gives: () => ({ hook: id("l"), secret: expect.stringMatching(/^whsec_/) }),
     after: ({ base, hook }) => [
@@ -446,7 +444,6 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
       { base },
       { hooks: [{ hook }, { host: "hooks.example.com", kinds: ["added"] }] },
     ],
-    repeats: "It sends everything twice. list_change_webhooks shows both.",
   },
   list_change_webhooks: {
     least: "viewer",
@@ -536,14 +533,13 @@ export const examples: Record<Exclude<ActionName, "edit_outcome">, Example> = {
   },
   share_view: {
     least: "editor",
-    input: (s) => ({ ...teas(s), view: s.view, password: "open sesame" }),
+    input: (s) => ({ ...teas(s), view: s.view, password: "open sesame", changeId: "link-1" }),
     gives: ({ view }) => ({ id: id("l"), view, hasPassword: true, csv: false }),
     after: ({ base, link }, made) => [
       "list_view_links",
       { base },
       { links: expect.arrayContaining([expect.objectContaining({ id: link }), made]) },
     ],
-    repeats: "It makes a second link. list_view_links shows both.",
   },
   change_view_link: {
     least: "editor",

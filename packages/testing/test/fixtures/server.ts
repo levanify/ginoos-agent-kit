@@ -75,6 +75,21 @@ const CALLERS: Readonly<Record<string, Who>> = {
   losing: { home: "a", rights: ["read", "write"], name: "losing" },
 };
 const gone = new Set<string>();
+/** With these, a right is kept in the database, and ends in the same queue that changes wait in. */
+const givesTurns = fault === "gives turns" || fault === "looks at rights before its turn";
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<A>(work: () => Promise<A>): Promise<A> {
+  if (!givesTurns) return work();
+  const mine = turn.then(work, work);
+  turn = mine;
+  return mine;
+}
+const leaves = (ask: Ask) => ask("DELETE FROM sent WHERE home = 'rights' AND body = 'losing'");
+const comes = (ask: Ask) => ask("INSERT INTO sent(home, body) VALUES('rights', 'losing')");
+const isIn = async (ask: Ask, { name }: Who) => {
+  const { rows } = await ask("SELECT 1 FROM sent WHERE home = 'rights' AND body = $1", [name]);
+  if (name === "losing" && !rows[0]) throw new Refused("forbidden");
+};
 const isHere = ({ name }: Who) => {
   if (gone.has(name) && fault !== "forgets who left") throw new Refused("forbidden");
 };
@@ -89,6 +104,9 @@ interface Tool {
   run(input: Input, who: Who, signal: AbortSignal): Promise<object>;
 }
 let isWarm = false;
+/** Work from before that is done while the next action runs, once. */
+let hasWorkLeft = fault === "has work left from before";
+let hasMoreLeft = false;
 let isSwapped = false;
 const noteAt = async (ask: Ask, { id }: Input, who: Who, more = "") => {
   const isFree = fault === "knows no organizations";
@@ -98,6 +116,7 @@ const noteAt = async (ask: Ask, { id }: Input, who: Who, more = "") => {
   if (!rows[0]) throw new Refused("not_found");
   const isLate = more !== "" && fault === "looks at rights before the change";
   if (fault !== "looks at rights too early" && !isLate) isHere(who);
+  if (givesTurns && (more === "" || fault === "gives turns")) await isIn(ask, who);
   return String(rows[0].body);
 };
 const TOOLS: Readonly<Record<string, Tool>> = {
@@ -119,9 +138,13 @@ const TOOLS: Readonly<Record<string, Tool>> = {
     right: "read",
     async run(input, who) {
       if (fault === "builds something at the first call" && !isWarm) await ask("SELECT 1");
+      if (fault === "starts a program to read" && !isWarm)
+        spawn(process.execPath, ["-e", "setTimeout(() => {}, 60_000)"], { stdio: "ignore" });
       isWarm = true;
       if (fault === "writes when it reads")
         await ask("UPDATE notes SET change = change WHERE id = $1", [input.id]);
+      if (hasMoreLeft) await ask("SELECT 'left over'");
+      hasMoreLeft = false;
       return { body: await noteAt(ask, input, who) };
     },
   },
@@ -148,23 +171,28 @@ const TOOLS: Readonly<Record<string, Tool>> = {
         if (fault === "saves a half") signal.throwIfAborted();
         const later = "INSERT INTO agent_jobs(home, queue_name, body) VALUES($1, 'good', $2)";
         await ask(later, [who.home, text]);
+        hasMoreLeft = fault === "has work left from before";
         return { id: made.rows[0].id };
       }),
   },
   append: {
     right: "write",
     async run(input, who) {
+      if (hasWorkLeft) await ask("SELECT 'left over'");
+      hasWorkLeft = false;
       if (fault === "looks at rights before the change") {
         await ask("SELECT 1");
         isHere(who);
       }
-      return inOne("loses an update", async (ask) => {
+      if (fault === "looks at rights before its turn") await isIn(ask, who);
+      const change = async (ask: Ask) => {
         const lock = fault === "loses an update" ? "" : " FOR UPDATE";
         const body = await noteAt(ask, input, who, lock);
         const next = body.includes(input.text) ? body : `${body} ${input.text}`;
         await ask("UPDATE notes SET body = $2 WHERE id = $1", [input.id, next]);
         return { body: next };
-      });
+      };
+      return inTurn(() => inOne("loses an update", change));
     },
   },
   put: {
@@ -281,6 +309,7 @@ start().then(
     const as = (name: string) => ({ authorization: `Bearer ${name}` });
     const port = Number(process.env.PORT);
     server.listen(port, "127.0.0.1", () => {
+      if (givesTurns) void comes(ask);
       // It tidies once after its start, and a test that came too early would take that for what it always does.
       const tidied = together(async (ask) => {
         await ask("SELECT pg_sleep(0.3)");
@@ -293,7 +322,9 @@ start().then(
           ...{ able: as("able"), nobody: as("nobody"), losing: as("losing") },
           ...{ elsewhere: as("elsewhere"), without: { read: as("writer"), write: as("reader") } },
         },
-        controls: { leave: () => gone.add("losing"), come: () => gone.delete("losing") },
+        controls: givesTurns
+          ? { leave: () => inTurn(() => leaves(ask)), come: () => comes(ask) }
+          : { leave: () => gone.add("losing"), come: () => gone.delete("losing") },
       });
     });
   },

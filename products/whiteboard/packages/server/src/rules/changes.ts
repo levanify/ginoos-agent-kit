@@ -35,6 +35,23 @@ export function lasting(changes: readonly Past[]): readonly Past[] {
 /** Says whether two requests asked for the same. */
 export const digest = (wanted: unknown): string =>
   createHash("sha256").update(inOrder(wanted)).digest("base64url");
+/**
+ * The ID of something new, for a request that has an ID of its own: always the same, so that whoever asks again after a
+ * lost reply finds what is there. Without one there is nothing to find it by.
+ */
+export const madeId = (
+  prefix: string,
+  person: string,
+  action: string,
+  { changeId, ...asked }: { readonly changeId?: string | undefined },
+): string | undefined =>
+  changeId === undefined
+    ? undefined
+    : prefix +
+      createHash("sha256")
+        .update(inOrder([person, action, changeId, asked]))
+        .digest("hex")
+        .slice(0, 24);
 /** JSON that is the same whatever order the fields were written in. */
 const inOrder = (value: unknown): string =>
   JSON.stringify(value, (_name, part: unknown) =>

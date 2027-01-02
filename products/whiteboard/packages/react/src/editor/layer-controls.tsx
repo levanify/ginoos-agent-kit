@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { LongSelect } from "../controls/long-select.tsx";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Controls, WorldFrame } from "./frame-properties.tsx";
 import { insideOf, nameOf } from "./tree.ts";

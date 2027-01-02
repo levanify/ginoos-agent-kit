@@ -13,6 +13,7 @@
     "start": "pnpm --filter @agent-whiteboard/app start",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "test": "vitest run --project unit ${SHARD:+--shard=$SHARD}",
+    "test:failures": "vitest run --project failures",
     "test:browser": "pnpm build && vitest run --project browser",
     "texts": "node app/src/texts/main.ts",
     "format": "oxfmt",
@@ -25,14 +26,17 @@
     "test:nightly": "PAIRS=all vitest run --project unit packages/engine/src/pairs any-text --shard=${SHARD:-1/1}"
   },
   "ci": {
+    "test:failures": {
+      "shards": 6
+    },
+    "test:nightly": {
+      "shards": 4
+    },
     "check": {
       "shards": 2
     },
     "test:postgres": {
       "shards": 2
-    },
-    "test:nightly": {
-      "shards": 4
     }
   },
   "devDependencies": {

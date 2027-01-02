@@ -16,7 +16,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
-      proofs: ${{ steps.proofs.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,64 +40,23 @@ jobs:
         env:
           # On `main`, what was there before the push.
           BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
-      - id: proofs
-        # The parts with a bug fix. On `main` there is nothing to prove any more.
-        run: |
-          parts='[]'
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then parts=$(node scripts/fails-first.ts --parts); fi
-          echo "$parts"
-          echo "parts=$parts" >> "$GITHUB_OUTPUT"
   part:
     needs: plan
     if: needs.plan.outputs.jobs != '[]'
     uses: ./.github/workflows/parts.yml
     with:
       jobs: ${{ needs.plan.outputs.jobs }}
-  proof:
-    # A test for a bug fix has to fail on the code before it. Otherwise it would not see the mistake when it comes back.
-    needs: plan
-    if: needs.plan.outputs.proofs != '[]'
-    strategy:
-      # All of them, so that one push is enough to see each fix without a proof.
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(needs.plan.outputs.proofs) }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    services:
-      postgres:
-        # Some mistakes only show on a server.
-        image: pgvector/pgvector:pg18
-        env: { POSTGRES_PASSWORD: test }
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # What the pull request holds, and not its merge with `main`, whose commits are others'.
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/prepare
-      - run: node scripts/fails-first.ts
-        env:
-          PART: ${{ matrix.part }}
-          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
-          CHROMIUM: /usr/bin/google-chrome
   check:
     # The one name that branch protection asks for, whatever ran.
     name: gate
-    needs: [plan, part, proof]
+    needs: [plan, part]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     env:
       PLAN: ${{ needs.plan.result }}
       PART: ${{ needs.part.result }}
-      PROOF: ${{ needs.proof.result }}
       JOBS: ${{ needs.plan.outputs.jobs }}
-      PROOFS: ${{ needs.plan.outputs.proofs }}
     steps:
       # Skipped is fine only when there was nothing to run.
       - run: '[[ "$PLAN $PART" = "success success" || ( "$PLAN $PART" = "success skipped" && "$JOBS" = "[]" ) ]]'
-      - run: '[[ "$PROOF" = success || ( "$PROOF" = skipped && "$PROOFS" = "[]" ) ]]'

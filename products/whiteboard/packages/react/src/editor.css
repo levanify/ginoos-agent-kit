@@ -1,3 +1,5 @@
+@import "@agent-kit/controls/look.css";
+
 .ao {
   --ink: light-dark(#14171f, #e8eaf0);
   --ink-2: light-dark(#4b5263, #b4bac8);
@@ -13,10 +15,13 @@
   --accent-soft: light-dark(#ebf1ff, #24304f);
   --bad: light-dark(#b42318, #ff9a8d);
   --bad-soft: light-dark(#fdecea, #43211e);
+  --bad-ink: var(--accent-ink);
+  --bad-hover: color-mix(in srgb, var(--bad) 85%, var(--ink));
   --good: light-dark(#11734a, #6fd3a6);
   --good-soft: light-dark(#e3f4ec, #1b3a2d);
   --warn: light-dark(#8a5a00, #f0c069);
   --warn-soft: light-dark(#fdf3dc, #3d3016);
+  --edge: light-dark(rgb(128 128 128 / 40%), rgb(255 255 255 / 40%));
   --radius: 8px;
   --radius-s: 6px;
   --lift:
@@ -29,267 +34,11 @@
   -webkit-font-smoothing: antialiased;
   box-sizing: border-box;
 }
-.ao *,
-.ao *::before,
-.ao *::after {
-  box-sizing: border-box;
-}
-.ao :where(button, input, select, textarea) {
-  font: inherit;
-  color: inherit;
-}
-.ao :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.ao-press {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 28px;
-  min-width: 28px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  cursor: default;
-  white-space: nowrap;
-}
-.ao-press:hover:not(:disabled) {
-  background: var(--hover);
-}
-.ao-press:active:not(:disabled) {
-  background: var(--press);
-}
-.ao-press:disabled {
-  opacity: 0.38;
-}
-.ao-press[aria-pressed="true"],
-.ao-press[aria-checked="true"] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.ao-press[data-look="plain"] {
-  padding: 0 12px;
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  background: var(--paper);
-  height: 32px;
-}
-.ao-press[data-look="main"] {
-  padding: 0 14px;
-  background: var(--ink);
-  color: var(--paper);
-  height: 32px;
-}
-.ao-press[data-look="main"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 88%, var(--paper));
-}
-.ao-press[data-look="danger"] {
-  padding: 0 14px;
-  background: var(--bad);
-  color: var(--accent-ink);
-  height: 32px;
-}
-.ao-press[data-look="danger"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--bad) 85%, var(--ink));
-}
-.ao-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.ao-bar-gap {
-  width: 1px;
-  height: 18px;
-  margin: 0 6px;
-  background: var(--line);
-  flex: none;
-}
-.ao-colour {
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid light-dark(rgb(128 128 128 / 40%), rgb(255 255 255 / 40%));
-  border-radius: 4px;
-}
-.ao-colour[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.ao-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--ink-2);
-}
-.ao-input {
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  min-width: 0;
-}
-textarea.ao-input {
-  height: auto;
-  padding: 8px 10px;
-  resize: vertical;
-}
-.ao-input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-  border-color: transparent;
-}
-.ao-question {
-  width: min(440px, calc(100vw - 32px));
-  padding: 20px;
-  border: 0;
-  border-radius: 12px;
-  box-shadow: var(--lift);
-  background: var(--paper);
-  color: var(--ink);
-  font: var(--text);
-}
-.ao-question::backdrop {
-  background: rgb(20 23 31 / 32%);
-}
-.ao-question h2 {
-  margin: 0 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.ao-question-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-.ao-panel {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  width: 300px;
-  min-height: 0;
-  border-inline-start: 1px solid var(--line);
-  background: var(--paper);
-  overflow: auto;
-}
-.ao-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 8px 10px 14px;
-  font-weight: 600;
-  position: sticky;
-  top: 0;
-  background: inherit;
-  z-index: 1;
-}
-.ao-panel-part {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 14px 14px;
-  border-top: 1px solid var(--line);
-}
-.ao-empty {
-  padding: 24px 14px;
-  color: var(--ink-3);
-  text-align: center;
-}
-.ao-said {
-  padding: 1px 7px;
-  border-radius: 99px;
-  font-size: 11.5px;
-  background: var(--hover);
-  color: var(--ink-2);
-}
-.ao-said[data-kind="good"] {
-  background: var(--good-soft);
-  color: var(--good);
-}
-.ao-said[data-kind="warn"] {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.ao-said[data-kind="bad"] {
-  background: var(--bad-soft);
-  color: var(--bad);
-}
-.ao-quiet {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.ao-panel-title {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.ao-panel-part p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.ao-panel-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.ao-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-}
-.ao-row > :first-child:not(button) {
-  margin-inline-end: auto;
-}
 .ao-row > .ao-input ~ .ao-sides {
   flex: none;
 }
-.ao-row > .ao-link-words {
-  margin-inline-end: auto;
-}
-.ao-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: end;
-}
-.ao-field .ao-input {
-  width: 100%;
-}
-.ao-sides {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .ao-sides > .ao-quiet {
   align-self: center;
-}
-.ao-sides .ao-press {
-  height: 28px;
-  padding: 0 9px;
-}
-.ao-writing {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.ao-thread {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
 }
 .ao-thread[data-open="no"] {
   border-style: dashed;
@@ -305,9 +54,6 @@ textarea.ao-input {
 /* What a comment is about can need two lines. */
 .ao-writing > textarea:placeholder-shown {
   field-sizing: content;
-}
-.ao-said-by {
-  position: relative;
 }
 .ao-said-by time {
   white-space: nowrap;
@@ -327,69 +73,6 @@ textarea.ao-input {
 .ao-said-by:hover .ao-said-buttons,
 .ao-said-by:focus-within .ao-said-buttons {
   opacity: 1;
-}
-.ao-said-by p {
-  margin: 2px 0 0;
-  white-space: pre-wrap;
-}
-.ao-choose-file {
-  display: inline-flex;
-  align-items: center;
-  align-self: start;
-  gap: 8px;
-  min-width: 0;
-}
-.ao-chosen-file {
-  overflow: hidden;
-  color: var(--ink-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ao-drop-files {
-  display: grid;
-  place-items: center;
-  gap: 2px;
-  width: 100%;
-  margin-block: 12px;
-  padding: 32px 16px;
-  border: 1px dashed var(--line-2);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink-2);
-}
-.ao-drop-files:hover {
-  background: var(--desk);
-}
-.ao-drop-files b {
-  color: var(--accent);
-  font-weight: 600;
-}
-.ao-thread blockquote {
-  margin: 0;
-  padding-inline-start: 10px;
-  border-inline-start: 2px solid var(--line-2);
-  color: var(--ink-2);
-}
-.ao-thread a {
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-.ao-pair > .ao-sides {
-  flex-wrap: nowrap;
-}
-.ao-pair > .ao-sides .ao-press {
-  height: 34px;
-  padding: 0 8px;
-  white-space: nowrap;
-}
-.ao-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  list-style: none;
-}
-.ao-list:not(.ao-panel-part) {
-  padding: 0;
 }
 .ao-board {
   flex: 1;
@@ -499,13 +182,6 @@ textarea.ao-input {
 }
 .ao-board-diagram-row .ao-input {
   max-width: 172px;
-}
-.ao-spread {
-  flex: 1;
-}
-.ao-wrong {
-  margin: 0;
-  color: var(--bad);
 }
 .ao-board-middle {
   flex: 1;

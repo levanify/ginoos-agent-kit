@@ -34,10 +34,19 @@ const people = Layer.effect(
   People,
   Effect.map(People, (people) => ({
     ...people,
-    agent: (request: Request) => {
+    who: (request: Request) =>
+      isOut && request.headers.get("cookie") === losing.person.cookie
+        ? Effect.succeed(null)
+        : people.who(request),
+    agent(request: Request) {
       const headers = new Headers(request.headers);
-      headers.set("authorization", headers.get("authorization")?.replace(" aak_", " ") ?? "");
-      return people.agent(new Request(request.url, { headers }));
+      const sent = headers.get("authorization") ?? "";
+      if (isOut && sent === losing.agent.authorization) headers.delete("authorization");
+      else headers.set("authorization", sent.replace(/ (?:aak|kit)_/, " "));
+      const asked = people.agent(new Request(request.url, { headers }));
+      return sent.includes(" kit_")
+        ? Effect.map(asked, (identity) => ({ ...identity, kit: { personal: true } }))
+        : asked;
     },
   })),
 ).pipe(Layer.provide(pretend.layer));
@@ -45,6 +54,15 @@ const agent = (person: string, ...scopes: ("read" | "write")[]) => ({
   authorization: `Bearer aak_${pretend.allow(person, { name: "Codex", organization: null, scopes })}`,
 });
 const onPage = (cookie: string) => ({ cookie, origin });
+/** Somebody takes the right of these away. While `isOut`, Agent Access does not know them. */
+const losing = {
+  person: onPage(pretend.signIn(alice.id)),
+  agent: agent(alice.id, "read", "write"),
+  kit: {
+    authorization: `Bearer kit_${pretend.allow(alice.id, { name: "Kit", organization: null, scopes: ["read", "write"] })}`,
+  },
+};
+let isOut = false;
 
 const anAgent = agent(alice.id, "read", "write");
 const nobody = agent(alice.id);
@@ -54,7 +72,7 @@ const callers = {
     without: { read: agent(alice.id, "write"), write: agent(alice.id, "read") },
     nobody,
     elsewhere: agent(olga.id, "read", "write"),
-    losing: agent(alice.id, "read", "write"),
+    losing: CALLERS === "kit" ? losing.kit : losing.agent,
   },
   person: {
     able: onPage(alice.cookie),
@@ -65,7 +83,7 @@ const callers = {
     },
     nobody,
     elsewhere: onPage(olga.cookie),
-    losing: onPage(alice.cookie),
+    losing: losing.person,
   },
 };
 /** Each has a memory of their own, with turns that wait for the model. */
@@ -86,6 +104,12 @@ await runServer(
       origin,
       callers: callers[CALLERS === "person" ? "person" : "agents"],
       controls: {
+        leave() {
+          isOut = true;
+        },
+        come() {
+          isOut = false;
+        },
         /** That an agent was here is written down once a minute. Then it would be part of what it does, and sometimes not. */
         async seen() {
           const client = new pg.Client({ connectionString: DATABASE_URL });

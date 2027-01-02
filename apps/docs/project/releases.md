@@ -68,7 +68,7 @@ If your own code uses the packages:
 | `@agent-sites/core` | It is used with Effect now. `createPlatform`, `connectPeople`, and `expected` are gone |
 | `@agent-kit/database` | A stand-in of your own for the database, as in a test, needs the method `query` |
 
-Most packages also have a new entry that ends in `/effect`, for programs that use Effect themselves. The [reference](/reference/sdks/) lists them. The release notes of each product have the rest.
+Most packages also have a new entry that ends in `/effect`, for programs that use Effect themselves. The release notes of each product say more.
 
 ### Upgrading to the releases of 31 December 2026
 

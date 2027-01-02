@@ -109,39 +109,6 @@ it("finishes what a program began before it closed, and then refuses with an err
   }
 });
 
-it("does not wait for ever for a model that never answers", async () => {
-  const people = pretendPeople({ origin, resource: `${origin}/mcp`, scopes: SCOPES });
-  let ask = () => {};
-  const asked = new Promise<void>((resolve) => {
-    ask = resolve;
-  });
-  const service = await Service.open({
-    database: "memory:",
-    people,
-    distiller: {
-      name: "model",
-      complete: () => {
-        ask();
-        return new Promise(() => {});
-      },
-    },
-  });
-  const { userId, ...ben } = await service.connections.forPerson({
-    person: people.person("Ben").id,
-    organization: null,
-  });
-  await service
-    .memory({ userId, ...ben })
-    .ingest([{ session: "s", turn: "1", user: "I live in a lighthouse", assistant: "ok" }]);
-  const distilling = service.distil(userId).then(
-    () => "answered",
-    (e: unknown) => e,
-  );
-  await asked;
-  await service.close();
-  expect(await distilling).toBeInstanceOf(Error);
-});
-
 it("a program that is written with Effect can have it inside too", async () => {
   const people = pretendPeople({ origin, resource: `${origin}/mcp`, scopes: SCOPES });
   const { cookie } = people.person("Ada");

@@ -6,7 +6,13 @@ import { describe, test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { asked } from "../src/failures/answer.ts";
 import { failureTests } from "../src/failures/index.ts";
-import { FAILURES, type FailureName, type Losing, type Tried } from "../src/failures/product.ts";
+import {
+  FAILURES,
+  type FailureName,
+  type Losing,
+  type Reads,
+  type Tried,
+} from "../src/failures/product.ts";
 import { atEnd, type Ending, listening } from "../src/index.ts";
 import { tried } from "./fixtures/tried.ts";
 
@@ -36,6 +42,7 @@ const MISTAKES: Readonly<Record<FailureName, Readonly<Record<string, RegExp>>>> 
     "asks for each row": /list needs more statements when there is more/,
     "builds something at the first call": /read asks the database for other things the first time/,
     "writes when it reads": /read only reads, and it wrote/,
+    "starts a program to read": /read started a program/,
   },
   interrupt: { "saves a half": /add is done/ },
   crash: { "does a job twice": /it happened 2 times/, "saves a half": /add is done/ },
@@ -49,6 +56,7 @@ const MISTAKES: Readonly<Record<FailureName, Readonly<Record<string, RegExp>>>> 
     "knows no organizations": /read works for somebody of another organization/,
     "looks at rights too early": /read works for somebody who lost the right while it waited/,
     "looks at rights before the change": /append works for somebody who .* waited at `BEGIN`/,
+    "looks at rights before its turn": /append works for somebody who .* waited at `BEGIN`/,
   },
   secrets: {
     "logs addresses": /The log has a token of an address/,
@@ -84,6 +92,20 @@ describe("a good server passes, and each mistake is found", { ...options, concur
   });
 });
 
+test("coldRead, with a good server that says why it starts a program", options, () => {
+  const read = { ...(tried.actions.read as Reads), starts: "It draws in a process of its own." };
+  return run("coldRead", "starts a program to read", { actions: { ...tried.actions, read } });
+});
+
+test("refuse, with a good server that gives turns to changes and to rights", options, () =>
+  run("refuse", "gives turns"),
+);
+
+for (const name of ["interrupt", "coldRead"] as const)
+  test(`${name}, with a good server that has work left from before`, options, () =>
+    run(name, "has work left from before"),
+  );
+
 test("what is left out has a reason, in the name of the test", () => {
   const all = failureTests(tried).map(({ name }) => name);
   assert.match(all[0] ?? "", /put \(The queue below is filled with it\.\)/);
@@ -94,7 +116,9 @@ test("what is left out has a reason, in the name of the test", () => {
   const one = failureTests(tried).map(({ name }) => name);
   process.env.SHARD = "2/2";
   const two = failureTests(tried).map(({ name }) => name);
+  const next = failureTests(tried, 1).map(({ name }) => name);
   delete process.env.SHARD;
+  assert.deepEqual(next, one, "The next list has its tests in the other part");
   assert.deepEqual([one.length, two.length, [...one, ...two].sort()], [6, 5, all.sort()]);
   assert.throws(() => failureTests({ ...tried, leaveOut: { crash: "" } }), {
     message: "Say in a sentence why the failure tests leave out crash.",

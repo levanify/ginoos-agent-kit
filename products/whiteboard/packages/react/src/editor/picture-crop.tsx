@@ -1,7 +1,7 @@
 import { isRefusal, type Picture, shownPart, type Viewport } from "@agent-whiteboard/engine";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useState } from "react";
 import { useWork } from "../controls/hooks/use-work.ts";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import type { Point } from "./chosen.ts";
 import type { WorldFrame } from "./frame-properties.tsx";

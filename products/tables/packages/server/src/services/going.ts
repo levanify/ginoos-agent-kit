@@ -1,7 +1,7 @@
 import { Context, Effect, Exit, Latch, Layer, Scope } from "effect";
 
 /** How long what is going on may take when the server stops. */
-const longestEnd = "10 seconds";
+const longestEnd = "5 seconds";
 
 /** What goes on beside the requests, and the requests themselves, so that closing can wait for them. */
 export class Going extends Context.Service<

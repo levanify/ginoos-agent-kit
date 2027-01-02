@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon, type IconName } from "../controls/icon.tsx";
+import { Icon, type IconName } from "../controls/press.ts";
 
 function place(menu: HTMLElement): void {
   const button = menu.previousElementSibling?.getBoundingClientRect();

@@ -1,14 +1,16 @@
-/** Every command of the command line, as a process of its own, against a real server with a model that is told what to say. */
+/** Every command of the command line, without a process for each, against a real server with a model that is told what to say. */
 
-import { execFile } from "node:child_process";
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { readPeople } from "@agent-access/client";
 import { freePort, must } from "@agent-kit/testing";
+import { Console, Effect } from "effect";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { commandsOf } from "../src/cli/commands.js";
+import { Remote } from "../src/cli/remote.js";
+import { help, typed } from "../src/cli/words.js";
+import { settings } from "../src/config.js";
 import { filesFrom } from "../src/index.js";
 import { createApp, projectOf } from "../src/index.js";
 import { answer, Scripted, testDb } from "./helpers.js";
@@ -31,20 +33,29 @@ const app = await createApp({
   webDir: folder,
 });
 const server = listen(app, port);
-const env = {
-  PATH: process.env["PATH"],
-  OWNER_KEY: KEY,
-  PORT: String(port),
-  AGENT_BRAIN_HOME: folder,
-};
-const cli = async (...args: string[]) =>
-  (
-    await promisify(execFile)(
-      process.execPath,
-      ["--import", "tsx", fileURLToPath(new URL("../src/cli.ts", import.meta.url)), ...args],
-      { env, cwd: fileURLToPath(new URL("..", import.meta.url)) },
-    )
-  ).stdout;
+const set = Effect.runSync(
+  settings({ OWNER_KEY: KEY, PORT: String(port), AGENT_BRAIN_HOME: folder }),
+);
+/** What it prints, or what the program would end with. `cli.test.ts` starts the program itself. */
+async function cli(...args: string[]): Promise<string> {
+  const words = typed(args);
+  const commands = Object.entries(commandsOf(set, words));
+  const command = must(commands.find(([name]) => name === args[0]))[1];
+  let stdout = "";
+  const log = (...said: unknown[]) => {
+    stdout += `${said.join(" ")}\n`;
+  };
+  const code = await Effect.runPromise(
+    Effect.provideServiceEffect(command, Remote, Remote.for(set, words)).pipe(
+      Effect.provideService(Console.Console, { ...console, log }),
+      Effect.catchTag("CommandFailed", ({ message }) =>
+        Effect.fail(Object.assign(new Error(message), { code: 1, stdout, stderr: `${message}\n` })),
+      ),
+    ),
+  );
+  if (code !== 0) throw Object.assign(new Error(`It ended with ${code}.`), { code, stdout });
+  return stdout;
+}
 
 let team = "";
 const ids = { note: "", mail: "", second: "", crane: "", skylark: "" };
@@ -137,9 +148,7 @@ afterAll(async () => {
   await db.close();
 });
 
-/** `serve` is tried in cli.test.ts, with a server that is a process too. */
 const COMMANDS: Record<string, () => Promise<void>> = {
-  serve: async () => expect(await cli("--help")).toContain("serve [--host 127.0.0.1]"),
   brains: async () => expect(await cli("brains")).toBe(`${team}  Team, owner\n`),
   create: async () => {
     const out = await cli("create", "Second", "--purpose", "Boats", "--domain", "acme.example");
@@ -310,14 +319,8 @@ const COMMANDS: Record<string, () => Promise<void>> = {
 it.each(Object.keys(COMMANDS))('the command "%s" does what the help says', (name) =>
   must(COMMANDS[name])(),
 );
-it("names every command in the help when there is none of that name, and fails", async () => {
-  const out = await cli("dance").then(
-    () => ({ code: 0, stderr: "" }),
-    (e: { code: number; stderr: string }) => e,
-  );
-  expect(out.code).toBe(2);
-  const named = /It has: (.+)\. See/.exec(out.stderr)?.[1]?.split(", ");
-  expect(named?.sort()).toEqual(Object.keys(COMMANDS).sort());
-  const help = await cli("--help");
-  for (const name of named ?? []) expect(help).toMatch(new RegExp(`(^|\\| )\\s*${name}\\b`, "m"));
+it("has an example of every command here, and a line in the help", () => {
+  const names = Object.keys(commandsOf(set, typed([])));
+  expect(names.sort()).toEqual(Object.keys(COMMANDS).sort());
+  for (const name of names) expect(help(folder)).toMatch(new RegExp(`(^|\\| )\\s*${name}\\b`, "m"));
 });

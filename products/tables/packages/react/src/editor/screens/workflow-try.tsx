@@ -21,7 +21,7 @@ import { Effect } from "effect";
 import { type ReactNode, useState } from "react";
 import { Picker } from "../../cells/picker.tsx";
 import { PopupPress } from "../../controls/popup.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { BaseHost, BaseView } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";
 import { attempt, tried as tryPromised } from "../../resource.ts";

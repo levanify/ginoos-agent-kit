@@ -1,5 +1,5 @@
 // Every request that leaves this server starts here, so none follows a redirect or waits forever.
-import { Context, Effect, Layer, Schema, SchemaTransformation } from "effect";
+import { Context, Deferred, Effect, Layer, Schema, SchemaTransformation } from "effect";
 import { kindOf, NotJson, unknownAnswer, Unreachable } from "./failures.ts";
 
 export type Answer = {
@@ -38,6 +38,21 @@ function unreachable(error: unknown) {
   return new Unreachable({ connected, reason });
 }
 
+/**
+ * Done when the server stops and can wait for no provider any more. Then a request on its way ends like one without an
+ * answer, so that whoever asked hears now that it is unclear. One that did not begin yet never does.
+ */
+export const TooLate = Context.Reference<Deferred.Deferred<void>>(
+  "agent-mail-sdk/outside/TooLate",
+  {
+    defaultValue: () => Deferred.makeUnsafe(),
+  },
+);
+const STOPPED = "stopped";
+const isUnreachable = Schema.is(Unreachable);
+/** Whether only a stop of ours ended it, which says nothing about the provider. */
+export const isOurStop = (failure: unknown) => isUnreachable(failure) && failure.reason === STOPPED;
+
 export class Outside extends Context.Service<
   Outside,
   { readonly ask: (url: URL, about: Ask) => Effect.Effect<Answer, Unreachable> }
@@ -50,6 +65,10 @@ export const outsideLayer = (given?: typeof fetch) =>
       ask: Effect.fn("Outside.ask")(function* (url, { seconds, ...init }) {
         // Neither the path nor the query, because both can hold what somebody searched for.
         yield* Effect.annotateCurrentSpan({ host: url.host, method: init.method ?? "GET" });
+        const late = yield* TooLate;
+        const stopped = (connected: boolean) =>
+          Effect.fail(new Unreachable({ connected, reason: STOPPED }));
+        if (yield* Deferred.isDone(late)) return yield* stopped(false);
         const send = given ?? globalThis.fetch;
         const answer = yield* Effect.tryPromise({
           try: (signal) =>
@@ -60,6 +79,7 @@ export const outsideLayer = (given?: typeof fetch) =>
             ),
           catch: unreachable,
         }).pipe(
+          Effect.raceFirst(Effect.andThen(Deferred.await(late), stopped(true))),
           Effect.interruptible,
           Effect.timeoutOrElse({
             duration: seconds * 1000,

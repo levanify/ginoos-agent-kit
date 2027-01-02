@@ -1,9 +1,8 @@
 /** The server of its own: with the page that was built, or with `--dev` beside the page from its sources. */
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { readPeople } from "@agent-access/client";
-import { runProduct, serve } from "@agent-kit/product/effect/node";
+import { isOnThisComputer } from "@agent-kit/product/effect";
+import { runProduct, secretIn, serve } from "@agent-kit/product/effect/node";
 import { peopleOf } from "@agent-whiteboard/server";
 import { whiteboardApp, whiteboardLayer } from "@agent-whiteboard/server/effect";
 import { Console, Context, Effect, Layer, Redacted } from "effect";
@@ -23,15 +22,9 @@ class Start extends Context.Service<
   }
 >()("@agent-whiteboard/app/main/Start") {}
 
-/** On your own computer it starts without any setting. The key is made once, and is beside the boards. */
-function localKey({ isShared, host, local }: Settings): string | undefined {
-  if (isShared || !["127.0.0.1", "localhost", "::1"].includes(host)) return undefined;
-  const file = resolve(dirname(local), "owner-key");
-  mkdirSync(dirname(local), { recursive: true });
-  if (!existsSync(file))
-    writeFileSync(file, `${randomBytes(18).toString("base64url")}\n`, { mode: 0o600 });
-  return readFileSync(file, "utf8").trim();
-}
+/** On your own computer it starts without any setting. The key is beside the boards. */
+const localKey = ({ isShared, host, local }: Settings): string | undefined =>
+  isShared || !isOnThisComputer(host) ? undefined : secretIn(resolve(dirname(local), "owner-key"));
 /** They close after the server has given its last answer. */
 const services = Layer.unwrap(
   Effect.gen(function* () {
@@ -72,15 +65,20 @@ const beside = Effect.fnUntraced(function* (api: number, { port, host }: Start["
   );
   yield* Effect.promise(() => vite.listen());
 });
+const lastAnswers = "3 seconds";
 const listening = Effect.gen(function* () {
   const start = yield* Start,
     { port, host, origin, key } = start,
     at = new URL(origin).origin;
   if (isDev)
-    yield* beside((yield* serve(whiteboardApp(at), { port: 0, host: "127.0.0.1" })).port, start);
-  else yield* serve(whiteboardApp(at, pageFiles(resolve(root, "dist"))), { port, host });
+    yield* beside(
+      (yield* serve(whiteboardApp(at), { port: 0, host: "127.0.0.1", lastAnswers })).port,
+      start,
+    );
+  else
+    yield* serve(whiteboardApp(at, pageFiles(resolve(root, "dist"))), { port, host, lastAnswers });
   yield* Console.log(`Agent Whiteboard is at ${origin}`);
   if (key !== undefined) yield* Console.log(`Sign in with this key: ${key}`);
 });
-// The last answers get five seconds, and what was begun then still gets saved.
-runProduct(listening, services, { longestStop: "16 seconds", logs: "whole" });
+// Hosts kill it after ten seconds. The last answers get three, and what was begun then still gets saved.
+runProduct(listening, services, { longestStop: "9 seconds", logs: "whole" });

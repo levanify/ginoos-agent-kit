@@ -184,16 +184,26 @@ test("Agent Access hears of an action that broke, and the agent does not hear wh
       500,
       expect.stringContaining("Something went wrong"),
     ]);
-    const { isError, content } = await mcp(app, key).call("create_board", { title: "New" });
-    expect([isError, content]).toEqual([
+    const { isError, content, _meta } = await mcp(app, key).call("create_board", { title: "New" });
+    expect([isError, content, _meta]).toEqual([
       true,
-      [{ type: "text", text: "Something went wrong here. Try again" }],
+      [{ type: "text", text: expect.stringMatching(/not known whether anything was saved/) }],
+      { kit: { unconfirmed: true } },
     ]);
   });
   expect(heard).toEqual([failed, failed]);
   expect(JSON.stringify(logged.mock.calls.map(String))).toContain("10.0.0.7");
   hasBroken = false;
   logged.mockRestore();
+});
+test("a folder that is asked for again after a lost reply is there once", async () => {
+  const ask = overMcp(people.allow(join("folders").id)),
+    asked = { do: "add", name: "Work", changeId: "once" },
+    { folder } = await ask("change_folder", asked);
+  expect(await ask("change_folder", asked)).toEqual({ folder, name: "Work" });
+  // The same ID for something else is something else.
+  expect((await ask("change_folder", { ...asked, name: "Home" })).folder).not.toBe(folder);
+  expect((await ask("list_boards", {})).folders).toHaveLength(2);
 });
 test("the server waits until Agent Access knows what agents did, and then has stopped", async () => {
   let hears = (): void => undefined;

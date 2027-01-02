@@ -69,9 +69,16 @@ it.for([
     /select facts, labels from brains/,
   ],
 ] as const)(
-  "says that %s may be saved when the database fails halfway",
+  "saves all of %s, or nothing when the database fails halfway",
   async ([, path, body, second], test) => {
     const id = await made(mei, { name: "Halfway", facts: true });
+    const now = async () =>
+      Promise.all(
+        ["/overview", "/terms"].map(async (path) =>
+          (await send("GET", `/v1/brains/${id}${path}`, as(mei))).json(),
+        ),
+      );
+    const before = await now();
     failOnce(test, second);
     const res = await send("POST", `/v1/brains/${id}${path}`, as(mei), body);
     expect([res.status, await res.json()]).toEqual([
@@ -79,10 +86,11 @@ it.for([
       {
         error: {
           code: "unavailable",
-          message: "The database stopped answering. The change may have been saved.",
+          message: "The database does not answer.",
         },
       },
     ]);
+    expect(await now()).toEqual(before);
     expect((await send("POST", `/v1/brains/${id}${path}`, as(mei), body)).status).toBe(200);
   },
 );

@@ -1,7 +1,7 @@
 import { slidesOf } from "@agent-whiteboard/engine";
 import { type DragEvent, type ReactNode, useState } from "react";
 import { bringIn, useRowsInSight } from "../controls/hooks/rows-in-sight.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Controls, WorldFrame } from "./frame-properties.tsx";
 import { insideOf, nameOf } from "./tree.ts";

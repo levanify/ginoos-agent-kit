@@ -17,7 +17,7 @@ import type { Invalid } from "../errors.js";
 import { FactKind, MAX_FACT_CHARS, TRUST } from "../types.js";
 import { heard, wordPrefix } from "./access.js";
 import { whose as whoseIs } from "./connections.js";
-import { admin, asUser, oneWriter, query } from "./db.js";
+import { admin, asDatabaseOwner, asUser, oneWriter, query } from "./db.js";
 import { closeFacts, insertFact, reviewed, saidAgain } from "./facts.js";
 import { drawnIsGone } from "./gone.js";
 import type { Completion, Distils, Usage } from "./models.js";
@@ -444,13 +444,15 @@ const keep = Effect.fnUntraced(function* (
   yield* oneWriter;
   const eventIds = batch.events.map((e) => e.id);
   const knownIds = batch.known.map((f) => f.id);
-  // If the user erased or changed something while the model was reading, its answer may repeat it. Drop the answer; the rest is read again.
+  // If the user erased or changed something, or muted a connection, while the model was reading, its answer may repeat it. Drop the answer; the rest is read again.
   const still = yield* query<{ n: number }>(
     `select (select count(*) from events where user_id = $1 and distilled_at is null and (id, text_hash) in (select * from unnest($2::text[], $3::text[])))::int
           + (select count(*) from facts where user_id = $1 and id = any($4::text[]))::int as n`,
     [userId, eventIds, batch.events.map((e) => e.text_hash), knownIds],
   );
   if (still.rows[0]?.n !== eventIds.length + knownIds.length) return { events: 0, facts: 0 };
+  const muted = yield* asDatabaseOwner(mutedIn(userId));
+  if (muted.some((id) => !batch.muted.includes(id))) return { events: 0, facts: 0 };
 
   let added = 0;
   for (const f of answer.facts) {
@@ -481,7 +483,7 @@ const keep = Effect.fnUntraced(function* (
       replaces: f.replaces.flatMap((n) => batch.known[n - 1]?.id ?? []),
       sources: sources.map((e) => e.id),
       distilledBy: model,
-      muted: batch.muted,
+      muted,
     });
     added++;
   }

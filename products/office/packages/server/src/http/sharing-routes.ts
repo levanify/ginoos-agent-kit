@@ -41,22 +41,28 @@ export function sharingRoutes(doors: Doors): readonly Page[] {
       if (isRefusal(key) || isRefusal(by)) return refused(isRefusal(key) ? key : refuse('no_session', 'Sign in first'))
       const its = yield* settings.shared(key, id)
       if (isRefusal(its)) return refused(its)
-      const change = (asked: Change): Effect.Effect<void, AccessFailure | Trouble> =>
+      const once = (asked: Change): Effect.Effect<Refusal | undefined, Trouble> =>
         Effect.gen(function* () {
           const done = yield* perform(desk, { key }, 'share', {
             id,
             change: asked,
             changeId: `${its.generation}-${randomUUID()}`,
           })
-          if (isRefusal(done)) return yield* failed(done)
-          if (done['status'] !== 'waiting_for_approval') return
+          if (isRefusal(done)) return done
+          if (done['status'] !== 'waiting_for_approval') return undefined
           const waits = String(done['approvalUrl']).split('/').at(-1) ?? '',
             agreed = yield* perform(desk, { key }, 'decide', {
               id: waits,
               decisions: [{ item: waits, choice: 'approve' }],
               changeId: `${its.generation}-${randomUUID()}`,
             })
-          if (isRefusal(agreed)) return yield* failed(agreed)
+          return isRefusal(agreed) ? agreed : undefined
+        })
+      const change = (asked: Change): Effect.Effect<void, AccessFailure | Trouble> =>
+        Effect.gen(function* () {
+          const first = yield* once(asked),
+            no = first?.refused === 'changed_since' ? yield* once(asked) : first
+          if (no !== undefined) return yield* failed(no)
         })
       const item: SharedItem<AccessFailure | Trouble> = {
         name: its.name,

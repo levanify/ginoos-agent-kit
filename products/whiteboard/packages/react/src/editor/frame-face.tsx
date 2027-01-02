@@ -8,7 +8,7 @@ import {
   titleHeight,
 } from "@agent-whiteboard/engine";
 import { memo, type ReactNode, useId } from "react";
-import { Icon } from "../controls/icon.tsx";
+import { Icon } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { Artwork } from "./artwork.tsx";
 import { Formula } from "./formula.tsx";

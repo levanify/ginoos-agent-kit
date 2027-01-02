@@ -2,7 +2,7 @@ import { boardFileEnd } from "@agent-whiteboard/engine";
 import { ChooseFiles, phrase } from "@agent-whiteboard/react";
 import type { ReactNode } from "react";
 import { openBoardFile } from "./files.ts";
-import { useAction, Wrong } from "./parts.tsx";
+import { useAction, Wrong } from "./parts.ts";
 
 export function OpenBoardFile({
   organization,
@@ -15,6 +15,7 @@ export function OpenBoardFile({
   return (
     <>
       <ChooseFiles
+        look="quiet"
         says={phrase("Board file to open")}
         shown={action.busy ? phrase("Opening") : phrase("Open a board file")}
         accept={`${boardFileEnd},.json`}

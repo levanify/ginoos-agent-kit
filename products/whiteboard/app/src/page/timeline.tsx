@@ -1,6 +1,6 @@
 import { Icon, phrase } from "@agent-whiteboard/react";
 import type { ReactNode } from "react";
-import { clock, day } from "./parts.tsx";
+import { clock, day } from "./parts.ts";
 import type { Moment } from "./server.ts";
 import { sittings } from "./sittings.ts";
 

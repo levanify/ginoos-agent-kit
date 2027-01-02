@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useMayBuild, useMayWrite } from "../cells/base-now.ts";
 import { keepPage } from "../cells/files-input.tsx";
 import { actOn } from "../cells/input.tsx";
-import { Icon } from "../controls/icon.tsx";
+import { Icon } from "../controls/press.ts";
 import { type Extension, ExtensionsHere } from "../extensions/extension.tsx";
 import { type BaseHost, useBase } from "../host.ts";
 import { say } from "../words/say.ts";

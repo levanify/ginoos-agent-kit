@@ -2,7 +2,7 @@ import { type Field, isByAi, type Row, type Table } from "@agent-tables/engine";
 import { type ReactNode, useState } from "react";
 import { type AiHome, limitSays } from "../../ai-host.ts";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { attempt, useResource } from "../../resource.ts";
 import { say, sayCount } from "../../words/say.ts";
 

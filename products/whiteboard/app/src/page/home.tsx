@@ -10,7 +10,7 @@ import { LateNews } from "./late-changes.ts";
 import { useModel } from "./model.ts";
 import { fileOn, myBoards } from "./my-boards.ts";
 import { OpenBoardFile } from "./open-board-file.tsx";
-import { Form, useAction, Wrong } from "./parts.tsx";
+import { Form, useAction, Wrong } from "./parts.ts";
 import { Resource, useResource } from "./resource.ts";
 import { ask, type Boards, found, type Me, made, nothing, type Person } from "./server.ts";
 import { SignOut } from "./sign-out.tsx";

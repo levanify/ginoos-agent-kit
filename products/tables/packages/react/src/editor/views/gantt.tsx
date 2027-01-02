@@ -13,7 +13,7 @@ import { type ReactNode, useState } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
 import { Picker } from "../../cells/picker.tsx";
 import { PopupPress } from "../../controls/popup.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { say, sayCount } from "../../words/say.ts";
 import { inPages } from "../print/paper.ts";
 import { AddDated } from "./add-dated.tsx";

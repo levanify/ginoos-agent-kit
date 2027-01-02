@@ -30,6 +30,7 @@ export type AppSetup = {
   readonly origins?: readonly string[] | undefined;
   /** Use this Agent Access resource as the only MCP connection. */
   readonly kit?: string | undefined;
+  readonly limits?: { readonly ownerCheckMs?: number } | undefined;
 };
 
 /** Every refusal in the form that `ApiError` says. */
@@ -113,7 +114,7 @@ export const firstAnswer =
     );
 
 export function harnessApp(setup: AppSetup) {
-  const { origin, origins = [], kit } = setup;
+  const { origin, origins = [], kit, limits } = setup;
   const before = firstAnswer(setup);
   const others = forOthers(origins);
 
@@ -298,7 +299,9 @@ export function harnessApp(setup: AppSetup) {
         Effect.fnUntraced(function* (conversation, ask) {
           const after = yield* afterOf(ask);
           const { request } = ask;
-          const { events, shut } = yield* doing.follow(conversation, after, { origin, request });
+          const { events, shut } = yield* doing.follow(conversation, after, {
+            ...{ origin, request, everyMs: limits?.ownerCheckMs },
+          });
           const told = events.pipe(
             Stream.interruptWhen(shut),
             Stream.catchTag("PartFailed", (error) =>
