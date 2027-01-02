@@ -138,6 +138,8 @@ const TOOLS: Readonly<Record<string, Tool>> = {
     right: "read",
     async run(input, who) {
       if (fault === "builds something at the first call" && !isWarm) await ask("SELECT 1");
+      if (fault === "starts a program to read" && !isWarm)
+        spawn(process.execPath, ["-e", "setTimeout(() => {}, 60_000)"], { stdio: "ignore" });
       isWarm = true;
       if (fault === "writes when it reads")
         await ask("UPDATE notes SET change = change WHERE id = $1", [input.id]);

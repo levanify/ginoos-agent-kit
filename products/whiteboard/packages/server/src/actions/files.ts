@@ -2,7 +2,8 @@
 import { reply } from "@agent-kit/product/effect";
 import { byDefault, isBase64, isUpTo, layoutInput, planLayout } from "@agent-whiteboard/engine";
 import { Effect, Schema } from "effect";
-import { orRefuse, refused } from "../data/refusals.ts";
+import { isRefused, orRefuse, refused } from "../data/refusals.ts";
+import { madeId } from "../rules/changes.ts";
 import { importKinds } from "../rules/imports.ts";
 import { formats, pages } from "../rules/looks.ts";
 import { atItsTurn } from "../services/at-its-turn.ts";
@@ -269,10 +270,14 @@ export const fileActions = [
           description: "Its name. Without one, the new board has the name in the file",
         }),
       ),
+      changeId,
     },
     answer: newBoard,
-    run: Effect.fnUntraced(function* ({ file, title }, actor) {
-      const id = yield* (yield* BoardFiles).open(actor, file, { title });
+    run: Effect.fnUntraced(function* (asked, actor) {
+      const id = yield* (yield* BoardFiles).open(actor, asked.file, {
+        title: asked.title,
+        id: madeId("a_", actor.person.id, "open_board_file", asked),
+      });
       return yield* made(id);
     }),
   }),
@@ -384,8 +389,17 @@ export const fileActions = [
       const before = yield* changes.sentBefore(actor, board, sent);
       if (before !== undefined) return asChange(before);
       const taken = yield* atItsTurn(actor, board),
-        cut = yield* (yield* Looks).cut(actor.person.id, { board: taken.board, frame }),
-        { upload } = yield* (yield* UploadShelf).add(actor.person.id, cut.bytes);
+        cut = yield* Effect.catchIf(
+          (yield* Looks).cut(actor.person.id, { board: taken.board, frame }),
+          isRefused,
+          // The same request can have done it while this one waited for its turn.
+          (no) =>
+            Effect.flatMap(changes.sentBefore(actor, board, sent), (done) =>
+              done === undefined ? Effect.fail(no) : Effect.succeed(asChange(done)),
+            ),
+        );
+      if (!("bytes" in cut)) return cut;
+      const { upload } = yield* (yield* UploadShelf).add(actor.person.id, cut.bytes);
       const change = yield* changes.edit(actor, board, {
         ...sent,
         edits: [{ edit: "replacePicture", id: frame, upload, alt: cut.alt }],

@@ -37,8 +37,10 @@ export interface Reads {
   readonly apart?: Reason;
   /** Why a fresh server asks the database for more the first time, such as for a list that it keeps for a minute. */
   readonly remembers?: Reason;
+  /** Why it starts a program, such as one that draws for everybody and then stays. */
+  readonly starts?: Reason;
 }
-export interface Changes extends Omit<Reads, "input" | "remembers"> {
+export interface Changes extends Omit<Reads, "input" | "remembers" | "starts"> {
   /**
    * `text` is another one for each change. Put it where a person writes something, and make the ID of the change from
    * it, so that the same text is the same change. It may have at most 24 letters and digits.

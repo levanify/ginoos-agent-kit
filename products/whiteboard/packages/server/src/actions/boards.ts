@@ -19,7 +19,7 @@ import {
 } from "@agent-whiteboard/engine";
 import { Effect, Schema } from "effect";
 import { orRefuse, refused } from "../data/refusals.ts";
-import { anything, said } from "../rules/changes.ts";
+import { anything, madeId, said } from "../rules/changes.ts";
 import { frameOf } from "../rules/frame-of.ts";
 import { madeBy, touchedBy } from "../rules/made.ts";
 import { Boards } from "../services/boards.ts";
@@ -119,15 +119,17 @@ export const boardActions = [
   }),
   act({
     name: "create_board",
-    kit: {},
+    kit: { actionVersion: 2 },
     description: "Make an empty board. Only this person can open it until they share it.",
     scope: "write",
     method: "POST",
     path: "/boards",
-    input: { title },
+    input: { title, changeId },
     answer: newBoard,
-    run: Effect.fnUntraced(function* ({ title }, actor) {
-      const id = yield* (yield* Boards).create(actor, title);
+    run: Effect.fnUntraced(function* (asked, actor) {
+      const id = yield* (yield* Boards).create(actor, asked.title, {
+        id: madeId("a_", actor.person.id, "create_board", asked),
+      });
       return yield* made(id);
     }),
   }),
@@ -430,11 +432,14 @@ export const boardActions = [
           description: "The revision to copy. Leave it out for the board as it is",
         }),
       ),
+      changeId,
     },
     answer: newBoard,
-    run: Effect.fnUntraced(function* ({ board, title, version }, actor) {
-      const id = yield* (yield* Boards).duplicate(actor, board, title, version);
-      return yield* made(id);
+    run: Effect.fnUntraced(function* (asked, actor) {
+      const { board, title, version } = asked,
+        id = madeId("a_", actor.person.id, "duplicate_board", asked),
+        copy = yield* (yield* Boards).duplicate(actor, board, title, version, id);
+      return yield* made(copy);
     }),
   }),
 ] as const;

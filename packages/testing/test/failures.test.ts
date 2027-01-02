@@ -6,7 +6,13 @@ import { describe, test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { asked } from "../src/failures/answer.ts";
 import { failureTests } from "../src/failures/index.ts";
-import { FAILURES, type FailureName, type Losing, type Tried } from "../src/failures/product.ts";
+import {
+  FAILURES,
+  type FailureName,
+  type Losing,
+  type Reads,
+  type Tried,
+} from "../src/failures/product.ts";
 import { atEnd, type Ending, listening } from "../src/index.ts";
 import { tried } from "./fixtures/tried.ts";
 
@@ -36,6 +42,7 @@ const MISTAKES: Readonly<Record<FailureName, Readonly<Record<string, RegExp>>>> 
     "asks for each row": /list needs more statements when there is more/,
     "builds something at the first call": /read asks the database for other things the first time/,
     "writes when it reads": /read only reads, and it wrote/,
+    "starts a program to read": /read started a program/,
   },
   interrupt: { "saves a half": /add is done/ },
   crash: { "does a job twice": /it happened 2 times/, "saves a half": /add is done/ },
@@ -83,6 +90,11 @@ describe("a good server passes, and each mistake is found", { ...options, concur
       message: /read works for somebody who lost the right before it was asked/,
     });
   });
+});
+
+test("coldRead, with a good server that says why it starts a program", options, () => {
+  const read = { ...(tried.actions.read as Reads), starts: "It draws in a process of its own." };
+  return run("coldRead", "starts a program to read", { actions: { ...tried.actions, read } });
 });
 
 test("refuse, with a good server that gives turns to changes and to rights", options, () =>
