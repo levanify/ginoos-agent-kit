@@ -5,10 +5,26 @@
 Agent Video is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/video`. New releases are there, under names such as `video-v1.2.3`. Older ones stay where they are.
 
+**To go back to 0.5.1:** the new version adds a column to the database when it starts. Then 0.5.1 refuses to start with that
+database, and changes nothing in it. A server of 0.5.1 that runs already goes on, and cannot start again later. So copy the
+database before you upgrade. Either go back to the copy, or keep the work: on a Postgres server, stop all servers of Video,
+make another copy, and run
+
+```sql
+BEGIN;
+ALTER TABLE agent_jobs DROP COLUMN call;
+DELETE FROM schema_version WHERE version > 4;
+COMMIT;
+```
+
+Then 0.5.1 starts, with all projects and films.
+
+The log of a render has the number of the call in Kit that asked for it, as `call`. That is what the column is for.
+
 Fixed: a long render could lose the encoder, and then its film, when the database did not answer once or something else
 went wrong while the render kept its place. Old files in a bucket were not removed any more after such an error, until the
 next start. And HyperFrames, if it did not stop when it was told to, kept every later film waiting. Now each of these goes
-on. Studio looks again if the server does not answer for a minute. Nothing has to be set, and nothing that is stored changes.
+on. Studio looks again if the server does not answer for a minute. Nothing has to be set.
 
 `DATABASE_POOL` has to be at least 1. With 0 Video started, and then every request waited for a connection that never came.
 

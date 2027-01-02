@@ -1,4 +1,4 @@
-import { FILES_STEP, JOBS_STEP } from "@agent-kit/database/effect";
+import { FILES_STEP, JOBS_CALL_STEP, JOBS_STEP } from "@agent-kit/database/effect";
 
 /** What the search for titles looks at. One letter with an accent can also be written as two characters. */
 export const folded = (text: string) => text.normalize("NFC").toLowerCase();
@@ -100,4 +100,6 @@ CREATE TABLE events (
   // For whoever waits for a film: how large it became, or why there is none.
   `ALTER TABLE jobs ADD COLUMN bytes bigint;
 ALTER TABLE jobs ADD COLUMN problem text;`,
+  // For the log of a render: which call asked for it.
+  JOBS_CALL_STEP,
 ];
