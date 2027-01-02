@@ -184,10 +184,11 @@ test("Agent Access hears of an action that broke, and the agent does not hear wh
       500,
       expect.stringContaining("Something went wrong"),
     ]);
-    const { isError, content } = await mcp(app, key).call("create_board", { title: "New" });
-    expect([isError, content]).toEqual([
+    const { isError, content, _meta } = await mcp(app, key).call("create_board", { title: "New" });
+    expect([isError, content, _meta]).toEqual([
       true,
-      [{ type: "text", text: "Something went wrong here. Try again" }],
+      [{ type: "text", text: expect.stringMatching(/not known whether anything was saved/) }],
+      { kit: { unconfirmed: true } },
     ]);
   });
   expect(heard).toEqual([failed, failed]);
