@@ -897,7 +897,8 @@ const changed =
   JSON.stringify(scriptsOnMain) !== JSON.stringify(scripts) ||
   (isNew && isOtherTop()) ||
   files.some((path) => /(^|\/)(tsconfig[^/]*\.json|biome\.jsonc?|(\.|kit\.)oxlintrc\.json|effect\.json)$/.test(path) && onMain(path) !== read(path));
-if (process.argv.includes("--prove") || (resolve(import.meta.dirname, "..") === top && !problems.length && changed)) {
+// It takes minutes on a busy computer, so CI does it, and `--prove` does it here.
+if (process.argv.includes("--prove") || (process.env.CI && resolve(import.meta.dirname, "..") === top && !problems.length && changed)) {
   /** One folder of each part that has code of the product. */
   const places = new Map();
   for (const path of code.filter((each) => /\.tsx?$/.test(each) && !/\.d\.ts$/.test(each) && !isTest(each) && !/^(scripts|examples?)\//.test(each) && each.includes("/")))

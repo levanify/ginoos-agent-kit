@@ -12,7 +12,7 @@
     "build": "pnpm --filter @agent-tables/app build",
     "start": "pnpm --filter @agent-tables/app start",
     "lint": "effect-tsgo oxlint --type-aware --type-check",
-    "test": "vitest run --project unit",
+    "test": "vitest run --project unit ${SHARD:+--shard=$SHARD}",
     "test:browser": "vitest run --project browser",
     "world": "node packages/react/scripts/world.ts",
     "words": "node packages/react/scripts/words.ts",
@@ -20,10 +20,18 @@
     "standard": "node ../../scripts/standard.mjs && node ../../scripts/bench.mjs --check",
     "format": "oxfmt",
     "check": "pnpm standard && oxfmt --check && pnpm lint && pnpm test",
-    "test:postgres": "vitest run --project unit packages/server app",
+    "test:postgres": "vitest run --project unit packages/server app ${SHARD:+--shard=$SHARD}",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-tables ../.. && scripts/image.sh agent-tables",
     "test:nightly": "RUNS=5000 vitest run --project unit packages/engine/src/properties.test.ts"
+  },
+  "ci": {
+    "check": {
+      "shards": 2
+    },
+    "test:postgres": {
+      "shards": 2
+    }
   },
   "devDependencies": {
     "@agent-kit/testing": "workspace:*",
