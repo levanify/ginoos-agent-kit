@@ -29,7 +29,7 @@ pnpm pack:sdk
 
 Set `TEST_DATABASE_URL` to a Postgres server to run the same tests there, each in its own database. CI runs both.
 
-Publishing a GitHub release for a tag such as `mail-v0.3.1` runs the check again and attaches the SDK package with its checksum.
+The workflow "Release" on GitHub runs the check again, and publishes the SDK package with its checksum under a tag such as `mail-v0.3.1`.
 
 The Docker image was built as a separate non-root runtime. A client installed from the SDK tarball exercised a synthetic reply through Sent in both demo accounts over HTTP. The package uses browser sessions and contains no mail server or provider secrets.
 

@@ -25,8 +25,10 @@ pnpm build:packages                  # after a change in packages/: products imp
   and each behaviour, not for each function. None for lists, names or texts, and none that waits for a clock when it can turn it.
   `check` of a product ends within about a minute and a half.
 - **Shared code.** A change in `packages/` has to work in every product that uses it before it can merge. Let what products call stay as it is.
-- **Release.** Raise the version of the part, write into its `CHANGELOG.md` what changed for users, and merge. Then publish a release
-  on GitHub with the tag `crm-v0.5.2`, or `agent-kit-v0.3.2` for Kit. That packs this one part. A merge releases nothing.
+- **Release.** Raise the version of the part, write into its `CHANGELOG.md` what changed for users, and merge. Then start
+  [Release](https://github.com/levanify/ginoos-agent-kit/actions/workflows/release.yml) on `main` and choose the part. It checks and packs
+  that one part, and makes the tag, such as `crm-v0.5.2`, and the release when all files are there. Never make them by hand:
+  they stay empty. On another branch it only rehearses. A merge releases nothing.
 - **How it ships.** `scripts/bundle.ts` packs a library with our packages inside, `scripts/deploy.mjs` fills an image with a built
   product, and `scripts/slice.ts` takes one that Node runs from its TypeScript, which `scripts/pack-slice.sh` packs.
 - **A new product.** `pnpm -C products/template new invoices --title "Invoices" --port 4630`, then `products/template/docs/new-product.md`.

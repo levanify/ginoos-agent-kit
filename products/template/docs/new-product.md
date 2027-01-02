@@ -78,7 +78,8 @@ delete `tests/released/contract.json` and write it again.
 - [ ] `docker compose up` works with an empty volume, and again with the same one.
 - [ ] `pnpm check` ends within a minute and a half. If not, delete tests that find what others find faster.
 - [ ] `tests/released` holds what you release. From now on its steps and tools stay.
-- [ ] `version` in `package.json` is a plain number, and the release `notes-v…` got the package.
+- [ ] `version` in `package.json` is a plain number, and the name of the product is under `options` in `.github/workflows/release.yml`.
+      Then the workflow "Release" can make the release `notes-v…` with the package.
 - [ ] The product is in the documentation.
 
 Write a test for each fault that somebody would notice, not for each function. The template has the kinds that every product

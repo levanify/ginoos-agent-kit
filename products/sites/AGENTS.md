@@ -58,7 +58,7 @@ What each file holds stands in `map` of `standard.json`.
 | How a store or a library is called | `attempt` and `certain` in `library.ts`, which turn its promise into an Effect |
 | A command | `COMMANDS` in `packages/cli/src/cli.ts` |
 | A cloud or a database | A folder in `targets/` that supplies `ports.ts` and runs `packages/core/test/conformance.ts` |
-| A release | The version in every `package.json`, the plugin (see above), and what changed for users in `CHANGELOG.md`. The tag `sites-v<version>` releases Sites alone and attaches the command |
+| A release | The version in every `package.json`, the plugin (see above), and what changed for users in `CHANGELOG.md`. The workflow "Release" on GitHub releases Sites alone, with the command |
 
 ## Rules
 

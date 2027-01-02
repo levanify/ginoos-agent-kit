@@ -49,4 +49,4 @@ Then follow [Build your own product](/integrate/your-product) to customize and c
 
 ## Releasing a version
 
-Releases use plain version numbers like `0.4.1`. Each product has its own. Bump the version, document what changed for users, and merge (`AGENTS.md` shows where). The release is made from a git tag such as `tables-v0.4.1`, and GitHub attaches the build artifacts—nothing is uploaded by hand.
+Releases use plain version numbers like `0.4.1`. Each product has its own. Bump the version, document what changed for users, and merge (`AGENTS.md` shows where). Then start the [Release workflow](https://github.com/levanify/ginoos-agent-kit/actions/workflows/release.yml) and choose the product. It builds and checks the files first, and only then publishes the release with its tag, such as `tables-v0.4.1`—nothing is tagged or uploaded by hand.

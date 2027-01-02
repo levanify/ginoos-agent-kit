@@ -8,12 +8,12 @@ Follow [Semantic Versioning](https://semver.org/). While the first number is 0, 
 
 ## Steps
 
-The [release checklist](docs/release-checklist.md) has the commands. The owner approves every release before the tag is pushed, because the push publishes. [office-release.yml](../../.github/workflows/office-release.yml) compares the tag with the version and the changelog, builds everything on the tagged commit, installs it, makes and restores a backup, updates from the version before and goes back. Then it uploads a draft, downloads it again, compares it with `SHA256SUMS` and makes it public.
+The [release checklist](docs/release-checklist.md) has the commands. The owner starts [Release](../../.github/workflows/release.yml) on `main`, because that publishes. It compares the version with the changelog, builds everything on that commit, installs it, makes and restores a backup, updates from the version before and goes back. Then it uploads a draft, downloads it again, compares it with `SHA256SUMS` and makes it public, with its tag.
 
 ## What a release does without
 
 - An image for Intel and AMD processors that somebody has tried.
-- A signature. The tag is annotated and not signed.
+- A signature. The tag is a plain one.
 - The review for customers who pay. [status.md](docs/status.md) says what is missing.
 
 If a release is defective, say so in its text on GitHub, and publish the repair under a new number. Never replace a file. Report security problems as [SECURITY.md](SECURITY.md) says.
