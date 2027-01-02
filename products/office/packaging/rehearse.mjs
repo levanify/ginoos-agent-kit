@@ -1,8 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -76,17 +76,6 @@ async function smoke(archive) {
     await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
   }
 }
-async function checksums(files) {
-  const lines = []
-  for (const file of files)
-    lines.push(
-      `${createHash('sha256')
-        .update(await readFile(join(out, file)))
-        .digest('hex')}  ${file}`,
-    )
-  await writeFile(join(out, 'SHA256SUMS'), `${lines.join('\n')}\n`)
-  return lines.join('\n')
-}
 
 try {
   await step('app', 'Build the app', () => follow('app', 'pnpm', ['--filter', '@office/app', 'build']))
@@ -108,8 +97,6 @@ try {
   await step('upgrade', `Upgrade from ${values.from} and go back, or say why its data cannot come along`, () =>
     script('upgrade', 'going-back', values.from),
   )
-  const archives = (await readdir(join(out, 'archives'))).sort().map((name) => `archives/${name}`)
-  await step('checksums', 'Write SHA256SUMS', () => checksums([archive.slice(out.length + 1), ...archives]))
   if ((await git('rev-parse', 'HEAD')) !== commit || (await git('status', '--porcelain')) !== '')
     throw new Error('The files changed during the rehearsal, so it says nothing about one commit')
   await writeFile(

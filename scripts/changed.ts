@@ -86,7 +86,7 @@ const JUDGES =
 const OWN_JUDGES = /^(standard|\.oxlintrc|\.oxfmtrc)\.json$/;
 /** What decides which jobs run, and not how. Jobs run as `parts.yml` and `actions/` say, and those count for everybody. */
 const PLANS =
-  /^\.github\/(workflows\/(?!parts\.yml)|ISSUE_TEMPLATE\/|[^/]+$)|^scripts\/changed\.ts$/;
+  /^\.github\/(workflows\/(?!parts\.yml)|ISSUE_TEMPLATE\/|[^/]+$)|^scripts\/(changed\.ts|release\.sh)$/;
 /** Words and pictures about the code. `check` reads some of them. In these folders they are part of the program. */
 const WORDS =
   /^(?!(.*\/)?(src|assets|skills|plugins?|web|app|public)\/).*(\.(md|png|jpe?g|svg|gif)|(^|\/)LICENSE)$/;

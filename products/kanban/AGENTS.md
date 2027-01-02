@@ -60,7 +60,7 @@ What each file holds stands in `map` of `standard.json`.
 | What the page asks the server and the browser for | A command in `web/model.ts`, done in `web/perform.ts` |
 | What a button does | Its name in `web/actions.ts`, its handler in `web/app.ts`, a try in `test/browser/page.test.ts` |
 | The view inside a chat | `web/panel.html`. It has no build step and no imports |
-| A release | The version in `package.json`, and what changed for users in `CHANGELOG.md`. The tag `kanban-v0.6.0` releases it |
+| A release | The version in `package.json`, and what changed for users in `CHANGELOG.md`. The workflow "Release" on GitHub does the rest |
 
 ## Rules
 

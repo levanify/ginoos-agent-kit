@@ -11,7 +11,7 @@ Most changes in Agent Kit are written by AI agents, and no human reviews every s
 | **Rule guard** | Checks the PR against the rules on `main`—a PR cannot weaken the checks that judge it | Seconds |
 | **Merge** | Blocked until every check passes, including for the owners of the repository | |
 | **Nightly suite** | Everything that takes long: packages and containers, servers that are killed at every step, thousands of randomized cases, legacy database upgrades, full browser runs, and cross-product workflows | Minutes (a few hours for Office) |
-| **Release** | GitHub builds release artifacts from the git tag and publishes them with checksums | Minutes |
+| **Release** | GitHub checks and builds one product, then publishes its tag, files, and checksums together | Minutes |
 
 ## What `pnpm check` verifies
 
