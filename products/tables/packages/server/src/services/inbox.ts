@@ -32,6 +32,7 @@ import { Crowd } from "./crowd.ts";
 import { Going } from "./going.ts";
 import { type Mail, sendMail } from "./mail.ts";
 import { Time } from "./time.ts";
+import { turnFor } from "./turn-for.ts";
 import { Watches, watchesLayer } from "./watches.ts";
 
 const minute = 60_000;
@@ -130,6 +131,7 @@ export const inboxLayer = ({
         bases = yield* Bases,
         changes = yield* Changes,
         crowd = yield* Crowd,
+        turn = turnFor(changes, crowd),
         elsewhere = yield* People,
         going = yield* Going,
         time = yield* Time,
@@ -484,12 +486,17 @@ export const inboxLayer = ({
           base,
           { table: name, record, on },
         ): Effect.fn.Return<{ readonly watching: boolean }, Fails> {
-          const open = yield* bases.open(actor, base);
-          if (!actor.mayEdit) return yield* refuse("not_allowed", mayOnlyRead);
-          const table = yield* orRefuse(find("table", open.base.tables, name));
-          if (table.records[record] === undefined)
-            return yield* refuse("not_there", `There is no record ${record} in ${table.name}`);
-          yield* watches.set(actor.person.id, base, table.id, record, on);
+          yield* turn(actor, base, () =>
+            Effect.gen(function* () {
+              const open = yield* bases.open(actor, base);
+              if (!actor.mayEdit) return yield* refuse("not_allowed", mayOnlyRead);
+              const table = yield* orRefuse(find("table", open.base.tables, name));
+              if (table.records[record] === undefined)
+                return yield* refuse("not_there", `There is no record ${record} in ${table.name}`);
+              yield* watches.set(actor.person.id, base, table.id, record, on);
+              return undefined;
+            }),
+          );
           yield* tellWatched(actor.person.id, base);
           return { watching: on };
         }),

@@ -221,7 +221,7 @@ export const automationLayer = Layer.effect(
     const runNow = (
       base: string,
       one: Due,
-      more: Pick<Parameters<Runner["Service"]["run"]>[2], "id"> = {},
+      more: Pick<Parameters<Runner["Service"]["run"]>[2], "id" | "may"> = {},
     ) =>
       Effect.uninterruptible(
         Effect.tap(runner.run(base, one, { settled, ...more }), () => settled),
@@ -414,7 +414,7 @@ export const automationLayer = Layer.effect(
             base,
             { workflow, records: chosen },
             {
-              id,
+              ...{ id, may: bases.open(actor, base, "editor") },
             },
           );
           yield* run.finished;
@@ -461,14 +461,18 @@ export const automationLayer = Layer.effect(
           answers: asked.map((script) => answers.answer(script) ?? { problem: "It did not run" }),
         };
       }),
-      makeWebhook: Effect.fn("Automation.makeWebhook")(function* (actor, base, key, origin) {
-        const { base: now } = yield* openToBuild(actor, base),
-          workflow = yield* orRefuse(find("workflow", now.workflows, key));
-        if (workflow.when !== "webhook")
-          return yield* refuse("invalid", `${workflow.name} is not set off by a webhook`);
-        const secret = yield* webhooks.make(base, workflow.id);
-        return { address: `${origin}/v1/hooks/${base}/${workflow.id}/${secret}` };
-      }),
+      makeWebhook: (actor, base, key, origin) =>
+        build(
+          actor,
+          base,
+          Effect.fnUntraced(function* ({ base: now }) {
+            const workflow = yield* orRefuse(find("workflow", now.workflows, key));
+            if (workflow.when !== "webhook")
+              return yield* refuse("invalid", `${workflow.name} is not set off by a webhook`);
+            const secret = yield* webhooks.make(base, workflow.id);
+            return { address: `${origin}/v1/hooks/${base}/${workflow.id}/${secret}` };
+          }),
+        ),
       opens: Effect.fn("Automation.opens")(function* (base, workflow, secret): Effect.fn.Return<
         void,
         Fails

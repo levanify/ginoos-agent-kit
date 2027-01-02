@@ -189,12 +189,8 @@ export const catalogLayer = Layer.effect(
         return yield* create(actor, title ?? read.title, { ...place, start: read.base });
       }),
       duplicate: Effect.fn("Catalog.duplicate")(function* (actor, base, title, changeId) {
-        const { base: from } = yield* bases.openAll(
-          actor,
-          base,
-          "viewer",
-          "you cannot copy it. Ask an owner",
-        );
+        const open = bases.openAll(actor, base, "viewer", "you cannot copy it. Ask an owner"),
+          { base: from } = yield* open;
         const start: Base = {
           ...from,
           comments: {},
@@ -209,6 +205,8 @@ export const catalogLayer = Layer.effect(
         return yield* create(actor, title, {
           ...{ beside: base, start, changeId },
           also: Effect.fnUntraced(function* (copy) {
+            // Whoever lost the base meanwhile gets no copy.
+            yield* open;
             yield* files.share(base, copy, treeOf(start));
             // Its records can still name them.
             yield* db.run(

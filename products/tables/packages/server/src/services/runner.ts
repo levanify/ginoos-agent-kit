@@ -2,7 +2,8 @@ import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { makeLanes } from "@agent-kit/product/effect";
 import { carryOut, type Due, hasScripts, idsFrom, type Script } from "@agent-tables/engine";
 import { Clock, Context, Deferred, Effect, Exit, Layer, Result } from "effect";
-import { type Fails, isRefused, refuse } from "../data/refusals.ts";
+import { isNo, orNo, unlessNo } from "../data/as-values.ts";
+import { type Fails, isRefused, type Refused, refuse } from "../data/refusals.ts";
 import { fromJson } from "../data/stored.ts";
 import { momentOf } from "../rules/moments.ts";
 import { newId } from "../rules/tokens.ts";
@@ -30,6 +31,7 @@ interface Claimed {
   readonly id: string;
   readonly started: number;
   readonly claim: Claim;
+  readonly may?: Effect.Effect<unknown, Fails> | undefined;
   readonly answer?: Answers["answer"];
 }
 export interface Begun {
@@ -56,6 +58,7 @@ export class Runner extends Context.Service<
      * between neither loses nor repeats any of it. One with scripts goes on after this: `finished` waits for it. The
      * claim is made in the transaction that notes what it did, also of one that is left out. One that `note` knows is
      * claimed by its ID. With `id`, which somebody made for it, it runs unless there is one with that already.
+     * `may` is asked in the turn in which it runs or is put with those that wait, and a refusal there is the answer.
      */
     readonly run: (
       base: string,
@@ -65,6 +68,7 @@ export class Runner extends Context.Service<
         readonly claim?: Claim;
         readonly noted?: string;
         readonly id?: string;
+        readonly may?: Effect.Effect<unknown, Fails>;
       },
     ) => Effect.Effect<Begun, Fails>;
   }
@@ -120,11 +124,13 @@ export const runnerLayer = Layer.effect(
     const carryOutNow = (
       base: string,
       { workflow, ...one }: Due,
-      { id, started, claim, answer }: Claimed,
+      { id, started, claim, may = Effect.void, answer }: Claimed,
     ): Effect.Effect<readonly Script[] | undefined, Fails> => {
       const about = { id, workflow: workflow.id, records: one.records.length };
       const all = changes.alone(base, ({ write }) =>
-        Effect.gen(function* (): Effect.gen.Return<readonly Script[] | undefined, Fails> {
+        Effect.gen(function* (): Effect.gen.Return<readonly Script[] | undefined | Refused, Fails> {
+          const allowed = yield* orNo(may);
+          if (isNo(allowed)) return allowed;
           const now = (yield* bases.wholeOpen(base))?.base,
             rows = now?.tables[workflow.table]?.records ?? {},
             // They may have been deleted while this waited.
@@ -185,7 +191,7 @@ export const runnerLayer = Layer.effect(
       return Effect.gen(function* () {
         // Whatever went wrong, also a mistake of ours, the run is over and says so.
         const done = yield* Effect.exit(all);
-        if (Exit.isSuccess(done)) return done.value;
+        if (Exit.isSuccess(done)) return yield* unlessNo(done.value);
         yield* Effect.logError(`Workflow ${workflow.id} failed:`, done.cause);
         yield* noted;
         return undefined;
@@ -274,6 +280,7 @@ export const runnerLayer = Layer.effect(
           settled,
           noted,
           id: wanted,
+          may,
           claim = noted === undefined
             ? wanted === undefined
               ? Effect.succeed(true)
@@ -307,12 +314,14 @@ export const runnerLayer = Layer.effect(
           return yield* refuse("too_many", told);
         }
         if (!hasScripts(workflow)) {
-          yield* carryOutNow(base, one, { id, started, claim });
+          yield* carryOutNow(base, one, { id, started, claim, may });
           return { id, finished: Effect.void };
         }
         const take = Effect.gen(function* (): Effect.gen.Return<Begun, Fails> {
           const problem = yield* changes.alone(base, () =>
             Effect.gen(function* () {
+              const allowed = yield* orNo(may ?? Effect.void);
+              if (isNo(allowed)) return allowed;
               // Those that came before it, if it waits there itself.
               const row = yield* db.one(
                   `SELECT count(*) AS count FROM script_runs WHERE base = $1
@@ -330,6 +339,7 @@ export const runnerLayer = Layer.effect(
               return undefined;
             }),
           );
+          if (isNo(problem)) return yield* unlessNo(problem);
           if (problem !== undefined) return yield* refuse("too_many", problem);
           return yield* afterOthers(base, id, settled);
         });

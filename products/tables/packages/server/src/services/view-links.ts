@@ -369,13 +369,18 @@ export const viewLinksLayer = ({
           );
           return yield* one(actor, base, id);
         }),
-        remove: Effect.fn("ViewLinks.remove")(function* (actor, base, id) {
-          yield* mayPassOn(bases, actor, base, "editor");
-          if (
-            (yield* db.run("DELETE FROM view_links WHERE base = $1 AND id = $2", [base, id])) === 0
-          )
-            return yield* noLink();
-        }),
+        remove: (actor, base, id) =>
+          turn(actor, base, () =>
+            Effect.gen(function* () {
+              yield* mayPassOn(bases, actor, base, "editor");
+              const gone = yield* db.run("DELETE FROM view_links WHERE base = $1 AND id = $2", [
+                base,
+                id,
+              ]);
+              if (gone === 0) return yield* noLink();
+              return undefined;
+            }),
+          ),
         read: Effect.fn("ViewLinks.read")(function* (token, pass) {
           const { link, shown } = yield* findLink(token);
           const now = yield* time.now;
