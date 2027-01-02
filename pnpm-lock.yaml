@@ -1470,6 +1470,9 @@ importers:
       '@agent-kit/database':
         specifier: workspace:*
         version: link:../../../../packages/database
+      '@agent-kit/product':
+        specifier: workspace:*
+        version: link:../../../../packages/product
       '@agent-sites/core':
         specifier: workspace:*
         version: link:../../packages/core

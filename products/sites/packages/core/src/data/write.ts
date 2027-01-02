@@ -2,10 +2,10 @@ import { LIMITS, schemaValidator, type TooMuchWork, Work } from "@agent-sites/fo
 import { Effect, Result } from "effect";
 import { attribute, requireScope } from "../actors.ts";
 import type { DataContext, Document, Write } from "../contracts.ts";
-import { chunks, first, guard, rowsOf, run, sql } from "../db/sql.ts";
+import { chunks, first, guard, guarded, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { newId } from "../ids.ts";
-import type { Sql } from "../ports.ts";
+import type { Sql, Statement } from "../ports.ts";
 import { storedData } from "../stored.ts";
 import { now } from "../time.ts";
 import { canAccess, denied, isDeclared, isEditor, rulesOf, undeclared } from "./access.ts";
@@ -58,6 +58,8 @@ export const writeDocuments = Effect.fnUntraced(function* (
   db: Sql,
   ctx: DataContext,
   input: readonly Write[],
+  /** Fails the batch of somebody who may not write any more. */
+  stillMember: Statement | null,
 ): Effect.fn.Return<(Document | null)[], SiteError> {
   yield* Effect.fromResult(requireScope(ctx.actor, "write"));
   const writes = yield* Effect.fromResult(checkWrites(input));
@@ -80,9 +82,20 @@ export const writeDocuments = Effect.fnUntraced(function* (
     const groups = byCollection([...touched.values()]);
     const statements = yield* saveTouched(db, ctx.siteId, groups);
     const saved = yield* db
-      .batch(statements)
+      .batch(stillMember ? [...statements, stillMember] : statements)
       .pipe(Effect.catchTag("GuardFailed", () => Effect.succeed(null)));
-    if (!saved) continue;
+    if (!saved) {
+      if (stillMember)
+        yield* guarded(db, [stillMember], () =>
+          Effect.fail(
+            refuse(
+              "forbidden",
+              "Your access to this site has just changed. Nothing was stored. Open the site again.",
+            ),
+          ),
+        );
+      continue;
+    }
     const start = new Map(
       groups.map(([collection, documents], index) => [
         collection,

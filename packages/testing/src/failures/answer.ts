@@ -88,7 +88,7 @@ export async function asked(
   const ok = response.ok && !isRefused && !(isObject(error) && "jsonrpc" in Object(body));
   const code = ok
     ? ""
-    : (/^Refused \((\w+)\)/.exec(words)?.[1] ??
+    : (/^(?:Refused|Error) \((\w+)\)/.exec(words)?.[1] ??
       [
         at(result, "structuredContent", "refused"),
         ...[at(body, "code"), at(error, "data", "code"), at(error, "code"), error],

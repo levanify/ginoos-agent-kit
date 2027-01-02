@@ -11,11 +11,11 @@ import type {
   UserActor,
   Visibility,
 } from "../contracts.ts";
-import { chunks, rowsOf, run, sql } from "../db/sql.ts";
+import { chunks, guard, guarded, rowsOf, run, sql } from "../db/sql.ts";
 import { refuse, type SiteError } from "../errors.ts";
 import { Control, Settings, type SqlResult, type Statement } from "../ports.ts";
 import { storedBy } from "../stored.ts";
-import { atLeast, People } from "../who.ts";
+import { atLeast, People, ROLES } from "../who.ts";
 
 interface SiteRow {
   id: string;
@@ -85,6 +85,37 @@ const PRINCIPALS_AT_ONCE = 90;
 /** Number of the newest version they may read. Null when there is none yet. */
 export const newestReadable = (site: SiteWithRole): number | null =>
   atLeast(site.role, "editor") ? site.draftVersion || null : site.liveVersion;
+
+/**
+ * For the batch of a change. It fails when nothing is left of what let them in, because somebody took it away after the
+ * site was opened, while this change waited for its turn.
+ */
+export function stillAllowed(site: Site, actor: Actor, minimum: Role): Statement {
+  const principals = site.shares
+    .filter((share) => atLeast(roleIn({ shares: [share] }, actor), minimum))
+    .map(({ principal }) => principal);
+  return actor.kind === "system" ? guard(sql`1 = 1`) : stillShared(site.id, principals, minimum);
+}
+
+/** Fails a batch unless one of them has at least this role. */
+export function stillShared(
+  siteId: string,
+  principals: readonly Principal[],
+  minimum: Role,
+): Statement {
+  const roles = ROLES.filter((role) => atLeast(role, minimum));
+  // As one parameter, because some databases take only a hundred, and somebody can be in more groups than that.
+  const lines = `\n${principals.join("\n")}\n`;
+  return guard({
+    sql: `EXISTS (SELECT 1 FROM shares WHERE site_id = ? AND role IN (${roles.map(() => "?").join(", ")})
+      AND REPLACE(?, '\n' || principal || '\n', '') <> ?)`,
+    params: [siteId, ...roles, lines, lines],
+  });
+}
+
+/** They still have a right, and another one than when the change began. */
+export const accessChanged = () =>
+  refuse("conflict", "Who may change this has just changed. Nothing was done. Try again.");
 
 const make = Effect.gen(function* () {
   const control = yield* Control;
@@ -164,7 +195,13 @@ const make = Effect.gen(function* () {
     return yield* withRole(site, role);
   });
 
-  return { find, sitesOf, withRole, open, opening, isPublic };
+  /** For a change without other conditions. Whoever may not make it any more hears the same as if they had just asked. */
+  const change = (site: Site, actor: Actor, minimum: Role, statements: Statement[]) =>
+    guarded(control, [stillAllowed(site, actor, minimum), ...statements], () =>
+      Effect.andThen(open(actor, site.id, minimum), Effect.fail(accessChanged())),
+    );
+
+  return { find, sitesOf, withRole, open, opening, isPublic, change };
 });
 
 export class SiteAccess extends Context.Service<SiteAccess, Effect.Success<typeof make>>()(

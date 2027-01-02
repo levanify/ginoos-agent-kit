@@ -367,7 +367,8 @@
       "files": [
         "packages/cli/src/cli.ts",
         "targets/cloudflare/src/index.ts",
-        "targets/node/src/main.ts"
+        "targets/node/src/main.ts",
+        "targets/node/src/run.ts"
       ],
       "rules": {
         "effecttsgo/global-fetch-in-effect": "error",

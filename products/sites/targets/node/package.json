@@ -14,6 +14,7 @@
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-kit/database": "workspace:*",
+    "@agent-kit/product": "workspace:*",
     "@agent-sites/core": "workspace:*",
     "@azure/identity": "^4.14.1",
     "@azure/storage-blob": "^12.34.0",
