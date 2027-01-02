@@ -130,7 +130,14 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@agent-whiteboard/*", "@agent-access/*", "@agent-kit/*", "react", "react-dom", "hono"],
+                    "group": [
+                      "@agent-whiteboard/*",
+                      "@agent-access/*",
+                      "@agent-kit/*",
+                      "react",
+                      "react-dom",
+                      "hono"
+                    ],
                     "message": "The engine is pure and knows no page and no server. Give it what it needs as input."
                   }
                 ]
@@ -157,7 +164,12 @@
                 },
                 "patterns": [
                   {
-                    "group": ["@agent-whiteboard/server", "@agent-whiteboard/app", "@agent-access/*", "hono"],
+                    "group": [
+                      "@agent-whiteboard/server",
+                      "@agent-whiteboard/app",
+                      "@agent-access/*",
+                      "hono"
+                    ],
                     "message": "The editor gets a board from any FileHost. What only the page of this app knows goes into app/src/page."
                   }
                 ]

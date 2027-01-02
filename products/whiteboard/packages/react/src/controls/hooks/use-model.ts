@@ -1,7 +1,7 @@
-import { RegistryContext, useAtomValue } from '@effect/atom-react'
-import { Atom } from 'effect/reactivity'
-import { useContext, useState } from 'react'
-import type { Step } from '../model.ts'
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
+import { useContext, useState } from "react";
+import type { Step } from "../model.ts";
 
 /**
  * The state of one part of the page as one model, in an atom of the registry around it. The second value changes it with
@@ -13,17 +13,17 @@ export function useModel<Model, Message, Command>(
   update: (model: Model, message: Message) => Step<Model, Command>,
   isKept = false,
 ): readonly [Model, (message: Message) => readonly Command[]] {
-  const registry = useContext(RegistryContext)
+  const registry = useContext(RegistryContext);
   const [{ atom, change }] = useState(() => {
-    const model = (isKept ? Atom.keepAlive : Atom.setIdleTTL(60_000))(Atom.make(begin()))
+    const model = (isKept ? Atom.keepAlive : Atom.setIdleTTL(60_000))(Atom.make(begin()));
     return {
       atom: model,
       change: (message: Message): readonly Command[] =>
         registry.modify(model, (now) => {
-          const [next, commands] = update(now, message)
-          return [commands, next]
+          const [next, commands] = update(now, message);
+          return [commands, next];
         }),
-    }
-  })
-  return [useAtomValue(atom), change]
+    };
+  });
+  return [useAtomValue(atom), change];
 }

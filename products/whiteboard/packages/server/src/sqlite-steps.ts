@@ -1,10 +1,10 @@
-import { zstdCompressSync } from 'node:zlib'
-import type { SqliteSource } from '@agent-kit/database'
-import { inParts } from './rules/changes.ts'
-import { cut } from './rules/parts.ts'
+import { zstdCompressSync } from "node:zlib";
+import type { SqliteSource } from "@agent-kit/database";
+import { inParts } from "./rules/changes.ts";
+import { cut } from "./rules/parts.ts";
 
 /** Databases from before version 0.3 had accounts of their own, and nobody in them is anybody here. */
-export const first = 7
+export const first = 7;
 /**
  * How versions up to 0.7 made their SQLite file. These steps only bring such a file up to date before its data moves to
  * Postgres. They are complete: a new column or table goes into `store.ts`.
@@ -36,45 +36,68 @@ export const steps = [
   // A round that is over stays as long as it has notes that were not revealed. `writer` is what let them in, as JSON.
   `ALTER TABLE rounds ADD COLUMN is_over INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE drafts ADD COLUMN writer TEXT;`,
-]
+];
 
 /** Runs on a copy of the file. */
-const upgrade: NonNullable<SqliteSource['upgrade']> = (db) => {
-  const at = Number(db.prepare('PRAGMA user_version').get()?.['user_version'] ?? 0)
+const upgrade: NonNullable<SqliteSource["upgrade"]> = (db) => {
+  const at = Number(db.prepare("PRAGMA user_version").get()?.["user_version"] ?? 0);
   if (at > 0 && at < first)
-    throw new Error('This database is from before version 0.3, which knows people in another way. Use a new file')
-  const done = at === 0 ? 0 : at - first + 1
-  if (done > steps.length) throw new Error('This database was written by a newer version of Agent Whiteboard')
-  for (const step of steps.slice(done)) db.exec(step)
+    throw new Error(
+      "This database is from before version 0.3, which knows people in another way. Use a new file",
+    );
+  const done = at === 0 ? 0 : at - first + 1;
+  if (done > steps.length)
+    throw new Error("This database was written by a newer version of Agent Whiteboard");
+  for (const step of steps.slice(done)) db.exec(step);
   // Snapshots become files, and the order of private notes a number.
   db.exec(`CREATE TABLE files (key TEXT PRIMARY KEY, size INTEGER NOT NULL, bytes BLOB NOT NULL);
     CREATE TABLE snapshots (board TEXT PRIMARY KEY, revision INTEGER NOT NULL, parts INTEGER NOT NULL);
     ALTER TABLE drafts ADD COLUMN number INTEGER;
-    UPDATE drafts SET number = rowid;`)
-  const file = db.prepare('INSERT INTO files VALUES (?, ?, ?)'),
-    snapshot = db.prepare('INSERT INTO snapshots VALUES (?, ?, ?)'),
-    contents = db.prepare('SELECT snapshot, snapshot_at FROM boards WHERE id = ?')
-  for (const { id } of db.prepare('SELECT id FROM boards').all()) {
+    UPDATE drafts SET number = rowid;`);
+  const file = db.prepare("INSERT INTO files VALUES (?, ?, ?)"),
+    snapshot = db.prepare("INSERT INTO snapshots VALUES (?, ?, ?)"),
+    contents = db.prepare("SELECT snapshot, snapshot_at FROM boards WHERE id = ?");
+  for (const { id } of db.prepare("SELECT id FROM boards").all()) {
     const board = String(id),
       row = contents.get(board),
-      revision = Number(row?.['snapshot_at'])
-    if (!(row?.['snapshot'] instanceof Uint8Array)) throw new Error('This board has no snapshot')
-    const parts = cut(zstdCompressSync(row['snapshot']))
-    for (const [at, part] of parts.entries()) file.run(`${board}/${revision}/${at}`, part.length, part)
-    snapshot.run(board, revision, parts.length)
+      revision = Number(row?.["snapshot_at"]);
+    if (!(row?.["snapshot"] instanceof Uint8Array)) throw new Error("This board has no snapshot");
+    const parts = cut(zstdCompressSync(row["snapshot"]));
+    for (const [at, part] of parts.entries())
+      file.run(`${board}/${revision}/${at}`, part.length, part);
+    snapshot.run(board, revision, parts.length);
   }
-  db.exec('ALTER TABLE boards DROP COLUMN snapshot; ALTER TABLE boards DROP COLUMN snapshot_at')
-}
+  db.exec("ALTER TABLE boards DROP COLUMN snapshot; ALTER TABLE boards DROP COLUMN snapshot_at");
+};
 
 /** How the file of an earlier version is taken over. */
 export const earlierVersions: SqliteSource = {
   upgrade,
   // Each after the ones it refers to.
   tables: [
-    ...['files', 'boards', 'snapshots', 'shares', 'changes', 'board_outcomes', 'versions', 'previews'],
-    ...['timers', 'votes', 'ballots', 'rounds', 'drafts', 'templates', 'folders', 'filed', 'seen_comments'],
+    ...[
+      "files",
+      "boards",
+      "snapshots",
+      "shares",
+      "changes",
+      "board_outcomes",
+      "versions",
+      "previews",
+    ],
+    ...[
+      "timers",
+      "votes",
+      "ballots",
+      "rounds",
+      "drafts",
+      "templates",
+      "folders",
+      "filed",
+      "seen_comments",
+    ],
   ],
   convert: {
     changes: ({ content, ...row }) => ({ ...row, ...inParts(JSON.parse(String(content))) }),
   },
-}
+};

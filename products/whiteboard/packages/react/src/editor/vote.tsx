@@ -1,50 +1,51 @@
-import type { Viewport, Vote } from '@agent-whiteboard/engine'
-import type { ReactNode } from 'react'
-import { IconPress, Press } from '../controls/press.tsx'
-import { phrase } from '../language/phrase.ts'
-import type { Together } from '../together.ts'
-import type { WorldFrame } from './frame-properties.tsx'
-import type { Message, VoteSetup } from './meeting-model.ts'
-import { kindOf } from './telling.ts'
-import { wordsIn } from './tree.ts'
+import type { Viewport, Vote } from "@agent-whiteboard/engine";
+import type { ReactNode } from "react";
+import { IconPress, Press } from "../controls/press.tsx";
+import { phrase } from "../language/phrase.ts";
+import type { Together } from "../together.ts";
+import type { WorldFrame } from "./frame-properties.tsx";
+import type { Message, VoteSetup } from "./meeting-model.ts";
+import { kindOf } from "./telling.ts";
+import { wordsIn } from "./tree.ts";
 
-type Ask = (work: Promise<string | undefined>) => void
-const count = (votes: readonly string[], frame: string): number => votes.filter((one) => one === frame).length
-const words = (votes: number): string => phrase('{count} vote|{count} votes', { count: votes })
+type Ask = (work: Promise<string | undefined>) => void;
+const count = (votes: readonly string[], frame: string): number =>
+  votes.filter((one) => one === frame).length;
+const words = (votes: number): string => phrase("{count} vote|{count} votes", { count: votes });
 const nameOf = (frame: WorldFrame | undefined): string =>
   frame === undefined
-    ? phrase('Deleted')
-    : (wordsIn(frame, new Map()) ?? phrase('A {kind}', { kind: kindOf(frame) })).slice(0, 60)
+    ? phrase("Deleted")
+    : (wordsIn(frame, new Map()) ?? phrase("A {kind}", { kind: kindOf(frame) })).slice(0, 60);
 
 export function VoteStart({
   setup,
   dispatch,
   visible,
 }: {
-  readonly setup: VoteSetup
-  readonly dispatch: (message: Message) => void
-  readonly visible: readonly WorldFrame[]
+  readonly setup: VoteSetup;
+  readonly dispatch: (message: Message) => void;
+  readonly visible: readonly WorldFrame[];
 }): ReactNode {
-  const { frames, each } = setup
+  const { frames, each } = setup;
   return (
     <form
       className="ao-together-card"
-      aria-label={phrase('Start a vote')}
+      aria-label={phrase("Start a vote")}
       onSubmit={(event) => {
-        event.preventDefault()
-        dispatch({ _tag: 'VoteReady' })
+        event.preventDefault();
+        dispatch({ _tag: "VoteReady" });
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') dispatch({ _tag: 'SetupLeft' })
+        if (event.key === "Escape") dispatch({ _tag: "SetupLeft" });
       }}
     >
-      {phrase('Tick the frames to vote on')}
+      {phrase("Tick the frames to vote on")}
       <Press
-        says={phrase('All in sight')}
-        onPress={() => dispatch({ _tag: 'FramesTicked', frames: visible.map((frame) => frame.id) })}
+        says={phrase("All in sight")}
+        onPress={() => dispatch({ _tag: "FramesTicked", frames: visible.map((frame) => frame.id) })}
       />
       <label>
-        {phrase('Votes each')}{' '}
+        {phrase("Votes each")}{" "}
         <input
           autoFocus
           className="ao-input"
@@ -52,15 +53,21 @@ export function VoteStart({
           min={1}
           max={20}
           value={each}
-          onChange={(event) => dispatch({ _tag: 'VotesWritten', each: event.currentTarget.valueAsNumber })}
+          onChange={(event) =>
+            dispatch({ _tag: "VotesWritten", each: event.currentTarget.valueAsNumber })
+          }
         />
       </label>
       <button type="submit" className="ao-press" data-look="main" disabled={frames.length === 0}>
-        {phrase('Start the vote ({frames})', { frames: frames.length })}
+        {phrase("Start the vote ({frames})", { frames: frames.length })}
       </button>
-      <IconPress icon="close" says={phrase('Do not vote')} onPress={() => dispatch({ _tag: 'SetupLeft' })} />
+      <IconPress
+        icon="close"
+        says={phrase("Do not vote")}
+        onPress={() => dispatch({ _tag: "SetupLeft" })}
+      />
     </form>
-  )
+  );
 }
 
 export function VoteBar({
@@ -71,30 +78,38 @@ export function VoteBar({
   votes,
   ask,
 }: {
-  readonly vote: Vote
-  readonly frames: ReadonlyMap<string, WorldFrame>
-  readonly together: Together
-  readonly runs: boolean
-  readonly votes: boolean
-  readonly ask: Ask
+  readonly vote: Vote;
+  readonly frames: ReadonlyMap<string, WorldFrame>;
+  readonly together: Together;
+  readonly runs: boolean;
+  readonly votes: boolean;
+  readonly ask: Ask;
 }): ReactNode {
-  if (vote.state === 'open') {
-    const left = vote.each - vote.mine.filter((frame) => frames.has(frame)).length
+  if (vote.state === "open") {
+    const left = vote.each - vote.mine.filter((frame) => frames.has(frame)).length;
     return (
       <div className="ao-together-card">
-        <b>{votes ? phrase('{count} vote left|{count} votes left', { count: left }) : phrase('A vote is open')}</b>
+        <b>
+          {votes
+            ? phrase("{count} vote left|{count} votes left", { count: left })
+            : phrase("A vote is open")}
+        </b>
         <span className="ao-quiet">
-          {phrase('{count} person has voted|{count} people have voted', { count: vote.voted })}
+          {phrase("{count} person has voted|{count} people have voted", { count: vote.voted })}
         </span>
         {runs ? (
-          <Press says={phrase('Close the vote')} look="plain" onPress={() => ask(together.closeVote(vote.id))} />
+          <Press
+            says={phrase("Close the vote")}
+            look="plain"
+            onPress={() => ask(together.closeVote(vote.id))}
+          />
         ) : null}
       </div>
-    )
+    );
   }
   return (
-    <section className="ao-together-card ao-vote-totals" aria-label={phrase('Results of the vote')}>
-      <b>{phrase('Results')}</b>
+    <section className="ao-together-card ao-vote-totals" aria-label={phrase("Results of the vote")}>
+      <b>{phrase("Results")}</b>
       <ol>
         {vote.totals.slice(0, 5).map(({ frame, votes }) => (
           <li key={frame}>
@@ -103,10 +118,14 @@ export function VoteBar({
         ))}
       </ol>
       {runs ? (
-        <IconPress icon="close" says={phrase('Clear the vote')} onPress={() => ask(together.clearVote(vote.id))} />
+        <IconPress
+          icon="close"
+          says={phrase("Clear the vote")}
+          onPress={() => ask(together.clearVote(vote.id))}
+        />
       ) : null}
     </section>
-  )
+  );
 }
 
 /** A mark on each frame of the vote: to tick it, to vote for it, or with what it got. */
@@ -121,47 +140,51 @@ export function VoteMarks({
   together,
   ask,
 }: {
-  readonly vote: Vote | null
-  readonly setup: VoteSetup | undefined
-  readonly dispatch: (message: Message) => void
-  readonly frames: readonly WorldFrame[]
-  readonly viewport: Viewport
-  readonly votes: boolean
+  readonly vote: Vote | null;
+  readonly setup: VoteSetup | undefined;
+  readonly dispatch: (message: Message) => void;
+  readonly frames: readonly WorldFrame[];
+  readonly viewport: Viewport;
+  readonly votes: boolean;
   /** All frames of the board, in sight or not. */
-  readonly there: ReadonlyMap<string, WorldFrame>
-  readonly together: Together
-  readonly ask: Ask
+  readonly there: ReadonlyMap<string, WorldFrame>;
+  readonly together: Together;
+  readonly ask: Ask;
 }): ReactNode {
-  const { zoom } = viewport.camera
+  const { zoom } = viewport.camera;
   const mark = (frame: WorldFrame): ReactNode => {
-    const says = nameOf(frame)
+    const says = nameOf(frame);
     if (setup !== undefined) {
-      const isIn = setup.frames.includes(frame.id)
+      const isIn = setup.frames.includes(frame.id);
       return (
         <input
           type="checkbox"
-          aria-label={phrase('Vote on {says}', { says })}
+          aria-label={phrase("Vote on {says}", { says })}
           checked={isIn}
-          onChange={() => dispatch({ _tag: 'FrameTurned', id: frame.id })}
+          onChange={() => dispatch({ _tag: "FrameTurned", id: frame.id })}
         />
-      )
+      );
     }
-    if (vote === null || !vote.frames.includes(frame.id)) return null
-    if (vote.state === 'closed') {
-      const got = vote.totals.find((one) => one.frame === frame.id)?.votes ?? 0
-      return <b data-first={got > 0 && got === vote.totals[0]?.votes ? 'yes' : undefined}>{words(got)}</b>
+    if (vote === null || !vote.frames.includes(frame.id)) return null;
+    if (vote.state === "closed") {
+      const got = vote.totals.find((one) => one.frame === frame.id)?.votes ?? 0;
+      return (
+        <b data-first={got > 0 && got === vote.totals[0]?.votes ? "yes" : undefined}>
+          {words(got)}
+        </b>
+      );
     }
-    if (!votes) return null
+    if (!votes) return null;
     const mine = count(vote.mine, frame.id),
       // Votes on a frame that is gone by now can be given again.
-      kept = vote.mine.filter((id) => there.has(id))
+      kept = vote.mine.filter((id) => there.has(id));
     return (
       <>
         {mine === 0 ? null : (
           <>
             <IconPress
               icon="minus"
-              says={phrase('Take a vote from {says}', { says })}
+              says={phrase("Take a vote from {says}", { says })}
               onPress={() => ask(together.cast(vote.id, kept.toSpliced(kept.indexOf(frame.id), 1)))}
             />
             <b>{mine}</b>
@@ -169,15 +192,15 @@ export function VoteMarks({
         )}
         <IconPress
           icon="plus"
-          says={phrase('Vote for {says}', { says })}
+          says={phrase("Vote for {says}", { says })}
           off={kept.length >= vote.each}
           onPress={() => ask(together.cast(vote.id, [...kept, frame.id]))}
         />
       </>
-    )
-  }
+    );
+  };
   return frames.map((frame) => {
-    const shown = mark(frame)
+    const shown = mark(frame);
     return shown === null ? null : (
       <span
         key={frame.id}
@@ -189,6 +212,6 @@ export function VoteMarks({
       >
         {shown}
       </span>
-    )
-  })
+    );
+  });
 }

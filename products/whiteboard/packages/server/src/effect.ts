@@ -1,41 +1,43 @@
 /** The server as services on Effect, for a program that starts it in this way. `index.ts` has the same with promises. */
-import type { People } from '@agent-access/client'
-import { layerFrom } from '@agent-access/client/effect'
-import type { Bucket } from '@agent-kit/database'
-import { Database, Files } from '@agent-kit/database/effect'
-import { loadFormulas } from '@agent-whiteboard/engine'
-import { Effect, Layer } from 'effect'
-import { Site } from './actions/site.ts'
-import { whiteboardApp } from './edge/app.ts'
-import { aroundLayer } from './services/around.ts'
-import { BoardFiles } from './services/board-files.ts'
-import { Boards } from './services/boards.ts'
-import { coreLayer } from './services/core.ts'
-import { Fonts } from './services/fonts.ts'
-import { Looks } from './services/looks.ts'
-import { CheckEvery, Rooms } from './services/rooms.ts'
-import { openStore, type Place } from './store.ts'
+import type { People } from "@agent-access/client";
+import { layerFrom } from "@agent-access/client/effect";
+import type { Bucket } from "@agent-kit/database";
+import { Database, Files } from "@agent-kit/database/effect";
+import { loadFormulas } from "@agent-whiteboard/engine";
+import { Effect, Layer } from "effect";
+import { Site } from "./actions/site.ts";
+import { whiteboardApp } from "./edge/app.ts";
+import { aroundLayer } from "./services/around.ts";
+import { BoardFiles } from "./services/board-files.ts";
+import { Boards } from "./services/boards.ts";
+import { coreLayer } from "./services/core.ts";
+import { Fonts } from "./services/fonts.ts";
+import { Looks } from "./services/looks.ts";
+import { CheckEvery, Rooms } from "./services/rooms.ts";
+import { openStore, type Place } from "./store.ts";
 
-export { whiteboardApp }
+export { whiteboardApp };
 
 /** An edit that writes a formula is refused if the formula is wrong, so this has to be here before the first one. */
-await loadFormulas()
+await loadFormulas();
 
 export interface Settings extends Place {
   /** Where the contents of boards are kept, from `bucketFrom` of `@agent-kit/database`. Without one, in the database. */
-  readonly bucket?: Bucket | undefined
+  readonly bucket?: Bucket | undefined;
   /** The address people open. Changes from pages at any other address are refused. */
-  readonly origin: string
+  readonly origin: string;
   /** Who comes in, and what they belong to: `readPeople` of `@agent-access/client`, with `peopleOf` of the origin. */
-  readonly people: People
+  readonly people: People;
   /** Milliseconds between two looks at whether everybody who has a board open may still have it. */
-  readonly checkEvery?: number
+  readonly checkEvery?: number;
 }
 
 /** What was uploaded to the bucket, and then not saved or not needed any more, is removed every hour. */
-export const sweeping = Files.sweeping
+export const sweeping = Files.sweeping;
 /** All that was asked for is saved before anything it needs ends. */
-const settling = Layer.effectDiscard(Effect.flatMap(Boards, ({ settled }) => Effect.addFinalizer(() => settled)))
+const settling = Layer.effectDiscard(
+  Effect.flatMap(Boards, ({ settled }) => Effect.addFinalizer(() => settled)),
+);
 
 /**
  * The services that `whiteboardApp` works with. At the end the lines and the drawing stop first. Then what was begun is
@@ -50,16 +52,29 @@ export const whiteboardLayer = ({ origin, people, checkEvery, bucket, ...place }
       ),
       (db) => Database.layerFrom(db),
     ),
-  )
+  );
   const lines =
-    checkEvery === undefined ? Rooms.layer : Rooms.layer.pipe(Layer.provide(Layer.succeed(CheckEvery, checkEvery)))
-  return Layer.mergeAll(lines, Fonts.layer, BoardFiles.layer.pipe(Layer.provideMerge(Looks.layer)), sweeping).pipe(
+    checkEvery === undefined
+      ? Rooms.layer
+      : Rooms.layer.pipe(Layer.provide(Layer.succeed(CheckEvery, checkEvery)));
+  return Layer.mergeAll(
+    lines,
+    Fonts.layer,
+    BoardFiles.layer.pipe(Layer.provideMerge(Looks.layer)),
+    sweeping,
+  ).pipe(
     Layer.provideMerge(settling),
     Layer.provideMerge(aroundLayer),
     Layer.provideMerge(coreLayer(Files.layer(bucket))),
     Layer.provideMerge(
-      Layer.mergeAll(database, layerFrom(people), Layer.succeed(Site, { origin: new URL(origin).origin })),
+      Layer.mergeAll(
+        database,
+        layerFrom(people),
+        Layer.succeed(Site, { origin: new URL(origin).origin }),
+      ),
     ),
-    Layer.provideMerge(Layer.effectDiscard(Effect.addFinalizer(() => Effect.promise(() => people.recorded())))),
-  )
-}
+    Layer.provideMerge(
+      Layer.effectDiscard(Effect.addFinalizer(() => Effect.promise(() => people.recorded()))),
+    ),
+  );
+};
