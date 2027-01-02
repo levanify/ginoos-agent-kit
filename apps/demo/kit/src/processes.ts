@@ -64,7 +64,8 @@ const end: (child: ChildProcess, patience: Duration.Input) => Effect.Effect<void
   Effect.fnUntraced(function* (child: ChildProcess, patience: Duration.Input) {
     if (hasEnded(child)) return;
     child.kill("SIGTERM");
-    if (Option.isSome(yield* Effect.timeoutOption(ended(child), patience))) return;
+    const inTime = yield* Effect.timeoutOption(ended(child), patience);
+    if (Option.isSome(inTime)) return;
     // What it has started itself would go on without it, with its files and ports.
     const family = yield* startedBy(child.pid);
     child.kill("SIGKILL");
@@ -126,7 +127,8 @@ const answers = (address: string) =>
       fetch(address, { redirect: "manual", signal }).then(({ status, body }) =>
         (body?.cancel() ?? Promise.resolve()).then(() => status),
       ),
-    catch: () => new Stop({ reason: "not started", message: `Nothing answers at ${address}.` }),
+    catch: (cause) =>
+      new Stop({ reason: "not started", message: `Nothing answers at ${address}.`, cause }),
   }).pipe(Effect.timeoutOption("5 seconds"), Effect.result);
 
 const plain = (value: Exclude<Value, undefined>) =>

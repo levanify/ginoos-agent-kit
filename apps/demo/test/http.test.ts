@@ -305,13 +305,15 @@ test("what cannot be done now is said, and hurts nobody else", async () => {
 });
 
 test("two steps of one person do not run at once, and a tour is not restarted under one", async () => {
-  kit.waits = 500;
+  const { promise, resolve: letGo } = Promise.withResolvers<void>();
+  kit.waitsFor = promise;
   const first = send("/api/story/tables", { method: "POST", who: mia });
   await kit.asked();
   const others = await Promise.all([
     send("/api/story/access", { method: "POST", who: mia }),
     send("/api/story/restart", { method: "POST", who: mia }),
   ]);
+  letGo();
   await first;
   sameAsReleased(
     "http-busy",

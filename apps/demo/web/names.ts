@@ -14,4 +14,5 @@ export const names: Record<Step, string> = {
   memory: "Memory",
   harness: "Harness",
 };
-export const steps = Object.keys(names) as Step[];
+const isStep = (name: string): name is Step => Object.hasOwn(names, name);
+export const steps = Object.keys(names).filter(isStep);

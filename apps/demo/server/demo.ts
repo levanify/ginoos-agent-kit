@@ -25,9 +25,8 @@ export const aboutDemo = Effect.fn("aboutDemo")(function* (
   };
   return about;
 });
-export class Demo extends Context.Service<Demo, About>()("demo/Demo") {
-  static readonly layer = Layer.effect(Demo, aboutDemo());
-}
+export class Demo extends Context.Service<Demo, About>()("agent-kit-demo-app/server/demo") {}
+export const demoLayer = Layer.effect(Demo, aboutDemo());
 /** Secrets are made once and kept, readable by this user only. */
 export const StoreLive = Layer.effect(
   Store,

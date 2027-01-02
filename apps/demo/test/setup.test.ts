@@ -9,7 +9,7 @@ import { connect } from "../kit/src/connect.ts";
 import type { ProductId } from "../kit/src/folders.ts";
 import type { Kit } from "../kit/src/kit.ts";
 import { asked, Operator } from "../kit/src/operator.ts";
-import { Store } from "../kit/src/store.ts";
+import { storeLayer } from "../kit/src/store.ts";
 import { pretendAccess } from "./access.ts";
 import { promised } from "./promised.ts";
 
@@ -29,7 +29,7 @@ async function start(t: TestContext, more?: { isOld: boolean }) {
     promised(
       connect(folder, kit, { replacesSecrets, gateway }).pipe(
         Effect.provideService(Operator, asked(access.operator)),
-        Effect.provide(Store.at(join(folder, ".agent-kit"))),
+        Effect.provide(storeLayer(join(folder, ".agent-kit"))),
       ),
     );
   return {

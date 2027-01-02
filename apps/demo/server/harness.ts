@@ -56,7 +56,8 @@ const keysFor = {
 const open = Effect.gen(function* () {
   const { anthropic, anthropicUrl, openai, gemini, ...demo } = yield* Demo;
   const { people, freshPasses } = yield* Registered;
-  const masterKey = Redacted.value(yield* (yield* Store).secret("harness-master-key"));
+  const store = yield* Store;
+  const masterKey = yield* Effect.map(store.secret("harness-master-key"), Redacted.value);
   const stopping = yield* Stopping;
   const sharedKeys: SharedKey[] = [
     ...(anthropic
@@ -93,8 +94,10 @@ const open = Effect.gen(function* () {
         }),
       catch: failed,
     }),
-    ({ close }) =>
-      Effect.tryPromise({ try: () => close(), catch: failed }).pipe(Effect.ignore({ log: true })),
+    (made) =>
+      Effect.tryPromise({ try: () => made.close(), catch: failed }).pipe(
+        Effect.ignore({ log: true }),
+      ),
   );
   const request = (given: Request) => requests.run(freshPasses(), () => harness.app.fetch(given));
 
@@ -165,6 +168,7 @@ const open = Effect.gen(function* () {
   });
   return { sharedKeys: sharedKeys.map(({ type }) => type), answer, ask };
 });
-export class Chat extends Context.Service<Chat, Chatting>()("demo/Chat") {
-  static readonly layer = Layer.effect(Chat, open);
-}
+export class Chat extends Context.Service<Chat, Chatting>()(
+  "agent-kit-demo-app/server/harness/Chat",
+) {}
+export const chatLayer = Layer.effect(Chat, open);

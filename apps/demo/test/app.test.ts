@@ -27,7 +27,11 @@ after(async () => {
 const mia = people.person("Mia Holm", organization);
 const ben = people.person("Ben Aas", organization);
 people.letIn(mia.id, kitResource, organization);
-const ask = (path: string, who?: { cookie: string }, init: RequestInit = {}) =>
+const ask = (
+  path: string,
+  who?: { cookie: string },
+  init: Omit<RequestInit, "headers"> & { headers?: Record<string, string> } = {},
+) =>
   fetch(`${appUrl}${path}`, {
     ...{ ...init, redirect: "manual" },
     headers: { ...(who && { cookie: who.cookie }), origin: appUrl, ...init.headers },

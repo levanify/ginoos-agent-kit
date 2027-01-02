@@ -47,7 +47,7 @@ const colleague = { name: "Ben Aas", email: "ben@halden.example" };
 export const readPrepared = Effect.gen(function* () {
   const text = yield* (yield* Store).load("prepared.json");
   if (text === undefined) return null;
-  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Prepared))(text).pipe(
+  return yield* Schema.decodeEffect(Schema.fromJsonString(Prepared))(text).pipe(
     Effect.mapError(() => notComplete),
   );
 });
@@ -60,7 +60,8 @@ export const prepare = Effect.fn("prepare")(function* (ownerKey: Redacted.Redact
   const store = yield* Store;
   const access = yield* Operator;
   const known: Prepared | null = yield* readPrepared;
-  const password = Redacted.value(yield* store.secret("colleague-password")).slice(0, 16);
+  const secret = yield* store.secret("colleague-password");
+  const password = Redacted.value(secret).slice(0, 16);
   const projects: Partial<Record<Key, Settings>> = { ...known?.projects };
   yield* access.call("begin", operator);
   const app: ProjectInput = {
@@ -158,9 +159,12 @@ export const prepareBrain = Effect.fn("prepareBrain")(function* (
     });
   });
   const made = yield* send("", { name: company, organization });
-  const { brain } = yield* Schema.decodeUnknownEffect(Made)(made).pipe(
+  const { brain } = yield* Schema.decodeEffect(Made)(made).pipe(
     Effect.mapError(
-      () => new Stop({ reason: "not started", message: `Brain answered something else: ${made}` }),
+      (cause) =>
+        new Stop({
+          ...{ reason: "not started", message: `Brain answered something else: ${made}`, cause },
+        }),
     ),
   );
   yield* send(`/${brain.id}/sharing`, {

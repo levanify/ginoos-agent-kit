@@ -60,7 +60,9 @@ export const asked = (operator: Promised): Asked => ({
   ensureOrganization: (wanted) =>
     Effect.tryPromise({ try: () => ensureOrganization(operator, wanted), catch: refused }),
 });
-export class Operator extends Context.Service<Operator, Asked>()("create-agent-kit/Operator") {}
+export class Operator extends Context.Service<Operator, Asked>()(
+  "@levanify/create-agent-kit/operator",
+) {}
 export const operatorAt = (url: string, ownerKey: Redacted.Redacted): Effect.Effect<Asked, Stop> =>
   Effect.try({
     try: () => asked(connectOperator({ url, ownerKey: Redacted.value(ownerKey) })),

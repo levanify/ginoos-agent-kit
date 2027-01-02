@@ -42,7 +42,7 @@ export interface Connection {
 export class Kit extends Context.Service<
   Kit,
   { readonly connect: (person: string) => Effect.Effect<Connection, never, Scope.Scope> }
->()("demo/Kit") {}
+>()("agent-kit-demo-app/server/kit") {}
 
 const Visibility = Schema.Struct({
   ui: Schema.Struct({ visibility: Schema.Array(Schema.String) }),
@@ -61,7 +61,7 @@ function contentOf({ structuredContent, content }: CallToolResult): unknown {
   return first?.type === "text" ? Option.getOrUndefined(fromJson(first.text)) : undefined;
 }
 const failed = (reason: KitFailed["reason"]) => (cause: unknown) =>
-  cause instanceof KitFailed
+  Schema.is(KitFailed)(cause)
     ? cause
     : new KitFailed({ reason, message: cause instanceof Error ? cause.message : String(cause) });
 
@@ -117,8 +117,9 @@ export const KitLive = Layer.effect(
         );
         return { client, names: catalog.tools.filter(isForModels).map(({ name }) => name) };
       });
+      const scope = yield* Effect.scope;
       /** Once, and only if something needs it. */
-      const opened = yield* Effect.cached(Scope.provide(yield* Effect.scope)(open));
+      const opened = yield* Effect.cached(Scope.provide(scope)(open));
 
       const connection: Connection = {
         grant,
