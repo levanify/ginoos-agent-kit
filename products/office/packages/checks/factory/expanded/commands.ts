@@ -100,7 +100,7 @@ export function editCase(spec: Pick<Command, 'operation' | 'id'>, file: string, 
   const prefix = /^(?:[A-Z]\d{2} )+/.exec(title)?.[0]
   if (prefix === undefined || !title.startsWith(prefix + edit + ' ')) return undefined
   if (host === 'document') return title.replace(prefix + edit + ' ', prefix + '%s ')
-  return title.replace(prefix + edit + ' ', '${proves} ${edit} ').replace(/\([1-9]\d*\)$/, '(${i + 1})')
+  return title.replace(prefix + edit + ' ', `\${proves} \${edit} `).replace(/\([1-9]\d*\)$/, `(\${i + 1})`)
 }
 
 export function formulaDrift(

@@ -90,7 +90,7 @@ it('M04 binds a generated case only to its declared edit, host and original temp
   const example = 'E01 rename is done, undone to the same file, done again, saved, replayed and opened again (1)'
   const path = 'packages/checks/src/decks/every-edit.test.ts'
   expect(editCase(deck, path, example)).toBe(
-    '${proves} ${edit} is done, undone to the same file, done again, saved, replayed and opened again (${i + 1})',
+    `\${proves} \${edit} is done, undone to the same file, done again, saved, replayed and opened again (\${i + 1})`,
   )
   expect(editCase(deck, path, example.replace('rename', 'addSlide'))).toBeUndefined()
   expect(editCase(deck, 'packages/checks/src/documents/every-edit.test.ts', example)).toBeUndefined()

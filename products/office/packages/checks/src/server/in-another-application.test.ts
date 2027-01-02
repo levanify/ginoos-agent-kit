@@ -1,3 +1,4 @@
+import { DateTime } from 'effect'
 import { hostApp, signHostPerson, type HostPerson } from '@agent-access/client'
 import { createServer, type Office } from '@office/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -49,11 +50,11 @@ describe('the people of an application that Office is part of', () => {
       there = await asks(`Bearer ${token}`)
     expect(there.json).toMatchObject({ person: { id: 'user-7', name: 'Nia' }, organisation: { name: 'Customer' } })
     expect(there.headers.get('access-control-allow-origin')).toBe(page)
-    const hour = 3_600_000
+    const anHourAgo = DateTime.toEpochMillis(DateTime.subtract(DateTime.nowUnsafe(), { hours: 1 }))
     for (const wrong of [
       await signHostPerson('another secret that is also long enough', origin, nia),
       await signHostPerson(secret, 'https://other.test', nia),
-      await signHostPerson(secret, origin, nia, { now: () => Date.now() - hour }),
+      await signHostPerson(secret, origin, nia, { now: () => anHourAgo }),
       `${token.slice(0, -4)}AAAA`,
     ])
       expect((await asks(`Bearer ${wrong}`)).status).toBe(401)

@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import { openFiles, sheetWith } from './changed-in-office.ts'
 import { overTheWire } from './live-person.ts'
 import { agentOf, idIn, numberIn } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 function observer(origin: string) {
   const welcome = Promise.withResolvers<string>()
@@ -62,7 +63,7 @@ it('E01 E09 sends each of 100 live selection moves to all 50 connected clients [
         command: { action: 'select', selection, session, sequence, baseRevision: 1 },
       })
       const places = await receives
-      samples.push(performance.now() - start)
+      samples.push(passedSince(start))
       expect(reply).toMatchObject({ sequence: sequence + 1, selection, revision: 1 })
       if (sequence === 1) other = places[0]
       expect(other).not.toEqual(first[0])

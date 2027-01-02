@@ -16,6 +16,7 @@ const signs: Readonly<Record<string, string>> = {
   '\r': '&#13;',
   '\t': '&#9;',
 }
+// oxlint-disable-next-line eslint/no-control-regex -- XML allows these three and no other control signs
 const notInXml = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
 const escaped = (text: string): string =>
   text.replaceAll(notInXml, '\uFFFD').replaceAll(/[&<>"\n\r\t]/g, (sign) => signs[sign] ?? sign)

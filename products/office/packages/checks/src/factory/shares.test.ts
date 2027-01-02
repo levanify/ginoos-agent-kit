@@ -50,8 +50,8 @@ it('M07 runs every test each night on GitHub, each in one of 12 shares, and keep
     command = scripts['nightly:tests'],
     shares = jobs.filter(({ part, script }) => part === 'office' && script === 'nightly:tests')
   expect(shares.map(({ shard }) => shard)).toEqual(Array.from({ length: 12 }, (_, i) => `${i + 1}/12`))
-  expect(command).toContain('factory/runtime/tests.ts ${SHARD:+--on=github --share=$SHARD}')
-  expect(command).toContain('${REPORTS:+--report=$REPORTS/tests.xml}')
+  expect(command).toContain(`factory/runtime/tests.ts \${SHARD:+--on=github --share=$SHARD}`)
+  expect(command).toContain(`\${REPORTS:+--report=$REPORTS/tests.xml}`)
   expect(command).not.toContain('--quick')
 })
 it('M07 leaves only long test files for the night, and none that the catalogue names or the change touches', () => {

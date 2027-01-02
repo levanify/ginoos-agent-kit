@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { passedSince } from '../src/speed/since.ts'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)),
   isAll = process.argv.includes('--all'),
@@ -38,7 +39,7 @@ const run = ([name, ...args]) =>
     child.stderr.on('data', keep)
     child.on('close', (code) => {
       if (code !== 0) failed.push(name)
-      const seconds = Math.round((performance.now() - from) / 1000)
+      const seconds = Math.round(passedSince(from) / 1000)
       console.log(`\n== ${name}: ${code === 0 ? 'passed' : 'FAILED'} in ${seconds} s\n${out.trim()}`)
       done()
     })
@@ -60,6 +61,6 @@ if (isAll) {
   }
 }
 console.log(
-  `\n${failed.length === 0 ? 'Passed' : `FAILED: ${failed.join(', ')}`} in ${Math.round((performance.now() - started) / 1000)} s`,
+  `\n${failed.length === 0 ? 'Passed' : `FAILED: ${failed.join(', ')}`} in ${Math.round(passedSince(started) / 1000)} s`,
 )
 process.exitCode = failed.length === 0 ? 0 : 1

@@ -10,6 +10,7 @@ import { idFrom, type Report } from '../reports/form.ts'
 import { damagesIn, type Damage, type Tried } from './damage.ts'
 import { measuresIn, Night, worse, type Measure, type Worse } from './measures.ts'
 import { seed, seeds, type Needs, type Step } from './steps.data.ts'
+import { ageOf } from '../../src/speed/since.ts'
 
 export type State = 'passed' | 'FAILED' | 'not decided' | 'not run'
 export interface Done {
@@ -57,7 +58,7 @@ export async function runStep(repository: string, step: Step, folder: string, da
       in: repository,
       minutes: step.minutes,
     }),
-    minutes = Math.round((Date.now() - from) / 6_000) / 10
+    minutes = Math.round(ageOf(from) / 6_000) / 10
   await writeFile(log, out)
   const state =
       code === 0

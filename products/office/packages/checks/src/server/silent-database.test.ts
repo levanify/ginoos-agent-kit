@@ -8,6 +8,7 @@ import { scheduler } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Office, Plan } from '@office/server'
 import { company, makePlace, openOffice, toldOf, type Company, type Place } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 const plan: Plan = { name: 'small', files: null, agentWork: null, requests: null }
 const late = 'nothing came',
@@ -161,7 +162,7 @@ describe('a database that says nothing', () => {
     await scheduler.wait(2_500)
     const began = performance.now()
     expect(await within(15, stops.close())).toBeUndefined()
-    expect(performance.now() - began).toBeLessThan(9_500)
+    expect(passedSince(began)).toBeLessThan(9_500)
     silent.stop()
     await reading
   }, 60_000)

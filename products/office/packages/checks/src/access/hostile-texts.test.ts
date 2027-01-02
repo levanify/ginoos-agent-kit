@@ -5,6 +5,7 @@ import { Schema } from 'effect'
 import { Browser } from '../server/browser.ts'
 import { company, idIn, numberIn, type Company } from '../server/test-office.ts'
 import { realOffice, type RealOffice } from './office-with-real-files.ts'
+import { passedSince } from '../speed/since.ts'
 
 type Input = Readonly<Record<string, unknown>>
 const nothing = String.fromCharCode(0),
@@ -123,7 +124,7 @@ describe('texts made to break something', () => {
           for (const bad of spoiled(reads.has(name) ? input : { changeId: `g1-${randomUUID()}`, ...input }, wrong)) {
             const from = performance.now(),
               page = await web.post(`/v1/${name}`, bad, acme.boss.shows),
-              took = performance.now() - from
+              took = passedSince(from)
             if (page.status >= 500 || page.status === 429 || took > 2_000 || page.text.length > 60_000)
               broken.push(
                 `${name} ${page.status} ${Math.round(took)} ms ${page.text.length} bytes: ${JSON.stringify(bad).slice(0, 160)}`,
@@ -168,7 +169,7 @@ describe('texts made to break something', () => {
           headers: { 'content-type': 'application/json', ...acme.boss.shows },
         })
       await answer.text()
-      return [answer.status, performance.now() - from]
+      return [answer.status, passedSince(from)]
     }
     const [deep, deepTook] = await send('['.repeat(4_000_000)),
       [many, manyTook] = await send(`[${'0,'.repeat(3_900_000)}0]`),

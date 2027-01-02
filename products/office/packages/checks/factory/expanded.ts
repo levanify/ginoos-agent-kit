@@ -12,7 +12,7 @@ await rm(report, { force: true })
 async function inspect() {
   if (output === undefined) return verifyAt(repository)
   try {
-    return verifyAt(repository, readRun(repository, await readFile(output, 'utf8')))
+    return await verifyAt(repository, readRun(repository, await readFile(output, 'utf8')))
   } catch {
     const result = await verifyAt(repository)
     return {

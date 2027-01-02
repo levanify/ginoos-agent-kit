@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import { findRuns, listRuns } from '../src/long-runs/all-runs.ts'
 import { makeShorter, playChain } from '../src/long-runs/frame.ts'
 import { isKnown } from '../src/long-runs/known-faults.ts'
+import { ageOf } from '../src/speed/since.ts'
 
 // node packages/checks/run/long.mjs <run>... [--seed 1] [--steps 10000 | --chains 1000] [--length 30] [--only 3,9] [--most 5] [--night 20261219]
 // Plays chain after chain, each from its own seed, until the steps or the chains are done. A chain that fails is made shorter, and it says how to play the short one again.
@@ -74,7 +75,7 @@ async function watch(name, run, length) {
       .map(([what, n]) => `, ${what} ${n}`)
       .join(
         '',
-      )}, ${Math.round((Date.now() - from) / 1_000)} s, ${Math.round(told.worked)} s of work. Go on with --seed ${told.last + 1}`
+      )}, ${Math.round(ageOf(from) / 1_000)} s, ${Math.round(told.worked)} s of work. Go on with --seed ${told.last + 1}`
   const command = (at) => [
     fileURLToPath(import.meta.url),
     name,
@@ -155,7 +156,7 @@ async function watch(name, run, length) {
         told.wrong++
         console.log(`${name}, seed ${played}: ${wrong.slice(0, 1_500)}`)
       }
-      if (Date.now() - told.spoke > 120_000) {
+      if (ageOf(told.spoke) > 120_000) {
         told.spoke = Date.now()
         console.log(`${told.steps} steps, seed ${played}, ${told.wrong} wrong`)
       }

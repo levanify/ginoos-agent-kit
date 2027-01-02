@@ -17,6 +17,7 @@ import {
   type Company,
   type Place,
 } from './test-office.ts'
+import { passedSince } from '../speed/since.ts'
 
 const fontFolder = new URL('../../../draw/fonts/', import.meta.url)
 const sendFile = async (who: Caller, name: string, bytes: Uint8Array): Promise<string> => {
@@ -100,7 +101,7 @@ describe('files that are hard to read', () => {
     const editing = async (): Promise<number> => {
       const from = performance.now()
       for (let n = 0; n < 20; n++) await ben.edit(id, [{ edit: 'setLine', at: 'L1', to: { text: `${n}` } }])
-      return performance.now() - from
+      return passedSince(from)
     }
     const alone = await editing(),
       hard = Promise.all([create('endless.txt'), create('endless.txt')]),

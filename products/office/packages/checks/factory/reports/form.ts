@@ -80,5 +80,4 @@ export const idFrom = (day: string, words: string): string =>
     .replaceAll(/^-|-$/g, '')
     .slice(0, 50)
     .replace(/-$/, '')}`
-export const today = (): string =>
-  new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+export const today = (): string => new Intl.DateTimeFormat('sv').format(new Date())

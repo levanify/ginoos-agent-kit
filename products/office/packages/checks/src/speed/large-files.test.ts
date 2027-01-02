@@ -12,6 +12,7 @@ import {
   type Company,
   type Place,
 } from '../server/test-office.ts'
+import { passedSince } from './since.ts'
 
 const fontFolder = new URL('../../../draw/fonts/', import.meta.url),
   rows = 250,
@@ -71,7 +72,7 @@ describe('how long others wait while a large file is worked on', () => {
             baseRevision: state.revision,
             edits: [{ edit: 'setCells', at: 'Sheet1!A1', values: [[took.length]] }],
           })
-        took.push(performance.now() - from)
+        took.push(passedSince(from))
         state.seen = idIn(reply, 'seen')
         state.revision = numberIn(reply)
       }

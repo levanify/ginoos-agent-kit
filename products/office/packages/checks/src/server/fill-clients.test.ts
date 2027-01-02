@@ -72,7 +72,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: (origin: string
     const inspect = async (connection: OfficeActionClient, slide = 'Slide 1') => {
       const item = good(await connection.act('fetch', { id, what: 'object', place: 'Background of ' + slide }))
         .objects?.[0]
-      if (!item || item.kind !== 'background' || item.text === undefined) throw new Error('The background was missing')
+      if (item?.kind !== 'background' || item.text === undefined) throw new Error('The background was missing')
       const summary = Schema.decodeUnknownSync(
         Schema.Struct({
           source: Schema.String,

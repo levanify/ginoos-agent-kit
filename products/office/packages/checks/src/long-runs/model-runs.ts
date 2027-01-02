@@ -42,6 +42,7 @@ export const modelRuns = {
             const { wrong, counts } = changeAtRandom(openSheet(bytes), turns, length)
             return { wrong: wrong === undefined ? undefined : `Model ${at + 1}. ${wrong}`, counts }
           } catch (error) {
+            // oxlint-disable-next-line eslint/preserve-caught-error -- the cause can hold words of a real model, and they may not reach a log
             throw new Error(`Model ${at + 1}. ${withoutWords(error)}`)
           }
         },

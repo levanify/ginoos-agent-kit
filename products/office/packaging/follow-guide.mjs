@@ -178,6 +178,7 @@ async function seesIt(address) {
   } catch (error) {
     throw new Error(
       `${error.message}\nThe page says: ${(await page.locator('body').innerText()).slice(0, 500)}\n${[...wrong, ...logged].slice(-5).join('\n')}`,
+      { cause: error },
     )
   } finally {
     await browser.close()
@@ -237,7 +238,7 @@ try {
     try {
       process.kill(-child.pid, 'SIGTERM')
     } catch (error) {
-      if (error.code !== 'ESRCH') throw error
+      if (error.code !== 'ESRCH') check(`a program that this started does not stop: ${error.message}`, false)
     }
   }
   if (ours.container !== undefined) {

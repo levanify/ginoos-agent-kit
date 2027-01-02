@@ -84,7 +84,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: (origin: string
       slide = 'Slide 1',
     ) => {
       const item = good(await connection.act('fetch', { id, what: 'object', place: 'Theme of ' + slide })).objects?.[0]
-      if (!item || item.kind !== 'theme' || item.text === undefined) throw Error('Missing theme')
+      if (item?.kind !== 'theme' || item.text === undefined) throw Error('Missing theme')
       const summary = Schema.decodeUnknownSync(
         taking({
           colors: Schema.Record(Schema.String, Schema.String),

@@ -54,7 +54,7 @@ async function compare(surface: 'sdk' | 'http' | 'mcp', connect: Connect) {
     const observe = async (who = client) => {
       const result = await read(picture, who)
       const item = result.objects?.find((value) => value.kind === 'picture')
-      if (item === undefined || item.documentPicture === undefined) throw Error('Missing picture geometry')
+      if (item?.documentPicture === undefined) throw Error('Missing picture geometry')
       const { width, height, rotation, wrap, paragraph, crop } = item.documentPicture
       return [result.revision, paragraph === original, width, height, rotation, crop.left, wrap, item.text]
     }

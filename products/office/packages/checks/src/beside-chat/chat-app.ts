@@ -14,6 +14,7 @@ import { giving } from '@office/core'
 import type { Caller } from '../server/test-office.ts'
 import { hostPage, sandboxPage, strictest } from './chat-pages.ts'
 import type { Site, Size, Window } from './site.ts'
+import { passedSince } from '../speed/since.ts'
 
 type Wire =
   NonNullable<Transport['onmessage']> extends (message: infer Message, ...more: never) => void ? Message : never
@@ -255,7 +256,7 @@ export class ChatApp {
             .evaluate((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))
         )
           await scheduler.wait(5)
-        return Math.round(performance.now() - sentAt)
+        return Math.round(passedSince(sentAt))
       },
     }
   }

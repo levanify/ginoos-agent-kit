@@ -12,7 +12,7 @@ const jobs = Schema.Array(
     script: Schema.String,
     shard: Schema.String,
     needs: Schema.String,
-    minutes: Schema.Number,
+    minutes: Schema.Finite,
   }),
 )
 const top = join(ourRepository, '../..')
@@ -51,7 +51,7 @@ it('M04 runs in CI both halves of the check that an agent runs, and lets nothing
   expect(scripts['check']).toBe('pnpm check:static && pnpm lint && pnpm check:tests')
   for (const script of ['check:static', 'lint']) expect(its.filter((job) => job.script === script)).toHaveLength(1)
   expect(tests.map(({ shard }) => shard)).toEqual(tests.map((_, i) => `${i + 1}/${tests.length}`))
-  expect(scripts['check:tests']).toContain('${SHARD:+--on=github --share=$SHARD}')
+  expect(scripts['check:tests']).toContain(`\${SHARD:+--on=github --share=$SHARD}`)
   for (const script of ['test:package', 'test:image', 'test:service'])
     expect(its.filter((job) => job.script === script)).toHaveLength(1)
   for (const { minutes } of its) expect(minutes).toBe(10)

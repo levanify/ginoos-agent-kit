@@ -1,6 +1,6 @@
 import { ts } from './parse.mjs'
 import { engines, find, isEditor, isTest, judgePath, realFile, resolve } from './places.mjs'
-import { K, isText, importedFrom, rank, owner, inside, names } from './nodes.mjs'
+import { K, isText, importedFrom, rank, owner, names } from './nodes.mjs'
 
 /** What one file may take from another. */
 export const importRules = [

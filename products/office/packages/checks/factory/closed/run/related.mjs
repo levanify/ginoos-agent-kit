@@ -21,4 +21,6 @@ for (const file of todo) {
   }
 }
 for (const path of affected) for (const dependent of readers.get(path) ?? []) affected.add(dependent)
-console.log(JSON.stringify(files.filter((path) => affected.has(path))))
+const wanted = []
+for (const path of files) if (affected.has(path)) wanted.push(path)
+console.log(JSON.stringify(wanted))

@@ -7,6 +7,7 @@ import { join, relative } from 'node:path'
 import { scheduler } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { ageOf, passedSince } from '../speed/since.ts'
 
 export type Built = 'app' | 'chat' | 'chat-while-developing'
 const root = fileURLToPath(new URL('../../../../', import.meta.url)),
@@ -79,7 +80,7 @@ async function tidy(home: string): Promise<void> {
   for (const name of await readdir(home)) {
     const path = join(home, name),
       its = await unless('ENOENT', () => stat(path))
-    if (its !== undefined && Date.now() - its.mtimeMs > aDay) await rm(path, { recursive: true, force: true })
+    if (its !== undefined && ageOf(its.mtimeMs) > aDay) await rm(path, { recursive: true, force: true })
   }
 }
 async function isLeft(lock: string): Promise<boolean> {
@@ -88,7 +89,7 @@ async function isLeft(lock: string): Promise<boolean> {
     since: (await stat(lock)).mtimeMs,
   }))
   if (its === undefined) return false
-  if (Date.now() - its.since > longestBuild) return true
+  if (ageOf(its.since) > longestBuild) return true
   return (
     its.by !== 0 && (await unless('ESRCH', () => Promise.resolve().then(() => process.kill(its.by, 0)))) === undefined
   )
@@ -131,7 +132,7 @@ async function make(which: Built, home: string, guest?: string): Promise<string>
       },
     )
     await unless('ENOTEMPTY', () => rename(out, folder))
-    const seconds = ((performance.now() - since) / 1_000).toFixed(1)
+    const seconds = (passedSince(since) / 1_000).toFixed(1)
     process.stderr.write(`Built the page ${which}${guest === undefined ? '' : ' of a guest'} in ${seconds} s\n`)
     return folder
   } finally {

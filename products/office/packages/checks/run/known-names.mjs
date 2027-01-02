@@ -74,7 +74,7 @@ const attributesOf = (t) => {
 const lists = new Map(),
   numbered = new Map()
 const listOf = (values) => {
-  const key = [...new Set(values)].sort().join(' ')
+  const key = [...new Set(values)].sort((a, b) => (a < b ? -1 : 1)).join(' ')
   if (!lists.has(key)) lists.set(key, lists.size)
   return String(lists.get(key))
 }
@@ -93,7 +93,7 @@ function kindOf(type, validators = []) {
     if (found === undefined) throw new Error(`No list for ${type}`)
     return found.some((w) => /\s/.test(w))
       ? 't'
-      : [...found].sort().join(' ') === 'off on'
+      : [...found].sort((a, b) => (a < b ? -1 : 1)).join(' ') === 'off on'
         ? 'b'
         : listOf(
             codes.get(choice[1]) === 'w' && found.includes('left') && found.includes('right')
@@ -134,7 +134,9 @@ for (const [key, at] of lists) numbered.set(at, key)
 const byPrefix = new Map()
 for (const [name, kinds] of [...known].sort(([a], [b]) => (a < b ? -1 : 1))) {
   const [prefix, own] = name.split(':'),
-    said = [...kinds].map(([key, kind]) => `${key}=${kind.has('t') ? 't' : [...kind].sort().join('.')}`)
+    said = [...kinds].map(
+      ([key, kind]) => `${key}=${kind.has('t') ? 't' : [...kind].sort((a, b) => (a < b ? -1 : 1)).join('.')}`,
+    )
   byPrefix.set(prefix, [...(byPrefix.get(prefix) ?? []), [own, ...said].join(' ')])
 }
 const required = [
