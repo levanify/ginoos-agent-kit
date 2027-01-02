@@ -23,10 +23,13 @@ export const idIn = ({ params }: Ask): string => params['id'] ?? ''
 const wentWrong = (doors: Doors, error: unknown): Refusal => {
   doors.report(error)
   return doors.mayTryAgain(error)
-    ? refuse('again', 'We could not finish this just now. Send the same again, with the same changeId')
+    ? refuse(
+        'again',
+        'The database did not answer, and this may have been saved. Send the same again, with the same changeId',
+      )
     : refuse(
         'server',
-        'Something went wrong on our side, and we have noted it. Look at the file before you go on. Sending the same again with the same changeId never does it twice',
+        'Something went wrong on our side, and we have noted it. This may have been saved, so look at the file before you go on. Sending the same again with the same changeId never does it twice',
       )
 }
 export const routeOf =
