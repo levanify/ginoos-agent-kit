@@ -1,4 +1,5 @@
 import { oneAfterAnother, toTheEnd } from '../store/db/to-the-end.ts'
+import { inTime } from '../store/db/running.ts'
 import { CommitUnknown, NotConnected, reporting, type DatabaseTrouble } from '../store/db/trouble.ts'
 import { aside } from '../store/together/going.ts'
 import type { Trouble, WorkTrouble } from '../artifacts/trouble.ts'
@@ -60,6 +61,7 @@ export interface ServerOptions {
     readonly pooler?: string
     readonly connections?: number
     readonly mostConnections?: number
+    readonly secondsForAnAnswer?: number
   }
   readonly files: string | FileStore
   readonly origin: string
@@ -140,6 +142,7 @@ export function createServer(options: ServerOptions): Office {
       { of: visitors.of, behind: visitors.behind, begins },
       outside,
       sizes,
+      options.database.secondsForAnAnswer ?? limits.seconds.forOneStatement,
     )
   const licence = options.licence === undefined ? undefined : new LicenceWatch(options.licence, database, now),
     bench = new Workbench(types, options.painter, report),
@@ -270,18 +273,33 @@ export function createServer(options: ServerOptions): Office {
   ]
   keepTime()
   listenToOthers()
+  const tooLate = (what: string): Effect.Effect<void> =>
+    reporting(report)(Effect.die(new Error(`The server was told to stop and had no time to ${what}`)))
   let closing: Effect.Effect<void> | undefined
   const close = Effect.gen(function* () {
     for (const stop of stops) stop()
     rooms.close()
     yield* Effect.forEach(listening, (its) => its.close, { concurrency: 'unbounded', discard: true })
-    yield* reporting(report)(toTheEnd([care.run(), lane.run()]))
-    yield* keeper.close
-    yield* reporting(report)(database.letGo(keeper.world.server))
-    yield* Effect.matchCauseEffect(oneAfterAnother([workshop.close(), news.close, database.close(), people.recorded]), {
-      onSuccess: () => Effect.void,
-      onFailure: (cause) => Effect.die(Cause.squash(cause)),
-    })
+    yield* inTime(
+      Effect.andThen(reporting(report)(toTheEnd([care.run(), lane.run()])), keeper.close),
+      limits.seconds.toFinish,
+      tooLate('finish its work. What was not done goes on after the next start'),
+    )
+    care.stop()
+    lane.stop()
+    yield* inTime(
+      Effect.matchCauseEffect(
+        toTheEnd([
+          workshop.close(),
+          news.close,
+          oneAfterAnother([reporting(report)(database.letGo(keeper.world.server)), database.close()]),
+          people.recorded,
+        ]),
+        { onSuccess: () => Effect.void, onFailure: (cause) => Effect.die(Cause.squash(cause)) },
+      ),
+      limits.seconds.toClose,
+      tooLate('close its lines. The database or Agent Access did not answer'),
+    )
   })
   return {
     settings,

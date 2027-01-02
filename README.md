@@ -73,4 +73,4 @@ pnpm check
 
 [AGENTS.md](AGENTS.md) is the guide, for people too, and each product has one of its own.
 
-The licence is [Apache-2.0](LICENSE). Office is [MIT](products/office/LICENSE).
+The licence is [Apache-2.0](LICENSE).

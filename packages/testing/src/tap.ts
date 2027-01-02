@@ -57,6 +57,8 @@ const MAKES = /^(CREATE|ALTER|DROP|TRUNCATE)\b/;
 const QUIET = 50;
 const LONGEST_QUIET = 400;
 const STILL = 100;
+/** For what a server does once after its start. */
+const LONGEST_TIDYING = 5000;
 const pause = (milliseconds: number) =>
   new Promise<void>((done) => {
     setTimeout(done, milliseconds);
@@ -243,6 +245,8 @@ export async function tapped(
       while (performance.now() - last < STILL) await pause(5);
     },
     async learnIdle(milliseconds) {
+      // Without what it does once after its start. One that looks for work all the time never stops, and is not waited for.
+      await Promise.race([tap.quiet(), pause(LONGEST_TIDYING)]);
       const statements: Statement[] = [];
       seen = statements;
       await pause(milliseconds);

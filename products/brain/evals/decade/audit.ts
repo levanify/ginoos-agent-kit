@@ -1,38 +1,41 @@
 /** Operator-side, offline. Reconstruct the recorded decisions before estimating possible batching. */
-import { deepStrictEqual, equal } from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { hash } from '../scorecard/suites.js';
-import { budgets, type Question } from './contract.js';
-import { score, type Trial } from './grade.js';
-import { policies, replay, type Message, type Request } from './strategies.js';
-import { check, directory, get, type Study } from './store.js';
+
+import { deepStrictEqual, equal } from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { must } from "../must.js";
+import { hash } from "../scorecard/suites.js";
+import { budgets, type Question } from "./contract.js";
+import { score, type Trial } from "./grade.js";
+import { check, directory, get, type Study } from "./store.js";
+import { policies, replay, type Message, type Request } from "./strategies.js";
 
 const [label, run] = process.argv.slice(2);
 const dir = directory(check(label)),
-  folder = new URL(check(run) + '/', dir);
-const { prompts, brief, fingerprint } = await get<{ prompts: Question[]; brief: string; fingerprint: string }>(
-  dir,
-  'questions',
-);
-const material = (await readFile(new URL('archive.jsonl', dir), 'utf8'))
+  folder = new URL(check(run) + "/", dir);
+const { prompts, brief, fingerprint } = await get<{
+  prompts: Question[];
+  brief: string;
+  fingerprint: string;
+}>(dir, "questions");
+const material = (await readFile(new URL("archive.jsonl", dir), "utf8"))
   .trimEnd()
-  .split('\n')
+  .split("\n")
   .map((row) => JSON.parse(row) as unknown);
 equal(hash({ material, prompts, brief }), fingerprint);
-const study = await get<Study>(dir, 'operator');
+const study = await get<Study>(dir, "operator");
 equal(study.fingerprint, fingerprint);
 deepStrictEqual(
   study.keys.map((k) => k.question),
   prompts,
 );
-const receipts = await get<{ request: unknown; reply: Message }[]>(folder, 'receipts');
+const receipts = await get<{ request: unknown; reply: Message }[]>(folder, "receipts");
 const catalog = new Map(receipts.map((r) => [JSON.stringify(r.request), r.reply]));
 equal(catalog.size, receipts.length);
 const used = new Set<string>();
 const offline: Request = (tool, args) => {
   const key = JSON.stringify([tool, args]);
   const message = catalog.get(key);
-  if (!message) throw new Error('Missing MCP receipt');
+  if (!message) throw new Error("Missing MCP receipt");
   used.add(key);
   return Promise.resolve(message);
 };
@@ -43,7 +46,10 @@ for (const policy of policies) {
   for (const q of prompts) restored.push(...(await replay(q, policy, offline)));
   deepStrictEqual(observed, restored);
   for (const panel of score(study, policy, restored)) {
-    const stored = await get<{ run: unknown; details: unknown }>(folder, policy + '-' + panel.budget);
+    const stored = await get<{ run: unknown; details: unknown }>(
+      folder,
+      policy + "-" + panel.budget,
+    );
     deepStrictEqual(stored.run, panel.run);
     deepStrictEqual(stored.details, panel.details);
   }
@@ -54,8 +60,8 @@ for (const policy of policies) {
   });
 }
 equal(used.size, catalog.size);
-const focus = score(study, 'focus', await get<Trial[]>(folder, 'focus')).at(-1)!;
-const traces = (await get<Trial[]>(folder, 'focus')).filter((t) => t.budget === 100);
+const focus = must(score(study, "focus", await get<Trial[]>(folder, "focus")).at(-1));
+const traces = (await get<Trial[]>(folder, "focus")).filter((t) => t.budget === 100);
 const complete = new Set(focus.details.filter((d) => d.values.supported).map((d) => d.id));
 // Packing only consecutive opens preserves discovery order. This is a cost model, never a live score.
 const projections = [1, 2, 4, 8].map((width) => {
@@ -67,7 +73,7 @@ const projections = [1, 2, 4, 8].map((width) => {
         packed = 0,
         chars = 0;
       for (const item of trial.trace) {
-        if (item.tool === 'search') {
+        if (item.tool === "search") {
           calls++;
           packed = chars = 0;
           continue;
@@ -89,7 +95,20 @@ const projections = [1, 2, 4, 8].map((width) => {
     within: budgets.map((b) => counts.filter((c) => c <= b).length),
   };
 });
-const oneDiscoveryCeiling = budgets.map((b) => study.keys.filter((k) => k.required.length + 1 <= b).length);
+const oneDiscoveryCeiling = budgets.map(
+  (b) => study.keys.filter((k) => k.required.length + 1 <= b).length,
+);
 console.log(
-  JSON.stringify({ fingerprint, verified, liveRequests: catalog.size, budgets, oneDiscoveryCeiling, projections }, null, 2),
+  JSON.stringify(
+    {
+      fingerprint,
+      verified,
+      liveRequests: catalog.size,
+      budgets,
+      oneDiscoveryCeiling,
+      projections,
+    },
+    null,
+    2,
+  ),
 );

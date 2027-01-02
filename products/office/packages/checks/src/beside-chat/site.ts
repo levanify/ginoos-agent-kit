@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { freePort } from '@agent-kit/testing'
 import { scratchDatabase, startServer, type ScratchDatabase, type StartOptions, type Started } from '@office/server'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import type { Pretend } from '@agent-access/client/testing'
@@ -26,19 +26,6 @@ import { WithHostApp } from './with-host-app.ts'
 
 const appFolder = await builtPage('app')
 
-export async function freePort(): Promise<number> {
-  const server = createServer()
-  await new Promise<void>((go) => {
-    server.listen(0, '127.0.0.1', go)
-  })
-  const at = server.address()
-  await new Promise<void>((go) => {
-    server.close(() => {
-      go()
-    })
-  })
-  return typeof at === 'object' && at !== null ? at.port : 0
-}
 const newChrome = (): Promise<Browser> =>
   chromium.launch({
     channel: 'chrome',

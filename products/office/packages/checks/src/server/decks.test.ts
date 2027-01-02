@@ -12,6 +12,7 @@ import { unpackFiles } from '@office/ooxml'
 import { overHttp } from './over-http.ts'
 import { overMcp } from './over-mcp.ts'
 import { readFile } from 'node:fs/promises'
+import { freePort } from '@agent-kit/testing'
 import { type Refusal } from '@office/core'
 import { readDeck, shapesOn, writeDeck, emptyDeck, notesOf } from '@office/deck'
 import { loadFonts } from '@office/draw'
@@ -40,9 +41,7 @@ describe('a deck on the real server', () => {
   beforeAll(async () => {
     place = await makePlace()
     const fonts = await loadFonts((file) => readFile(new URL(file, fontFolder))),
-      first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+      port = await freePort()
     office = openOffice(place, {
       types: [decks(fonts), spreadsheets(fonts)],
       painter: await picturePainter(fontFolder),

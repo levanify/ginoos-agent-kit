@@ -1,3 +1,3 @@
-import { combine } from './combine.js';
-import { check } from '../decade/store.js';
+import { check } from "../decade/store.js";
+import { combine } from "./combine.js";
 await combine(check(process.argv[2]));

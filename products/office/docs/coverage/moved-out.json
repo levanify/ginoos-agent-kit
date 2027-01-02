@@ -1,6 +1,6 @@
 {
   "decided": "2026-12-24",
-  "why": "Boards and tables became two projects of their own. Their features, commands and evidence stay in the history of this repository. The list of shared files also has what later changes touched, such as the new PDF page of 25 December 2026. What was measured on the PDF editor before that day is taken off. First failures, and measurements of other features that share these files, are kept and were not repeated. On 25 December 2026 the accounts left too: sign-in, passwords, invitations, teams, trial sign-up, the keys and the approval of apps belong to agent-access-sdk, or to the application around Office. Their files and cases are on this list, and what was measured before that day on the files that they shared was not repeated. On 25 December 2026 it also got the files of Sheets that changed for large financial models. They pass their tests, and the older measurements of them were not repeated. On 31 December 2026 it got the files that say where a comment or a source stands in a document, and the edit that copies cells. Their measured operations, 21 and 19, were tried again over the SDK, HTTP and MCP and agreed. Other files of these features are on this list, so the older measurements stay the recorded ones. The same day the test that packs a copy of the repository got a case of its own about linked libraries. Its other cases check the same as before.",
+  "why": "Boards and tables became two projects of their own. Their features, commands and evidence stay in the history of this repository. The list of shared files also has what later changes touched, such as the new PDF page of 25 December 2026. What was measured on the PDF editor before that day is taken off. First failures, and measurements of other features that share these files, are kept and were not repeated. On 25 December 2026 the accounts left too: sign-in, passwords, invitations, teams, trial sign-up, the keys and the approval of apps belong to agent-access-sdk, or to the application around Office. Their files and cases are on this list, and what was measured before that day on the files that they shared was not repeated. On 25 December 2026 it also got the files of Sheets that changed for large financial models. They pass their tests, and the older measurements of them were not repeated. On 31 December 2026 it got the files that say where a comment or a source stands in a document, and the edit that copies cells. Their measured operations, 21 and 19, were tried again over the SDK, HTTP and MCP and agreed. Other files of these features are on this list, so the older measurements stay the recorded ones. The same day the test that packs a copy of the repository got a case of its own about linked libraries. Its other cases check the same as before. When Office came under Apache 2.0, the case about the license in every SDK archive got a new title, and it checks the notice of the MIT license too. Its first failure expected MIT, so it no longer counts. The report of it stays.",
   "products": [
     {
       "to": "agent-whiteboard-sdk",
@@ -330,6 +330,10 @@
       "title": "T20 starts the npm description of every package with Beta, and of the four preview packages with Preview [cap:WORK-H4]"
     },
     {
+      "file": "packages/checks/src/server/packing-a-copy.test.ts",
+      "title": "V01 ships the MIT license and separate third-party notices in every SDK archive [cap:WORK-H4]"
+    },
+    {
       "file": "packages/checks/src/server/preview-kinds.test.ts",
       "title": "T13 names only the preview kinds that this server has [cap:WORK-K2]"
     },
@@ -504,6 +508,18 @@
     {
       "file": "packages/checks/src/access/hostile-texts.test.ts",
       "title": "V11 answers the address /v1/people/%00 without an error of ours"
+    },
+    {
+      "file": "packages/checks/src/server/lost-answers.test.ts",
+      "title": "T21 keeps an uploaded file that arrived, when nobody heard that it was saved"
+    },
+    {
+      "file": "packages/checks/src/server/pictures-in-files.test.ts",
+      "title": "D10 puts pictures that were sent into a deck, and takes them back"
+    },
+    {
+      "file": "packages/checks/src/server/pictures-in-files.test.ts",
+      "title": "W09 puts a picture into a document"
     }
   ],
   "failures": [
@@ -515,6 +531,7 @@
     "docs/coverage/evidence/work-g1-4c448b82-roadmap.json",
     "docs/coverage/evidence/work-h4-89459176-providers.json",
     "docs/coverage/evidence/work-h4-f60e55c7-public-declarations-red.json",
+    "docs/coverage/evidence/work-h4-red.json",
     "docs/coverage/evidence/work-k2-21016cdd-chat-size.json",
     "docs/coverage/evidence/work-k2-25e483a6-board-1-red.json",
     "docs/coverage/evidence/work-k2-6081cae9-board-worker-red.json",
@@ -1094,7 +1111,7 @@
     {
       "path": "packages/checks/src/server/bun-archives.test.ts",
       "before": "3a77b9d089e137e0344840119a79db335c216e5305cb797f6ca3bd23f8537ce9",
-      "now": "bca6031bde2f79ae1565f43d6ea74bf4877335108dfeb94320d72097a07daa5f"
+      "now": "a840af7eebc3feab7fe040a8454a1231378d58501db32b826d96c378b6cc4085"
     },
     {
       "path": "packages/checks/src/server/bun-assets.test.ts",
@@ -1164,7 +1181,7 @@
     {
       "path": "packages/checks/src/server/image-archives.test.ts",
       "before": "6c8a32130c76883990f925672ab6621ceb670e7bf697e58cb5c78d367d214a78",
-      "now": "b463aa083aec0e9455dc046f6efa97695a4a5e52c075e06458ab2864d14dace8"
+      "now": "7dd1727b6c2b892aceb3e26f58bcb858b2e0284d296cc5cbb60b0152a9ae8b75"
     },
     {
       "path": "packages/checks/src/server/locked-copy-clients.test.ts",
@@ -1204,7 +1221,7 @@
     {
       "path": "packages/checks/src/server/pdf-pages.test.ts",
       "before": "e99c185524a14dea43fe01f2b04171dcb45f20a7c96155fb65fa16149ecba68c",
-      "now": "f209074fdc7622fc538927bd99d2ae4d999f68dea980bba24c73bc7673e999b7"
+      "now": "a201b1e855a4580daae64a425803038f52ec68a40aa04f4b4827811cd2c912ee"
     },
     {
       "path": "packages/checks/src/server/pdf-previews.test.ts",
@@ -1719,7 +1736,7 @@
     {
       "path": "packages/server/src/deploy/create-server.ts",
       "before": "30213c88ce9f72f9029db9f914b067114af3d9cadd88e9a01daba47a29e6559c",
-      "now": "71bcfea1eee71ef09173ae11c3eb20089d025f58736b88abdcc4771a53543d68"
+      "now": "fd3508e2944ac9b830e9c0308e60762e27aacab4401fae354a42cc1bc04fbbae"
     },
     {
       "path": "packages/server/src/deploy/file-worker.ts",
@@ -3744,7 +3761,7 @@
     {
       "path": "packages/checks/src/server/installed-products.test.ts",
       "before": "2ec87166f53baf0320c3d75161ed909873ea9bf2b79da03e7b005f848036d63c",
-      "now": "739c49a7e291b6ab8c33469f85192d11ed0fbeb1912c69fd8efeb1839add38b8"
+      "now": "6e01a48f305f6d75d29fd6809f5c9fa921789267aae3b6fe960e14c4ac2ea684"
     },
     {
       "path": "packages/react/src/workspace/board-registration.test.ts",
@@ -4209,7 +4226,7 @@
     {
       "path": "packages/checks/src/server/pdf-navigation.test.ts",
       "before": "f18339232fa2e252b7675b6f0d977e325572c65b41b90e4b19e7b6630b79a3ec",
-      "now": "cd034bda5eda9fbd59b7c137ab76b72431b925570ca1454527aec52a3679524e"
+      "now": "2e86b67c1186a04e3ec5b6d772b863d4f173fb697f0c7a9dd4f4316415a53285"
     },
     {
       "path": "packages/checks/src/server/pdf-tools.test.ts",
@@ -5634,7 +5651,7 @@
     {
       "path": "packages/checks/src/server/bun-bundle.test.ts",
       "before": "0024428c9191ac853095d1cd66feb55da4aa3c0843a41446f32d0948aacdd0b3",
-      "now": "b2e46779fbc748d1fa14fc77ab4b9d0164c013376ee89486889a933213a7d6c1"
+      "now": "cab804b17c9d7f44caaf572b78b76a5848c9054c8cde1b463d8081312a6898f2"
     },
     {
       "path": "packages/draw/src/text/found-words.ts",
@@ -5665,6 +5682,21 @@
       "path": "packages/checks/src/factory/model-workers.test.ts",
       "before": "771482db7f6b227e0ff445de066a7da113c8b9bfd884c88ccb4df53d4d72a38c",
       "now": "266c3519d27de551abc2b0bf4e92879cae654180213104b4c823040b89a65bd5"
+    },
+    {
+      "path": "packages/checks/src/server/media-clients.test.ts",
+      "before": "85418248f36ae590f59b45c7d6d88abfc94d68519401eaa5606c15bae9905d6b",
+      "now": "ec9c77eab9e0a4409dedb3090557a4685b18914de91c64bb0fada8b93a85aa34"
+    },
+    {
+      "path": "packages/checks/src/server/movie-clients.test.ts",
+      "before": "9df9a2a6580cde0c68984cd6e97543c730463c40513912a42b9ce6123f75db63",
+      "now": "0c0bb1d3a01f8f4dfcba4083110da5f15127ad2a9ea24e368c3e037fc8450ca8"
+    },
+    {
+      "path": "packages/checks/src/server/old-deck.test.ts",
+      "before": "1d107baf09d4bc0e04c6f75f18559a4693030c204518f09192a5c05d545cf77c",
+      "now": "8d3ac45d6a3ed8bcf44901b9cb5974c81910549f7c5d8675e145a06bac9fde3d"
     }
   ]
 }

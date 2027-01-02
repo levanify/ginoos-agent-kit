@@ -4,6 +4,7 @@ import {
   type Browser,
   connectAgent,
   idOf,
+  interruptible,
   join,
   OWNER_KEY,
   organization,
@@ -69,6 +70,29 @@ test("a new server is set up without opening a page", async () => {
   });
   const browser = await world.operator();
   expect((await signInTo(browser, projectOf(made))).claims).toMatchObject({ aud: made.id });
+});
+
+test("who asks for an organization again with the same reference gets the same one", async () => {
+  const { db, before, happened } = interruptible();
+  const world = await World.start({}, db);
+  await world.operator();
+  const make = (name: string, reference?: string) =>
+    call(world, "organization", { name, ...(reference && { reference }) });
+  const first = await make("Harbour", "setup-1");
+  // The answer was lost, so they ask again.
+  expect(await make("Harbour", "setup-1")).toEqual(first);
+  const another = await make("Harbour", "setup-2");
+  expect(another).not.toEqual(first);
+  // Two ask at once.
+  const both: unknown[] = [];
+  before("INSERT INTO organizations", async () => both.push(await make("Quay", "setup-3")));
+  both.push(await make("Quay", "setup-3"));
+  expect(happened()).toBe(true);
+  expect(both[0]).toEqual(both[1]);
+  // Without a reference each is a new one, also with the same name.
+  expect(await make("Quay")).not.toEqual(both[0]);
+  const { organizations } = await call(world, "server", {});
+  expect(organizations.map(({ name }) => name)).toEqual(["Harbour", "Harbour", "Quay", "Quay"]);
 });
 
 test("only the owner key opens it, and guessing ends", async () => {

@@ -19,6 +19,7 @@ it('V01 exports and restores only the selected local server and tool images [cap
     await mkdir(join(cwd, 'docs/guide'), { recursive: true })
     await mkdir(join(cwd, 'packaging/dist'))
     await writeFile(join(cwd, 'LICENSE'), 'license')
+    await writeFile(join(cwd, 'NOTICE'), 'notice')
     await writeFile(join(cwd, 'packaging/dist/THIRD-PARTY-LICENCES.txt'), 'notices')
     const dist = join(cwd, 'packaging/dist'),
       first = join(dist, `office-${version}-arm64.tar.gz`)
@@ -63,6 +64,12 @@ it('V01 exports and restores only the selected local server and tool images [cap
     expect(await readFile(join(cwd, name, 'images.tar'), 'utf8')).toBe(
       'office-server:trial-01 office-tools:trial-01 postgres:16\n',
     )
+    for (const [file, text] of Object.entries({
+      LICENSE: 'license',
+      NOTICE: 'notice',
+      'THIRD-PARTY-LICENCES.txt': 'notices',
+    }))
+      expect(await readFile(join(cwd, name, file), 'utf8')).toBe(text)
     const invalid = spawnSync(process.execPath, ['packaging/bundle.mjs', '--tag', '../elsewhere'], {
       cwd,
       encoding: 'utf8',

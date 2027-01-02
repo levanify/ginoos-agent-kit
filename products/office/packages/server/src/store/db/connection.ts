@@ -12,7 +12,7 @@ import {
   doorShut,
   NotConnected,
   reporting,
-  type DatabaseError,
+  DatabaseError,
   type DatabaseTrouble,
   type DoorShut,
 } from './trouble.ts'
@@ -100,7 +100,12 @@ export interface Holder {
   readonly person: string
   readonly requests: number | undefined
 }
-const mostHolders = 20_000
+const mostHolders = 20_000,
+  secondsToTakeBack = 3,
+  longerForWork = 5
+const notTakenBack = Effect.suspend(() =>
+  Effect.fail(new DatabaseError({ message: 'The database did not take the work back in time', code: '' })),
+)
 
 const explained = (error: DatabaseError): DatabaseError | DoorShut =>
   error.code === 'P0001' ? doorShut(error.message) : error
@@ -145,6 +150,7 @@ export class Database {
     greeter: Greeter,
     outside?: OutsideList,
     { door, work }: { readonly door: number; readonly work: number } = { door: 4, work: 3 },
+    seconds = 60,
   ) {
     this.#greeter = greeter
     this.#outside = outside
@@ -153,9 +159,9 @@ export class Database {
     const lost = (error: Error): void => {
       if (!this.#closed) report(error)
     }
-    this.#app = new Sessions(at.app, 'app', shares.all, lost)
-    this.#door = new Sessions(at.door, 'door', door, lost)
-    this.#work = new Sessions(at.work, 'work', work, lost)
+    this.#app = new Sessions(at.app, 'app', shares.all, lost, seconds)
+    this.#door = new Sessions(at.door, 'door', door, lost, seconds)
+    this.#work = new Sessions(at.work, 'work', work, lost, seconds * longerForWork)
   }
   as<T, E>(
     key: string,
@@ -311,7 +317,10 @@ export class Database {
             return done
           }).pipe(
             Effect.onError(() =>
-              client.query('rollback').pipe(
+              Effect.timeoutOrElse(client.query('rollback'), {
+                duration: secondsToTakeBack * 1_000,
+                orElse: () => notTakenBack,
+              }).pipe(
                 Effect.onError(() =>
                   Effect.sync(() => {
                     broken = true

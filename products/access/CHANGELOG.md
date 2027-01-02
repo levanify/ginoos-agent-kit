@@ -7,6 +7,12 @@ Agent Access is now in the repository [ginoos-agent-kit](https://github.com/leva
 
 - The server can be stopped from its first moment on, also while it waits for its database. Before, a stop in that time
   ended it with nothing closed.
+- It also ends in nine seconds when its database does not answer. Before, it took 25, and Docker kills it after ten.
+- `organization` of the API for the operator takes a `reference`. A setup that asks again with the same one, because an
+  answer was lost, gets the organization that it made. Before, it made a second one.
+- Two people who share one item with the same address at the same moment make one invitation. Before, there were two.
+- When the database breaks off while something is saved, the page says that it may have been saved. Before, it said only
+  "Try again soon."
 - After a sign-out that the database refused, the later tries go on whatever goes wrong, and each has five seconds. If none
   works, the log says so.
 - What agents did is sent again when Agent Access or a `call` of your own does not answer for 15 seconds. Before, one call

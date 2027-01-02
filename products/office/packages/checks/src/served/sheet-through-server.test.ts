@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { freePort } from '@agent-kit/testing'
 import { isRefusal } from '@office/core'
 import { loadFonts } from '@office/draw'
 import { picturePainter, spreadsheets, type Office, type Reply } from '@office/server'
@@ -32,9 +33,7 @@ describe('a spreadsheet on the real server', () => {
   beforeAll(async () => {
     place = await makePlace()
     const fonts = await loadFonts((file) => readFile(new URL(file, fontFolder))),
-      first = openOffice(place),
-      { port } = await first.listen({ port: 0 })
-    await first.close()
+      port = await freePort()
     origin = `http://127.0.0.1:${port}`
     office = openOffice(place, { types: [spreadsheets(fonts)], painter: await picturePainter(fontFolder), origin })
     await office.listen({ port })

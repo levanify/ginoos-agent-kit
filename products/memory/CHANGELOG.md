@@ -15,6 +15,10 @@ Agent Memory is now in the repository [ginoos-agent-kit](https://github.com/leva
 - The dashboard gives up after a minute, or after ten for a change. Then it says that the change may have been made.
 - A lost connection to the database is answered with 503 and "try again", also in the middle of a change that has several
   steps. It was a 500 before.
+- When the database does not answer a program over HTTP, Agent Access is told that Memory failed. Before, it was told that the
+  agent was refused.
+- For programs on Effect: the layer is `memoriesLayer`. `Memories.layer` still works. What asks the database can fail with its
+  errors, which were defects before.
 
 `compose.yaml` has a fixed name, `agent-memory-sdk`, so that Docker finds the same volume in every folder. If you started it in a folder with another name, go on with `COMPOSE_PROJECT_NAME=<that name>` in `.env`.
 

@@ -99,7 +99,7 @@ function card(name, { exports, dependencies }) {
     version,
     description: about[name],
     private: true,
-    license: 'MIT',
+    license: 'Apache-2.0',
     type: 'module',
     engines: { node: '>=26' },
     exports: {
@@ -157,7 +157,7 @@ async function build(name, types) {
     for (const part of ['index.html', 'in-chat.html', 'assets'])
       await cp(join(root, 'app/dist', part), join(to, 'app', part), { recursive: true })
   }
-  await cp(join(root, 'LICENSE'), join(to, 'LICENSE'))
+  for (const file of ['LICENSE', 'NOTICE']) await cp(join(root, file), join(to, file))
   await cp(join(root, from, 'README.md'), join(to, 'README.md'))
   await cp(join(out, 'THIRD-PARTY-LICENCES.txt'), join(to, 'THIRD-PARTY-LICENCES.txt'))
   const manifest = JSON.parse(await readFile(join(root, from, 'package.json'), 'utf8'))

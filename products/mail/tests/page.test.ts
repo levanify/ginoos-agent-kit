@@ -139,6 +139,17 @@ test("archiving offers to undo it once, and what failed stays checked", () => {
     ["1 failed. Changed elsewhere.", ["a:2"], ""],
   );
 });
+test("what was checked while a change was under way stays checked", () => {
+  const [one, two] = mails;
+  const archived = (result: { id: string; error?: string }): Event => ({
+    ...{ is: "changed", action: { type: "archive" }, items: [one], results: [result] },
+  });
+  const now = after(loaded(...mails), { is: "checked", keys: [one, two].map(key) }).now;
+  const done = after(now, archived({ id: "1" })).now;
+  assert.deepEqual(done.checked, [key(two)]);
+  const failed = after(now, archived({ id: "1", error: "Busy." })).now;
+  assert.deepEqual([...failed.checked].sort(), [one, two].map(key));
+});
 test("a notice ends after its own time, and not after that of the one before", () => {
   const first = after(started, { is: "synced", isComplete: true });
   const second = after(first.now, { is: "statusKnown", state: "sent" });

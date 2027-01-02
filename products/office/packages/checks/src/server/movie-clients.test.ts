@@ -1,3 +1,4 @@
+import { freePort } from '@agent-kit/testing'
 import { syntheticMovie, moviePoster } from '../decks/try-deck.ts'
 import { actionClient, isRefusal, type OfficeActionClient } from '@office/core'
 import { joinedTypes } from '@office/server'
@@ -19,9 +20,7 @@ interface Observation {
 async function compare(surface: Surface, connect: (origin: string) => Connection) {
   const types = await joinedTypes(new URL('../../../draw/fonts/', import.meta.url)),
     place = await makePlace()
-  const probe = openOffice(place),
-    { port } = await probe.listen({ port: 0 })
-  await probe.close()
+  const port = await freePort()
   const origin = 'http://127.0.0.1:' + port,
     client = connect(origin)
   let office = openOffice(place, { types, origin })
