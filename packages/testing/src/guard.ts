@@ -33,6 +33,8 @@ function check() {
  */
 export function guard(hooks: Hooks, { keep = [], allow = [] }: Surroundings = {}): void {
   cleanEnvironment(keep);
+  // `@agent-kit/database` looks there, because code that ships reads no settings.
+  Reflect.set(globalThis, Symbol.for("agent-kit.test-copies"), process.env.AGENT_KIT_TEST_COPIES);
   const database = process.env.TEST_DATABASE_URL;
   const host = database && new URL(database).hostname.replace(/^\[|\]$/g, "");
   const hosts = [...allow, ...(host ? [host] : [])];

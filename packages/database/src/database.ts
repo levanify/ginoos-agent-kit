@@ -127,10 +127,11 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
 
 /** Making a new built-in database takes five times as long as copying one, and tests open many. */
 const made = new Map<string, Promise<Blob>>();
-/** One run of tests shares the copies of all its files in this folder. `@agent-kit/testing/own-temp` names it. */
+/** Where one run of tests keeps the copies for all of its files. `guard` of `@agent-kit/testing` says it. */
+const COPIES = Symbol.for("agent-kit.test-copies");
 async function sharedCopy(key: string, make: () => Promise<Blob>): Promise<Blob> {
-  const folder = process.env.AGENT_KIT_TEST_COPIES;
-  if (!folder) return make();
+  const folder: unknown = Reflect.get(globalThis, COPIES);
+  if (typeof folder !== "string") return make();
   const file = join(folder, createHash("sha256").update(key).digest("hex"));
   if (!existsSync(file)) {
     // Several may make it at the same moment. Each renames a complete one.
