@@ -25,39 +25,50 @@ export class Elsewhere extends Schema.TaggedError<Elsewhere, { readonly brand: u
 ) {
   readonly anywhere = true;
 }
+/** The database or the storage does not answer, or somebody else holds what this needs. Nothing is known to be broken. */
+export class Unavailable extends refusal<Unavailable>()("Unavailable", {
+  status: 503,
+  code: "unavailable",
+}) {
+  readonly anywhere = true;
+}
 /** What everybody hears of a mistake of ours. The details are for whoever runs the server. */
 export class Broken extends refusal<Broken>()("Broken", { status: 500, code: "broken" }) {
   readonly anywhere = true;
 }
 /** What an agent hears that may only read, and wants to change something. */
 export const onlyReads = new NotAllowed({ message: mayOnlyRead });
-export const broken = new Broken({ message: "Something went wrong here. Try again" });
+const message = "Something went wrong here. Try again";
+export const broken = new Broken({ message });
+export const unavailable = new Unavailable({ message });
 
 /** Tells the log what broke. */
-export const logged = Effect.fnUntraced(function* (error: unknown) {
+export const logged = (error: unknown) => told(error, broken);
+const told = Effect.fnUntraced(function* <E>(error: unknown, refusal: E) {
   yield* Effect.logError(`${yield* Asked} failed:`, error);
-  return yield* broken;
+  return yield* Effect.fail(refusal);
 });
-const outages: Readonly<Record<Outage["_tag"], true>> = {
-  AccessRefused: true,
-  AccessUnreachable: true,
-  ConstraintViolation: true,
-  DatabaseUnavailable: true,
-  LockTimeout: true,
-  SerializationFailure: true,
-  StorageUnavailable: true,
-  UniqueViolation: true,
-  FileTooLarge: true,
+/** How each of what can go wrong elsewhere is told. `said`: in the words of Agent Access, which are for everybody. */
+const outages: Readonly<Record<Outage["_tag"], "said" | Broken | Unavailable>> = {
+  AccessRefused: "said",
+  AccessUnreachable: "said",
+  ConstraintViolation: broken,
+  UniqueViolation: broken,
+  FileTooLarge: broken,
+  DatabaseUnavailable: unavailable,
+  LockTimeout: unavailable,
+  SerializationFailure: unavailable,
+  StorageUnavailable: unavailable,
 };
 const isOutage = (error: { readonly _tag: string }): error is Outage =>
   Object.hasOwn(outages, error._tag);
 /** Turns whatever a service ended with into what the outside may know, and tells the log the rest. */
 export const outward = <A, E extends { readonly _tag: string }, R>(
   work: Effect.Effect<A, E, R>,
-): Effect.Effect<A, Exclude<E, Outage> | Elsewhere | Broken, R> =>
+): Effect.Effect<A, Exclude<E, Outage> | Elsewhere | Unavailable | Broken, R> =>
   Effect.flatMap(
     Effect.exit(work),
-    (exit): Effect.Effect<A, Exclude<E, Outage> | Elsewhere | Broken> => {
+    (exit): Effect.Effect<A, Exclude<E, Outage> | Elsewhere | Unavailable | Broken> => {
       if (Exit.isSuccess(exit)) return Effect.succeed(exit.value);
       const { cause } = exit;
       // Who asked went away, or the server stops.
@@ -66,10 +77,12 @@ export const outward = <A, E extends { readonly _tag: string }, R>(
       if (error === undefined) return logged(Cause.squash(cause));
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the line says so, and the types cannot follow it while `E` is open
       if (!isOutage(error)) return Effect.fail(error as Exclude<E, Outage>);
-      if (error._tag !== "AccessRefused" && error._tag !== "AccessUnreachable")
-        return logged(error);
-      const { status, code, message } = error;
-      return Effect.fail(new Elsewhere({ status, code, message }));
+      if (error._tag === "AccessRefused" || error._tag === "AccessUnreachable")
+        return Effect.fail(
+          new Elsewhere({ status: error.status, code: error.code, message: error.message }),
+        );
+      const refusal = outages[error._tag];
+      return told(error, refusal === "said" ? broken : refusal);
     },
   );
 

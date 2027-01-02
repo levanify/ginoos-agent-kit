@@ -12,7 +12,7 @@ import {
 } from "@agent-kit/product/effect";
 import { Effect, Result, Schema } from "effect";
 import manifest from "../../package.json" with { type: "json" };
-import { broken, Elsewhere, onlyReads } from "../actions/action.ts";
+import { broken, Elsewhere, onlyReads, unavailable } from "../actions/action.ts";
 import { actions } from "../actions/index.ts";
 import { inputIn, notJson } from "../actions/reading.ts";
 import { Invalid } from "../data/refusals.ts";
@@ -37,7 +37,7 @@ const aboutTheRequest = new Set(["invalid", "too_large", "no_change", "changed_s
 function refusedTool(refusal: Refusal, isForKit: boolean): ToolResult {
   const { code, message } = refusal;
   // Neither is a word of this product: what Agent Access says, and that something broke.
-  if (Schema.is(Elsewhere)(refusal) || refusal === broken)
+  if (Schema.is(Elsewhere)(refusal) || refusal === broken || refusal === unavailable)
     return { isError: true, content: [{ type: "text", text: message }] };
   return {
     isError: true,

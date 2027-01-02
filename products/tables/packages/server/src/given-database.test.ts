@@ -135,6 +135,24 @@ test("what the program throws ends one request and not the server, and nothing o
   expect((await ask("GET", "")).said).toMatchObject({ bases: [] });
   expect(await work("Studio")).toEqual(["Jobs"]);
 });
+test("a lost connection is answered with 503, so that whoever asked tries again", async () => {
+  const db = await store(),
+    { given } = around(db);
+  let isLost = false;
+  const { ask, work } = await setUp({
+    ...given,
+    transaction: async (work, options) => {
+      if (isLost) throw Object.assign(new Error("connect"), { code: "ECONNREFUSED" });
+      return await given.transaction(work, options);
+    },
+  });
+  expect((await ask("GET", "")).said).toMatchObject({ bases: [] });
+  isLost = true;
+  const message = "Something went wrong here. Try again";
+  expect(await work("Studio")).toEqual({ status: 503, said: { refused: "unavailable", message } });
+  isLost = false;
+  expect(await work("Studio")).toEqual(["Jobs"]);
+});
 test("a program can try a transaction again, and the edit is there once", async () => {
   const db = await store(),
     { given } = around(db);
