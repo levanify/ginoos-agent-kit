@@ -42,7 +42,8 @@ const rendererOf = (render: Render) =>
     Renderer.of({
       render: <E>(video: cuts.Video, media: readonly cuts.Media[], asset: Asset<E>) =>
         Effect.gen(function* () {
-          const run = Effect.runPromiseWith(yield* Effect.context<never>());
+          const context = yield* Effect.context<never>();
+          const run = Effect.runPromiseWith(context);
           const read = (id: string, signal: AbortSignal) =>
             run(Effect.result(asset(id)), { signal }).then(Result.getOrThrowWith(refusalOf));
           return yield* using("render", (signal) =>
@@ -66,7 +67,9 @@ const untilClosed = Layer.effect(
       render: (...input) => {
         const closed = Effect.andThen(
           Effect.flatMap(Stopping, Deferred.await),
-          new RenderFailed({ message: "Video was closed before the film was done. Start it again." }),
+          new RenderFailed({
+            message: "Video was closed before the film was done. Start it again.",
+          }),
         );
         return Effect.raceFirst(render(...input), closed);
       },

@@ -16,6 +16,7 @@ import { databaseFor, worked } from "./stage.ts";
 import { badNeighbour, manyServers, refuse, twoAtOnce } from "./together.ts";
 
 export { STUBBORN } from "./ending.ts";
+export { FAILURES } from "./product.ts";
 export type {
   Changes,
   Example,

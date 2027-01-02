@@ -30,18 +30,23 @@ import { version, videoProduct } from "./product.ts";
 import { denied, previewPage, sharedProject } from "./transfer.ts";
 
 /** Whoever came in, with the trace of Kit. */
-const entered = <E extends { readonly services: Context.Context<Caller> }>(who: E, { request }: Ask) => {
+const entered = <E extends { readonly services: Context.Context<Caller> }>(
+  who: E,
+  { request }: Ask,
+) => {
   const { identity: _, ...caller } = Context.get(who.services, Caller);
   return { ...who, services: Context.make(Actor, { ...caller, trace: traceOf(request) }) };
 };
-const agent = (ask: Ask) => Effect.map(enterAgent(ask.request), (who): Entered => entered(who, ask));
+const agent = (ask: Ask) =>
+  Effect.map(enterAgent(ask.request), (who): Entered => entered(who, ask));
 /** Somebody at a page of ours, in the organization that the page names, or else in their first one. */
 const callerAtPage = Effect.fnUntraced(function* ({ request, header }: Ask) {
   const { origin } = yield* Address;
   const alone = yield* enterPerson(request);
   const { organizations } = Context.get(alone.services, Caller).identity;
   const organization = header("x-organization") ?? organizations[0]?.id ?? null;
-  if (organization !== null && !organizations.some(({ id }) => id === organization)) return yield* denied();
+  if (organization !== null && !organizations.some(({ id }) => id === organization))
+    return yield* denied();
   if (request.method !== "GET" && header("origin") !== origin) return yield* denied();
   const caller: CallerShape = { ...Context.get(alone.services, Caller), organization };
   return { ...alone, services: Context.make(Caller, caller) };
@@ -56,13 +61,21 @@ const given = Effect.fnUntraced(function* (ask: Ask, { method }: Action<unknown>
     method === "GET"
       ? ask.query
       : text
-        ? yield* Effect.mapError(
-            Schema.decodeUnknownEffect(Body)(text),
+        ? yield* Effect.catchTag(
+            Schema.decodeEffect(Body)(text),
+            "SchemaError",
             () => new Invalid({ message: "Expected a JSON object." }),
           )
         : {};
-  if (typeof input !== "object" || input === null || Array.isArray(input) || Object.hasOwn(input, "video"))
-    return yield* new Invalid({ message: "Supply a JSON object with the video ID only in the path." });
+  if (
+    typeof input !== "object" ||
+    input === null ||
+    Array.isArray(input) ||
+    Object.hasOwn(input, "video")
+  )
+    return yield* new Invalid({
+      message: "Supply a JSON object with the video ID only in the path.",
+    });
   return input;
 });
 
@@ -78,9 +91,13 @@ const signedIn = Effect.fnUntraced(function* ({ request }: Ask) {
 
 const sharing = Effect.fnUntraced(function* (ask: Ask) {
   const who = yield* callerAtPage(ask);
-  const item = yield* Effect.provide(sharedProject(ask.params.video ?? ""), entered(who, ask).services);
+  const item = yield* Effect.provide(
+    sharedProject(ask.params.video ?? ""),
+    entered(who, ask).services,
+  );
   const { identity } = Context.get(who.services, Caller);
-  return yield* answerSharing(yield* People, ask.request, identity, item);
+  const people = yield* People;
+  return yield* answerSharing(people, ask.request, identity, item);
 });
 const preview = Effect.fnUntraced(function* (ask: Ask) {
   const { video = "" } = ask.params;
@@ -133,14 +150,17 @@ export const videoApp = (origin: string) =>
         Effect.succeed(new Response(null, { status: 302, headers: { location: "/studio" } })),
       ),
       route("GET", "/studio", (ask) =>
-        Effect.map(signedIn(ask), () => html(page("studio.html"), { "x-frame-options": "SAMEORIGIN" })),
+        Effect.map(signedIn(ask), () =>
+          html(page("studio.html"), { "x-frame-options": "SAMEORIGIN" }),
+        ),
       ),
       route(
         "GET",
         "/connect",
         Effect.fnUntraced(function* (ask) {
           const who = yield* signedIn(ask);
-          return Response.json(yield* (yield* People).connecting(who));
+          const settings = yield* (yield* People).connecting(who);
+          return Response.json(settings);
         }),
       ),
       route(
@@ -149,7 +169,11 @@ export const videoApp = (origin: string) =>
         Effect.fnUntraced(function* (ask) {
           const { identity } = Context.get((yield* callerAtPage(ask)).services, Caller);
           const { kind: mode } = yield* People;
-          return Response.json({ name: identity.person.name, organizations: identity.organizations, mode });
+          return Response.json({
+            name: identity.person.name,
+            organizations: identity.organizations,
+            mode,
+          });
         }),
       ),
       route(["GET", "POST", "DELETE"], "/api/videos/:video/sharing", sharing),

@@ -1,9 +1,10 @@
-import type { TestContext } from "node:test";
 import { readPeople } from "@agent-access/client";
+import { atEnd, listening, must } from "@agent-kit/testing";
 import { type Request as Asked, type Browser, chromium, type Page } from "playwright";
+import type { TestContext } from "vitest";
 import { createClient } from "../../src/client.ts";
 import { createVideo, peopleOf } from "../../src/server.ts";
-import { atEnd, database, listening, must } from "../services.ts";
+import { database } from "../services.ts";
 
 /** Chromium, or the browser at `CHROMIUM`. It closes after the test. */
 export async function openBrowser(t: TestContext): Promise<Browser> {
@@ -12,14 +13,15 @@ export async function openBrowser(t: TestContext): Promise<Browser> {
     // On a Mac it would ask for the keychain of the person who runs the tests.
     args: ["--use-mock-keychain", "--password-store=basic"],
   });
-  t.after(() => browser.close());
+  atEnd(t, () => browser.close());
   return browser;
 }
 
 /** A server for one person on a free port, with a token for an agent of that person. */
 export async function listen(t: TestContext) {
   const OWNER_KEY = crypto.randomUUID();
-  let answer: (request: Request) => Response | Promise<Response> = () => new Response(null, { status: 503 });
+  let answer: (request: Request) => Response | Promise<Response> = () =>
+    new Response(null, { status: 503 });
   const origin = await listening(t, (request) => answer(request));
   const people = readPeople({ OWNER_KEY }, peopleOf(origin));
   const { app, close } = await createVideo({ origin, people, database: await database(t) });

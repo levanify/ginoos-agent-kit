@@ -81,7 +81,9 @@ try {
     const viewer = await connect(["read"]);
     assert.equal((await viewer.read(video.id)).title, video.title);
     await assert.rejects(viewer.create(), { status: 403 });
-    console.log("Agent Access identity, OAuth resource discovery, consent and read-only access passed.");
+    console.log(
+      "Agent Access identity, OAuth resource discovery, consent and read-only access passed.",
+    );
   } finally {
     await close();
   }

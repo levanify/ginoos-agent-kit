@@ -4,10 +4,11 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { MIGRATIONS } from "../src/schema.ts";
 import { migrate, STEPS } from "../src/sqlite.ts";
-import { actor, atEnd, cutOf, database, folder, openStore, sameFile } from "./services.ts";
+import { actor, cutOf, database, folder, openStore, sameFile } from "./services.ts";
 
 /**
  * The first 16 letters of the SHA-256 of each released step. Add one for a new step. If an old one differs,
@@ -17,7 +18,8 @@ const RELEASED = {
   sqlite: ["2213101acc6db0a6"],
   postgres: ["b51d0c0416be9206", "edfb100eed0e28c3", "6b7fdf5cb149626a", "2fe914b19b93d8e9"],
 };
-const fingerprint = (content: string | Uint8Array) => createHash("sha256").update(content).digest("hex");
+const fingerprint = (content: string | Uint8Array) =>
+  createHash("sha256").update(content).digest("hex");
 
 /** What Agent Video 0.2.0 wrote before steps were counted: a dump of a real database, never to be changed. */
 const before = readFileSync(new URL("fixtures/before-steps.sql", import.meta.url), "utf8");
@@ -82,7 +84,11 @@ test("a database from before steps keeps its projects, and retries still find th
   assert.equal((await store.comment(alice, id, 2, 1, "Hold this shot", "comment-1")).id, note?.id);
   assert.equal((await store.notes(alice, id)).length, 1);
   assert.equal((await store.edit(alice, id, 2, (now) => ({ ...now, title: "After" }))).revision, 3);
-  assert.equal(await store.rendered(alice, id, 3), false, "An edit also ends an export that was moved");
+  assert.equal(
+    await store.rendered(alice, id, 3),
+    false,
+    "An edit also ends an export that was moved",
+  );
   await store.close();
 
   assert.equal((await (await take()).read(alice, id)).title, "After", "It is moved once");

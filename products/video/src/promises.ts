@@ -166,10 +166,26 @@ export function createClient(options: Omit<ClientOptions, "token"> & { readonly 
     ...{ read: about(client.read), open: about(client.open), edit: about(client.edit) },
     ...{ cut: about(client.cut), upload: promise(client.upload), media: promise(client.media) },
     ...{ addVoiceover: about(client.addVoiceover), setSubtitles: about(client.setSubtitles) },
-    ...{ subtitles: about(client.subtitles), inspect: about(client.inspect), analyze: about(client.analyze) },
-    ...{ comments: promise(client.comments), comment: about(client.comment), resolve: about(client.resolve) },
-    ...{ history: promise(client.history), revision: about(client.revision), restore: about(client.restore) },
-    ...{ render: about(client.render), startRender: about(client.startRender), status: about(client.status) },
+    ...{
+      subtitles: about(client.subtitles),
+      inspect: about(client.inspect),
+      analyze: about(client.analyze),
+    },
+    ...{
+      comments: promise(client.comments),
+      comment: about(client.comment),
+      resolve: about(client.resolve),
+    },
+    ...{
+      history: promise(client.history),
+      revision: about(client.revision),
+      restore: about(client.restore),
+    },
+    ...{
+      render: about(client.render),
+      startRender: about(client.startRender),
+      status: about(client.status),
+    },
     ...{ frame: about(client.frame), download, source: about(client.source) },
   } satisfies { [Name in keyof Client]: Promised<Client[Name]> };
 }

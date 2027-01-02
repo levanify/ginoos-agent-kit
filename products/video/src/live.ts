@@ -3,7 +3,7 @@ import { Files } from "@agent-kit/database/effect";
 import { Logs } from "@agent-kit/product/effect";
 import { Layer } from "effect";
 import { Address } from "./address.ts";
-import { Renderer } from "./film.ts";
+import { Renderer, rendererLayer } from "./film.ts";
 import { findChromium } from "./settings.ts";
 import { type StoreOptions, storage } from "./storage.ts";
 import { Encoder } from "./worker.ts";
@@ -12,7 +12,7 @@ export interface LiveOptions extends StoreOptions {
   readonly origin: string;
 }
 
-export const ownRenderer = Layer.provide(Renderer.layer, Layer.effectDiscard(findChromium));
+export const ownRenderer = Layer.provide(rendererLayer, Layer.effectDiscard(findChromium));
 /** `renderer` makes the films. */
 export const live = <E>({ origin, ...options }: LiveOptions, renderer: Layer.Layer<Renderer, E>) =>
   // `sweeping` removes what an upload that nobody saved, or an edit, left behind in a bucket.

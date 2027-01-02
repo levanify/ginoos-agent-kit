@@ -1,10 +1,10 @@
 /** Edits that delete a thing of a base by its name. */
-import type { Dashboard, Form, Workflow } from '../model.ts'
-import { isRefusal } from '../refusal.ts'
-import { find } from '../values.ts'
-import { edit, key } from './edit.ts'
+import type { Dashboard, Form, Workflow } from "../model.ts";
+import { isRefusal } from "../refusal.ts";
+import { find } from "../values.ts";
+import { edit, key } from "./edit.ts";
 
-export const deleting = (thing: 'form' | 'dashboard' | 'workflow') =>
+export const deleting = (thing: "form" | "dashboard" | "workflow") =>
   edit(
     {
       name: `delete${thing[0]?.toUpperCase()}${thing.slice(1)}`,
@@ -17,9 +17,9 @@ export const deleting = (thing: 'form' | 'dashboard' | 'workflow') =>
         thing,
         puts.base[`${thing}s`] as Readonly<Record<string, Form | Dashboard | Workflow>>,
         String(input[thing]),
-      )
-      if (isRefusal(found)) return found
-      puts.set(`${thing}s/${found.id}`, null)
-      return undefined
+      );
+      if (isRefusal(found)) return found;
+      puts.set(`${thing}s/${found.id}`, null);
+      return undefined;
     },
-  )
+  );

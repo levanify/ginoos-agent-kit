@@ -88,6 +88,16 @@ export const OLD: SqliteSource = {
     db.function("folded", { deterministic: true }, (text) => folded(String(text)));
     db.exec(VIEWS);
   },
-  tables: ["projects", "shares", "versions", "assets", "notes", "receipts", "jobs", "events", "files"],
+  tables: [
+    "projects",
+    "shares",
+    "versions",
+    "assets",
+    "notes",
+    "receipts",
+    "jobs",
+    "events",
+    "files",
+  ],
   leave: ["old_projects", "old_assets", "old_notes", "old_jobs"],
 };

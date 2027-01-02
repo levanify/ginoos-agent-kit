@@ -6,7 +6,15 @@ import { draw, showDialog } from "./draw.ts";
 import { addOnce } from "./keep.ts";
 import { sendMedia } from "./media.ts";
 import * as player from "./player.ts";
-import { type Ask, type Command, duration, empty, isUnsaved, type Message, type Tab } from "./state.ts";
+import {
+  type Ask,
+  type Command,
+  duration,
+  empty,
+  isUnsaved,
+  type Message,
+  type Tab,
+} from "./state.ts";
 import { cursor } from "./timeline.ts";
 import { update } from "./update.ts";
 
@@ -70,7 +78,11 @@ async function perform(command: Command): Promise<void> {
     }
     case "comments": {
       const { video } = command;
-      return tell({ is: "comments", video, comments: (await api.read(video, "/comments")).comments });
+      return tell({
+        is: "comments",
+        video,
+        comments: (await api.read(video, "/comments")).comments,
+      });
     }
     case "status": {
       const { video } = command;
@@ -80,7 +92,9 @@ async function perform(command: Command): Promise<void> {
     }
     case "create": {
       const organization = select("organization").value;
-      const made = await addOnce(organization, command.body, (body) => api.createVideo(body, organization));
+      const made = await addOnce(organization, command.body, (body) =>
+        api.createVideo(body, organization),
+      );
       return tell({ is: "created", video: made.id });
     }
     case "comment": {
@@ -114,7 +128,9 @@ async function perform(command: Command): Promise<void> {
     case "address":
       return history.replaceState(null, "", "#" + command.project.id);
     case "player":
-      return model.opened ? player.load(model.opened.project, () => model.playhead, say) : undefined;
+      return model.opened
+        ? player.load(model.opened.project, () => model.playhead, say)
+        : undefined;
     case "seek":
       return player.seek(command.time);
     case "toggle":
@@ -134,7 +150,13 @@ const SAMPLE = {
   title: "Orbit studies",
   scenes: [
     { shape: "knot", color: "#ac93ff", background: "#110d25", seconds: 4, turns: 0.5 },
-    { shape: "icosahedron", color: "#62e4c5", background: "#092421", seconds: 3, transition: "zoom" },
+    {
+      shape: "icosahedron",
+      color: "#62e4c5",
+      background: "#092421",
+      seconds: 3,
+      transition: "zoom",
+    },
     { text: "Forms in motion", background: "#2a2050", seconds: 3, transition: "fade" },
   ],
   overlays: [{ text: "01   /   Orbital study", start: 0, seconds: 3.7, size: 36 }],
@@ -162,13 +184,18 @@ onClick({
   duplicate: () => ask({ is: "duplicate" }),
   remove: () => ask({ is: "remove" }),
   addText: () =>
-    ask({ is: "add", track: "scenes", clip: { text: "New title", seconds: 3, background: "#302659" } }),
+    ask({
+      is: "add",
+      track: "scenes",
+      clip: { text: "New title", seconds: 3, background: "#302659" },
+    }),
   addShape: () =>
     ask({
       ...{ is: "add", track: "scenes" },
       clip: { shape: "knot", seconds: 4, color: "#a899ff", background: "#13122a" },
     }),
-  addOverlay: () => ask({ is: "add", track: "overlays", clip: { text: "New caption", seconds: 2 } }),
+  addOverlay: () =>
+    ask({ is: "add", track: "overlays", clip: { text: "New caption", seconds: 2 } }),
   addCue: () => ask({ is: "add", track: "subtitles", clip: { text: "New subtitle", seconds: 2 } }),
 });
 const isTab = (name: string | undefined): name is Tab =>
@@ -228,7 +255,8 @@ $("ruler").onpointermove = (event) => {
   if (event.buttons) seekTo(event);
 };
 addEventListener("keydown", (event) => {
-  const isTyping = event.target instanceof Element && event.target.matches("input,select,textarea,button");
+  const isTyping =
+    event.target instanceof Element && event.target.matches("input,select,textarea,button");
   if (!model.opened || isTyping || event.metaKey || event.ctrlKey || dialog("create").open) return;
   if (event.key === " ") {
     event.preventDefault();
@@ -248,7 +276,11 @@ async function look() {
   try {
     await tell({ is: "tick" });
   } catch (error) {
-    await tell({ is: "checked", video, problem: { text: reason(error), status: api.statusOf(error) } });
+    await tell({
+      is: "checked",
+      video,
+      problem: { text: reason(error), status: api.statusOf(error) },
+    });
   }
 }
 setInterval(() => void look(), 3000);

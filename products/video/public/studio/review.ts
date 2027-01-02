@@ -13,7 +13,8 @@ export function drawNotes(model: Model, tell: Tell) {
         node("p", body),
         button(timecode(at), () => tell({ is: "sought", time: at })),
       );
-      const resolve = () => tell({ is: "ask", ask: { is: "resolve", comment, resolved: !resolved } });
+      const resolve = () =>
+        tell({ is: "ask", ask: { is: "resolve", comment, resolved: !resolved } });
       if (mayEdit(model)) el.append(button(resolved ? "Reopen" : "Resolve", resolve));
       return el;
     }),
@@ -24,9 +25,13 @@ export function drawHistory(model: Model, tell: Tell) {
   $("history").replaceChildren(
     ...model.versions.map(({ revision, author, updated }) => {
       const el = node("div", undefined, "note");
-      el.append(node("b", "r" + revision + " · " + author), node("p", new Date(updated).toLocaleString()));
+      el.append(
+        node("b", "r" + revision + " · " + author),
+        node("p", new Date(updated).toLocaleString()),
+      );
       const restore = () => tell({ is: "ask", ask: { is: "restore", from: revision } });
-      if (mayEdit(model) && revision !== latest) el.append(button("Restore as new revision", restore));
+      if (mayEdit(model) && revision !== latest)
+        el.append(button("Restore as new revision", restore));
       return el;
     }),
   );

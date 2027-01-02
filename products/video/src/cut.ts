@@ -2,10 +2,19 @@
  * What a cut is made of: as clients send it, as the database keeps it, and as answers show it. Read what somebody sent
  * with `reading`, which refuses a setting that nobody knows.
  */
-import { dropping, int, isoDateTime, oneOf, trimmed, uuid, withDefault } from "@agent-kit/product/effect";
+import {
+  dropping,
+  int,
+  isoDateTime,
+  oneOf,
+  trimmed,
+  uuid,
+  withDefault,
+} from "@agent-kit/product/effect";
 import { Schema } from "effect";
 
-const { isGreaterThan, isMaxCodePoints, isMaxLength, isMinCodePoints, isMinLength, isPattern } = Schema;
+const { isGreaterThan, isMaxCodePoints, isMaxLength, isMinCodePoints, isMinLength, isPattern } =
+  Schema;
 const between = (least: number, most: number) =>
   Schema.Finite.check(Schema.isGreaterThanOrEqualTo(least), Schema.isLessThanOrEqualTo(most));
 /** One line of text without control characters. */
@@ -20,7 +29,10 @@ const color = Schema.String.check(isPattern(/^#[0-9a-f]{6}$/i));
 const time = between(0, 3600);
 const seconds = between(0.125, 180);
 const volume = between(0, 1).pipe(withDefault(1));
-const timed = { seconds, transition: Schema.Literals(["cut", "fade", "zoom"]).pipe(withDefault("cut")) };
+const timed = {
+  seconds,
+  transition: Schema.Literals(["cut", "fade", "zoom"]).pipe(withDefault("cut")),
+};
 const backdrop = {
   background: color.pipe(withDefault("#13283b")),
   color: color.pipe(withDefault("#ffffff")),
