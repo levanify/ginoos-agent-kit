@@ -410,7 +410,6 @@
       "holds": "small programs from before the building began"
     }
   ],
-  "old": [],
   "plain": {
     "packages/core/src/define/action-client.ts": "Customers call an action and wait for its promise, also on a page that does not load Effect.",
     "packages/draw/src/fonts/font-book.ts": "A published function that gives a promise for the fonts, also on a page that does not load Effect.",
