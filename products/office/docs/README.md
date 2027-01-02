@@ -28,7 +28,7 @@ An SDK that gives a chat application spreadsheets, slide decks and documents tha
 | [remaining-work.md](remaining-work.md) | What is left to do after the second beta? |
 | [contracts.md](contracts.md) | How do we update without breaking what customers built? |
 | [hosting.md](hosting.md) | How does it run on one computer, as our service, and at a customer? How do people try and buy it? |
-| [factory.md](factory.md) | How do agents turn a bug report into a checked fix, and stop the same mistake coming back? |
+| [factory.md](factory.md) | Which tests run when, and how does a mistake stay away? |
 | [adr/0001](adr/0001-build-our-own-engine.md) | Why build our own engine? |
 
 Research, in [research/](research/):
@@ -85,8 +85,6 @@ Choices we assumed and the owner has not confirmed are in [section 17](implement
 | It is fast enough | `pnpm speed`, on a computer that does nothing else |
 | Many random steps of many people never end in two different files | `node packages/checks/run/long.mjs` names the runs |
 | A release does not break what customers built | `pnpm contract` |
-| A customer can install the packages and follow the guide | `pnpm customer` |
-| A release is ready | `pnpm ready customers --run` |
 
 The folder `experiments/` holds small programs from before the building began. They answered questions about the plan, and are kept as evidence.
 

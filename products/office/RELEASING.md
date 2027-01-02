@@ -14,6 +14,6 @@ The [release checklist](docs/release-checklist.md) has the commands. The owner a
 
 - An image for Intel and AMD processors that somebody has tried.
 - A signature. The tag is annotated and not signed.
-- `pnpm ready customers --run --all`. That is the check for customers who pay, and it has not passed. [status.md](docs/status.md) says what is missing.
+- The review for customers who pay. [status.md](docs/status.md) says what is missing.
 
 If a release is defective, say so in its text on GitHub, and publish the repair under a new number. Never replace a file. Report security problems as [SECURITY.md](SECURITY.md) says.

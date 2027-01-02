@@ -113,7 +113,7 @@ So the server always accepts the previous form as well. That is the rule above, 
 | The server passes the [official MCP tests](https://github.com/modelcontextprotocol/conformance) for every protocol version we serve | Designed |
 | If a name or description changed, agents do 20 fixed tasks with the old and the new one, and must not do worse | Designed |
 
-The saved contracts are on [the protected list](factory.md#what-an-agent-may-do-alone). **A new edit or input is announced one release after the server can do it.** And once something has been announced, it stays: an update that goes back must not take it away again. So the list of what has been announced is kept outside the program, in the database and [beside its backups](hosting.md#stage-2-our-hosted-service). Three rules make that work:
+Only the owner changes a saved contract. **A new edit or input is announced one release after the server can do it.** And once something has been announced, it stays: an update that goes back must not take it away again. So the list of what has been announced is kept outside the program, in the database and [beside its backups](hosting.md#stage-2-our-hosted-service). Three rules make that work:
 
 1. The release before can already read, carry out, show and undo it. It only does not say so.
 2. A server never announces less than that list, also after it went back.

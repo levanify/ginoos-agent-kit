@@ -415,7 +415,7 @@ The first beta. It is for Sheets, Documents and Decks. Boards, Contact tables, P
 - Decks: saving a deck as an MP4 film in the browser.
 - Office files with a password: a person can upload them and download locked copies. An agent never handles the password.
 - 43 more edits are announced to agents and apps: 13 for spreadsheets, 11 for documents and 19 for decks. The descriptions now list them.
-- Expanded editing, inspection, SDK, HTTP and MCP coverage across the six workstreams. The [verification ledger](docs/coverage/verification.md) records which parts still need evidence.
+- Expanded editing, inspection, SDK, HTTP and MCP coverage across the six workstreams.
 - Regression checks for imported slide drawing IDs, test discovery, retained first failures and verification of prior specifications.
 
 - Initial public source for the spreadsheet, slide deck and document editors, React workspace, server and agent integrations.
