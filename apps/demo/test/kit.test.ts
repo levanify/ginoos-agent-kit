@@ -222,7 +222,9 @@ test("the guide downloads this version, and both programs of it have one number"
   assert.equal(version, manifest.version);
   const guide = readFileSync(join(root, "SETUP.md"), "utf8");
   const file = `${name.slice(1).replace("/", "-")}-${version}.tgz`;
-  assert.ok(guide.includes(`/levanify/miso-agent-stack/releases/download/demo-v${version}/${file} `));
+  assert.ok(
+    guide.includes(`/levanify/miso-agent-stack/releases/download/demo-v${version}/${file} `),
+  );
 });
 
 test("the setup program installs with the pnpm of this repository", () => {
