@@ -140,9 +140,7 @@ const known: Losing = {
 // Each has a server and a database of its own, and mostly waits.
 describe("what goes wrong one day", { concurrent: true }, () => {
   for (const { name, options, run } of failureTests(tried)) test(name, options, run);
-  const [refuse] = failureTests({ ...tried, losing: known }).filter(
-    ({ name }) => name === FAILURES.refuse,
-  );
-  assert(refuse);
-  test(`${refuse.name}, and CRM has heard of it`, refuse.options, refuse.run);
+  // CI runs the list in parts, and this one is in only one of them.
+  for (const { name, options, run } of failureTests({ ...tried, losing: known }))
+    if (name === FAILURES.refuse) test(`${name}, and CRM has heard of it`, options, run);
 });

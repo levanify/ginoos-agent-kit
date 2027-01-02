@@ -7,178 +7,194 @@ import {
   type Role,
   type Viewport,
   viewport,
-} from '@agent-whiteboard/engine'
-import { type KeyboardEvent, type ReactNode, useState } from 'react'
-import type { Herald } from '../controls/herald.ts'
-import { watchSize } from '../controls/hooks/frames.ts'
-import { usableIn } from '../controls/hooks/keep-focus.ts'
-import { useModel } from '../controls/hooks/use-model.ts'
-import { IconPress, Press } from '../controls/press.tsx'
-import { Spoken } from '../controls/spoken.tsx'
-import { phrase } from '../language/phrase.ts'
-import type { Together } from '../together.ts'
-import { nothing } from './chosen.ts'
-import { ConnectorLayer } from './connectors.tsx'
-import { watchSwipe } from './fingers.ts'
-import { FrameFace } from './frame-face.tsx'
-import type { WorldFrame } from './frame-properties.tsx'
-import { groundKind, groundStyle } from './ground.ts'
-import { isTyping } from './keys.ts'
-import { MindMaps } from './mind-map.tsx'
-import { paperUnder } from './on-canvas.ts'
-import { Others } from './others.tsx'
-import { begin, deckOf, nextPlace, placeIn, update, type Way } from './presenter-model.ts'
-import { before, isNear, type Move, slideSight } from './sight.ts'
-import type { Telling } from './telling.ts'
-import { onSlide } from './tree.ts'
-import { spotOf, World } from './world.tsx'
+} from "@agent-whiteboard/engine";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
+import type { Herald } from "../controls/herald.ts";
+import { watchSize } from "../controls/hooks/frames.ts";
+import { usableIn } from "../controls/hooks/keep-focus.ts";
+import { useModel } from "../controls/hooks/use-model.ts";
+import { IconPress, Press } from "../controls/press.tsx";
+import { Spoken } from "../controls/spoken.tsx";
+import { phrase } from "../language/phrase.ts";
+import type { Together } from "../together.ts";
+import { nothing } from "./chosen.ts";
+import { ConnectorLayer } from "./connectors.tsx";
+import { watchSwipe } from "./fingers.ts";
+import { FrameFace } from "./frame-face.tsx";
+import type { WorldFrame } from "./frame-properties.tsx";
+import { groundKind, groundStyle } from "./ground.ts";
+import { isTyping } from "./keys.ts";
+import { MindMaps } from "./mind-map.tsx";
+import { paperUnder } from "./on-canvas.ts";
+import { Others } from "./others.tsx";
+import { begin, deckOf, nextPlace, placeIn, update, type Way } from "./presenter-model.ts";
+import { before, isNear, type Move, slideSight } from "./sight.ts";
+import type { Telling } from "./telling.ts";
+import { onSlide } from "./tree.ts";
+import { spotOf, World } from "./world.tsx";
 
 interface Input extends Board {
-  readonly together: Together | undefined
-  readonly role: Role
-  readonly issue: (message: string | undefined) => void
-  readonly voice: Herald
-  readonly background: BoardReader['background']
-  readonly end: () => void
+  readonly together: Together | undefined;
+  readonly role: Role;
+  readonly issue: (message: string | undefined) => void;
+  readonly voice: Herald;
+  readonly background: BoardReader["background"];
+  readonly end: () => void;
 }
 interface Board {
-  readonly tell: Telling
-  readonly frames: readonly WorldFrame[]
-  readonly edges: readonly Connector[]
-  readonly fonts: FontBook
-  readonly faces: number
+  readonly tell: Telling;
+  readonly frames: readonly WorldFrame[];
+  readonly edges: readonly Connector[];
+  readonly fonts: FontBook;
+  readonly faces: number;
 }
 const nobody = (): void => undefined,
   never = (): boolean => false,
-  free: ReadonlySet<string> = new Set()
-const isStill = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
-const timing = { duration: 550, easing: 'cubic-bezier(0.4, 0, 0.1, 1)' }
+  free: ReadonlySet<string> = new Set();
+const isStill = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const timing = { duration: 550, easing: "cubic-bezier(0.4, 0, 0.1, 1)" };
 /** Full screen, or the whole window where the browser does not allow that. */
 const takeScreen = (end: () => void) => (stage: HTMLDivElement | null) => {
-  if (stage === null) return undefined
+  if (stage === null) return undefined;
   const page = stage.ownerDocument,
-    before = page.activeElement
+    before = page.activeElement;
   const change = () => {
-    if (page.fullscreenElement === null) end()
-  }
-  stage.focus()
-  page.addEventListener('fullscreenchange', change)
-  void stage.requestFullscreen?.().catch(nobody)
+    if (page.fullscreenElement === null) end();
+  };
+  stage.focus();
+  page.addEventListener("fullscreenchange", change);
+  void stage.requestFullscreen?.().catch(nobody);
   return () => {
-    page.removeEventListener('fullscreenchange', change)
-    if (page.fullscreenElement === stage) void page.exitFullscreen().catch(nobody)
-    if (before instanceof HTMLElement) before.focus({ preventScroll: true })
-  }
-}
+    page.removeEventListener("fullscreenchange", change);
+    if (page.fullscreenElement === stage) void page.exitFullscreen().catch(nobody);
+    if (before instanceof HTMLElement) before.focus({ preventScroll: true });
+  };
+};
 
 /**
  * The slides one after another, drawn from the board itself, so changes by others show at once. Whoever follows the
  * person who presents sees each slide on their own board.
  */
 export function Presenter(props: Input): ReactNode {
-  const { frames, edges, fonts, faces, together, role, issue, tell, voice, background, end } = props
+  const { frames, edges, fonts, faces, together, role, issue, tell, voice, background, end } =
+    props;
   const [{ place, move, size, notes }, change] = useModel(
     () => begin({ width: innerWidth, height: innerHeight }),
     update,
-  )
+  );
   const [take] = useState(() => takeScreen(end)),
-    [swipe] = useState(watchSwipe)
+    [swipe] = useState(watchSwipe);
   const [measure] = useState(() => (box: HTMLDivElement | null) => {
-    if (box === null) return undefined
-    const read = () => change({ _tag: 'Measured', size: { width: box.clientWidth, height: box.clientHeight } })
-    read()
-    return watchSize(box, read)
-  })
+    if (box === null) return undefined;
+    const read = () =>
+      change({ _tag: "Measured", size: { width: box.clientWidth, height: box.clientHeight } });
+    read();
+    return watchSize(box, read);
+  });
   const deck = deckOf(frames),
-    byId = new Map<string, WorldFrame>(frames.map((frame) => [frame.id, frame]))
+    byId = new Map<string, WorldFrame>(frames.map((frame) => [frame.id, frame]));
   const { slides } = deck,
-    { at, shown } = placeIn(deck, place)
-  const slide = byId.get(slides[at]?.id ?? '')
-  const view = slide === undefined ? undefined : viewport({ ...slideSight(extentOf(slide), size), ...size }),
+    { at, shown } = placeIn(deck, place);
+  const slide = byId.get(slides[at]?.id ?? "");
+  const view =
+      slide === undefined ? undefined : viewport({ ...slideSight(extentOf(slide), size), ...size }),
     late = new Set<string>(slides[at]?.parts.slice(shown)),
-    omitted = new Set<string>()
+    omitted = new Set<string>();
   for (const frame of frames)
-    if (frame.hidden === true || late.has(frame.id) || (frame.parent !== null && omitted.has(frame.parent)))
-      omitted.add(frame.id)
+    if (
+      frame.hidden === true ||
+      late.has(frame.id) ||
+      (frame.parent !== null && omitted.has(frame.parent))
+    )
+      omitted.add(frame.id);
   const go = (way: Way): void => {
-    for (const command of change({ _tag: 'Went', way, deck })) {
-      const part = byId.get(command.id)
-      if (command._tag === 'SaySlide') {
-        const { at, slides, id } = command
-        voice.say(phrase('Slide {at} of {slides}: {called}', { at: at + 1, slides, called: tell.called(id) }), 'slide')
-      } else if (part !== undefined) voice.say(tell.frame(part).name)
+    for (const command of change({ _tag: "Went", way, deck })) {
+      const part = byId.get(command.id);
+      if (command._tag === "SaySlide") {
+        const { at, slides, id } = command;
+        voice.say(
+          phrase("Slide {at} of {slides}: {called}", {
+            at: at + 1,
+            slides,
+            called: tell.called(id),
+          }),
+          "slide",
+        );
+      } else if (part !== undefined) voice.say(tell.frame(part).name);
     }
-  }
+  };
   const press = (event: KeyboardEvent): void => {
-    event.stopPropagation()
-    if (event.key === 'Tab') {
+    event.stopPropagation();
+    if (event.key === "Tab") {
       // The rest of the page is covered, so the focus goes round in here.
       const items = usableIn(event.currentTarget),
-        edge = event.shiftKey ? items[0] : items.at(-1)
-      if (event.target !== edge && !(event.shiftKey && event.target === event.currentTarget)) return
-      event.preventDefault()
-      ;(event.shiftKey ? items.at(-1) : items[0])?.focus()
-      return
+        edge = event.shiftKey ? items[0] : items.at(-1);
+      if (event.target !== edge && !(event.shiftKey && event.target === event.currentTarget))
+        return;
+      event.preventDefault();
+      (event.shiftKey ? items.at(-1) : items[0])?.focus();
+      return;
     }
-    if (isTyping(event.target)) return
-    if (event.ctrlKey || event.metaKey || event.altKey) return
-    const isButton = event.target instanceof HTMLButtonElement
+    if (isTyping(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const isButton = event.target instanceof HTMLButtonElement;
     switch (event.key) {
-      case 'Enter':
-      case ' ':
-        if (isButton) return
-        go('on')
-        break
-      case 'ArrowRight':
-      case 'ArrowDown':
-      case 'PageDown':
-        go('on')
-        break
-      case 'ArrowLeft':
-      case 'ArrowUp':
-      case 'PageUp':
-      case 'Backspace':
-        go('back')
-        break
-      case 'Home':
-        go('first')
-        break
-      case 'End':
-        go('last')
-        break
-      case 'n':
-      case 'N':
-        change({ _tag: 'NotesTurned' })
-        break
-      case 'Escape':
-        end()
-        break
+      case "Enter":
+      case " ":
+        if (isButton) return;
+        go("on");
+        break;
+      case "ArrowRight":
+      case "ArrowDown":
+      case "PageDown":
+        go("on");
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+      case "PageUp":
+      case "Backspace":
+        go("back");
+        break;
+      case "Home":
+        go("first");
+        break;
+      case "End":
+        go("last");
+        break;
+      case "n":
+      case "N":
+        change({ _tag: "NotesTurned" });
+        break;
+      case "Escape":
+        end();
+        break;
       default:
-        return
+        return;
     }
-    event.preventDefault()
-  }
+    event.preventDefault();
+  };
   return (
     <div
       ref={take}
       className="ao ao-stage"
       role="dialog"
       aria-modal="true"
-      aria-label={phrase('Presentation')}
+      aria-label={phrase("Presentation")}
       tabIndex={-1}
       onKeyDown={press}
       onPointerDown={swipe.down}
       onPointerCancel={swipe.cancel}
       onPointerUp={(event) => {
-        const way = swipe.up(event)
-        if (way !== undefined) go(way)
+        const way = swipe.up(event);
+        if (way !== undefined) go(way);
       }}
       onClick={(event) => {
         const isTool =
-          (event.target as Element).closest(
-            '.ao-stage-bar, .ao-stage-notes, .ao-others-bar, .ao-board-top, .ao-vote-mark',
-          ) !== null
-        if (!isTool) go('on')
+          event.target instanceof Element &&
+          event.target.closest(
+            ".ao-stage-bar, .ao-stage-notes, .ao-others-bar, .ao-board-top, .ao-vote-mark",
+          ) !== null;
+        if (!isTool) go("on");
       }}
     >
       <div
@@ -207,14 +223,14 @@ export function Presenter(props: Input): ReactNode {
       {slide === undefined ? null : (
         <section
           className="ao-unseen"
-          aria-label={phrase('Slide {at} of {slides}', { at: at + 1, slides: slides.length })}
+          aria-label={phrase("Slide {at} of {slides}", { at: at + 1, slides: slides.length })}
         >
           <h2>{tell.called(slide.id)}</h2>
           <ul>
             {onSlide(slide, frames).map((frame) => {
-              if (omitted.has(frame.id)) return null
-              const { name, about } = tell.frame(frame)
-              return <li key={frame.id}>{about === '' ? name : `${name}: ${about}`}</li>
+              if (omitted.has(frame.id)) return null;
+              const { name, about } = tell.frame(frame);
+              return <li key={frame.id}>{about === "" ? name : `${name}: ${about}`}</li>;
             })}
           </ul>
         </section>
@@ -235,11 +251,12 @@ export function Presenter(props: Input): ReactNode {
         />
       )}
       {slide === undefined ? (
-        <p className="ao-stage-empty">{phrase('There is nothing to present on this board yet.')}</p>
+        <p className="ao-stage-empty">{phrase("There is nothing to present on this board yet.")}</p>
       ) : null}
       {notes ? (
-        <section className="ao-stage-notes" aria-label={phrase('Speaker notes')}>
-          {slide?.speakerNotes ?? phrase('This slide has no notes. Write them in the outline, under Slides.')}
+        <section className="ao-stage-notes" aria-label={phrase("Speaker notes")}>
+          {slide?.speakerNotes ??
+            phrase("This slide has no notes. Write them in the outline, under Slides.")}
         </section>
       ) : null}
       <div
@@ -249,54 +266,71 @@ export function Presenter(props: Input): ReactNode {
       >
         <IconPress
           icon="left"
-          says={phrase('Back')}
-          off={nextPlace(deck, place, 'back') === undefined}
-          onPress={() => go('back')}
+          says={phrase("Back")}
+          off={nextPlace(deck, place, "back") === undefined}
+          onPress={() => go("back")}
         />
-        <output aria-live="off">{slides.length === 0 ? '0 / 0' : `${at + 1} / ${slides.length}`}</output>
+        <output aria-live="off">
+          {slides.length === 0 ? "0 / 0" : `${at + 1} / ${slides.length}`}
+        </output>
         <IconPress
           icon="right"
-          says={phrase('Next')}
-          off={nextPlace(deck, place, 'on') === undefined}
-          onPress={() => go('on')}
+          says={phrase("Next")}
+          off={nextPlace(deck, place, "on") === undefined}
+          onPress={() => go("on")}
         />
-        <Press says={phrase('Notes@speaker')} on={notes} onPress={() => change({ _tag: 'NotesTurned' })} />
-        <Press says={phrase('End')} onPress={end} />
+        <Press
+          says={phrase("Notes@speaker")}
+          on={notes}
+          onPress={() => change({ _tag: "NotesTurned" })}
+        />
+        <Press says={phrase("End")} onPress={end} />
       </div>
     </div>
-  )
+  );
 }
 
 interface Shown extends Board {
-  readonly slide: WorldFrame
+  readonly slide: WorldFrame;
   /** What is hidden, and the parts that have not appeared yet. */
-  readonly omitted: ReadonlySet<string>
-  readonly view: Viewport
-  readonly move: Move | undefined
+  readonly omitted: ReadonlySet<string>;
+  readonly view: Viewport;
+  readonly move: Move | undefined;
 }
 /** The reactions on a slide are shown and cannot be changed there. */
-const looking = { me: undefined, react: undefined }
-function Slide({ slide, omitted, view, move, frames, edges, fonts, faces, tell }: Shown): ReactNode {
+const looking = { me: undefined, react: undefined };
+function Slide({
+  slide,
+  omitted,
+  view,
+  move,
+  frames,
+  edges,
+  fonts,
+  faces,
+  tell,
+}: Shown): ReactNode {
   const animate = (layer: HTMLDivElement | null) => {
-    if (layer === null || move === undefined || isStill()) return undefined
-    const from = `translate(${move.x}px, ${move.y}px) scale(${move.scale})`
-    const moving = layer.animate([{ transform: from }, { transform: 'none' }], timing)
-    return () => moving.cancel()
-  }
+    if (layer === null || move === undefined || isStill()) return undefined;
+    const from = `translate(${move.x}px, ${move.y}px) scale(${move.scale})`;
+    const moving = layer.animate([{ transform: from }, { transform: "none" }], timing);
+    return () => moving.cancel();
+  };
   const reveal = (cover: HTMLDivElement | null) => {
-    if (cover === null || move === undefined || isStill()) return undefined
-    const fading = cover.animate([{ opacity: 0.4 }, { opacity: 1 }], timing)
-    return () => fading.cancel()
-  }
+    if (cover === null || move === undefined || isStill()) return undefined;
+    const fading = cover.animate([{ opacity: 0.4 }, { opacity: 1 }], timing);
+    return () => fading.cancel();
+  };
   const { zoom } = view.camera,
     // During a move, more of the board passes by than the slide.
-    screens = [view.region, ...(move === undefined ? [] : [before(view.region, zoom, move)])]
+    screens = [view.region, ...(move === undefined ? [] : [before(view.region, zoom, move)])];
   const seen = frames.filter(
-    ({ id, paint }) => !omitted.has(id) && paint != null && screens.some((screen) => isNear(paint, screen)),
-  )
+    ({ id, paint }) =>
+      !omitted.has(id) && paint != null && screens.some((screen) => isNear(paint, screen)),
+  );
   const isOnPaper = paperUnder(frames),
     box = extentOf(slide),
-    corner = view.project({ space: 'world', x: box.x, y: box.y })
+    corner = view.project({ space: "world", x: box.x, y: box.y });
   return (
     <div ref={animate} className="ao-stage-layer">
       <World viewport={view}>
@@ -346,9 +380,14 @@ function Slide({ slide, omitted, view, move, frames, edges, fonts, faces, tell }
         <div
           ref={reveal}
           className="ao-stage-cover"
-          style={{ left: corner.x, top: corner.y, width: box.width * zoom, height: box.height * zoom }}
+          style={{
+            left: corner.x,
+            top: corner.y,
+            width: box.width * zoom,
+            height: box.height * zoom,
+          }}
         />
       )}
     </div>
-  )
+  );
 }

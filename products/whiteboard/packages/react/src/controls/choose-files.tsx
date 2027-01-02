@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react'
-import { askBeside } from './hooks/ask-beside.ts'
+import type { ReactNode } from "react";
+import { askBeside } from "./hooks/ask-beside.ts";
 
 export interface FileWish {
-  readonly says: string
-  readonly accept: string
-  readonly onFiles: (files: readonly File[]) => void
-  readonly off?: boolean | undefined
-  readonly many?: boolean | undefined
-  readonly camera?: boolean | undefined
+  readonly says: string;
+  readonly accept: string;
+  readonly onFiles: (files: readonly File[]) => void;
+  readonly off?: boolean | undefined;
+  readonly many?: boolean | undefined;
+  readonly camera?: boolean | undefined;
 }
 
 export function FileField({ says, accept, onFiles, off, many, camera }: FileWish): ReactNode {
@@ -19,23 +19,27 @@ export function FileField({ says, accept, onFiles, off, many, camera }: FileWish
       accept={accept}
       multiple={many}
       disabled={off}
-      capture={camera === true ? 'environment' : undefined}
+      capture={camera === true ? "environment" : undefined}
       onChange={(event) => {
-        const files = [...(event.currentTarget.files ?? [])]
-        event.currentTarget.value = ''
-        if (files.length > 0) onFiles(files)
+        const files = [...(event.currentTarget.files ?? [])];
+        event.currentTarget.value = "";
+        if (files.length > 0) onFiles(files);
       }}
     />
-  )
+  );
 }
 /** Asks for files without a field on the page. */
-export function askForFiles({ accept, many, onFiles }: Pick<FileWish, 'accept' | 'many' | 'onFiles'>): void {
-  const field = document.createElement('input')
-  field.type = 'file'
-  field.accept = accept
-  field.multiple = many === true
-  field.onchange = () => onFiles([...(field.files ?? [])])
-  field.click()
+export function askForFiles({
+  accept,
+  many,
+  onFiles,
+}: Pick<FileWish, "accept" | "many" | "onFiles">): void {
+  const field = document.createElement("input");
+  field.type = "file";
+  field.accept = accept;
+  field.multiple = many === true;
+  field.onchange = () => onFiles([...(field.files ?? [])]);
+  field.click();
 }
 export function ChooseFiles({
   shown,
@@ -49,7 +53,7 @@ export function ChooseFiles({
         className="ao-press"
         disabled={wish.off}
         onClick={(event) => {
-          askBeside(event.currentTarget)
+          askBeside(event.currentTarget);
         }}
       >
         {shown ?? wish.says}
@@ -57,5 +61,5 @@ export function ChooseFiles({
       <FileField {...wish} />
       {chosen === undefined ? null : <span className="ao-chosen-file">{chosen}</span>}
     </span>
-  )
+  );
 }

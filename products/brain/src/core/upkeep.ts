@@ -1,6 +1,6 @@
-/** Upkeep in the background: brains with something new are tended to, one at a time. Their files are read beside that, one brain at a time too. */
+/** Upkeep in the background: brains with something new are tended to, a few at a time. Their files are read beside that, one brain at a time. */
 import { Database, repeating } from "@agent-kit/database/effect";
-import { Cause, Effect, FiberHandle, Scope } from "effect";
+import { Cause, type Duration, Effect, FiberMap, Scope, Semaphore } from "effect";
 import { systemCaller } from "./access.js";
 import { brainFor, type Models } from "./brain.js";
 import { unembedded } from "./embed.js";
@@ -10,6 +10,10 @@ const EVERY = "30 seconds";
 /** Feeding comes in bursts. Waiting for a pause lets small sources share one call. */
 const QUIET_SECONDS = 45;
 const LONGEST_MINUTES = 10;
+/** So that a model which is silent about one brain does not hold up the others. */
+const TENDED_AT_ONCE = 4;
+/** A file is held in memory while it is read. */
+const READ_AT_ONCE = 1;
 /** For one brain in one round. A parser may need an hour for a file. */
 const LONGEST = "2 hours";
 
@@ -70,43 +74,45 @@ const saying = <E, R>(
     Effect.ignoreCause({ log: "Debug" }),
   );
 
-/** One brain after the other, in the order in which they came. More can come while it works, each once. */
+/** So many brains at once, in the order in which they came. More can come while it works, each once. */
 const line = Effect.fnUntraced(function* <E, R>(
+  atOnce: number,
   work: (one: Due) => Effect.Effect<void, E, R>,
   log: Log,
 ) {
-  const waiting = new Map<string, Due>();
-  const working = yield* FiberHandle.make();
-  const all = Effect.gen(function* () {
-    for (const [id, one] of waiting) {
-      // Whatever never answers holds up the others for only so long. What was saved until then stays, and the next round goes on from there.
-      yield* saying(
+  const working = yield* FiberMap.make<string>();
+  const places = yield* Semaphore.make(atOnce);
+  const workOn = (one: Due) =>
+    places.withPermit(
+      // Whatever never answers holds its place for only so long. What was saved until then stays, and the next round goes on from there.
+      saying(
         atMost(LONGEST, work(one), () =>
-          log(`${id}: it took longer than ${LONGEST}, and goes on in the next round`),
+          log(`${one.id}: it took longer than ${LONGEST}, and goes on in the next round`),
         ),
-        (why) => log(`${id}: ${why}`),
-      );
-      waiting.delete(id);
-    }
-  });
-  return (more: readonly Due[]) => {
-    for (const one of more) if (!waiting.has(one.id)) waiting.set(one.id, one);
-    return FiberHandle.run(working, all, { onlyIfMissing: true });
-  };
+        (why) => log(`${one.id}: ${why}`),
+      ),
+    );
+  return (more: readonly Due[]) =>
+    Effect.forEach(
+      more,
+      (one) => FiberMap.run(working, one.id, workOn(one), { onlyIfMissing: true }),
+      { concurrency: 1, discard: true },
+    );
 });
 
 /** Goes on until it is interrupted. That also ends what a model is asked at that moment: hosts kill what does not stop soon. */
 export const upkeep = Effect.fn("worker.upkeep")(function* (
   models: Models,
   log: Log = Effect.logInfo,
+  every: Duration.Input = EVERY,
 ) {
   if (!models.organiser && !models.labeller && !models.embedder && !models.parser && !models.files)
     return;
   const rounds = Effect.gen(function* () {
     // A file store or a parser that is slow or silent holds up files, and nothing else.
     const [files, others] = [
-      yield* line((one) => readFiles(models, one, log), log),
-      yield* line((one) => tendOne(models, one, log), log),
+      yield* line(READ_AT_ONCE, (one) => readFiles(models, one, log), log),
+      yield* line(TENDED_AT_ONCE, (one) => tendOne(models, one, log), log),
     ];
     const look = Effect.gen(function* () {
       const waiting = yield* due({
@@ -119,7 +125,7 @@ export const upkeep = Effect.fn("worker.upkeep")(function* (
     });
     yield* repeating(
       "Looking for brains with something new",
-      { every: EVERY, longest: "1 minute" },
+      { every, longest: "1 minute" },
       saying(look, log),
     );
     // `repeating` does not keep a program alive, and some programs do nothing else.

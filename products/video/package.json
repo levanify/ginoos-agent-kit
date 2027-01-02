@@ -52,6 +52,7 @@
     "lint": "effect-tsgo oxlint --type-aware --type-check",
     "fix": "oxfmt",
     "test": "vitest run --project unit",
+    "test:failures": "vitest run --project failures",
     "test:browser": "vitest run --project browser",
     "test:nightly": "RUNS=50 vitest run --project unit --project night",
     "test:postgres": "pnpm test",
@@ -71,6 +72,12 @@
       ]
     },
     "test:postgres": {
+      "needs": [
+        "ffmpeg"
+      ]
+    },
+    "test:failures": {
+      "shards": 2,
       "needs": [
         "ffmpeg"
       ]
@@ -104,7 +111,6 @@
   },
   "devDependencies": {
     "@agent-kit/testing": "workspace:*",
-    "@effect/vitest": "4.2.3",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "26.6.12",
     "fast-check": "^5.0.1",

@@ -23,11 +23,12 @@ it("each table has few places that write to it", () => {
   for (const { file, text } of code("src/")) {
     if (file === "src/core/schema.ts") continue;
     for (const [, table] of text.matchAll(
-      /\b(?:insert\s+into|delete\s+from|update)\s+([a-z_]+)(?=\s+(?:[a-z]\s+)?(?:set|where|using)\b|\s*\()/g,
-    ))
-      writers[must(table)] = [...new Set([...(writers[must(table)] ?? []), file])].sort();
+      /\b(?:insert\s+into|delete\s+from|update)\s+([a-z_]+|\$\{\w+\})(?=\s+(?:(?:as\s+)?[a-z]+\s+)?(?:set|where|using)\b|\s*\()/g,
+    )) {
+      const name = must(table).replace(/^\$.*/, "any of them");
+      writers[name] = [...new Set([...(writers[name] ?? []), file])].sort();
+    }
   }
-  // transfer.ts puts back what was exported, as it was. Everything else that is new goes through the engine and facts.ts.
   expect(
     writers,
     "Call the owner of the table instead of writing to it. Trust, secrets and what was erased are looked after there.",
@@ -43,15 +44,11 @@ it("each table has few places that write to it", () => {
       "src/core/muting.ts",
       "src/core/transfer.ts",
     ],
-    facts: [
-      "src/core/distill.ts",
-      "src/core/engine.ts",
-      "src/core/facts.ts",
-      "src/core/muting.ts",
-      "src/core/transfer.ts",
-    ],
-    fact_sources: ["src/core/facts.ts", "src/core/transfer.ts"],
+    facts: ["src/core/facts.ts"],
+    fact_sources: ["src/core/facts.ts"],
     tombstones: ["src/core/gone.ts"],
+    // The vector of a turn or a fact, which the search makes from its text and can make again.
+    "any of them": ["src/core/meaning.ts", "src/core/service.ts"],
   });
 });
 

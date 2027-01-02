@@ -498,6 +498,11 @@
           "type": "string",
           "minLength": 4,
           "maxLength": 5592408
+        },
+        "operationKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
         }
       },
       "required": ["video", "name", "type", "base64"],
@@ -514,7 +519,9 @@
       "kit": {
         "v": 1,
         "scope": "write",
-        "panel": false
+        "panel": false,
+        "actionVersion": 2,
+        "retry": "key"
       },
       "opensPanel": false
     }

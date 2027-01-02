@@ -10,7 +10,7 @@ import {
 } from "../types.js";
 import { heard, wordPrefix } from "./access.js";
 import { asUser, query } from "./db.js";
-import { factVector } from "./facts.js";
+import { restoreFact } from "./facts.js";
 import { mark, savedFactIsGone, turnIsGone, turnMark } from "./gone.js";
 import {
   EVENT_COLUMNS,
@@ -22,7 +22,7 @@ import {
   type EventRow,
   type FactRow,
 } from "./records.js";
-import { clean, day, factText, hashText, oneLine, toVector } from "./text.js";
+import { clean, day, hashText, oneLine, toVector } from "./text.js";
 
 const PAGE = 500;
 /** A page of a table as lines of JSON, in the order of the key that the next one goes on from. */
@@ -178,7 +178,6 @@ export const restore = Effect.fnUntraced(function* (
         added.push(r.id);
       } else result.duplicates++;
     } else {
-      const text = factText(r.text);
       if (yield* savedFactIsGone(user, r)) {
         // The rule of `erase`: a fact goes with any of its turns, and the turns that stayed are distilled again.
         yield* query(
@@ -188,41 +187,10 @@ export const restore = Effect.fnUntraced(function* (
         result.erased++;
         continue;
       }
-      const { vector, length } = factVector(user, text, r.project);
-      const { count } = yield* query(
-        `insert into facts (user_id, id, text, kind, status, space, project, trust, platform, distilled_by, since, until, replaced_by, disputes, text_hash, terms, length, created_at, reviewed_at, said_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::tsvector, $17, $18, case when $19 then now() end, $20) on conflict do nothing`,
-        [
-          user,
-          r.id,
-          text,
-          r.kind,
-          r.status,
-          r.space,
-          r.project,
-          TRUST[r.trust],
-          r.platform,
-          r.model,
-          r.since,
-          r.until,
-          r.replacedBy,
-          r.disputes,
-          hashText(text),
-          vector,
-          length,
-          r.createdAt,
-          r.reviewed,
-          r.saidAt,
-        ],
-      );
-      if (!count) {
+      if (!(yield* restoreFact(user, r))) {
         result.duplicates++;
         continue;
       }
-      yield* query(
-        "insert into fact_sources (user_id, fact_id, event_id) select $1, $2, id from events where user_id = $1 and (id = any($3::text[]) or source_key = any($4::text[]))",
-        [user, r.id, [...r.sources], [...r.turns]],
-      );
       result.facts++;
       added.push(r.id);
     }

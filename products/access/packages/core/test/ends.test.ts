@@ -111,7 +111,7 @@ const exchange = async (form: Record<string, string>, project = c.projects.board
 interface Kind {
   /** Makes one, and gives what uses it and says whether that worked. */
   make(): Promise<() => Promise<boolean>>;
-  /** Three uses at the same moment, where using it moves the clock: what works of all that they gave. */
+  /** Three uses at the same moment, where one of them can end what another one gave: what came of each. */
   together?: () => Promise<boolean[]>;
   /** Null when it works until somebody ends it. */
   lasts: number | null;
@@ -184,6 +184,13 @@ const KINDS: Record<string, Kind> = {
         const { access_token } = await agentTokens(c.world, client, form);
         return agentWorks(c.projects.boards, access_token);
       };
+    },
+    async together() {
+      const { client, form } = await agentCode();
+      const exchanged = () => agentTokens(c.world, client, form);
+      const answers = await Promise.all([exchanged(), exchanged(), exchanged()]);
+      // Not whether its token works: one that comes after it is a code that comes a second time, and that ends the token.
+      return answers.map(({ access_token }) => access_token !== undefined);
     },
     ...{ lasts: 10 * MINUTE, once: true },
     // It belongs to the browser that asked, until the agent has its tokens.

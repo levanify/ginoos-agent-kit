@@ -8,6 +8,7 @@ import {
   wrongUpload,
 } from "./failures.ts";
 import { type Action, type Draft, DraftId, MessageId } from "./inputs.ts";
+import { keepWatching } from "./notifications.ts";
 import { type Mailbox, type Remote, takeWith } from "./remote.ts";
 import type { Local, Summary } from "./stored.ts";
 import type { Address, FilePart } from "./types.ts";
@@ -186,7 +187,7 @@ function destinationOf(x: Action) {
 }
 
 export function graph(remote: Remote) {
-  const { a, store, read, request, ask } = remote;
+  const { a, store, read, request, keep, ask } = remote;
   const pages = Effect.fn("Graph.pages")(function* <A>(
     row: Schema.ConstraintDecoder<A>,
     path: string,
@@ -273,14 +274,14 @@ export function graph(remote: Remote) {
       if (!res.ok) return yield* uploadCut();
     }
   });
-  const thread: Mailbox["thread"] = Effect.fn("Graph.thread")(function* (id) {
+  const inThread = Effect.fn("Graph.inThread")(function* (id: string) {
     const filter = enc("conversationId eq '" + id.replaceAll("'", "''") + "'");
     const all = yield* pages(Raw, "/messages?$select=" + fields + "&$filter=" + filter);
     return all.map((m) => summary(a, m));
   });
   /** The message that a copy of a draft answers, because Outlook takes a conversation only from a message. */
   const lastOf = Effect.fn("Graph.lastOf")(function* (copied: NonNullable<Draft["copyOf"]>) {
-    const others = (yield* thread(copied.thread)).filter((m) => !m.draftId && m.id !== copied.id);
+    const others = (yield* inThread(copied.thread)).filter((m) => !m.draftId && m.id !== copied.id);
     return others.sort((x, y) => x.date - y.date).at(-1)?.id;
   });
   const save: Mailbox["save"] = Effect.fn("Graph.save")(function* (d, parent, prior) {
@@ -421,7 +422,9 @@ export function graph(remote: Remote) {
     a.partial = Object.keys(a.folders).some((id) => !/deltatoken/i.test(c[id] ?? ""));
   }).pipe(Effect.withSpan("Graph.sync"));
   return {
-    ...{ remote, metadata, open, draft, save, update, sync, thread, upload },
+    ...{ remote, metadata, open, draft, save, update, sync, upload },
+    watch: keepWatching(remote),
+    thread: (id) => Effect.tap(inThread(id), keep),
     discard: (id) => Effect.asVoid(request("/messages/" + enc(id), { method: "DELETE" })),
     send: (id) =>
       Effect.as(request("/messages/" + enc(id) + "/send", { method: "POST" }), MessageId.make(id)),
@@ -429,6 +432,7 @@ export function graph(remote: Remote) {
       const search = "&$search=" + enc(JSON.stringify(term));
       const page = yield* read(Messages, "/messages?$top=35&$select=" + fields + search);
       const items = page.value.map((m) => summary(a, m));
+      yield* keep(items);
       return { items, partial: !!page["@odata.nextLink"] || page.value.length >= 35 };
     }),
   } satisfies Mailbox;

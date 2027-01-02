@@ -6,51 +6,58 @@ import {
   type Route,
   reachOf,
   semanticLabels,
-} from '@agent-whiteboard/engine'
-import { memo, type ReactNode } from 'react'
-import { DrawnLine } from './drawn-line.tsx'
-import { type LineWords, withoutWords } from './line-words.ts'
-import { schemeOn } from './on-canvas.ts'
+} from "@agent-whiteboard/engine";
+import { memo, type ReactNode } from "react";
+import { DrawnLine } from "./drawn-line.tsx";
+import { type LineWords, withoutWords } from "./line-words.ts";
+import { schemeOn } from "./on-canvas.ts";
 
-const covered = new WeakMap<Route, Region>()
+const covered = new WeakMap<Route, Region>();
 /** All that a line draws: its bends and curves, its heads and everything written on it. */
 function coveredBy(path: Route): Region {
-  const known = covered.get(path)
-  if (known !== undefined) return known
+  const known = covered.get(path);
+  if (known !== undefined) return known;
   const { look, origin } = path,
-    { x, y, width, height } = reachOf(path)
+    { x, y, width, height } = reachOf(path);
   const rooms: readonly Box[] = [
     { x, y, width, height },
     ...labelsOf(path).map((label) => labelRoom(label, look)),
     ...semanticLabels(path).map((one) => {
-      const across = one.text.length * 5
-      return { x: origin.x + one.x - across, y: origin.y + one.y - 16, width: 2 * across, height: 32 }
+      const across = one.text.length * 5;
+      return {
+        x: origin.x + one.x - across,
+        y: origin.y + one.y - 16,
+        width: 2 * across,
+        height: 32,
+      };
     }),
-  ]
+  ];
   const region = {
     left: Math.min(...rooms.map((room) => room.x)),
     right: Math.max(...rooms.map((room) => room.x + room.width)),
     top: Math.min(...rooms.map((room) => room.y)),
     bottom: Math.max(...rooms.map((room) => room.y + room.height)),
-  }
-  covered.set(path, region)
-  return region
+  };
+  covered.set(path, region);
+  return region;
 }
 /** Whether any of a line can be seen, also when both its ends are elsewhere. */
 export function isIn(path: Route, region: Region): boolean {
-  const { left, right, top, bottom } = coveredBy(path)
-  return left <= region.right && right >= region.left && top <= region.bottom && bottom >= region.top
+  const { left, right, top, bottom } = coveredBy(path);
+  return (
+    left <= region.right && right >= region.left && top <= region.bottom && bottom >= region.top
+  );
 }
 
 interface Placed {
-  readonly path: Route
+  readonly path: Route;
   /** What a screen reader calls it. */
-  readonly name: string
-  readonly isChosen: boolean
-  readonly isOpen: boolean
+  readonly name: string;
+  readonly isChosen: boolean;
+  readonly isOpen: boolean;
   /** The words on it that are being written now, in a field of their own. */
-  readonly writing: LineWords | undefined
-  readonly isOnPaper: boolean
+  readonly writing: LineWords | undefined;
+  readonly isOnPaper: boolean;
 }
 /**
  * One line at its place on the board. The layer around it moves and zooms, so while the board is panned the lines
@@ -65,10 +72,10 @@ export const PlacedLine = memo(function PlacedLine({
   writing,
   isOnPaper,
 }: Placed): ReactNode {
-  const { arrow, look, origin } = path
+  const { arrow, look, origin } = path;
   return (
     <g
-      {...(isOpen ? { role: 'button', tabIndex: 0, 'aria-pressed': isChosen } : { role: 'img' })}
+      {...(isOpen ? { role: "button", tabIndex: 0, "aria-pressed": isChosen } : { role: "img" })}
       aria-label={name}
       className="ao-line"
       data-line={path.id}
@@ -92,10 +99,10 @@ export const PlacedLine = memo(function PlacedLine({
       ) : null}
       {isOpen
         ? labelsOf(path).map((label) => {
-            const { x, y, width, height } = labelRoom(label, look)
+            const { x, y, width, height } = labelRoom(label, look);
             return (
               <rect
-                key={label.which ?? 'first'}
+                key={label.which ?? "first"}
                 className="ao-line-label"
                 data-grip="label"
                 data-which={label.which}
@@ -104,9 +111,9 @@ export const PlacedLine = memo(function PlacedLine({
                 width={width}
                 height={height}
               />
-            )
+            );
           })
         : null}
     </g>
-  )
-})
+  );
+});

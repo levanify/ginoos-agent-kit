@@ -48,7 +48,8 @@ What each file holds stands in `map` of `standard.json`.
 | Whose memory somebody gets | `mayOpen()` in `src/core/whose.ts`; `src/server/callers.ts` asks it |
 | How something is found and ranked | `src/core/search.ts`, with `pnpm bench` and numbers from [evals](evals/README.md) before and after |
 | How turns become facts | `src/core/distill.ts` |
-| What was erased or forgotten, and what muting undoes | `src/core/gone.ts` and `src/core/muting.ts` |
+| How a fact is written, closed, archived, revised, put back or erased | `src/core/facts.ts`, the only file that writes one |
+| What was erased or forgotten, and what muting undoes | `src/core/gone.ts`, `src/core/muting.ts` and the end of `src/core/facts.ts` |
 | A table, column or index | a new entry at the end of `MIGRATIONS` in `src/core/schema.ts` |
 | What an agent reads of a tool | `src/server/tools.ts` |
 | What Agent Access is told of what agents do | `src/server/doing.ts` |

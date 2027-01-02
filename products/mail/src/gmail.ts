@@ -3,6 +3,7 @@ import parser from "nodemailer/lib/addressparser";
 import { missing, useLabels } from "./failures.ts";
 import { type Action, DraftId, MessageId } from "./inputs.ts";
 import { mime, readMime } from "./mime.ts";
+import { keepWatching } from "./notifications.ts";
 import { numeric } from "./outside.ts";
 import { type Mailbox, type Remote, takeWith } from "./remote.ts";
 import type { Local, Summary } from "./stored.ts";
@@ -129,7 +130,7 @@ function labelsFor(x: Action, m: Summary) {
 }
 
 export function gmail(remote: Remote): Mailbox {
-  const { a, store, read, request } = remote;
+  const { a, store, read, request, keep } = remote;
   const metadata: Mailbox["metadata"] = Effect.fn("Gmail.metadata")(function* (id) {
     const row = yield* read(Raw, "/messages/" + enc(id) + "?format=metadata");
     return summary(a, row);
@@ -247,6 +248,7 @@ export function gmail(remote: Remote): Mailbox {
   }).pipe(Effect.withSpan("Gmail.sync"));
   return {
     ...{ remote, metadata, open, draft, save, update, sync },
+    watch: keepWatching(remote),
     discard: (id) => Effect.asVoid(request("/drafts/" + enc(id), { method: "DELETE" })),
     send: (id) =>
       Effect.map(read(Named, "/drafts/send", { method: "POST", body: { id } }), (sent) => sent.id),
@@ -255,11 +257,14 @@ export function gmail(remote: Remote): Mailbox {
       const items = yield* Effect.forEach(data.messages, ({ id }) => metadata(id), {
         concurrency: 1,
       });
+      yield* keep(items);
       return { items, partial: !!data.nextPageToken };
     }),
     thread: Effect.fn("Gmail.thread")(function* (thread) {
       const { messages } = yield* read(OfThread, "/threads/" + enc(thread) + "?format=metadata");
-      return messages.map((m) => summary(a, m));
+      const all = messages.map((m) => summary(a, m));
+      yield* keep(all);
+      return all;
     }),
   };
 }

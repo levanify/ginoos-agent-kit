@@ -6,6 +6,7 @@ import {
   Database,
   type DatabaseError,
   DatabaseErrors,
+  DatabaseUnavailable,
   type DatabaseService,
   QueryFailed,
   type Statements,
@@ -62,6 +63,11 @@ export const isUp = Effect.fn("db.isUp")(function* () {
 });
 /** The database could not do it. */
 export const isOfDatabase = Schema.is(Schema.Union(DatabaseErrors));
+/** For what comes after something was saved: when the database fails now, that is there already, and whoever asked has to hear it. */
+export const afterSaving = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.mapError(work, (error) =>
+    isOfDatabase(error) ? new DatabaseUnavailable({ maybeSaved: true, reason: error._tag }) : error,
+  );
 
 const isRefused = Schema.is(QueryFailed);
 /** Why something went wrong, for people in the dashboard. They cannot do anything with a statement of ours, so that is only in the log. */

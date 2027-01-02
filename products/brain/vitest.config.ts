@@ -4,7 +4,7 @@ const browser = ["tests/dashboard.test.ts", "tests/panel.test.ts"];
 export default tests({
   unit: {
     include: ["tests/**/*.test.ts"],
-    exclude: browser,
+    exclude: [...browser, "tests/failures/**"],
     globalSetup: "tests/snapshot.ts",
     // Most files have a database of their own inside the process, which takes memory.
     atOnce: 4,
@@ -19,4 +19,5 @@ export default tests({
     ],
   },
   browser: { include: browser, globalSetup: "tests/snapshot.ts", atOnce: 2 },
+  failures: ["tests/failures/*.test.ts"],
 });
