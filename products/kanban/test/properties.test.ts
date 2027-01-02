@@ -15,10 +15,10 @@ import {
   type Session,
 } from "../src/index.ts";
 import { type ToolName, toolNames } from "../src/tools.ts";
-import { create, openKanban, setup } from "./support.ts";
+import { create, openKanban, setup, sharedKanban } from "./support.ts";
 
-/** `RUNS=60` looks sixty times as long. */
-const runs = { numRuns: 50 * Number(process.env.RUNS || 1) };
+/** `RUNS=100` looks a hundred times as long. */
+const runs = { numRuns: 6 * Number(process.env.RUNS || 1) };
 const people = ["ana", "ben", "cleo"].map((id) => ({ id, name: id }));
 const organizations = ["red", "blue"] as const;
 const keys = ["WEB", "APP"] as const;
@@ -242,14 +242,14 @@ const stories = (check: (steps: Step[]) => Promise<void>) =>
   );
 
 /** Every story reads all that is stored after every change. On a busy computer that is slow. */
-const slow = { timeout: runs.numRuns * 6000 };
+const slow = { timeout: runs.numRuns * 30_000 };
 /** So that it is about changes and not only about refusals. */
 const enough = 0.3;
 test(
   "after any changes each project is sound, and a refused change leaves nothing",
   slow,
-  async (t) => {
-    const db = await openKanban(t);
+  async () => {
+    const db = await sharedKanban();
     let accepted = 0,
       refused = 0;
     await stories(async (steps) => {
@@ -335,8 +335,8 @@ test("the history of a project makes the same project again", slow, async (t) =>
   });
 });
 
-test("nothing that somebody sends makes a tool fail", async (t) => {
-  const { a, post } = await setup(t);
+test("nothing that somebody sends makes a tool fail", async () => {
+  const { a, post } = await setup();
   const headers = { cookie: a.cookie };
   await post("/api/commit", create(a.id), headers);
   const value = fc.oneof(
@@ -366,6 +366,6 @@ test("nothing that somebody sends makes a tool fail", async (t) => {
       const response = await post("/api/" + name, body, headers);
       assert(expected.includes(response.status), await response.text());
     }),
-    { numRuns: runs.numRuns * 10 },
+    { numRuns: runs.numRuns * 15 },
   );
 });

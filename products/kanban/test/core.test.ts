@@ -1,23 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { testDatabase } from "@agent-kit/database/testing";
+import { randomUUID } from "node:crypto";
 import { atEnd } from "@agent-kit/testing";
-import { type TestContext, test } from "vitest";
+import { beforeEach, test } from "vitest";
 import { type Change, type Edit, Kanban, report, type Session, select } from "../src/index.ts";
-import { openKanban } from "./support.ts";
+import { lastingPlace, sharedKanban } from "./support.ts";
 
 type Fields = Extract<Edit, { type: "update" }>["fields"];
 const actor = { id: "a", name: "Ana" };
 const ben = { id: "b", name: "Ben" };
-const s: Session = {
-  actor,
-  admin: false,
-  write: true,
-  organization: "red",
-  members: [actor, ben],
-};
+/** Each test has an organization of its own, so that they can share a database. */
+let s: Session;
+beforeEach(() => {
+  s = { actor, admin: false, write: true, organization: randomUUID(), members: [actor, ben] };
+});
 const create = (title: string, fields: Fields = {}): Edit => ({
   type: "create",
   fields: { ...fields, title },
@@ -31,8 +26,8 @@ const setup: Change = {
     create("Three"),
   ],
 };
-async function fixture(t: TestContext) {
-  const db = await openKanban(t);
+async function fixture() {
+  const db = await sharedKanban();
   const w = db.for(s);
   await w.commit(setup);
   return {
@@ -47,12 +42,12 @@ async function fixture(t: TestContext) {
     edit: (...edits: Edit[]) => w.commit({ project: "WEB", edits }),
   };
 }
-test("org isolation, assignment and access control", async (t) => {
-  const { db, edit, task } = await fixture(t);
+test("org isolation, assignment and access control", async () => {
+  const { db, edit, task } = await fixture();
   assert.equal((await task("WEB-1")).assignee, "b");
   await assert.rejects(() => edit(create("Four", { assignee: "c" })), /member/);
   await assert.rejects(() => db.for({ ...s, write: false }).commit(setup), /Read-only/);
-  const other = db.for({ ...s, organization: "blue" });
+  const other = db.for({ ...s, organization: `not ${s.organization}` });
   assert.deepEqual(await other.list(), []);
   await assert.rejects(() => other.get("WEB"), /Unknown/);
   await other.commit(setup);
@@ -64,8 +59,8 @@ test("org isolation, assignment and access control", async (t) => {
     /admin/,
   );
 });
-test("rank, WIP, archive, restore and rollback", async (t) => {
-  const { edit, read, w } = await fixture(t);
+test("rank, WIP, archive, restore and rollback", async () => {
+  const { edit, read, w } = await fixture();
   const columns = (await read()).columns.map((c) => (c.id === "doing" ? { ...c, limit: 1 } : c));
   const move = (task: string): Edit => ({
     type: "move",
@@ -92,8 +87,8 @@ test("rank, WIP, archive, restore and rollback", async (t) => {
   assert.equal(report(await read()).done, 1);
   assert.equal(typeof report(await read()).averageCycleHours, "number");
 });
-test("dates, cycles, hierarchy, blocker resolution and saved filters", async (t) => {
-  const { edit, read, w } = await fixture(t);
+test("dates, cycles, hierarchy, blocker resolution and saved filters", async () => {
+  const { edit, read, w } = await fixture();
   const update = (task: string, fields: Fields): Edit => ({
     type: "update",
     task,
@@ -142,9 +137,7 @@ test("dates, cycles, hierarchy, blocker resolution and saved filters", async (t)
   assert.deepEqual(await w.search({ blocked: true }), []);
 });
 test("durable sessions, stale writes and retry tokens", async (t) => {
-  const { url, remove } = await testDatabase();
-  const dir = mkdtempSync(join(tmpdir(), "kanban-"));
-  const place = url === "memory:" ? join(dir, "boards") : url;
+  const place = await lastingPlace(t);
   const db = await Kanban.open(place);
   const a = db.for(s);
   await a.commit(setup);
@@ -157,11 +150,7 @@ test("durable sessions, stale writes and retry tokens", async (t) => {
   const event = await a.commit(cmd);
   await db.close();
   const second = await Kanban.open(place);
-  atEnd(t, async () => {
-    await second.close();
-    await remove();
-    rmSync(dir, { recursive: true });
-  });
+  atEnd(t, () => second.close());
   const b = second.for(s);
   assert.deepEqual(await b.commit(cmd), event);
   await assert.rejects(() => b.commit({ ...cmd, requestId: "other" }), /changed/);
@@ -169,8 +158,8 @@ test("durable sessions, stale writes and retry tokens", async (t) => {
   assert.deepEqual(await b.history("WEB", 1), [event]);
   assert.equal((await b.get("WEB")).tasks.length, 4);
 });
-test("inbox is private, transactional, paginated and scoped by organization", async (t) => {
-  const { db, w, edit } = await fixture(t);
+test("inbox is private, transactional, paginated and scoped by organization", async () => {
+  const { db, w, edit } = await fixture();
   const bob = db.for({ ...s, actor: ben });
   assert.equal(await bob.unread(), 1);
   assert.equal(await w.unread(), 0);
@@ -193,14 +182,17 @@ test("inbox is private, transactional, paginated and scoped by organization", as
     ["assigned"],
   );
   assert.deepEqual(await bob.inbox(latest.id), older);
-  assert.equal(await db.for({ ...s, actor: ben, organization: "blue" }).unread(), 0);
+  assert.equal(
+    await db.for({ ...s, actor: ben, organization: `not ${s.organization}` }).unread(),
+    0,
+  );
   assert.equal((await w.markRead(latest.id)).updated, 0);
   assert.equal((await bob.markRead(latest.id)).updated, 2);
   assert.equal(await bob.unread(), 0);
 });
 
-test("optional properties set to undefined preserve defaults and existing values", async (t) => {
-  const { edit, task } = await fixture(t);
+test("optional properties set to undefined preserve defaults and existing values", async () => {
+  const { edit, task } = await fixture();
   await edit(create("Four", { labels: undefined, priority: undefined }), {
     type: "update",
     task: "WEB-1",
@@ -212,8 +204,8 @@ test("optional properties set to undefined preserve defaults and existing values
   assert.equal((await task("WEB-4")).priority, "none");
 });
 
-test("a request ID belongs to one person or agent", async (t) => {
-  const { db, w } = await fixture(t);
+test("a request ID belongs to one person or agent", async () => {
+  const { db, w } = await fixture();
   const cmd: Change = {
     project: "WEB",
     edits: [create("Same")],
@@ -231,8 +223,8 @@ test("a request ID belongs to one person or agent", async (t) => {
   assert.deepEqual(revisions, [2, 3, 4, 2]);
 });
 
-test("the creator and organization admins configure a project", async (t) => {
-  const { db, edit, read } = await fixture(t);
+test("the creator and organization admins configure a project", async () => {
+  const { db, edit, read } = await fixture();
   const rename = (name: string): Change => ({
     project: "WEB",
     edits: [{ type: "configure", name }],

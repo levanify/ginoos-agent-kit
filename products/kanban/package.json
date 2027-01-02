@@ -41,10 +41,10 @@
     "bench": "node ../../scripts/bench.mjs sh -c 'pnpm build >&2 && node evals/reading.ts'",
     "check": "pnpm standard && node ../../scripts/bench.mjs --check && pnpm build && oxfmt --check && pnpm lint && pnpm unit",
     "prepack": "pnpm build",
-    "test:postgres": "RUNS=0.3 pnpm test",
+    "test:postgres": "pnpm test together rows stored silent http core command",
     "test:package": "scripts/pack.sh ../../dist/files",
     "test:image": "docker build --file Dockerfile --tag agent-kanban ../.. && scripts/image.sh agent-kanban",
-    "test:nightly": "pnpm build && RUNS=60 pnpm unit test/properties.test.ts"
+    "test:nightly": "pnpm build && RUNS=100 pnpm unit test/properties.test.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.3",

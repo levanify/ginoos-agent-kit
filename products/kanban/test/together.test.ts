@@ -4,12 +4,11 @@
  */
 import assert from "node:assert/strict";
 import { openDatabase } from "@agent-kit/database";
-import { testDatabase } from "@agent-kit/database/testing";
 import { atEnd } from "@agent-kit/testing";
 import { type TestContext, test } from "vitest";
 import { type Edit, Kanban, KanbanError, type Session } from "../src/index.ts";
 import { MIGRATIONS } from "../src/schema.ts";
-import { create, openKanban, project, setup } from "./support.ts";
+import { create, lastingPlace, openKanban, project, setup } from "./support.ts";
 
 const [ana, ben, cleo] = ["a", "b", "c"].map((id) => ({ id, name: id })) as [
   Session["actor"],
@@ -30,9 +29,10 @@ const task = (title: string, assignee: string | null = null): Edit => ({
 const start: Edit = { type: "createProject", name: "Web" };
 
 async function copies(t: TestContext, prepare = "") {
-  const { url, remove } = await testDatabase();
+  const url = await lastingPlace(t);
+  const isServer = url.startsWith("postgres");
   const first = await Kanban.open(url);
-  if (prepare && url !== "memory:") {
+  if (prepare && isServer) {
     const db = await openDatabase({
       url,
       name: "kanban",
@@ -41,11 +41,10 @@ async function copies(t: TestContext, prepare = "") {
     await db.run(prepare);
     await db.close();
   }
-  const second = url === "memory:" ? first : await Kanban.open(url);
+  const second = isServer ? await Kanban.open(url) : first;
   atEnd(t, async () => {
     await first.close();
     if (second !== first) await second.close();
-    await remove();
   });
   /** The copy that this one of many requests comes to. */
   return (i: number, actor = ana) => (i % 2 ? second : first).for(session(actor));
@@ -193,8 +192,8 @@ test("a change for people whom nobody asked about is refused", async (t) => {
   assert.equal(await db.for(session(ben)).unread(), 1);
 });
 
-test("whoever gets a task while somebody comments on it hears of the comment", async (t) => {
-  const { people, org, a, b, post } = await setup(t);
+test("whoever gets a task while somebody comments on it hears of the comment", async () => {
+  const { people, org, a, b, post } = await setup();
   const c = people.person("Cleo", org);
   const send = async (cookie: string, ...edits: object[]) => {
     const response = await post("/api/commit", { project, edits }, { cookie });

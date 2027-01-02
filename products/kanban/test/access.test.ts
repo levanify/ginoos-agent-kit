@@ -4,8 +4,8 @@ import { create, project, setup } from "./support.ts";
 
 const commit = "/api/commit";
 
-test("only current members get in, and only current members are assigned", async (t) => {
-  const { people, org, a, b, c, post } = await setup(t);
+test("only current members get in, and only current members are assigned", async () => {
+  const { people, org, a, b, c, post } = await setup();
   const status = async (...request: Parameters<typeof post>) => (await post(...request)).status;
   assert.equal(await status(commit, create(b.id)), 401);
   assert.equal(await status(commit, create(b.id), { cookie: c.cookie }), 403);
@@ -26,8 +26,8 @@ test("only current members get in, and only current members are assigned", async
   assert.equal(await status(commit, { project, edits: next }, { cookie: a.cookie }), 400);
 });
 
-test("agents keep to their scopes and organization, and changes carry their name", async (t) => {
-  const { other, b, post, agent } = await setup(t);
+test("agents keep to their scopes and organization, and changes carry their name", async () => {
+  const { other, b, post, agent } = await setup();
   const read = agent(["read"]),
     write = agent(["read", "write"]);
   const elsewhere = { ...read.headers, "x-organization": other };
@@ -43,8 +43,8 @@ test("agents keep to their scopes and organization, and changes carry their name
   assert.equal((await response.json()).tasks[0].assignee, b.id);
 });
 
-test("Kit gets contracts, private references and a panel, and cannot write blindly", async (t) => {
-  const { b, agent } = await setup(t);
+test("Kit gets contracts, private references and a panel, and cannot write blindly", async () => {
+  const { b, agent } = await setup();
   const { rpc, call } = agent(["read", "write"], { delegated: true });
   const { tools } = await rpc("tools/list");
   const naive = create(b.id);
@@ -73,16 +73,16 @@ test("Kit gets contracts, private references and a panel, and cannot write blind
   assert.match(contents[0].text, /ui\/initialize/);
 });
 
-test("somebody beyond the first thousand can be assigned", async (t) => {
-  const { people, org, a, post } = await setup(t);
+test("somebody beyond the first thousand can be assigned", async () => {
+  const { people, org, a, post } = await setup();
   for (let i = 0; i < 1001; i++) people.person("Teammate " + i, org);
   const last = people.person("Zoe", org);
   const response = await post(commit, create(last.id), { cookie: a.cookie });
   assert.equal(response.status, 200, await response.text());
 });
 
-test("who is said to be a member, or an agent of it, has to be one", async (t) => {
-  const { people, org, other, a, post } = await setup(t);
+test("who is said to be a member, or an agent of it, has to be one", async () => {
+  const { people, org, other, a, post } = await setup();
   const anna = await people.identity(a.id);
   assert(anna);
   const status = async (headers = {}) => (await post("/api/workspace", {}, headers)).status;
@@ -103,8 +103,8 @@ test("who is said to be a member, or an agent of it, has to be one", async (t) =
   assert.equal(await status(elsewhere), 403);
 });
 
-test("an outage of Agent Access is named, and nothing is changed", async (t) => {
-  const { people, a, post, agent } = await setup(t);
+test("an outage of Agent Access is named, and nothing is changed", async () => {
+  const { people, a, post, agent } = await setup();
   const { call, headers } = agent(["read", "write"]);
   const cookie = { cookie: a.cookie };
   assert.equal((await post("/api/commit", create(a.id), cookie)).status, 200);
