@@ -46,7 +46,7 @@ Write the answers into the first lines of `README.md`, in the words of the peopl
 | What makes it good, as a number | `evals/search.ts`: ask one question of your users that code can answer, then `pnpm bench --save` | the weak groups that it names |
 | The proof with Kit | the calls in `pilot/kit.mjs` | `pnpm test:kit` |
 
-Delete what your product does not need, with its tests and its entries in `catalogue.json`. Until the first release you may also
+Delete what your product does not need, with its tests. Until the first release you may also
 delete `tests/released/contract.json` and write it again.
 
 ## 3. Connect it
@@ -71,13 +71,15 @@ delete `tests/released/contract.json` and write it again.
 ## 5. Before the first release
 
 - [ ] `README.md` says what it is for, who uses it, and names every action.
-- [ ] Nothing is left that only made sense for the example, and `git grep -in "to do"` finds nothing.
+- [ ] Nothing is left that only made sense for the example.
 - [ ] `pnpm check`, `pnpm test:browser` and `pnpm test:kit` pass.
 - [ ] `pnpm try` has test data like that of your users, and you looked at a picture of the page and the panel.
-- [ ] You broke every action that writes or shares once, and a test named in `catalogue.json` failed.
 - [ ] Two people of one organization and one of another tried it with Agent Access, and one of them lost access while it was open.
 - [ ] `docker compose up` works with an empty volume, and again with the same one.
-- [ ] A pull request has its result in less than 5 minutes, and `main` accepts only what passed `check`, for administrators too.
+- [ ] `pnpm check` ends within a minute and a half. If not, delete tests that find what others find faster.
 - [ ] `tests/released` holds what you release. From now on its steps and tools stay.
 - [ ] `version` in `package.json` is a plain number, and the release `notes-v…` got the package.
 - [ ] The product is in the documentation.
+
+Write a test for each fault that somebody would notice, not for each function. The template has the kinds that every product
+needs: each action, who may do what, two changes at once, and one way through the page.

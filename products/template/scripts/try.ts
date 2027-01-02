@@ -15,7 +15,7 @@ import { openTab } from "@agent-kit/testing/browser";
 import { Effect } from "effect";
 import { pageOf } from "../src/product.ts";
 import { listen, showTool } from "../tests/browser/support.ts";
-import { must } from "../tests/support.ts";
+import { must, setup } from "../tests/support.ts";
 
 const text = { type: "string" } as const;
 const { values, positionals } = parseArgs({
@@ -33,7 +33,10 @@ const signIn = route("GET", "/as/:role", ({ params }) => {
   const headers = { "set-cookie": `${cookie}; Path=/; HttpOnly; SameSite=Lax`, location: page };
   return Effect.succeed(new Response(null, { status: 302, headers }));
 });
-const { origin, people, studio, other, alice, send, share, connect } = await listen(t, [signIn]);
+const { origin, people, studio, other, alice, send, share, connect } = await setup(
+  t,
+  listen(t, [signIn]),
+);
 
 const who = {
   owner: alice,

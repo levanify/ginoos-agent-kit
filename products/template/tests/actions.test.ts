@@ -5,21 +5,23 @@
 import assert from "node:assert/strict";
 import { ROLES } from "@agent-access/client";
 import { Schema } from "effect";
-import { type TestContext, test } from "vitest";
+import { afterAll, type TestContext, test } from "vitest";
 import type { ActionName } from "../src/actions.ts";
-import { must, setup } from "./support.ts";
+import { must, setup, start } from "./support.ts";
+
+const server = start({ after: afterAll });
 
 type Example = {
   /** `note` is one of Alice at revision 2. */
   input(note: string): Record<string, unknown>;
   /** A part of the answer that shows that it worked. */
-  gives(note: string): object;
+  gives(note: string, organization: string): object;
   /** Who may do it with a note that is shared with them. "member" is for what is about no note. */
   least: "viewer" | "editor" | "member";
 };
-const page = (note: string) => ({
+const page = (note: string, organization: string) => ({
   id: note,
-  url: `http://localhost:4700/?organization=org_0001&note=${note}`,
+  url: `http://localhost:4700/?organization=${organization}&note=${note}`,
 });
 const history = [
   { revision: 2, title: "Plan", author: "Alice via Claude" },
@@ -39,22 +41,43 @@ const examples: Record<ActionName, Example> = {
   read_note: {
     least: "viewer",
     input: (note) => ({ note }),
-    gives: (note) => ({ ...page(note), title: "Plan", body: "One", revision: 2 }),
+    gives: (note, organization) => ({
+      ...page(note, organization),
+      title: "Plan",
+      body: "One",
+      revision: 2,
+    }),
   },
   view_note: {
     least: "viewer",
     input: (note) => ({ note }),
-    gives: (note) => ({ ...page(note), title: "Plan", body: "One", writable: true, history }),
+    gives: (note, organization) => ({
+      ...page(note, organization),
+      title: "Plan",
+      body: "One",
+      writable: true,
+      history,
+    }),
   },
   edit_note: {
     least: "editor",
     input: (note) => ({ note, revision: 2, body: "Two" }),
-    gives: (note) => ({ ...page(note), title: "Plan", body: "Two", revision: 3 }),
+    gives: (note, organization) => ({
+      ...page(note, organization),
+      title: "Plan",
+      body: "Two",
+      revision: 3,
+    }),
   },
   add_to_note: {
     least: "editor",
     input: (note) => ({ note, text: "Two", changeId: "add" }),
-    gives: (note) => ({ ...page(note), title: "Plan", body: "One\nTwo", revision: 3 }),
+    gives: (note, organization) => ({
+      ...page(note, organization),
+      title: "Plan",
+      body: "One\nTwo",
+      revision: 3,
+    }),
   },
   note_history: {
     least: "viewer",
@@ -64,7 +87,12 @@ const examples: Record<ActionName, Example> = {
   restore_note: {
     least: "editor",
     input: (note) => ({ note, revision: 2, from: 1 }),
-    gives: (note) => ({ ...page(note), title: "Draft", body: "One", revision: 3 }),
+    gives: (note, organization) => ({
+      ...page(note, organization),
+      title: "Draft",
+      body: "One",
+      revision: 3,
+    }),
   },
 };
 
@@ -78,7 +106,7 @@ const openApi = Schema.Struct({
 });
 
 async function prepare(t: TestContext) {
-  const world = await setup(t);
+  const world = await setup(t, server);
   const { app, send, key } = world;
   const answer = await send(key, "POST", "/v1/notes", { title: "Draft", body: "One" });
   const { id: note } = Schema.decodeUnknownSync(made)(await answer.json());
@@ -132,7 +160,7 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
     const client = await mcp.connect(mcp.key, { "x-kit-trace": trace });
     const answer = await client.callTool({ name, arguments: input(mcp.note) });
     const data = json(answer.structuredContent);
-    assert.partialDeepStrictEqual(data, gives(mcp.note));
+    assert.partialDeepStrictEqual(data, gives(mcp.note, mcp.studio));
     assert.deepEqual(
       JSON.parse(must(answer.content.find((part) => part.type === "text")).text),
       data,
@@ -149,14 +177,14 @@ for (const [name, { input, gives, least }] of Object.entries(examples)) {
       });
 
     for (const way of ["http", "page"]) {
-      const { http, onPage, key, note, people } = await prepare(t);
+      const { http, onPage, key, note, people, studio } = await prepare(t);
       const before = people.actions.length;
       const response = await (way === "http"
         ? http(key, name, input(note))
         : onPage(name, input(note)));
       const same = json(await response.json());
       assert.equal(response.status, 200, JSON.stringify(same));
-      assert.partialDeepStrictEqual(same, gives(note));
+      assert.partialDeepStrictEqual(same, gives(note, studio));
       assert.deepEqual(Object.keys(same).sort(), Object.keys(data).sort());
       const reports = people.actions.slice(before).map(({ action, outcome }) => [action, outcome]);
       assert.deepEqual(reports, way === "http" && !isNews ? [[name, "ok"]] : []);

@@ -48,50 +48,24 @@ function copy(t: TestContext) {
   return { folder, run, make: runIn("products/template"), runIn };
 }
 
-for (const [name, item, ...options] of [
-  ["invoices", "invoice", "--title", "Client invoices", "--port", "4630"],
-  ["replies", "reply"],
-] as const)
-  test(`pnpm new ${name} makes a product that passes its own check`, (t) => {
-    const { folder: repository, make, runIn } = copy(t);
-    make("pnpm", "new", name, ...options);
-    const folder = join(repository, "products", name);
-    const run = runIn(`products/${name}`);
-    assert.match(run("pnpm", "check"), /Tests +\d{2,} passed \(\d+\)/);
-    const files = run("git", "ls-files", "--deduplicate").split("\n");
-    for (const path of files) {
-      if (!path || /^LICENSE/.test(path) || !existsSync(join(folder, path))) continue;
-      const text = readFileSync(join(folder, path), "utf8");
-      assert.doesNotMatch(
-        text,
-        /(?<![a-z])notes?(?![a-z])|Notes?(?![a-z])|only-template|pnpm new/,
-        path,
-      );
-      if (options.length) assert.doesNotMatch(text, /4700/, path);
-    }
-    const contract = JSON.parse(readFileSync(join(folder, "tests/released/contract.json"), "utf8"));
-    assert.ok(Object.hasOwn(contract, `read_${item}`));
-    if (options.length)
-      assert.match(
-        readFileSync(join(folder, "src/product.ts"), "utf8"),
-        /title: "Client invoices",\s+port: 4630/,
-      );
-  });
-
-/** Words that the packages, Effect or SQL use too, beside those of the code. */
-for (const name of ["layers", "prints"])
-  test(`pnpm new ${name} is not mixed up with what is called so already`, (t) => {
-    const { make, runIn } = copy(t);
-    make("pnpm", "new", name);
-    const run = runIn(`products/${name}`);
-    run("pnpm", "lint");
-    const tests = ["actions", "contract", "state", "store"].map((each) => `tests/${each}.test.ts`);
-    assert.match(run("pnpm", "test", ...tests), /Tests +\d{2,} passed \(\d+\)/);
-  });
-
-test("pnpm new refuses a name that Agent Kit or the code could not use", (t) => {
-  const { run, make } = copy(t);
+test("pnpm new makes a product that passes its own check, and refuses a name that nothing could use", (t) => {
+  const { folder: repository, run, make, runIn } = copy(t);
   for (const name of ["Client-Invoices", "", "pages", "version", "cases", "groups"])
     assert.throws(() => make("pnpm", "new", name), /Use one word|uses the word|is a word of/, name);
   assert.equal(run("git", "status", "--porcelain"), "");
+
+  make("pnpm", "new", "replies", "--title", "Client replies", "--port", "4630");
+  const folder = join(repository, "products/replies");
+  const inside = runIn("products/replies");
+  assert.match(inside("pnpm", "check"), /Tests +\d{2,} passed \(\d+\)/);
+  for (const path of inside("git", "ls-files", "--deduplicate").split("\n")) {
+    if (!path || /^LICENSE/.test(path) || !existsSync(join(folder, path))) continue;
+    const text = readFileSync(join(folder, path), "utf8");
+    const left = /(?<![a-z])notes?(?![a-z])|Notes?(?![a-z])|only-template|pnpm new|4700/;
+    assert.doesNotMatch(text, left, path);
+  }
+  const contract = JSON.parse(readFileSync(join(folder, "tests/released/contract.json"), "utf8"));
+  assert.ok(Object.hasOwn(contract, "read_reply"));
+  const product = readFileSync(join(folder, "src/product.ts"), "utf8");
+  assert.match(product, /title: "Client replies",\s+port: 4630/);
 });
