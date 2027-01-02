@@ -69,18 +69,15 @@ const start = Effect.fn("startEverything")(function* () {
       { ownerKey, masterKey },
     ),
   ).pipe(Scope.provide(access));
-  const prepared = yield* prepare(ownerKey).pipe(
-    Effect.provideService(Operator, yield* operatorAt(demo.accessUrl, ownerKey)),
-  );
+  const operator = yield* operatorAt(demo.accessUrl, ownerKey);
+  const prepared = yield* prepare(ownerKey).pipe(Effect.provideService(Operator, operator));
 
   const registered = prepared.projects.kit;
   if (!registered) return yield* notComplete;
+  const references = yield* store.secret("references");
   yield* startProgram(
     logs,
-    gatewayProgram(
-      sdks,
-      gatewaySettings(demo.kitOrigin, registered, yield* store.secret("references")),
-    ),
+    gatewayProgram(sdks, gatewaySettings(demo.kitOrigin, registered, references)),
   ).pipe(Scope.provide(gateway));
 
   const database = Effect.gen(function* () {
@@ -145,6 +142,7 @@ const start = Effect.fn("startEverything")(function* () {
   return running;
 });
 
-export class Started extends Context.Service<Started, Running>()("demo/Started") {
-  static readonly layer = Layer.effect(Started, start());
-}
+export class Started extends Context.Service<Started, Running>()(
+  "agent-kit-demo-app/server/started",
+) {}
+export const startedLayer = Layer.effect(Started, start());

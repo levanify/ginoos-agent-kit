@@ -4,6 +4,12 @@ import type { Refusal } from "./errors.ts";
 
 /** Hosts kill a program ten seconds after they asked it to stop. */
 export const LONGEST_STOP = Duration.seconds(8);
+/**
+ * How long a server keeps a connection that asks nothing: longer than a load balancer does (240 s on Azure, and in
+ * infra/aws of Sites). With the 5 seconds of Node it now and then sends a request on one that we are closing, and
+ * answers 502. When the server stops, they close at once.
+ */
+export const LONGEST_IDLE = Duration.seconds(250);
 
 /** For what was let in and did not end in time. Only what was never let in may say "try again". */
 export const STOPPED: Refusal = {

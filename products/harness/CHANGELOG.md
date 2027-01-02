@@ -2,6 +2,7 @@
 
 Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/harness`. New releases are there, under names such as `harness-v1.2.3`. Older ones stay where they are.
+If you build the image yourself, do it at the top of that repository: `docker build --file products/harness/Dockerfile .`
 
 - **The end of a turn is saved, however long the database is away.** After about 12 seconds without it, a turn showed
   "running" until a restart, Stop did nothing, and the chat took no new message. Now it is tried until it is saved.
@@ -24,9 +25,13 @@ Agent Harness is now in the repository [ginoos-agent-kit](https://github.com/lev
   kills a server after ten: then the turns that ran ended only at the next start.
 - **An answer to a request is saved before you hear that it was taken.** When the database fails at that moment, the answer
   fails, and the chat shows the request as cancelled. Before, it stayed open there, in a turn that had ended.
+- The gateway for MCP servers refuses a few more addresses that are no servers on the internet, such as those for
+  documentation. If you need one, name its host in `HARNESS_TRUSTED_HOSTS`, as for a private network.
 - Two changes of a conversation's settings at the same moment are both made, and a message that comes meanwhile waits for
   them. Before, they were refused with "A turn is running", when none did.
 - When the database breaks off in the middle of a change, the answer says that the change may have been saved.
+- An idle connection to the server stays open for 250 seconds, which is longer than load balancers keep one. It was 5
+  seconds, and then a load balancer in front of Harness answered 502 now and then. When the server stops, they close at once.
 
 For programs on Effect there is `harnessLayer`. `Harness.layer` stays until the next big version.
 

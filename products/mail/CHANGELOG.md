@@ -4,6 +4,7 @@
 
 Agent Mail is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), in the folder
 `products/mail`. New releases are there, under names such as `mail-v1.2.3`. Older ones stay where they are.
+If you build the image yourself, do it at the top of that repository: `docker build --file products/mail/Dockerfile .`
 
 **Repaired**
 

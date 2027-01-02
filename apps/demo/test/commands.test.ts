@@ -4,7 +4,8 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
+import { type TestContext, test } from "vitest";
 import { pretendAccess } from "./access.ts";
 import { sameAsReleased } from "./released.ts";
 
@@ -13,7 +14,7 @@ const { INIT_CWD: _, AGENT_ACCESS_OWNER_KEY: __, KIT_ORIGIN: ___, ...outside } =
 
 function newFolder(t: TestContext) {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), "commands-")));
-  t.after(() => rmSync(folder, { recursive: true }));
+  atEnd(t, () => rmSync(folder, { recursive: true }));
   /** Not in one step, because the stand-in for Agent Access answers from this program. */
   const run = async (args: readonly string[], env: Record<string, string> = {}) => {
     const child = spawn(process.execPath, [main, ...args], {
@@ -115,7 +116,7 @@ test("a wrong agent-kit.json is named with what it must be, and stays as it is",
 
 test("products on servers: what it says and what is in every file", async (t) => {
   const access = await pretendAccess();
-  t.after(() => access.close());
+  atEnd(t, () => access.close());
   const { folder, run } = newFolder(t);
   const at = access.operator.address;
   const clean = (text: string) =>

@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkContract, inspect } from "../src/check.ts";
+import { checkContract, inspect } from "../src/check-files.ts";
 import { contractOf, itemsOf, type KitTool, type ToolLike } from "../src/contract.ts";
 import { toolName } from "../src/panel.ts";
 
@@ -137,14 +137,14 @@ test("A product can take the package anywhere: no dependencies, and none of Node
     );
   }
   // Cloudflare Workers run the rest, so that takes nothing from the entries that only Node has.
-  const onlyNode = new Set(["node.ts", "outbound.ts", "testing.ts"]);
+  const onlyNode = new Set(["node.ts", "outbound.ts", "testing.ts", "web-server.ts"]);
   for (const name of files("effect/").filter((each) => !onlyNode.has(each))) {
     assert.ok(
       foreignOf(`effect/${name}`).every((from) => /^effect(\/|$)/.test(from)),
       `effect/${name} imports ${foreignOf(`effect/${name}`)}`,
     );
     const text = readFileSync(new URL(`src/effect/${name}`, folder), "utf8");
-    assert.doesNotMatch(text, / from "\.\/(node|outbound|testing)\.ts"/, name);
+    assert.doesNotMatch(text, / from "\.\/(node|outbound|testing|web-server)\.ts"/, name);
   }
 });
 

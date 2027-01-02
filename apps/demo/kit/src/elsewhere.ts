@@ -58,7 +58,8 @@ const connectAll = Effect.fn("connectAll")(function* (
   const people = gateway && !skipped.includes("kit") ? yield* settingsIn(file("kit")) : null;
   if (gateway && people) {
     yield* dropOldSettings(file("kit"));
-    yield* addTo(file("kit"), gatewaySettings(gateway, people, yield* store.secret("references")));
+    const references = yield* store.secret("references");
+    yield* addTo(file("kit"), gatewaySettings(gateway, people, references));
   }
   if (yield* dropOldPolicy(folder))
     yield* Console.log(
@@ -70,11 +71,10 @@ const connectAll = Effect.fn("connectAll")(function* (
     // Whatever people store in the chat is encrypted with this, so it is made once.
     const needsKey =
       id === "harness" && !replaced.has(id) && !(yield* allIn(file(id))).HARNESS_MASTER_KEY;
+    const masterKey = needsKey ? yield* store.secret("harness-master-key") : undefined;
     yield* addTo(file(id), {
       ...settingsElsewhere(id, url, gateway && kitResource(gateway)),
-      ...(needsKey && {
-        HARNESS_MASTER_KEY: Redacted.value(yield* store.secret("harness-master-key")),
-      }),
+      ...(masterKey && { HARNESS_MASTER_KEY: Redacted.value(masterKey) }),
     });
   }
   const row = (name: string, url: string, settings: string) =>
@@ -115,7 +115,8 @@ export const runElsewhere = Effect.fn("runElsewhere")(function* (
       },
     });
   const gateway = yield* gatewayOrigin(folder);
+  const operator = yield* operatorAt(kit.access, key);
   yield* connectAll(folder, kit, who, { replacesSecrets, gateway }).pipe(
-    Effect.provideService(Operator, yield* operatorAt(kit.access, key)),
+    Effect.provideService(Operator, operator),
   );
 });

@@ -41,6 +41,6 @@ export function storeAt(folder: string): Kept {
       }),
   };
 }
-export class Store extends Context.Service<Store, Kept>()("create-agent-kit/Store") {
-  static readonly at = (folder: string) => Layer.succeed(Store, storeAt(folder));
-}
+export class Store extends Context.Service<Store, Kept>()("@levanify/create-agent-kit/store") {}
+/** The same, for all that asks for `Store`. */
+export const storeLayer = (folder: string) => Layer.succeed(Store, storeAt(folder));

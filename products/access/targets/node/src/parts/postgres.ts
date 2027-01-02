@@ -23,6 +23,14 @@ const types = {
     parsers[oid] ?? pg.types.getTypeParser(oid, format),
 } as pg.CustomTypesConfig;
 
+/**
+ * For one statement, in milliseconds, and the same as in `@agent-kit/database`. Postgres itself ends a statement after
+ * half of it, so only a server that says nothing any more takes this long. Whether it still saved is not known then.
+ */
+const LONGEST_SILENCE = 60_000;
+/** For a connection that may say nothing any more. Without it, its transaction is taken back too. */
+const LONGEST_ROLLBACK = "3 seconds";
+
 /** `report` hears of connections that were lost. */
 export function openPool(connectionString: string, max: number, report: (line: string) => void) {
   const pool = new pg.Pool({
@@ -30,6 +38,7 @@ export function openPool(connectionString: string, max: number, report: (line: s
     types,
     max,
     connectionTimeoutMillis: 10_000,
+    query_timeout: LONGEST_SILENCE,
   });
   // A connection that drops, busy or idle, is replaced on the next query; unhandled, its error event
   // would end the process. A busy one also fails its query, which is where that is dealt with.
@@ -109,6 +118,7 @@ const runBatch = (pool: pg.Pool, begin: string, queries: Query[]) =>
       Exit.isSuccess(exit)
         ? Effect.sync(() => client.release())
         : asked(() => client.query("ROLLBACK")).pipe(
+            Effect.timeout(LONGEST_ROLLBACK),
             Effect.match({
               onSuccess: () => client.release(),
               // Nobody knows what this connection still does, so it is not used again.

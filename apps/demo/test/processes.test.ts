@@ -3,20 +3,21 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { Exit, Redacted, Scope } from "effect";
+import { afterAll, type TestContext, test } from "vitest";
 import { freePort } from "../kit/src/ports.ts";
 import { startProgram } from "../kit/src/processes.ts";
 import type { Program } from "../kit/src/program.ts";
 import { promised } from "./promised.ts";
 
 const logs = mkdtempSync(join(tmpdir(), "logs-"));
-after(() => rmSync(logs, { recursive: true }));
+afterAll(() => rmSync(logs, { recursive: true }));
 /** Stopped at the end, also when the test failed. */
 const newRunner = (t: TestContext) => {
   const scope = Scope.makeUnsafe("parallel");
   const stop = () => promised(Scope.close(scope, Exit.void));
-  t.after(stop);
+  atEnd(t, stop);
   const start = (program: Program, to = logs) =>
     promised(startProgram(to, program).pipe(Scope.provide(scope)));
   return { start, stop };
@@ -34,7 +35,7 @@ const program = async (name: string) => {
 
 test("a product runs until it is stopped, and does not see the keys of others", async (t) => {
   process.env.SOME_API_KEY = "for another product";
-  t.after(() => delete process.env.SOME_API_KEY);
+  atEnd(t, () => delete process.env.SOME_API_KEY);
   const runner = newRunner(t);
   const service = await program("first");
   await runner.start(service);

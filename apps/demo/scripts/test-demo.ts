@@ -21,11 +21,12 @@ const env = {
   ...{ OPENAI_API_KEY: "", GEMINI_API_KEY: "" },
   ...(closeParser && { DOC_PARSER_URL: "http://127.0.0.1:5439", DOC_PARSER_KEY: "parser-key" }),
 };
-const run = (args: string[]) =>
+/** The tests in this file, against the demo that runs. */
+const testWith = (file: string) =>
   new Promise<boolean>((done) =>
-    spawn(process.execPath, args, { env, stdio: "inherit" }).once("exit", (code) =>
-      done(code === 0),
-    ),
+    spawn("node_modules/.bin/vitest", ["run", "--project", "demo", file], {
+      ...{ env, stdio: "inherit" },
+    }).once("exit", (code) => done(code === 0)),
   );
 const reset = () => {
   const { status } = spawnSync(process.execPath, ["scripts/reset.ts"], { env });
@@ -43,7 +44,7 @@ async function tryWith(args: string[], file: string): Promise<boolean> {
       demo.stdout.on("data", (text) => String(text).includes("Stop with Ctrl+C") && ready());
       demo.once("exit", (code) => stopped(new Error(`The demo stopped with ${code}.`)));
     });
-    return await run(["--test", "--test-reporter=spec", file]);
+    return await testWith(file);
   } finally {
     demo.kill();
     await ended;

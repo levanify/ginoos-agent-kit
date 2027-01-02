@@ -21,14 +21,12 @@ export class Pages extends Context.Service<
     /** The file at this path of an address, or null when there is none. */
     readonly at: (path: string) => Effect.Effect<Response | null>;
   }
->()("demo/Pages") {
-  static readonly layer = (folder: string) =>
-    Layer.succeed(Pages, { at: (path) => fileAt(folder, path) });
-}
-class NoFile extends Schema.TaggedError<NoFile, { readonly brand: unique symbol }>()(
-  "NoFile",
-  {},
-) {}
+>()("agent-kit-demo-app/server/pages") {}
+export const pagesLayer = (folder: string) =>
+  Layer.succeed(Pages, { at: (path) => fileAt(folder, path) });
+class NoFile extends Schema.TaggedError<NoFile, { readonly brand: unique symbol }>()("NoFile", {
+  cause: Schema.Defect(),
+}) {}
 const fileAt = Effect.fn("Pages.at")(function* (folder: string, path: string) {
   const name = Option.getOrElse(decode(path), () => "\0");
   const file = resolve(folder, `.${name === "/" ? "/index.html" : name}`);
@@ -36,7 +34,7 @@ const fileAt = Effect.fn("Pages.at")(function* (folder: string, path: string) {
   if (name.includes("\0") || !file.startsWith(folder + sep)) return null;
   const found = yield* Effect.tryPromise({
     try: () => Promise.all([stat(file), readFile(file)]),
-    catch: () => new NoFile(),
+    catch: (cause) => new NoFile({ cause }),
   }).pipe(Effect.catchTag("NoFile", () => Effect.succeed(null)));
   if (!found) return null;
   const [{ mtime }, bytes] = found;

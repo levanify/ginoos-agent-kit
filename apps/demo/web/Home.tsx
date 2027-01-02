@@ -48,8 +48,8 @@ const Lines = () => (
 export function Home(props: {
   me: Me;
   children: ReactNode;
-  onIdea(text: string): void;
-  onTour(): void;
+  onIdea: (text: string) => void;
+  onTour: () => void;
 }) {
   const { me, children, onIdea, onTour } = props;
   return (

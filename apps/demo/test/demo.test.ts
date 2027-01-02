@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { request } from "node:http";
 import { connect } from "node:net";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test } from "vitest";
 import manifest from "../package.json" with { type: "json" };
 import { isFree } from "./free.ts";
 import { pretendDemo } from "./pretend-demo.ts";

@@ -4,6 +4,7 @@
  */
 
 /** In milliseconds. */
+// oxlint-disable-next-line kit/no-clock-in-rules -- about 300 places would have to hand the time through
 export const timeNow = (): number => Date.now();
 /** Formulas show the time to the minute, so that they are worked out again once a minute at most. */
 export const minuteNow = (): number => Math.floor(timeNow() / 60_000) * 60_000;

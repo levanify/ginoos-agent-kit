@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
+import { atEnd } from "@agent-kit/testing";
 import { Effect } from "effect";
+import { type TestContext, test } from "vitest";
 import { settingsFile } from "../kit/src/chosen.ts";
 import { connect } from "../kit/src/connect.ts";
 import type { ProductId } from "../kit/src/folders.ts";
 import type { Kit } from "../kit/src/kit.ts";
 import { asked, Operator } from "../kit/src/operator.ts";
-import { Store } from "../kit/src/store.ts";
+import { storeLayer } from "../kit/src/store.ts";
 import { pretendAccess } from "./access.ts";
 import { promised } from "./promised.ts";
 
@@ -17,7 +18,7 @@ const gateway = "http://localhost:4600";
 async function start(t: TestContext, more?: { isOld: boolean }) {
   const access = await pretendAccess(more);
   const folder = mkdtempSync(join(tmpdir(), "setup-"));
-  t.after(() => {
+  atEnd(t, () => {
     access.close();
     rmSync(folder, { recursive: true });
   });
@@ -29,7 +30,7 @@ async function start(t: TestContext, more?: { isOld: boolean }) {
     promised(
       connect(folder, kit, { replacesSecrets, gateway }).pipe(
         Effect.provideService(Operator, asked(access.operator)),
-        Effect.provide(Store.at(join(folder, ".agent-kit"))),
+        Effect.provide(storeLayer(join(folder, ".agent-kit"))),
       ),
     );
   return {

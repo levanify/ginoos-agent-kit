@@ -6,13 +6,17 @@ const products = ["Tables", "Office", "CRM", "Sites", "Brain", "and more, includ
 
 <template>
   <div class="map" role="img" :aria-label="label">
-    <div class="box agents"><b>Claude, ChatGPT, Codex, your own app</b>agents acting on behalf of a person</div>
+    <div class="box agents">
+      <b>Claude, ChatGPT, Codex, your own app</b>agents acting on behalf of a person
+    </div>
     <div class="box people"><b>People</b>in their browser</div>
     <div class="yours"><span>On your server</span></div>
     <i class="to-kit" /><i class="to-pages" />
     <div class="box kit"><b>Agent Kit</b>one address, stateless</div>
     <i class="to-products" />
-    <div class="products"><div v-for="name in products" :key="name" class="box"><b>{{ name }}</b></div></div>
+    <div class="products">
+      <div v-for="name in products" :key="name" class="box"><b>{{ name }}</b></div>
+    </div>
     <i class="to-access" />
     <div class="box access"><b>Access</b>people, organizations, products, permits, audit log</div>
   </div>

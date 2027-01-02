@@ -60,6 +60,8 @@ test("agents learn where to sign in, and a server that stops first tells Agent A
   });
   const settings = await Effect.runPromise(reading);
   const server = await open(startServer(settings));
+  // An upload may take as long as its link lasts.
+  expect(server.value.server.requestTimeout).toBe(15 * 60_000);
   const app = `http://localhost:${port}`;
   // agents learn where to sign in from here.
   const { headers } = await fetch(`${app}/mcp`, { method: "POST" });
