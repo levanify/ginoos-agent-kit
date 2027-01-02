@@ -104,7 +104,9 @@ test("what is left out has a reason, in the name of the test", () => {
   const one = failureTests(tried).map(({ name }) => name);
   process.env.SHARD = "2/2";
   const two = failureTests(tried).map(({ name }) => name);
+  const next = failureTests(tried, 1).map(({ name }) => name);
   delete process.env.SHARD;
+  assert.deepEqual(next, one, "The next list has its tests in the other part");
   assert.deepEqual([one.length, two.length, [...one, ...two].sort()], [6, 5, all.sort()]);
   assert.throws(() => failureTests({ ...tried, leaveOut: { crash: "" } }), {
     message: "Say in a sentence why the failure tests leave out crash.",

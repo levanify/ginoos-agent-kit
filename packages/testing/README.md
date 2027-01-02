@@ -98,7 +98,8 @@ describe("what goes wrong one day", { concurrent: true }, () => {
 - It works with Vitest and with `node:test` (there it is `{ concurrency: 4 }`). Put it into `tests/failures/`, and run it
   in the script `test:failures`, which is a job with a Postgres in CI. If ten minutes are not enough, write
   `"ci": { "test:failures": { "shards": 2 } }` into `package.json`. See `products/template/tests/failures` and
-  `products/crm/tests/failures`.
+  `products/crm/tests/failures`. If a single test takes that long, make several lists and number them, as Tables does:
+  `failureTests(tried, 1)`.
 - The list asks the server for its tools. One that `actions` does not know fails.
 - **Nothing is left out without a reason.** In place of an example stands a sentence that says why, and `leaveOut` does
   the same for a whole test. All reasons are in the name of the first test, so everybody sees them in the log. Write
