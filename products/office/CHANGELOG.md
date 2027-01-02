@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 ### Changed
 
-- From the next version on, Office is licensed under Apache 2.0, like the other products. Versions up to 0.6.0 stay under the MIT License, and `NOTICE` keeps its text for the code from then. Each archive, the offline bundle and the images carry `LICENSE`, `NOTICE` and the notices of others.
+- From this version on, Office is licensed under Apache 2.0, like the other products. Versions up to 0.6.0 stay under the MIT License, and `NOTICE` keeps its text for the code from then. Each archive, the offline bundle and the images carry `LICENSE`, `NOTICE` and the notices of others.
 - A letter about the end of a trial counts as sent only when the service said that it took it. Until then no file is locked or deleted, and the dates in the next letter move with it. When nobody knows, because the service answered with 500 or the line was cut, the letter goes again about a day later, and not five times at once. After three such days in a row it counts as sent, and the log says so with the name of the organisation. If you bring `letters` of your own, it still throws when a letter was not taken. Where nobody knows, give the error `maybeTaken: true`. A letter has ten seconds, or `plans.secondsForAnAnswer`.
-- The database gets one new step, `050-unclear-letters.sql`. It adds two columns to the plans.
+- An edit that carries the password of a sheet no longer waits until a person agrees. It is refused, and the answer says how to go on: send the other edits first, and the one with the password alone. People who protect a sheet in the editor notice nothing.
+- The database gets two new steps. `050-unclear-letters.sql` adds two columns to the plans. `051-no-password-that-waits.sql` withdraws edits with a password that still wait, so ask for them again after the update.
 
 ### Fixed
 
