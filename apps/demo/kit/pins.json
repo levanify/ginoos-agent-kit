@@ -1,28 +1,32 @@
 {
   "access": {
-    "version": "0.5.1",
-    "commit": "1f2452f5fd24450e4b6cc5880dd95e0999d8b2b1"
+    "version": "0.6.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "brain": {
-    "version": "0.7.1",
-    "commit": "e3b211ed06427ef94091e08c51fa4f5ec73534a7"
+    "version": "0.8.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "crm": {
-    "version": "0.5.2",
-    "commit": "a3e2858d18a653a1cd0459df70f0b51489172f4e",
+    "version": "0.5.3",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
     "repository": "ginoos-agent-kit"
   },
   "doc-parser": {
-    "version": "0.4.0",
-    "commit": "58433ed755334106ee124564f29b5e27a5a3f892"
+    "version": "0.4.1",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "harness": {
-    "version": "0.6.0",
-    "commit": "303b006e193584a1cb339a45783d529f2719a16d"
+    "version": "0.7.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "kanban": {
-    "version": "0.5.1",
-    "commit": "a3e2858d18a653a1cd0459df70f0b51489172f4e",
+    "version": "0.6.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
     "repository": "ginoos-agent-kit"
   },
   "kit": {
@@ -30,8 +34,9 @@
     "commit": "d461a77d10b6cbf06996d1dce2c50c3a977a4b7f"
   },
   "memory": {
-    "version": "0.11.1",
-    "commit": "d8d03661fb96cbe722536d43bdd76b10db5411cf"
+    "version": "0.12.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "office": {
     "version": "0.6.0",
@@ -42,19 +47,23 @@
     }
   },
   "sites": {
-    "version": "0.7.0",
-    "commit": "f06cab14cdbaf10b896228953382485111897659"
+    "version": "0.8.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "tables": {
-    "version": "0.11.0",
-    "commit": "6f3954339a538006f1a41b202a9c6d82c9c771f2"
+    "version": "0.12.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "video": {
-    "version": "0.5.1",
-    "commit": "00f7859af136657527cc6c696ab5b5d3c5f4b01c"
+    "version": "0.6.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   },
   "whiteboard": {
-    "version": "0.9.1",
-    "commit": "cab29fc51b816089fc5aeda5c14c7885115aaf6a"
+    "version": "0.10.0",
+    "commit": "31b4fec4c5b344ff5a824a70cf22850cbf673f06",
+    "repository": "ginoos-agent-kit"
   }
 }
