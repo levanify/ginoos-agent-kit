@@ -3,6 +3,25 @@
 What changed for people who run Kit, or build a product with its packages. Earlier notes are in the
 [releases of the old repository](https://github.com/levanify/agent-kit/releases).
 
+## 0.4.0 (3 January 2027)
+
+Agent Kit is now called **Miso Agent Stack**, and its repository is
+[miso-agent-stack](https://github.com/levanify/miso-agent-stack). The gateway is still called Kit.
+
+**Kit**
+
+- Its page, its tools and its plugins say Miso Agent Stack to people and agents. The names of the tools, the `KIT_*`
+  settings, the address and the name of the connection, `agent-kit`, stay. Start this version with the same settings, or
+  0.3.2 again to go back.
+- In Agent Access it keeps the name that it was connected with. Change it there if you like. The setup program does it for
+  you from 0.9.0 on.
+
+**`@miso-agent-stack/product` 0.4.0 and `@miso-agent-stack/database` 0.4.0**, for products
+
+- These are the new names of `@agent-kit/product` and `@agent-kit/database`, and nothing else is different. Take the files
+  `miso-agent-stack-product-0.4.0.tgz` and `miso-agent-stack-database-0.4.0.tgz`, and change the name in your
+  `package.json`, in your imports, and in `jsxImportSource` if you use the pages.
+
 ## 0.3.2 (2 January 2027)
 
 Agent Kit is now in the repository [ginoos-agent-kit](https://github.com/levanify/ginoos-agent-kit), together with all

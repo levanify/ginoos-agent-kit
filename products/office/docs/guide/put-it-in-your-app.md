@@ -33,7 +33,7 @@ Save this as `package.json`:
   "engines": { "node": ">=26" },
   "overrides": {
     "@agent-access/client": "file:archives/agent-access-client-0.6.0.tgz",
-    "@miso-agent-stack/product": "file:archives/miso-agent-stack-product-0.3.0.tgz",
+    "@miso-agent-stack/product": "file:archives/miso-agent-stack-product-0.4.0.tgz",
     "@office/core": "file:archives/office-core-0.7.0.tgz",
     "@office/ooxml": "file:archives/office-ooxml-0.7.0.tgz",
     "@office/draw": "file:archives/office-draw-0.7.0.tgz",
