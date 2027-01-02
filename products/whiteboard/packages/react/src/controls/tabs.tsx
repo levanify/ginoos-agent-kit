@@ -17,6 +17,7 @@ export function Tabs<Name extends string>({ says, panel, tabs, on, show }: Input
       document.activeElement.click();
   };
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the arrow keys go from one of its parts to the next, and it never has the focus itself
     <div className="ao-sides" role="tablist" aria-label={says} onKeyDown={press}>
       {tabs.map(([name, words]) => (
         <button

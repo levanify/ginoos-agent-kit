@@ -15,6 +15,7 @@ export const boxOf = ({ x, y }: Point): Box => ({
 });
 
 export const newBranchId = (): Branch["id"] =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it has the form of an ID, and the board reads it before it keeps it
   `n_${crypto.randomUUID().replaceAll("-", "")}` as Branch["id"];
 
 /** Where a new branch would go. It is on the map only once it has a label. */
@@ -30,6 +31,7 @@ export const drafted = (
 ): Branches =>
   withBranch(
     unfolded(branches ?? [], parent),
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it is only drawn: a branch is kept once it has a label
     { id: branch, parent, label: "" as Branch["label"] },
     position,
   );

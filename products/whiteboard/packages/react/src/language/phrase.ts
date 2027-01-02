@@ -87,6 +87,7 @@ export function perLanguage<Table extends object>(make: () => Table): Table {
     made.set(language(), known);
     return known;
   };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it only says whether this is a list: all that is in it comes from `now`
   return new Proxy((Array.isArray(now()) ? [] : {}) as Table, {
     get: (_, name) => Reflect.get(now(), name),
     has: (_, name) => Reflect.has(now(), name),

@@ -322,9 +322,10 @@ export const isAFormula = (cell: Table["rows"][number]["cells"][number] | undefi
 /** What stands in a cell, as somebody would type it. */
 export function typedIn(table: Table, { row, column }: Corner): string {
   const at = table.columns.findIndex((one) => one.id === column);
-  return row === names
-    ? (table.columns[at]?.label ?? "")
-    : String(cellAsTyped(table.rows.find((one) => one.id === row)?.cells[at] ?? null, table) ?? "");
+  if (row === names) return table.columns[at]?.label ?? "";
+  const cell = table.rows.find((one) => one.id === row)?.cells[at] ?? null,
+    typed: string | number | null = cellAsTyped(cell, table);
+  return typed === null ? "" : String(typed);
 }
 export const written = (id: string, { row, column }: Corner, text: string): Command =>
   row === names

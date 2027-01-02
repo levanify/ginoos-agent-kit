@@ -26,7 +26,7 @@ const known = (bytes: Uint8Array<ArrayBuffer>, most: number): BoardPicture | und
 const addressOf = (file: Blob): Promise<string> =>
   new Promise((done, fail) => {
     const reader = new FileReader();
-    reader.onload = () => done(String(reader.result));
+    reader.onload = () => done(typeof reader.result === "string" ? reader.result : "");
     reader.onerror = () => fail(new Error(phrase("This file could not be read")));
     reader.readAsDataURL(file);
   });

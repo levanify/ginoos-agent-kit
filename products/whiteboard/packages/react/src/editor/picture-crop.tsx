@@ -264,10 +264,12 @@ export function CropOnBoard({ frame, viewport, now, set, keep, cancel }: OnBoard
       className="ao-cropping"
       role="group"
       aria-label={phrase("Crop the picture")}
+      // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is allowed everywhere since ARIA 1.3
       aria-description={phrase(
         "Arrow keys move the picture behind its frame. Tab goes to the sides. Enter keeps the crop, Escape cancels it.",
       )}
       // The keys come here at once, without a press on it first.
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- its own keys move and keep the crop
       tabIndex={0}
       ref={focusOnce}
       style={{

@@ -120,6 +120,7 @@ export const FrameFace = memo(function FrameFace(props: Face): ReactNode {
           type="button"
           data-frame={item.id}
           aria-label={name}
+          // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is allowed everywhere since ARIA 1.3
           aria-description={about === "" ? undefined : about}
           aria-pressed={selected}
           className="ao-board-frame"

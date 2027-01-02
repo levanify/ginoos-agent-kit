@@ -20,7 +20,8 @@ const boxes = new Set<string>(["rect", "note", "text", "section", "code"]);
 export const wordless = (frame: WorldFrame): WorldFrame | undefined =>
   frame.lane === undefined && boxes.has(frame.style?.preset ?? "rect")
     ? undefined
-    : { ...frame, label: "" as typeof frame.label, runs: undefined };
+    : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it is only drawn, and never kept
+      { ...frame, label: "" as typeof frame.label, runs: undefined };
 
 const border = 2,
   least = { width: 120, height: 48 };

@@ -237,14 +237,13 @@ export function workActions({
       action(
         key,
         says,
-        () =>
-          void (
-            edit &&
+        () => {
+          if (edit)
             send(
               [edit],
               frame.lane ? "Move lane" : frame.kanban === "column" ? "Move column" : "Move card",
-            )
-          ),
+            );
+        },
         {
           off: edit === undefined,
           keys: [arrows[key]],

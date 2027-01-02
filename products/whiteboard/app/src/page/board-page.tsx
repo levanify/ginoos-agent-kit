@@ -104,7 +104,9 @@ export function BoardPage({
     return <SignedOut me={me?.id ?? ""} isSafe={board.isSafe} signIn={signIn} />;
   return (
     <div className="ao aw-board">
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it listens to what comes up from the fields inside */}
       <header className="aw-row aw-bar" onKeyDown={undoes}>
+        {/* oxlint-disable-next-line jsx-a11y/anchor-is-valid -- the list of boards has this address */}
         <a className="ao-press" href="#" aria-label={phrase("All boards")}>
           {phrase("All boards")}
         </a>

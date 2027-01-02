@@ -319,6 +319,7 @@ export function BranchesOnBoard(props: Input): ReactNode {
           data-branch={node.id}
           aria-label={node.label}
           aria-expanded={parts === 0 ? undefined : !isFolded}
+          // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is allowed everywhere since ARIA 1.3
           aria-description={phrase(
             "Branch of a mind map. Enter adds one after it, Tab one under it, F2 changes its label, minus folds it and plus unfolds it",
           )}
@@ -402,6 +403,7 @@ export function BranchesOnBoard(props: Input): ReactNode {
           });
         return (
           // The canvas would take the focus with the press.
+          // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only keeps the press from the canvas below
           <div
             key={frame.id}
             className="ao-branches"

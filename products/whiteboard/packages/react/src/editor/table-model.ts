@@ -70,7 +70,7 @@ interface Messages {
 }
 export type Message = MessageOf<Messages>;
 export const isWritingIn = ({ draft }: Pick<Model, "draft">, { row, column }: Spot): boolean =>
-  draft !== undefined && draft.at.row === row && draft.at.column === column;
+  draft?.at.row === row && draft.at.column === column;
 /** The formula with the names of the first cell and the one that the pointer is on. */
 export function withRange(
   { before, after, row, column }: Naming,

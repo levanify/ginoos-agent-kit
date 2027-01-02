@@ -46,7 +46,9 @@ export function speak(next: Language): Promise<void> {
   const done = Promise.all(load).then(
     (loaded) => {
       if (coming?.done !== done) return;
-      [now, words] = [next, Object.assign({}, ...loaded.map((book) => book.words))];
+      const all = {};
+      for (const book of loaded) Object.assign(all, book.words);
+      [now, words] = [next, all];
       for (const listener of listeners) listener();
     },
     () => undefined,
@@ -61,12 +63,13 @@ const subscribe = (listener: () => void) => {
 /** Give it as the `key` of what is drawn: the compiler keeps words that do not change, and would keep the old ones. */
 export const useLanguage = (): Language => useSyncExternalStore(subscribe, language, language);
 
+const isLanguage = (one: string): one is Language => one in languages;
 /** The first language of the browser that there is. Only its simplified Chinese is ours. */
 export function languageOf(wanted: readonly string[]): Language {
   for (const tag of wanted) {
     const { language: one, script } = new Intl.Locale(tag).maximize(),
       found = one === "zh" ? `zh-${script}` : one;
-    if (found in languages) return found as Language;
+    if (isLanguage(found)) return found;
   }
   return "en";
 }

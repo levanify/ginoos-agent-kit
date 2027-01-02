@@ -21,7 +21,7 @@ class Start extends Context.Service<
     /** Only if it was made here. */
     readonly key: string | undefined;
   }
->()("whiteboard/Start") {}
+>()("@agent-whiteboard/app/main/Start") {}
 
 /** On your own computer it starts without any setting. The key is made once, and is beside the boards. */
 function localKey({ isShared, host, local }: Settings): string | undefined {

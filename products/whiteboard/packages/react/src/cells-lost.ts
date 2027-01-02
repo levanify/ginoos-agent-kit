@@ -2,7 +2,7 @@ import { cellAsTyped } from "@agent-whiteboard/engine";
 
 interface Row {
   readonly id: string;
-  readonly cells: readonly unknown[];
+  readonly cells: readonly Parameters<typeof cellAsTyped>[0][];
 }
 interface Table {
   readonly columns: readonly { readonly id: string }[];
@@ -19,10 +19,12 @@ interface Labelled {
   readonly id: string;
   readonly label: string;
 }
+const isLabelled = (one: unknown): one is Labelled =>
+  typeof one === "object" && one !== null && "label" in one && typeof one.label === "string";
 /** The branches of a mind map, or the tasks of a schedule. */
 const labelledIn = (value: unknown): readonly Labelled[] | undefined => {
   const all = typeof value === "object" && value !== null && "tasks" in value ? value.tasks : value;
-  return Array.isArray(all) && all.every((one) => typeof one?.label === "string") ? all : undefined;
+  return Array.isArray(all) && all.every(isLabelled) ? all : undefined;
 };
 function wordsIn({
   before,
@@ -38,7 +40,7 @@ function wordsIn({
         const old = textIn(before, id, after.columns[at]?.id ?? "");
         return cell === null || cell === "" || JSON.stringify(cell) === JSON.stringify(old)
           ? []
-          : [String(cellAsTyped(cell as Parameters<typeof cellAsTyped>[0], after))];
+          : [String(cellAsTyped(cell, after))];
       }),
     );
   const old = new Map(labelledIn(before)?.map(({ id, label }) => [id, label]));

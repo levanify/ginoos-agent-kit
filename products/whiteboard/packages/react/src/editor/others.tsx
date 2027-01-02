@@ -168,6 +168,7 @@ export function Others(props: Input): ReactNode {
           <VoteStart setup={setup} dispatch={dispatch} visible={visible} />
         )}
       </div>
+      {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the arrow keys go from one of its parts to the next, and it never has the focus itself */}
       <div
         className="ao-board-tools ao-others-bar"
         role="toolbar"

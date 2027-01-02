@@ -139,7 +139,7 @@ function Tree({
     event.stopPropagation();
   };
   const rowAt = ({ target }: MouseEvent): Row | undefined => {
-    const id = (target as Element).closest('[role="treeitem"]')?.id;
+    const id = target instanceof Element ? target.closest('[role="treeitem"]')?.id : undefined;
     return rows.find((row) => `${tree}-${row.id}` === id);
   };
   return (
@@ -192,6 +192,7 @@ function Tree({
                 aria-setsize={among}
                 aria-posinset={place}
                 aria-label={told.name}
+                // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is allowed everywhere since ARIA 1.3
                 aria-description={told.about === "" ? undefined : told.about}
                 data-on={id === on ? "yes" : undefined}
                 aria-expanded={isOpen}

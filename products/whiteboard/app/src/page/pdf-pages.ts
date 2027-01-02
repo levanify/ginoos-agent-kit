@@ -2,6 +2,7 @@
 import { byteLimit, type PageShown } from "@agent-whiteboard/engine";
 import { phrase } from "@agent-whiteboard/react";
 import { getDocument, PDFWorker } from "pdfjs-dist";
+// oxlint-disable-next-line import/default -- Vite gives the address of a file with "?url"
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 const mostTogether = 7.5 * 1024 * 1024,
@@ -83,9 +84,11 @@ export async function openPdf(file: File): Promise<PdfFile> {
     close();
     const name = error instanceof Error ? error.name : "";
     if (name === "PasswordException")
-      throw new Error(phrase("This PDF has a password. Save it without one first"));
+      throw new Error(phrase("This PDF has a password. Save it without one first"), {
+        cause: error,
+      });
     if (name === "InvalidPDFException")
-      throw new Error(phrase("This is not a PDF, or it is damaged"));
+      throw new Error(phrase("This is not a PDF, or it is damaged"), { cause: error });
     throw error;
   }
   const called = file.name.replace(/\.pdf$/i, "");
@@ -106,7 +109,7 @@ export async function openPdf(file: File): Promise<PdfFile> {
             Math.max(1, viewport.width),
             Math.max(1, viewport.height),
           ),
-          // Its context does all that the one of a page can do here.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- its context does all that the one of a page can do here
           canvasContext = canvas.getContext("2d") as unknown as CanvasRenderingContext2D | null;
         if (canvasContext === null) throw new Error(phrase("This browser cannot draw the pages"));
         // As for print, because a browser draws nothing for the screen while its tab is hidden.

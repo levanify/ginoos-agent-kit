@@ -13,7 +13,7 @@ const quoted = (text: string): string =>
   `'${text.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
 
 const valuesIn = (text: string): string =>
-  [...new Set([...text.matchAll(/\{(\w+)\}/g)].map(([, name]) => name))].sort().join(" ");
+  [...new Set([...text.matchAll(/\{(\w+)\}/g)].map(([, name = ""]) => name))].sort().join(" ");
 /** How many forms of a word a language has for numbers, at most. */
 const formsIn = (locale: string): number =>
   new Intl.PluralRules(locale).resolvedOptions().pluralCategories.length;

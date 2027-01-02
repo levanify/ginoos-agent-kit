@@ -190,7 +190,8 @@ export function Presenter(props: Input): ReactNode {
       }}
       onClick={(event) => {
         const isTool =
-          (event.target as Element).closest(
+          event.target instanceof Element &&
+          event.target.closest(
             ".ao-stage-bar, .ao-stage-notes, .ao-others-bar, .ao-board-top, .ao-vote-mark",
           ) !== null;
         if (!isTool) go("on");

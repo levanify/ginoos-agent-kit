@@ -15,6 +15,7 @@ import {
   templates,
 } from "@agent-whiteboard/engine";
 import { type ReactNode, useState } from "react";
+import { textOf } from "../controls/form-text.ts";
 import { useModel } from "../controls/hooks/use-model.ts";
 import { Icon } from "../controls/icon.tsx";
 import { IconPress, Press } from "../controls/press.tsx";
@@ -231,7 +232,7 @@ export function Gallery(
                 className="ao-row"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  const title = String(new FormData(event.currentTarget).get("title")).trim();
+                  const title = textOf(event.currentTarget, "title").trim();
                   if (title === "") return;
                   event.currentTarget.reset();
                   dispatch({ _tag: "Saved", title });

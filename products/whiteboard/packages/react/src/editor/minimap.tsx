@@ -62,7 +62,7 @@ export function Minimap({ frames, edges, ground, viewport, center, hide }: Input
 function extentAsTurned({ style, width, height }: WorldFrame) {
   const corners = [
     { x: width, y: height },
-    { x: width, y: -height },
+    { x: width, y: 0 - height },
   ].map((corner) => turnedBy(corner, style?.degrees ?? 0));
   return {
     width: Math.max(...corners.map(({ x }) => Math.abs(x))),

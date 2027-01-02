@@ -65,15 +65,16 @@ export async function keepCopy(keep: Keep, copy: Omit<BoardCopy, "changes">): Pr
       rows.put(about + copy.address, info);
     });
   for (;;) {
-    const failed = await write().then(
-      () => undefined,
-      (error: unknown) => error,
+    const written = write();
+    const isThere = await written.then(
+      () => true,
+      () => false,
     );
-    if (failed === undefined) return;
+    if (isThere) return;
     const [oldest] = (await boardCopies(keep))
       .filter(({ address }) => address !== copy.address)
       .toSorted((a, b) => a.at.localeCompare(b.at));
-    if (oldest === undefined) throw failed;
+    if (oldest === undefined) return written;
     await forgetCopies(keep, ({ address }) => address === oldest.address);
   }
 }

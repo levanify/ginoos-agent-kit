@@ -592,6 +592,7 @@ export function useGestures(input: Input) {
           ...edges,
           ...[...onTheirWay.values()].map((edge) => ({
             ...edge,
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it is only drawn: the copy that is kept has an ID of its own
             id: `e_copyof${edge.id.slice(2)}` as Connector["id"],
           })),
         ]

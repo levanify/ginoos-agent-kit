@@ -86,6 +86,7 @@ function insteadOf(item: Item): () => Item | undefined {
 function give(to: Item | null, from: Item): void {
   to?.focus({ preventScroll: true });
   // The next number that is typed replaces this one.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what matches `written` is a field
   if (from.matches(written) && to?.matches(written) === true) (to as HTMLInputElement).select();
 }
 const remembered = 8;

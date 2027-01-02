@@ -34,6 +34,7 @@ import {
   seatedIn,
 } from "./chosen.ts";
 import type { Controls, WorldFrame } from "./frame-properties.tsx";
+import { keysOf } from "./keys-of.ts";
 import { findKeys } from "./keys.ts";
 import { layoutActions } from "./lay-out.tsx";
 import { sectionActions } from "./sections.tsx";
@@ -782,7 +783,7 @@ export function boardActions(board: Board, doing: Doing): readonly Action[] {
     insert("noteList", "Add notes from a list", "bullets", () => doing.openForm("notes")),
     insert("webLink", "Add a link", "link", () => doing.openForm("link")),
     insert("picture", "Add a picture", "picture", doing.addPicture),
-    ...(Object.keys(shapeKinds) as Preset[])
+    ...keysOf(shapeKinds)
       .filter((preset) => !hasOwnKey.has(preset))
       .map((preset) =>
         make(

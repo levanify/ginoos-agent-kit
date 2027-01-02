@@ -205,6 +205,7 @@ function Own({
     event.stopPropagation();
   };
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the button inside does the same with keys
     <div
       className="ao-private"
       data-whose="mine"
@@ -228,6 +229,7 @@ function Own({
             ? phrase("Private note: empty")
             : phrase("Private note: {words}", { words: short(note.words) })
         }
+        // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is allowed everywhere since ARIA 1.3
         aria-description={phrase(
           "Only you see this until all notes are revealed. Enter writes, the arrows move it, Delete takes it away",
         )}
@@ -300,6 +302,7 @@ function Field({
       ref={fill}
       className="ao-private-field"
       aria-label={phrase("Private note")}
+      // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is allowed everywhere since ARIA 1.3
       aria-description={phrase("Only you see this until all notes are revealed")}
       placeholder={phrase("Only you see this")}
       maxLength={mostPrivateNotes.letters}

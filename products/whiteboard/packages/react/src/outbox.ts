@@ -278,8 +278,7 @@ export async function sendLateChanges(
 ): Promise<LateChanges> {
   const all = `${server}/api/boards/`,
     only = `${all}${encodeURIComponent(board ?? "")}`;
-  let me: string | undefined;
-  const left = async (): Promise<readonly Kept[]> =>
+  const left = async (me?: string): Promise<readonly Kept[]> =>
     (await parsed(keep)).filter(
       ({ kind, address, person }) =>
         (me === undefined || person === me) &&
@@ -291,46 +290,48 @@ export async function sendLateChanges(
     (response) => response.json(),
     () => undefined,
   );
-  me = ifReads(signedIn, answer)?.person?.id;
-  if (me === undefined) return result;
-  const as = me;
-  await eachLeft(left, async (mine) => {
-    const own = new OwnChanges("");
-    for (const [index, left] of mine.entries()) {
-      const one = left.kind === "change" ? { ...left, sent: own.onTop(left.sent) } : left,
-        isUndone = one.kind === "change" && one.undone === true,
-        first = await fetch(...request(one, as)).catch(() => undefined),
-        response = isUndone && first?.ok === true ? await takeBack(one, as, first) : first;
-      for (const answer of new Set([first, response])) {
-        const change =
-          answer?.ok === true && one.kind === "change" ? await savedIn(answer) : undefined;
-        if (change !== undefined) own.saved(change);
+  const as = ifReads(signedIn, answer)?.person?.id;
+  if (as === undefined) return result;
+  await eachLeft(
+    () => left(as),
+    async (mine) => {
+      const own = new OwnChanges("");
+      for (const [index, left] of mine.entries()) {
+        const one = left.kind === "change" ? { ...left, sent: own.onTop(left.sent) } : left,
+          isUndone = one.kind === "change" && one.undone === true,
+          first = await fetch(...request(one, as)).catch(() => undefined),
+          response = isUndone && first?.ok === true ? await takeBack(one, as, first) : first;
+        for (const answer of new Set([first, response])) {
+          const change =
+            answer?.ok === true && one.kind === "change" ? await savedIn(answer) : undefined;
+          if (change !== undefined) own.saved(change);
+        }
+        if (
+          response === undefined ||
+          response.status >= 500 ||
+          response.status === 429 ||
+          response.status === 401
+        ) {
+          result.left += mine.length - index;
+          return;
+        }
+        if (!response.ok && (!isUndone || first?.ok === true)) {
+          const why = ifReads(refusal, await response.json().catch(() => undefined));
+          const message =
+            why === undefined ? phrase("The server refused this change") : reasonOf(why);
+          const says =
+            one.kind === "change"
+              ? one.sent.says
+              : (one.note?.words ?? phrase("Delete a private note"));
+          result.refused.push({
+            ...{ board: boardIn(one.address), says: nameIn(says), message },
+            ...(isUndone ? { stays: true } : {}),
+          });
+        } else if (!isUndone) result.saved++;
+        await keep.remove(one.key).catch(() => undefined);
       }
-      if (
-        response === undefined ||
-        response.status >= 500 ||
-        response.status === 429 ||
-        response.status === 401
-      ) {
-        result.left += mine.length - index;
-        return;
-      }
-      if (!response.ok && (!isUndone || first?.ok === true)) {
-        const why = ifReads(refusal, await response.json().catch(() => undefined));
-        const message =
-          why === undefined ? phrase("The server refused this change") : reasonOf(why);
-        const says =
-          one.kind === "change"
-            ? one.sent.says
-            : (one.note?.words ?? phrase("Delete a private note"));
-        result.refused.push({
-          ...{ board: boardIn(one.address), says: nameIn(says), message },
-          ...(isUndone ? { stays: true } : {}),
-        });
-      } else if (!isUndone) result.saved++;
-      await keep.remove(one.key).catch(() => undefined);
-    }
-  });
+    },
+  );
   return result;
 }
 /** What to tell the person about it, or nothing if there was nothing. */

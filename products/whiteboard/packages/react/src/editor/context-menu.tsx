@@ -93,6 +93,7 @@ export function ContextMenu({ at, actions, hasChosen, close }: Input): ReactNode
     )
     .filter((part) => part.length > 0);
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- `open` gives the focus to its first entry
     <div
       ref={open}
       popover={at.isHeld === true ? "manual" : "auto"}

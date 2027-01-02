@@ -165,7 +165,7 @@ export function VoteMarks({
         />
       );
     }
-    if (vote === null || !vote.frames.includes(frame.id)) return null;
+    if (!vote?.frames.includes(frame.id)) return null;
     if (vote.state === "closed") {
       const got = vote.totals.find((one) => one.frame === frame.id)?.votes ?? 0;
       return (

@@ -185,7 +185,7 @@ export function pictureDragged(now: Cropping, by: Point): Cropping {
 type Turned = Pick<WorldFrame, "id" | "x" | "y" | "width" | "height" | "style">;
 /** A way on the screen as a way along the sides of a turned or flipped frame. */
 export function alongSides({ style }: Pick<Turned, "style">, by: Point): Point {
-  const { x, y } = turnedBy(by, -(style?.degrees ?? 0));
+  const { x, y } = turnedBy(by, 0 - (style?.degrees ?? 0));
   return { x: style?.flipX === true ? -x : x, y: style?.flipY === true ? -y : y };
 }
 /** What keeps a crop. Where the picture was moved behind its frame, that frame stays where people see it. */

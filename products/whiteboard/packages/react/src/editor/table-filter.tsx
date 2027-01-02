@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { textOf } from "../controls/form-text.ts";
 import { Press } from "../controls/press.tsx";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import { filterSaid } from "../language/table-words.ts";
@@ -81,7 +82,7 @@ function ColumnTest({ id, table, column, send }: Input & { readonly column: stri
       className="ao-filter-test"
       onSubmit={(event) => {
         event.preventDefault();
-        const value = String(new FormData(event.currentTarget).get("value") ?? "");
+        const value = textOf(event.currentTarget, "value");
         send(
           [{ edit: "filterBoardTable", id, column, test, ...(test === "empty" ? {} : { value }) }],
           "Show only some rows",

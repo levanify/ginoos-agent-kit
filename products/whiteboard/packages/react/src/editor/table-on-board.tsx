@@ -367,6 +367,7 @@ export function TableOnBoard({
   const wholeName =
     many > 1 ? phrase("{cell}. {many} cells chosen", { cell: cellName, many }) : cellName;
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it only keeps the focus where it is
     <div
       ref={watch}
       className="ao-table"

@@ -82,6 +82,7 @@ export function TagControls({ targets, frames, can, send }: Input): ReactNode {
         />
         <datalist id={known}>
           {all.map((tag) => (
+            // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the value is the name of an option in such a list
             <option key={tag.name} value={tag.name} />
           ))}
         </datalist>

@@ -25,6 +25,7 @@ export function groundStyle(ground: Ground, viewport: Viewport, snaps: boolean):
   const raster = rasterAt(viewport.camera.zoom),
     { colour, pattern } = ground ?? {},
     ink = colour === undefined ? "var(--line-2)" : patternColour(colour),
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- React does not know a property of our own
     paint = (
       colour === undefined
         ? {}

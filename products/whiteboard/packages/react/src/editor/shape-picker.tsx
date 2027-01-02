@@ -9,8 +9,9 @@ import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../controls/icon.tsx";
 import { nameIn, phrase } from "../language/phrase.ts";
 import { language } from "../language/speaking.ts";
+import { keysOf } from "./keys-of.ts";
 
-const presets = Object.keys(shapeKinds) as Preset[];
+const presets = keysOf(shapeKinds);
 /** In small letters, each word with a space before it. */
 const plain = (text: string): string =>
   ` ${text
@@ -65,6 +66,7 @@ interface Input {
 export function ShapePicker({ onPick, current, has }: Input): ReactNode {
   const [isOpen, setOpen] = useState(false);
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it listens to what comes up from the buttons inside
     <div
       className="ao-shapes"
       onBlur={(event) => {

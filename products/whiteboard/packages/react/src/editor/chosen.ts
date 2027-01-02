@@ -36,7 +36,7 @@ export const holds = (a: Box, b: Box): boolean =>
 export function isOn(frame: Box & Pick<WorldFrame, "style">, point: Point): boolean {
   const { x, y, width, height, style } = frame,
     middle = { x: x + width / 2, y: y + height / 2 },
-    away = turnedBy({ x: point.x - middle.x, y: point.y - middle.y }, -(style?.degrees ?? 0));
+    away = turnedBy({ x: point.x - middle.x, y: point.y - middle.y }, 0 - (style?.degrees ?? 0));
   return Math.abs(away.x) <= width / 2 && Math.abs(away.y) <= height / 2;
 }
 /** Around the corner of the board. */

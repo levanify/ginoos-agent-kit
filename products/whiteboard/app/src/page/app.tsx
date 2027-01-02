@@ -173,6 +173,7 @@ export function App(): ReactNode {
         <main className="ao aw-door">
           <h1>Agent Whiteboard</h1>
           <p role="alert">{value.why}</p>
+          {/* oxlint-disable-next-line jsx-a11y/anchor-is-valid -- the list of boards has this address */}
           <a href="#">{phrase("All boards")}</a>
         </main>
       );

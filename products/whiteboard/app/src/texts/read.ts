@@ -43,13 +43,13 @@ const quoted = (text: string): string =>
     : `'${text.replaceAll("\\", "\\\\").replaceAll("'", "\\'").replaceAll("\n", "\\n")}'`;
 
 /** The name of a value in a sentence: the last word of the code that gives it. */
-function valueName(node: t.Node, code: string): string {
+function valueName(node: t.Node): string {
   if (node.type === "Identifier") return node.name;
   if (
     (node.type === "MemberExpression" || node.type === "OptionalMemberExpression") &&
     node.property.type === "Identifier"
   )
-    return node.property.name === "length" ? valueName(node.object, code) : node.property.name;
+    return node.property.name === "length" ? valueName(node.object) : node.property.name;
   if (node.type === "CallExpression" || node.type === "OptionalCallExpression") {
     const [first] = node.arguments,
       { callee } = node;
@@ -59,21 +59,21 @@ function valueName(node: t.Node, code: string): string {
       callee.property.type === "Identifier" &&
       /^(slice|replaceAll|replace|trim|join|toLowerCase|toFixed)$/.test(callee.property.name)
     )
-      return valueName(callee.object, code);
-    if (first !== undefined && node.callee.type === "Identifier") return valueName(first, code);
-    return valueName(node.callee, code);
+      return valueName(callee.object);
+    if (first !== undefined && node.callee.type === "Identifier") return valueName(first);
+    return valueName(node.callee);
   }
   if (node.type === "TSNonNullExpression" || node.type === "TSAsExpression")
-    return valueName(node.expression, code);
+    return valueName(node.expression);
   if (node.type === "BinaryExpression" || node.type === "LogicalExpression")
-    return valueName(node.left, code);
+    return valueName(node.left);
   return "value";
 }
 function valuesOf(nodes: readonly t.Node[], code: string): readonly Value[] {
   const names = new Map<string, string>();
   return nodes.map((node) => {
     const own = code.slice(node.start ?? 0, node.end ?? 0);
-    let name = valueName(node, code);
+    let name = valueName(node);
     for (let at = 2; names.has(name) && names.get(name) !== own; at++)
       name = `${name.replace(/\d+$/, "")}${at}`;
     names.set(name, own);

@@ -67,10 +67,9 @@ function held(html: string) {
     html.length > 40_000_000 ? undefined : new RegExp(`${mark}="([^"]*)"`).exec(html)?.[1];
   if (found === undefined) return undefined;
   try {
-    const { typed, row, column, merges, isCut } = JSON.parse(decodeURIComponent(found)) as Record<
-      string,
-      unknown
-    >;
+    const given: unknown = JSON.parse(decodeURIComponent(found));
+    if (typeof given !== "object" || given === null) return undefined;
+    const { typed, row, column, merges, isCut }: Partial<Record<string, unknown>> = { ...given };
     if (!Array.isArray(typed) || !typed.every((line) => Array.isArray(line) && line.every(isCell)))
       return undefined;
     if (!isPlace(row) || !isPlace(column) || !Array.isArray(merges)) return undefined;

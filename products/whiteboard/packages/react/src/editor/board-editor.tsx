@@ -942,6 +942,7 @@ function FrameCanvas(props: Canvas): ReactNode {
           ),
         ]);
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- it listens to what comes up from all that is inside
     <div
       ref={keepFocus}
       lang={language()}
@@ -1026,8 +1027,10 @@ function FrameCanvas(props: Canvas): ReactNode {
           // A screen reader passes the keys on here. To read the board as a list there is the outline.
           role="application"
           aria-label={phrase("Board canvas")}
+          // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is allowed everywhere since ARIA 1.3
           aria-description={presenting ? undefined : aboutBoard(frames.length, edges.length)}
           className="ao-board-canvas"
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- an application has keys of its own
           tabIndex={0}
           data-pans={
             presenting || tool === "hand" || holdsSpace || gestures.isPanning ? "yes" : "no"

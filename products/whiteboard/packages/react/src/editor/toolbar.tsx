@@ -220,6 +220,7 @@ export function Toolbar(props: Input): ReactNode {
     </>
   );
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- the arrow keys go from one of its parts to the next, and it never has the focus itself
     <div
       className="ao-board-tools"
       role="toolbar"

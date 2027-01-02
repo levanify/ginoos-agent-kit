@@ -83,15 +83,15 @@ export function InkPad(props: Options): ReactNode {
   };
   const follow = (event: PointerEvent, now: Gesture): Gesture => {
     const between = event.nativeEvent.getCoalescedEvents?.() ?? [];
-    let { samples, rubs } = now;
+    const { rubs } = now,
+      gone = new Set(rubs?.gone);
+    let { samples } = now;
     for (const part of between.length > 0 ? between : [event.nativeEvent]) {
       const world = viewport.unproject({ ...pointIn(event.currentTarget, part), space: "pixel" });
       if (isRefusal(world)) continue;
       const at = { x: world.x, y: world.y };
       if (rubs !== undefined) {
-        const found = rubs.under(samples.at(-1) ?? at, at, eraserSize / zoom);
-        if (found.some((id) => rubs?.gone.has(id) === false))
-          rubs = { ...rubs, gone: new Set([...rubs.gone, ...found]) };
+        for (const id of rubs.under(samples.at(-1) ?? at, at, eraserSize / zoom)) gone.add(id);
         samples = [{ ...at, pressure: 1 }];
       } else {
         const force =
@@ -101,7 +101,8 @@ export function InkPad(props: Options): ReactNode {
         samples = extended(samples, at, force, zoom);
       }
     }
-    return { ...now, samples, ...(rubs === undefined ? {} : { rubs }) };
+    const hasMore = gone.size !== (rubs?.gone.size ?? 0);
+    return { ...now, samples, ...(rubs && hasMore ? { rubs: { ...rubs, gone } } : {}) };
   };
   const begin = (event: PointerEvent) => {
     if (event.pointerType === "touch" && brush.stylus) return;

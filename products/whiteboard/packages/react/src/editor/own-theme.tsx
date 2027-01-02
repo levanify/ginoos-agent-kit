@@ -2,6 +2,7 @@ import { cssFont, fontNames, type Theme, themeProblem, usualLook } from "@agent-
 import { type ReactNode, useState } from "react";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import type { Command } from "./frame-properties.tsx";
+import { keysOf } from "./keys-of.ts";
 
 type Written = Exclude<Extract<Command, { edit: "setTheme" }>["theme"], string | null>;
 type Own = Omit<Written, "name"> & { readonly name: string };
@@ -15,7 +16,7 @@ const parts = perLanguage(
       line: phrase("Lines and borders"),
     }) as const,
 );
-const names = Object.keys(parts) as (keyof typeof parts)[];
+const names = keysOf(parts);
 const usual: Own = {
   name: "My colours",
   text: usualLook("rect").colour,

@@ -53,6 +53,7 @@ export function TableEditor({ frame, table, send, issue }: Input): ReactNode {
                   />
                 </th>
               ))}
+              {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- nothing stands above the buttons of the rows */}
               <th />
             </tr>
           </thead>
