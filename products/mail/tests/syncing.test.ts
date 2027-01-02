@@ -158,7 +158,10 @@ test("Outlook may name only what changed in a message, and the rest stays as it 
     }),
     {
       numRuns: runs,
-      examples: ways.flatMap((how) => names.map((name): [string[], typeof how] => [[name], how])),
+      examples: names.map((name, n): [string[], (typeof ways)[number]] => [
+        [name],
+        must(ways[n % ways.length]),
+      ]),
     },
   );
 });

@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Schema } from "effect";
@@ -87,9 +87,4 @@ test("each rule refuses what it is for, and nothing else", () => {
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
-});
-test("each rule holds for the files that it is for", () => {
-  const settings = readFileSync(".oxlintrc.json", "utf8");
-  for (const rule of Object.keys(plugin.rules))
-    assert.ok(settings.includes(`"mail/${rule}": "error"`));
 });

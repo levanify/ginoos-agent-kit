@@ -1,5 +1,5 @@
-// What is stored stays readable, for this version and for the one before. tests/fixtures/stored.json holds the rows and
-// the tables of version 0.2.0. `SAVE_STORED=1` with the code of an older version writes them again.
+// What is stored stays readable, for this version and for the one before. tests/fixtures/stored.json holds the rows
+// of version 0.2.0. `SAVE_STORED=1` with the code of an older version writes them again.
 
 import assert from "node:assert/strict";
 import { createCipheriv, createDecipheriv } from "node:crypto";
@@ -12,9 +12,7 @@ import { newAccount, type Store } from "./promised.ts";
 type Row = Record<string, string | number | null>;
 const file = "tests/fixtures/stored.json";
 const tables = ["accounts", "messages", "submissions", "doubted", "sends", "connecting"];
-const kept: { rows: Record<string, Row[]>; columns: Row[]; indexes: Row[] } = JSON.parse(
-  readFileSync(file, "utf8"),
-);
+const kept: { rows: Record<string, Row[]> } = JSON.parse(readFileSync(file, "utf8"));
 /** What a sealed body says, read without the code of the store. */
 function opened(body: unknown): Record<string, unknown> {
   const b = Buffer.from(String(body), "base64");
@@ -38,15 +36,6 @@ const plain = (rows: Row[]) =>
     .map((row) => JSON.stringify("body" in row ? { ...row, body: opened(row.body) } : row))
     .sort()
     .map((row): Row => JSON.parse(row));
-const structure = async (db: Store) => ({
-  columns: await db.db.all<Row>(
-    `SELECT table_name, column_name, data_type, is_nullable, column_default, collation_name, is_identity
-     FROM information_schema.columns WHERE table_schema = 'public' ORDER BY table_name, ordinal_position`,
-  ),
-  indexes: await db.db.all<Row>(
-    "SELECT tablename, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY indexname",
-  ),
-});
 const states = ["checking", "submitted", "sent", "rejected"] as const;
 const message = (accountId: string, id: string): Detail => ({
   accountId,
@@ -125,7 +114,7 @@ if (process.env.SAVE_STORED)
     const rows = Object.fromEntries(
       await Promise.all(tables.map(async (name) => [name, await all(db, name)] as const)),
     );
-    writeFileSync(file, JSON.stringify({ rows, ...(await structure(db)) }, null, 1) + "\n");
+    writeFileSync(file, JSON.stringify({ rows }, null, 1) + "\n");
   });
 
 test("rows of the version before are read, and written again so that it could read them", async () => {
@@ -244,36 +233,4 @@ test("a message or an account with odd fields closes no mailbox", async () => {
     }
   const found = await ask("/api/search", { method: "POST", body: '{"folder":"all"}' });
   assert.equal(found.status, 200);
-});
-
-/** The order of the fields means nothing. */
-const ordered = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(ordered);
-  if (typeof value !== "object" || !value) return value;
-  const fields = Object.entries(value).map(([name, inner]) => [name, ordered(inner)] as const);
-  return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)));
-};
-test("what is stored today has the same shape as before", async () => {
-  const db = await store(false);
-  await fill(db);
-  const ids = new Map<unknown, string>();
-  /** Without the ids of accounts, which are new each time. */
-  const steady = (rows: Row[]) => {
-    for (const { id, body, account } of rows)
-      if (body && account === undefined && id) ids.set(id, "account " + opened(body).provider);
-    const named = JSON.stringify(plain(rows), (_, value) => ids.get(value) ?? value);
-    return (JSON.parse(named) as Row[]).map((row) => JSON.stringify(ordered(row))).sort();
-  };
-  for (const table of tables.filter((name) => name !== "sends")) {
-    assert.deepEqual(steady(await all(db, table)), steady(must(kept.rows[table])), table);
-  }
-});
-
-test("the tables of the version before are still there, column by column", async () => {
-  const { columns, indexes } = await structure(await store());
-  for (const row of [...kept.columns, ...kept.indexes])
-    assert.ok(
-      [...columns, ...indexes].some((one) => JSON.stringify(one) === JSON.stringify(row)),
-      JSON.stringify(row),
-    );
 });

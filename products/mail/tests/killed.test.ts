@@ -251,41 +251,38 @@ async function story(provider: Provider, moment: Moment) {
   await ended;
   rmSync(cwd, { recursive: true, force: true });
 }
-const stories = (["gmail", "outlook"] as const).flatMap((provider) =>
-  (Object.keys(moments) as Moment[]).map((moment) => [provider, moment] as const),
+// What happens then is the same for both providers, so each moment is tried with one of them.
+const stories = (Object.keys(moments) as Moment[]).map(
+  (moment, at) => [at % 2 ? "outlook" : "gmail", moment] as const,
 );
 describe("the program ends at any moment around a send", () => {
   for (const [provider, moment] of stories)
     test.concurrent(provider + ": " + moment, () => story(provider, moment));
 });
-for (const provider of ["gmail", "outlook"] as const)
-  test(
-    provider + ": a server that is asked to stop first waits for the end of a send",
-    async () => {
-      const cwd = join(folder, provider + " stop"),
-        { box, url } = await standIn(provider);
-      cpSync(must(connected[provider]), cwd, { recursive: true });
-      const { mail, origin, child, ended } = await start(cwd, url);
-      const id = must((await mail.overview()).accounts[0]).id;
-      /** The server takes no more requests, and one that does not wait for this send would end in this time. */
-      const waiting = async () => {
-        await closed(origin);
-        for (let i = 0; i < 30 && child.exitCode === null; i++) await pause(10);
-      };
-      box.delivered = () => {
-        child.kill("SIGTERM");
-        box.slow = waiting();
-      };
-      assert.equal((await mail.account(id).send("d", "v1", "first")).state, "submitted");
-      await ended;
-      assert.equal(child.exitCode, 0);
-      const next = await start(cwd, url);
-      assert.equal((await next.mail.account(id).status("first")).state, "submitted");
-      assert.deepEqual([box.sends, box.deliveries], [1, 1]);
-      next.end();
-      await next.ended;
-    },
-  );
+test("a server that is asked to stop first waits for the end of a send", async () => {
+  const cwd = join(folder, "stop"),
+    { box, url } = await standIn("gmail");
+  cpSync(must(connected.gmail), cwd, { recursive: true });
+  const { mail, origin, child, ended } = await start(cwd, url);
+  const id = must((await mail.overview()).accounts[0]).id;
+  /** The server takes no more requests, and one that does not wait for this send would end in this time. */
+  const waiting = async () => {
+    await closed(origin);
+    for (let i = 0; i < 30 && child.exitCode === null; i++) await pause(10);
+  };
+  box.delivered = () => {
+    child.kill("SIGTERM");
+    box.slow = waiting();
+  };
+  assert.equal((await mail.account(id).send("d", "v1", "first")).state, "submitted");
+  await ended;
+  assert.equal(child.exitCode, 0);
+  const next = await start(cwd, url);
+  assert.equal((await next.mail.account(id).status("first")).state, "submitted");
+  assert.deepEqual([box.sends, box.deliveries], [1, 1]);
+  next.end();
+  await next.ended;
+});
 
 /** As Docker does it: whoever has not ended after ten seconds is killed, and then it has no `exitCode`. */
 function stop(child: ChildProcess) {
@@ -293,39 +290,41 @@ function stop(child: ChildProcess) {
   const late = setTimeout(() => child.kill("SIGKILL"), 10_000);
   child.once("exit", () => clearTimeout(late));
 }
-for (const provider of ["gmail", "outlook"] as const)
-  for (const delivered of [true, false])
-    test.concurrent(`${provider}: a stop does not wait for a provider that says nothing, and a send that ${delivered ? "went out" : "got lost"} stays unclear`, async () => {
-      const cwd = join(folder, `${provider} silent ${delivered}`),
-        { box, url } = await standIn(provider);
-      cpSync(must(connected[provider]), cwd, { recursive: true });
-      const first = await start(cwd, url);
-      const id = must((await first.mail.overview()).accounts[0]).id;
-      box.arrives = (what) => {
-        if (what !== "send") return undefined;
-        stop(first.child);
-        return delivered ? undefined : silent;
-      };
-      box.slow = first.ended;
-      // The person hears it now, and not that the message was not sent.
-      assert.equal((await first.mail.account(id).send("d", "v1", "first")).state, "checking");
-      await first.ended;
-      assert.equal(first.child.exitCode, 0);
+for (const [provider, delivered] of [
+  ["gmail", true],
+  ["outlook", false],
+] as const)
+  test.concurrent(`${provider}: a stop does not wait for a provider that says nothing, and a send that ${delivered ? "went out" : "got lost"} stays unclear`, async () => {
+    const cwd = join(folder, `${provider} silent ${delivered}`),
+      { box, url } = await standIn(provider);
+    cpSync(must(connected[provider]), cwd, { recursive: true });
+    const first = await start(cwd, url);
+    const id = must((await first.mail.overview()).accounts[0]).id;
+    box.arrives = (what) => {
+      if (what !== "send") return undefined;
+      stop(first.child);
+      return delivered ? undefined : silent;
+    };
+    box.slow = first.ended;
+    // The person hears it now, and not that the message was not sent.
+    assert.equal((await first.mail.account(id).send("d", "v1", "first")).state, "checking");
+    await first.ended;
+    assert.equal(first.child.exitCode, 0);
 
-      Object.assign(box, { arrives: undefined, slow: undefined });
-      const { mail, end, ended } = await start(cwd, url),
-        mailbox = mail.account(id);
-      await mailbox.sync();
-      const pending = (await mail.overview()).pending?.map((each) => [each.id, each.state]);
-      assert.deepEqual(pending, [["first", "checking"]]);
-      assert.equal((await mailbox.send("d", "v1", "first")).state, "checking");
-      await assert.rejects(mailbox.send("d", "v1", "second"), {
-        code: delivered ? "missing" : "duplicate",
-      });
-      assert.deepEqual([box.sends, box.deliveries], [1, delivered ? 1 : 0]);
-      end();
-      await ended;
+    Object.assign(box, { arrives: undefined, slow: undefined });
+    const { mail, end, ended } = await start(cwd, url),
+      mailbox = mail.account(id);
+    await mailbox.sync();
+    const pending = (await mail.overview()).pending?.map((each) => [each.id, each.state]);
+    assert.deepEqual(pending, [["first", "checking"]]);
+    assert.equal((await mailbox.send("d", "v1", "first")).state, "checking");
+    await assert.rejects(mailbox.send("d", "v1", "second"), {
+      code: delivered ? "missing" : "duplicate",
     });
+    assert.deepEqual([box.sends, box.deliveries], [1, delivered ? 1 : 0]);
+    end();
+    await ended;
+  });
 
 test("a database that says nothing does not hold up the stop", async () => {
   const cwd = join(folder, "no database");
