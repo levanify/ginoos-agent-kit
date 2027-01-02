@@ -11,8 +11,8 @@
       "default": "./dist/contract.js"
     },
     "./check": {
-      "types": "./dist/check.d.ts",
-      "default": "./dist/check.js"
+      "types": "./dist/check-files.d.ts",
+      "default": "./dist/check-files.js"
     },
     "./panel": {
       "types": "./dist/panel.d.ts",

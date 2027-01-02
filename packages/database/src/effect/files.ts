@@ -1,9 +1,9 @@
 /** Large files of a product: in its database, or in storage that speaks S3. The steps and tables are those of `openFiles`. */
 import { randomUUID } from "node:crypto";
 import { type Cause, Context, Effect, Exit, Layer, Schedule, Schema } from "effect";
+import type { Bucket } from "../bucket.ts";
 import {
   asker,
-  type Bucket,
   type Method,
   MOST_IN_DATABASE,
   mayPass,

@@ -56,7 +56,7 @@ pnpm pilot       # Office and Sites. Needs Docker
 
 | Kind | Where | What it is | May import |
 | --- | --- | --- | --- |
-| data | `packages/product/src/effect/errors.ts`, `packages/product/src/effect/fields.ts`, `packages/product/src/effect/ids.ts`, `packages/database/src/effect/errors.ts` and 2 more | schemas, IDs and errors | data |
+| data | `packages/product/src/effect/errors.ts`, `packages/product/src/effect/fields.ts`, `packages/product/src/effect/ids.ts`, `packages/database/src/bucket.ts` and 4 more | schemas, IDs and errors | data |
 | rules | `packages/product/src/contract.ts`, `packages/product/src/check.ts`, `packages/product/src/panel.ts`, `packages/product/src/html/` and 3 more | product logic and calculations, as plain functions | rules, data |
 | settings | `packages/product/src/effect/settings.ts`, `packages/database/src/effect/settings.ts`, `src/settings.ts` | what the program is told from outside, read once with Config | settings, data |
 | services | `packages/product/src/effect/lanes.ts`, `packages/product/src/effect/outbound.ts`, `packages/database/src/`, `packages/database/src/effect/` and 5 more | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
@@ -72,7 +72,7 @@ What each file holds stands in `map` of `standard.json`.
 | To change | Start in |
 | --- | --- |
 | What a product says about its tools | `packages/product/src/contract.ts`, then `docs/product-contract.md` |
-| What breaks a product's users, as its own CI sees it | `packages/product/src/check.ts` |
+| What breaks a product's users, as its own CI sees it | `packages/product/src/check-files.ts` |
 | What a panel needs to run in any chat | `packages/product/src/panel.ts` |
 | What every product shares on Effect: actions, errors, MCP, HTTP, settings, start and stop | `packages/product/src/effect/`, then `packages/product/README.md` |
 | The database of the products: Postgres, migrations, large files, the move from SQLite | `packages/database/src/`, then `docs/database.md` |

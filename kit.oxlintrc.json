@@ -277,43 +277,31 @@
       }
     },
     {
-      "files": [
-        "packages/product/assets/**",
-        "packages/product/src/check.ts",
-        "packages/product/src/contract.ts",
-        "packages/product/src/page.ts",
-        "packages/product/src/panel.ts"
+      "files": ["packages/product/assets/**"],
+      "excludeFiles": [
+        "**/test/**",
+        "**/tests/**",
+        "**/e2e/**",
+        "**/evals/**",
+        "**/checks/**",
+        "**/pilot/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.testing.*"
       ],
       "rules": {
-        "effecttsgo/abort-controller-in-effect": "off",
-        "effecttsgo/any-unknown-in-error-context": "off",
-        "effecttsgo/effect-try-without-catch": "off",
         "effecttsgo/global-date": "off",
-        "effecttsgo/global-date-in-effect": "off",
-        "effecttsgo/global-error-in-effect-catch": "off",
-        "effecttsgo/global-error-in-effect-failure": "off",
         "effecttsgo/global-random": "off",
-        "effecttsgo/global-random-in-effect": "off",
         "effecttsgo/missing-concurrency-option": "off",
-        "effecttsgo/prefer-unsafe-constructor": "off",
-        "effecttsgo/process-env": "off",
-        "effecttsgo/process-env-in-effect": "off",
-        "effecttsgo/promise-all-in-effect": "off",
-        "effecttsgo/promise-race-in-effect": "off",
-        "effecttsgo/run-effect-inside-effect": "off",
-        "effecttsgo/schema-class-missing-brand": "off",
         "effecttsgo/schema-sync": "off",
-        "effecttsgo/schema-sync-in-effect": "off",
-        "effecttsgo/try-catch-in-effect-gen": "off",
-        "effecttsgo/unknown-in-effect-catch": "off",
-        "effecttsgo/unsafe-effect-type-assertion": "off",
-        "effecttsgo/yield-in-call-argument": "off",
-        "kit/full-effect-names": "off",
-        "kit/imports": "off",
-        "kit/keep-cause": "off",
-        "kit/no-clock-in-rules": "off",
-        "kit/no-database-die": "off",
-        "kit/no-dying-loop": "off"
+        "kit/imports": [
+          "error",
+          {
+            "kind": "pages",
+            "isShared": true
+          }
+        ],
+        "kit/no-clock-in-rules": "off"
       }
     },
     {
@@ -341,7 +329,51 @@
       }
     },
     {
-      "files": ["packages/product/src/effect/testing.ts", "packages/product/src/testing.ts"],
+      "files": [
+        "packages/product/src/effect/closing.ts",
+        "packages/product/src/effect/http.ts",
+        "packages/product/src/effect/length.ts",
+        "packages/product/src/effect/mcp.ts",
+        "packages/product/src/effect/node.ts",
+        "packages/product/src/effect/underway.ts",
+        "packages/product/src/page.ts"
+      ],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "edge",
+            "isShared": true
+          }
+        ],
+        "kit/no-clock-in-rules": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/product/src/check.ts",
+        "packages/product/src/contract.ts",
+        "packages/product/src/effect/explain.ts",
+        "packages/product/src/effect/json-schema.ts",
+        "packages/product/src/panel.ts"
+      ],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "rules",
+            "isShared": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/product/src/check-files.ts",
+        "packages/product/src/effect/testing.ts",
+        "packages/product/src/testing.ts"
+      ],
       "rules": {
         "effecttsgo/abort-controller-in-effect": "off",
         "effecttsgo/any-unknown-in-error-context": "off",
@@ -399,26 +431,6 @@
             "isShared": true
           }
         ]
-      }
-    },
-    {
-      "files": [
-        "packages/product/src/effect/closing.ts",
-        "packages/product/src/effect/http.ts",
-        "packages/product/src/effect/length.ts",
-        "packages/product/src/effect/mcp.ts",
-        "packages/product/src/effect/node.ts",
-        "packages/product/src/effect/underway.ts"
-      ],
-      "rules": {
-        "kit/imports": [
-          "error",
-          {
-            "kind": "edge",
-            "isShared": true
-          }
-        ],
-        "kit/no-clock-in-rules": "off"
       }
     },
     {
@@ -483,22 +495,6 @@
       }
     },
     {
-      "files": [
-        "packages/product/src/effect/explain.ts",
-        "packages/product/src/effect/json-schema.ts"
-      ],
-      "rules": {
-        "effecttsgo/global-date": "off",
-        "kit/imports": [
-          "error",
-          {
-            "kind": "rules",
-            "isShared": true
-          }
-        ]
-      }
-    },
-    {
       "files": ["packages/product/src/effect/settings.ts"],
       "rules": {
         "effecttsgo/process-env": "off",
@@ -514,43 +510,31 @@
       }
     },
     {
-      "files": [
-        "packages/database/src/database.ts",
-        "packages/database/src/driver.ts",
-        "packages/database/src/files.ts",
-        "packages/database/src/hold.ts",
-        "packages/database/src/index.ts",
-        "packages/database/src/sqlite.ts"
-      ],
+      "files": ["packages/database/src/index.ts"],
       "rules": {
-        "effecttsgo/abort-controller-in-effect": "off",
-        "effecttsgo/any-unknown-in-error-context": "off",
-        "effecttsgo/effect-try-without-catch": "off",
-        "effecttsgo/global-date": "off",
-        "effecttsgo/global-date-in-effect": "off",
-        "effecttsgo/global-error-in-effect-catch": "off",
-        "effecttsgo/global-error-in-effect-failure": "off",
-        "effecttsgo/global-random": "off",
-        "effecttsgo/global-random-in-effect": "off",
-        "effecttsgo/missing-concurrency-option": "off",
-        "effecttsgo/prefer-unsafe-constructor": "off",
-        "effecttsgo/process-env": "off",
-        "effecttsgo/process-env-in-effect": "off",
-        "effecttsgo/promise-all-in-effect": "off",
-        "effecttsgo/promise-race-in-effect": "off",
-        "effecttsgo/run-effect-inside-effect": "off",
-        "effecttsgo/schema-class-missing-brand": "off",
-        "effecttsgo/schema-sync": "off",
-        "effecttsgo/schema-sync-in-effect": "off",
-        "effecttsgo/try-catch-in-effect-gen": "off",
-        "effecttsgo/unknown-in-effect-catch": "off",
-        "effecttsgo/unsafe-effect-type-assertion": "off",
-        "effecttsgo/yield-in-call-argument": "off",
         "kit/full-effect-names": "off",
-        "kit/imports": "off",
-        "kit/keep-cause": "off",
-        "kit/no-database-die": "off",
-        "kit/no-dying-loop": "off"
+        "kit/imports": [
+          "error",
+          {
+            "kind": "index",
+            "isShared": true
+          }
+        ],
+        "kit/no-database-die": "off"
+      }
+    },
+    {
+      "files": ["packages/database/src/bucket.ts", "packages/database/src/failed.ts"],
+      "rules": {
+        "effecttsgo/global-date": "off",
+        "kit/imports": [
+          "error",
+          {
+            "kind": "data",
+            "isShared": true
+          }
+        ],
+        "kit/no-clock-in-rules": "error"
       }
     },
     {

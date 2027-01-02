@@ -5,7 +5,7 @@
  */
 import { Schema } from "effect";
 import { SqlError } from "effect/sql";
-import { GIVEN_UP, unsent } from "../driver.ts";
+import { GIVEN_UP, unsent } from "../failed.ts";
 
 type Brand = { readonly brand: unique symbol };
 const TRY_AGAIN = "Try again in a moment.";

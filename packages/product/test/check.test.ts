@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkContract, inspect } from "../src/check.ts";
+import { checkContract, inspect } from "../src/check-files.ts";
 import { contractOf, itemsOf, type KitTool, type ToolLike } from "../src/contract.ts";
 import { toolName } from "../src/panel.ts";
 
