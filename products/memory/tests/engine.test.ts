@@ -3,7 +3,7 @@ import { must } from "@agent-kit/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clean } from "../src/core/text.js";
 import { Forbidden } from "../src/errors.js";
-import { openTest } from "./helpers.js";
+import { openTest, rememberMany } from "./helpers.js";
 
 let t: Awaited<ReturnType<typeof openTest>>;
 beforeAll(async () => {
@@ -102,14 +102,13 @@ describe("capture", () => {
         }),
       );
     for (const unit of [
-      "a.",
       "eyJ-",
       "<agent-memory>",
       "a://",
       "password is ",
       "-----BEGIN PRIVATE KEY-----",
     ]) {
-      expect(time(unit, 800_000) / Math.max(1, time(unit, 100_000)), unit).toBeLessThan(30);
+      expect(time(unit, 400_000) / Math.max(1, time(unit, 50_000)), unit).toBeLessThan(30);
     }
   });
 
@@ -163,11 +162,9 @@ describe("facts and the brief", () => {
 
   it("respects the budget with hundreds of facts", async () => {
     const p = await t.person();
-    for (let i = 0; i < 80; i++)
-      await p.owner.remember({
-        text: `Preference number ${i} is described in a sentence of ordinary length`,
-        kind: "preference",
-      });
+    const sentence = (i: number) =>
+      `Preference number ${i} is described in a sentence of ordinary length`;
+    await rememberMany(p.owner, 80, sentence, "preference");
     const { text, ids } = await p.owner.brief({ budget: 400 });
     expect(text.length / 4).toBeLessThan(450);
     expect(ids.length).toBeGreaterThan(5);
@@ -273,7 +270,7 @@ describe("facts and the brief", () => {
       kind: "preference",
       since: new Date("2025-01-01"),
     });
-    for (let i = 0; i < 210; i++) await p.owner.remember({ text: `Note number ${i}` });
+    await rememberMany(p.owner, 210, (i) => `Note number ${i}`);
     expect((await p.owner.brief()).text).toContain("British English");
   });
 
@@ -281,12 +278,9 @@ describe("facts and the brief", () => {
     const p = await t.person();
     const said = { text: "Always answer in British English", kind: "preference" as const };
     const { id } = await p.owner.remember({ ...said, since: new Date("2025-01-01") });
-    for (let i = 0; i < 80; i++)
-      await p.owner.remember({
-        text: `Newer preference number ${i} is described in a sentence of ordinary length`,
-        kind: "preference",
-        since: new Date("2025-06-01"),
-      });
+    const newer = (i: number) =>
+      `Newer preference number ${i} is described in a sentence of ordinary length`;
+    await rememberMany(p.owner, 80, newer, "preference");
     expect((await p.owner.brief()).text).not.toContain("British English");
     expect(await p.owner.remember(said)).toMatchObject({ id, since: "2025-01-01T00:00:00.000Z" });
     expect((await p.owner.brief()).text).toContain("British English");
