@@ -166,6 +166,9 @@ export async function crash(t: Ending, tried: Tried) {
   const isOurs = (texts: readonly string[]) => texts.some((text) => !stage.tap.isIdle(text));
   for (const action of changesOf(tried)) {
     let saves = 0;
+    // What a server saves only the first time, such as who used an action, does not come again below.
+    const usual = stage.input(action, await stage.thing(action), newText());
+    worked(action.name, await stage.send(action.name, usual));
     const first = { thing: await stage.thing(action), text: newText() };
     await stage.tap.quiet();
     stage.tap.saved = (texts) => {
