@@ -140,7 +140,7 @@
     "kit/no-real-clock": "off",
     "kit/no-real-wait": "off",
     "kit/no-replaced-modules": "off",
-    // Every rule about Effect, so that a new version cannot bring one that nobody decided on. tests/lint.test.ts compares the names. First wrong code.
+    // Every rule about Effect, so that a new version cannot bring one that nobody decided on. tests/rules/lint.test.ts compares the names. First wrong code.
     "effecttsgo/class-self-mismatch": "error",
     "effecttsgo/duplicate-package": "error",
     "effecttsgo/effect-fn-implicit-any": "error",

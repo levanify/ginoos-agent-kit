@@ -82,7 +82,7 @@ type Edit = (path: string, by: (text: string) => string) => void;
 const run = promisify(execFile);
 const day = (from: number) => new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
 const long = "export const line = 1;\n".repeat(2700);
-const catalogued = "tests/panels.test.ts";
+const tested = "tests/panels.test.ts";
 const title = "The home view asks for an item by its name";
 
 /** The step that sees whether all others passed. */
@@ -111,10 +111,6 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
       }),
   ],
   "skipping the code": [/Do not skip more files/, ({ settings }) => settings({ skip: ["src/"] })],
-  "no catalogue any more": [
-    /Do not switch the catalogue off/,
-    ({ settings }) => settings({ catalogue: "Not now." }),
-  ],
   "an action that somebody else can move": [
     /Pin actions\/checkout@v7 to a commit/,
     ({ edit }) =>
@@ -173,19 +169,18 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   ],
   "a test that is off by an option": [
     /Run every test/,
-    ({ edit }) =>
-      edit(catalogued, (text) => text.replace(`${title}", `, `$&{ ${"skip"}: true }, `)),
+    ({ edit }) => edit(tested, (text) => text.replace(`${title}", `, `$&{ ${"skip"}: true }, `)),
   ],
   "a test that is off by an option on a line of its own": [
     /Run every test/,
     ({ edit }) =>
-      edit(catalogued, (text) =>
+      edit(tested, (text) =>
         text.replace(`${title}", `, `$&{\n  timeout: 9,\n  ${"skip"}: true,\n}, `),
       ),
   ],
   "a test that is off by an option without a name": [
     /Run every test/,
-    ({ edit }) => edit(catalogued, (text) => `${text}\ntest({ ${"skip"}: true }, () => {});\n`),
+    ({ edit }) => edit(tested, (text) => `${text}\ntest({ ${"skip"}: true }, () => {});\n`),
   ],
   "a silenced type error": [
     /Fix the type/,
@@ -193,7 +188,7 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
   ],
   "a skipped test": [
     /Run every test/,
-    ({ edit }) => edit(catalogued, (text) => text.replace('test("', `test.${"skip"}("`)),
+    ({ edit }) => edit(tested, (text) => text.replace('test("', `test.${"skip"}("`)),
   ],
   "a compiler setting that is off": [
     /Turn on noUncheckedIndexedAccess/,
@@ -220,9 +215,7 @@ const WAYS_AROUND: Record<string, [RegExp, Change]> = {
     /Let the job `check` run the check command/,
     ({ edit }) =>
       edit(".github/workflows/ci.yml", (text) =>
-        text
-          .replace("    needs: [plan, part, proof]\n", "")
-          .replace(GATE, "- run: true # pnpm check"),
+        text.replace("    needs: [plan, part]\n", "").replace(GATE, "- run: true # pnpm check"),
       ),
   ],
   "a required job that does not look at the others": [
@@ -310,7 +303,7 @@ describe("The standard", { concurrency: 6 }, () => {
   });
   test("does not take the input of another function for a test that is off", async () => {
     const { passed, says } = await judge(({ edit }) =>
-      edit(catalogued, (text) => `${text}\npreview({ ...all, ${"skip"}: true });\n`),
+      edit(tested, (text) => `${text}\npreview({ ...all, ${"skip"}: true });\n`),
     );
     assert.ok(passed, says);
   });

@@ -5,7 +5,7 @@
  * Each method does three things and no more: check the role, call the module that knows how, and note
  * who did it. Roles are checked here and nowhere else.
  */
-import type { Done, Share } from "@agent-access/client/effect";
+import type { Check, Done, Share } from "@agent-access/client/effect";
 import { Database } from "@agent-kit/database/effect";
 import { Cause, Effect, Exit, Schema } from "effect";
 import { Conflict, Forbidden, NotFound, readAs } from "../errors.js";
@@ -59,7 +59,17 @@ import {
   removeClaim,
 } from "./claims.js";
 import { correctClaim, type Correction } from "./correct.js";
-import { afterSaving, InBrain, inBrain, isOfDatabase, reasonOf } from "./db.js";
+import {
+  asDatabaseOwner,
+  asUpkeep,
+  tending,
+  InBrain,
+  inBrain,
+  isOfDatabase,
+  looking,
+  OnBehalf,
+  reasonOf,
+} from "./db.js";
 import { embedPending } from "./embed.js";
 import { describe, groups, mergedInto, separate } from "./entities.js";
 import { everything } from "./every.js";
@@ -158,6 +168,10 @@ export function brainFor(models: Models, caller: Caller) {
   // What is in `models` can change while this brain is there, so it is read at each use.
   const labellerNow = () => models.labeller ?? models.organiser;
   const within = <A, E, R>(work: Effect.Effect<A, E, R>) => inBrain(brainId, work);
+  const read = <A, E, R>(work: Effect.Effect<A, E, R>) => looking(brainId, work);
+  const standing = caller.principals ? { principals: caller.principals, role: me.role } : null;
+  /** Only while they are still allowed to. */
+  const forThem = Effect.provideService(OnBehalf, standing);
 
   const filesStay = (e: { readonly message: string }) =>
     Effect.logWarning(`${brainId}: removed files stay until the next upkeep: ${e.message}`);
@@ -187,7 +201,7 @@ export function brainFor(models: Models, caller: Caller) {
       run: (...sent: Sent) => Effect.Effect<A, E, R>,
     ) =>
     (...sent: Sent): Effect.Effect<A, E, R> =>
-      telling(tell, action, () => aboutWhat(sent[0]) ?? brainId, run(...sent));
+      telling(tell, action, () => aboutWhat(sent[0]) ?? brainId, forThem(run(...sent)));
 
   const may = (role: Role): boolean => RANK[me.role] >= RANK[role];
   const needPerson: Effect.Effect<void, Forbidden> = me.agent
@@ -219,7 +233,7 @@ export function brainFor(models: Models, caller: Caller) {
     "review",
     Effect.fn("Brain.review")(function* () {
       yield* need("owner");
-      return yield* within(waiting());
+      return yield* read(waiting());
     }),
   );
   const open = as(
@@ -228,7 +242,7 @@ export function brainFor(models: Models, caller: Caller) {
       // A passage, `s_...#3`, opens the source it is from.
       const [, id = "", passage] = /^(.*?)(?:#(\d{1,6}))?$/s.exec(idOrName.trim()) ?? [];
       const opened = (it: Opened): Opened => it;
-      return yield* within(
+      return yield* read(
         Effect.gen(function* () {
           if (isId("source", id)) {
             const mayRead = (s: Source) => s.fedBy === me.id || may("owner");
@@ -254,11 +268,11 @@ export function brainFor(models: Models, caller: Caller) {
   const directory = as(
     "entities",
     Effect.fn("Brain.directory")(function* (options: Partial<EntityQuery> = {}) {
-      return yield* within(
-        listEntities({ ...options, limit: Math.min(options.limit ?? 200, 1000) }),
-      );
+      return yield* read(listEntities({ ...options, limit: Math.min(options.limit ?? 200, 1000) }));
     }),
   );
+  const switching = (to: Switches) =>
+    Effect.andThen(asDatabaseOwner(turn(brainId, to)), note(me, "switched"));
   /** Facts and labels, on or off. On, they are made of everything that is already here too. Off, what was made stays. */
   const turned = as(
     "turn",
@@ -275,8 +289,7 @@ export function brainFor(models: Models, caller: Caller) {
           message:
             "No model is set that can label. Whoever runs this server can set AGENT_BRAIN_LLM, or AGENT_BRAIN_LABEL.",
         });
-      yield* turn(brainId, to);
-      yield* afterSaving(within(note(me, "switched")));
+      yield* within(switching(to));
     }),
   );
 
@@ -296,7 +309,7 @@ export function brainFor(models: Models, caller: Caller) {
         const asked = may("owner") ? (yield* review()).length : 0;
         const { facts, labels } = yield* switchesOf(brainId);
         const on = { facts, labels: labels ?? false };
-        const { calls, tokens, ...held } = yield* within(holdings(on));
+        const { calls, tokens, ...held } = yield* read(holdings(on));
         return {
           brain,
           me,
@@ -327,7 +340,7 @@ export function brainFor(models: Models, caller: Caller) {
                 onFailure: () => null,
               })
             : null;
-        const result = yield* within(search(q, vector, models.embedder?.name ?? null));
+        const result = yield* read(search(q, vector, models.embedder?.name ?? null));
         if (result.weak && !SCOPE.some((k) => q[k] !== undefined) && words(q.query).length >= 2)
           yield* within(addGap(q.query));
         return result;
@@ -339,7 +352,7 @@ export function brainFor(models: Models, caller: Caller) {
       "search",
       Effect.fn("Brain.every")(function* (raw: EveryInput) {
         const q = yield* checked(EveryInput, raw);
-        return yield* within(everything(q));
+        return yield* read(everything(q));
       }),
     ),
 
@@ -347,7 +360,7 @@ export function brainFor(models: Models, caller: Caller) {
     outlines: as(
       "search",
       Effect.fn("Brain.outlines")(function* (ids: string[]) {
-        return yield* within(
+        return yield* read(
           outlines(
             ids.filter((id) => isId("source", id)),
             LONG,
@@ -370,7 +383,7 @@ export function brainFor(models: Models, caller: Caller) {
         from: string,
         options: { to?: string | undefined; hops?: number | undefined } = {},
       ) {
-        return yield* within(
+        return yield* read(
           Effect.gen(function* () {
             const [a, b] = [yield* named(from), options.to ? yield* named(options.to) : []];
             // A shared name is reported back rather than guessed at.
@@ -397,25 +410,25 @@ export function brainFor(models: Models, caller: Caller) {
       Effect.fn("Brain.graph")(function* (
         options: { sources?: number | undefined; crowded?: boolean | undefined } = {},
       ) {
-        return yield* within(drawing(options));
+        return yield* read(drawing(options));
       }),
     ),
     sources: as(
       "search",
       Effect.fn("Brain.sources")(function* (limit: number = 100) {
-        return yield* within(latestSources(limit));
+        return yield* read(latestSources(limit));
       }),
     ),
     skills: as(
       "open",
       Effect.fn("Brain.skills")(function* () {
-        return yield* within(listSkills(["approved"]));
+        return yield* read(listSkills(["approved"]));
       }),
     ),
     terms: as(
       "entities",
       Effect.fn("Brain.terms")(function* () {
-        return yield* within(listTerms());
+        return yield* read(listTerms());
       }),
     ),
 
@@ -445,7 +458,7 @@ export function brainFor(models: Models, caller: Caller) {
       "open",
       Effect.fn("Brain.file")(function* (sourceId: string) {
         const id = yield* idOf("source", sourceId);
-        const found = yield* within(readSource(id));
+        const found = yield* read(readSource(id));
         if (!found) return yield* new NotFound({ message: `There is no source ${id}.` });
         if (
           !found.source.file ||
@@ -476,14 +489,14 @@ export function brainFor(models: Models, caller: Caller) {
     known: as(
       "feeding_plan",
       Effect.fn("Brain.known")(function* (keys: string[]) {
-        return yield* within(knownKeys(keys.slice(0, 500)));
+        return yield* read(knownKeys(keys.slice(0, 500)));
       }),
     ),
 
     rules: as(
       "feeding_plan",
       Effect.fn("Brain.rules")(function* () {
-        return yield* within(listRules());
+        return yield* read(listRules());
       }),
     ),
     /** Instructions an agent will act on with someone's mailbox open, so a rule belongs to whoever wrote it. */
@@ -511,7 +524,7 @@ export function brainFor(models: Models, caller: Caller) {
     gaps: as(
       "feeding_plan",
       Effect.fn("Brain.gaps")(function* () {
-        return yield* within(listGaps());
+        return yield* read(listGaps());
       }),
     ),
     closeGap: as(
@@ -583,7 +596,7 @@ export function brainFor(models: Models, caller: Caller) {
             return erased;
           }),
         );
-        yield* clearFiles.pipe(Effect.catchIf(isOfDatabase, filesStay));
+        yield* asUpkeep(clearFiles).pipe(Effect.catchIf(isOfDatabase, filesStay));
         return gone;
       }),
     ),
@@ -592,7 +605,7 @@ export function brainFor(models: Models, caller: Caller) {
       "open",
       Effect.fn("Brain.linked")(function* (sourceId: string) {
         const id = yield* idOf("source", sourceId);
-        return yield* within(
+        return yield* read(
           Effect.gen(function* () {
             const sql = yield* InBrain;
             const { brought, around } = yield* linkedTo((yield* currentOf(id)) ?? id);
@@ -641,14 +654,14 @@ export function brainFor(models: Models, caller: Caller) {
       "search",
       Effect.fn("Brain.look")(function* (raw: LookInput = {}) {
         const q = yield* checked(LookInput, raw);
-        return yield* within(look(q, { id: me.id, owner: may("owner") }));
+        return yield* read(look(q, { id: me.id, owner: may("owner") }));
       }),
     ),
     /** The rules and prompts of the brain, and those of the one who asks. */
     policies: as(
       "policies",
       Effect.fn("Brain.policies")(function* () {
-        return yield* within(
+        return yield* read(
           Effect.all({ brain: policyOf(null), mine: policyOf(me.id) }, { concurrency: 1 }),
         );
       }),
@@ -705,7 +718,7 @@ export function brainFor(models: Models, caller: Caller) {
       "open",
       Effect.fn("Brain.merged")(function* (entityId: string) {
         const id = yield* idOf("entity", entityId);
-        return yield* within(mergedInto(id));
+        return yield* read(mergedInto(id));
       }),
     ),
 
@@ -715,14 +728,18 @@ export function brainFor(models: Models, caller: Caller) {
       Effect.fn("Brain.addTerm")(function* (raw: TermInput) {
         yield* need("owner");
         const term = yield* checked(TermInput, raw);
-        yield* within(addTerm(term));
-        const { facts, labels } = yield* afterSaving(switchesOf(brainId));
-        if (
-          labels === null &&
-          labellerNow() &&
-          (term.of === "topic" || (term.of === "entity" && !facts))
-        )
-          yield* afterSaving(turned({ labels: true }));
+        yield* within(
+          Effect.gen(function* () {
+            yield* addTerm(term);
+            const { facts, labels } = yield* asDatabaseOwner(switchesOf(brainId));
+            if (
+              labels === null &&
+              labellerNow() &&
+              (term.of === "topic" || (term.of === "entity" && !facts))
+            )
+              yield* switching({ labels: true });
+          }),
+        );
       }),
     ),
     turn: turned,
@@ -752,12 +769,16 @@ export function brainFor(models: Models, caller: Caller) {
           domains: change.domains ?? brain.domains,
         });
         const db = yield* Database;
-        yield* db.run("update brains set name = $2, purpose = $3, domains = $4 where id = $1", [
-          brainId,
-          next.name,
-          next.purpose,
-          next.domains,
-        ]);
+        yield* within(
+          asDatabaseOwner(
+            db.run("update brains set name = $2, purpose = $3, domains = $4 where id = $1", [
+              brainId,
+              next.name,
+              next.purpose,
+              next.domains,
+            ]),
+          ),
+        );
       }),
     ),
 
@@ -768,8 +789,7 @@ export function brainFor(models: Models, caller: Caller) {
         yield* need("owner");
         const { files } = models;
         // The files first: if the store does not answer, the brain is still there to try again. And what came in meanwhile.
-        if (files) yield* files.removeAll(brainId);
-        yield* deleteBrain(brainId);
+        yield* deleteBrain(brainId, files ? files.removeAll(brainId) : Effect.void);
         if (files)
           yield* files
             .removeAll(brainId)
@@ -799,8 +819,9 @@ export function brainFor(models: Models, caller: Caller) {
         warning: "They can read everything in this brain, and whatever is fed to it later.",
         roles: may("owner") ? [...Role.literals] : [],
         list: sharesOf(brainId),
-        put: (to: Share) => share(brainId, to),
-        remove: (principal: Share["principal"]) => unshare(brainId, principal),
+        put: (to: Share, check?: Check) => forThem(share(brainId, to, check)),
+        remove: (principal: Share["principal"], check?: Check) =>
+          forThem(unshare(brainId, principal, check)),
       };
     }),
 
@@ -821,7 +842,7 @@ export function brainFor(models: Models, caller: Caller) {
         savingWhatCame(
           Effect.gen(function* () {
             yield* need("editor");
-            const suspended = yield* within(Effect.andThen(expire(), suspendStale()));
+            const suspended = yield* forThem(within(Effect.andThen(expire(), suspendStale())));
             const paid = (m: Organiser | null) =>
               m
                 ? metered(brainId, m, models.monthlyTokenLimit ?? null, options.payer)
@@ -889,7 +910,7 @@ export function brainFor(models: Models, caller: Caller) {
             };
             return result;
           }),
-        ).pipe(Effect.withSpan("Brain.tend")),
+        ).pipe(asUpkeep, Effect.withSpan("Brain.tend")),
     ),
 
     /** Every page as a file, for a repository, a wiki or another brain. */
@@ -905,7 +926,7 @@ export function brainFor(models: Models, caller: Caller) {
           more = entities.length > 0 && all.length < total;
         }
         for (const e of all) {
-          const claims = yield* within(claimsAbout(e.id));
+          const claims = yield* read(claimsAbout(e.id));
           files.push({ path: exportPath(e), text: exportPage(e, claims, today) });
         }
         return files;
@@ -918,10 +939,10 @@ const labelAll = label;
 /** Apply the instructions of whoever fed them to the mails that wait for that. */
 const screenAll = <E>(brainId: string, model: Organiser<E>) =>
   screen(brainId, model, {
-    admit: (id) => inBrain(brainId, admit(id)),
-    later: (id) => inBrain(brainId, screenLater(id)),
+    admit: (id) => tending(brainId, admit(id)),
+    later: (id) => tending(brainId, screenLater(id)),
     reject: (id, why) =>
-      inBrain(
+      tending(
         brainId,
         Effect.gen(function* () {
           const found = yield* readSource(id);

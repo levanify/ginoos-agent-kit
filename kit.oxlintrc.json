@@ -462,6 +462,23 @@
     },
     {
       "files": [
+        "packages/product/src/effect/lanes.ts",
+        "packages/product/src/effect/outbound.ts",
+        "packages/product/src/programs.ts"
+      ],
+      "rules": {
+        "kit/imports": [
+          "error",
+          {
+            "kind": "services",
+            "isShared": true
+          }
+        ],
+        "kit/no-clock-in-rules": "off"
+      }
+    },
+    {
+      "files": [
         "packages/product/src/effect/errors.ts",
         "packages/product/src/effect/fields.ts",
         "packages/product/src/effect/ids.ts"
@@ -489,19 +506,6 @@
           "error",
           {
             "kind": "actions",
-            "isShared": true
-          }
-        ],
-        "kit/no-clock-in-rules": "off"
-      }
-    },
-    {
-      "files": ["packages/product/src/effect/lanes.ts", "packages/product/src/effect/outbound.ts"],
-      "rules": {
-        "kit/imports": [
-          "error",
-          {
-            "kind": "services",
             "isShared": true
           }
         ],

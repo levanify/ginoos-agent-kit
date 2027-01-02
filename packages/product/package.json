@@ -25,6 +25,10 @@
     "./bridge": {
       "types": "./assets/bridge.d.ts"
     },
+    "./programs": {
+      "types": "./dist/programs.d.ts",
+      "default": "./dist/programs.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"

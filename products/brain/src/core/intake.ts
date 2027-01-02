@@ -19,7 +19,7 @@ import {
   type FileResult,
   type SourceId,
 } from "../types.js";
-import { InBrain, inBrain } from "./db.js";
+import { asUpkeep, InBrain, inBrain, looking, tending } from "./db.js";
 import { carrierOf, feed, sameKey, setText, type Intake } from "./feed.js";
 import type { FileStore, StoreFailed } from "./files.js";
 import { now } from "./now.js";
@@ -203,7 +203,7 @@ export const takeFile: (
       // Here since before originals were kept: now it has one.
       if (done.status === "unchanged")
         yield* keepOriginal(door.brainId, files, done.id, bytes, { ...file, hash });
-      yield* drop(door.brainId, files, [plan.id]);
+      yield* asUpkeep(drop(door.brainId, files, [plan.id]));
     }
   }
   const inside: FileResult[] = [];
@@ -211,7 +211,7 @@ export const takeFile: (
   if (done.id && read.inside.length) {
     // It may be here under another name, or go by another than it says. That is what holds what is inside.
     const { id } = done;
-    const known = yield* inBrain(
+    const known = yield* looking(
       door.brainId,
       InBrain.use((sql) =>
         sql.one<{ key: string }>("select key from sources where brain_id = $1 and id = $2", [
@@ -383,7 +383,7 @@ export const readPending = Effect.fn("intake.readPending")(function* (
   /** Of the files that are read now, how many the store did not give. */
   let lost = 0;
   const putBack = (ids: SourceId[]) =>
-    inBrain(
+    tending(
       brainId,
       InBrain.use((sql) =>
         sql.run(
@@ -423,10 +423,10 @@ export const readPending = Effect.fn("intake.readPending")(function* (
         return yield* why;
       }
       const last = yield* lastRead;
-      if (yield* inBrain(brainId, failed(id, why, last))) notRead = why.message;
+      if (yield* tending(brainId, failed(id, why, last))) notRead = why.message;
       return;
     }
-    yield* inBrain(
+    yield* tending(
       brainId,
       Effect.gen(function* () {
         const sql = yield* InBrain;
@@ -441,7 +441,7 @@ export const readPending = Effect.fn("intake.readPending")(function* (
     read++;
   });
   for (;;) {
-    const rows = yield* inBrain(
+    const rows = yield* tending(
       brainId,
       Effect.gen(function* () {
         const sql = yield* InBrain;
@@ -569,7 +569,7 @@ const parsed = Effect.fn("intake.parsed")(function* (
 
 /** Files nobody needs any more: of what was erased, and of what was stored and then not fed. */
 export const sweep = Effect.fn("intake.sweep")(function* (brainId: string, files: FileStore) {
-  const loose = yield* inBrain(
+  const loose = yield* tending(
     brainId,
     InBrain.use((sql) =>
       sql.all<{ id: SourceId }>(
@@ -591,7 +591,7 @@ const drop = Effect.fn("intake.drop")(function* (
 ) {
   for (const id of ids) {
     yield* files.remove(blob(brainId, id));
-    yield* inBrain(
+    yield* tending(
       brainId,
       InBrain.use((sql) =>
         sql.run("delete from loose_files where brain_id = $1 and id = $2", [sql.brainId, id]),

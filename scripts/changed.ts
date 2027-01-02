@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Which parts a change can break, and what has to run for them.
- *   pnpm check:changed                     runs `check` of each part that differs from origin/main
+ *   pnpm check:changed                     runs `check` of each part whose own files differ from origin/main
  *   node scripts/changed.ts --list        only names them, each with the reason
  *   node scripts/changed.ts --jobs        the jobs for CI, as JSON. With --all for every part, with --nightly for the night
  *   node scripts/changed.ts --lost        the jobs that `main` has and this change would take away. CI refuses them
@@ -35,14 +35,15 @@ export interface Lock {
   snapshots?: Record<string, { dependencies?: Edges; optionalDependencies?: Edges }>;
 }
 
-/** The scripts of a part that are a job of their own in CI, so that all run side by side. `check` comes first, because it finds most. */
+/** The scripts of a part that are a job of their own in CI, so that all run side by side. At night all of them run. */
 export const JOBS = [
   "check",
   "test:postgres",
-  "test:failures",
   "test:browser",
   "test:package",
   "test:image",
+  "test:rules",
+  "test:failures",
   "test:containers",
   "test:service",
   "test:sandbox",
@@ -51,11 +52,24 @@ export const JOBS = [
   "test:installed",
   "test:products",
 ];
-/**
- * What a part runs when only shared code that it uses changed. The template is made of the same code and runs all of its jobs.
- * Those of everybody run at night.
- */
-const TESTS = ["check", "test:postgres"];
+/** What a pull request waits for, from the least to the most. The night finds the rest, which takes long and seldom fails. */
+const RUNS = {
+  /** Only words, or a setting of the linter. */
+  check: ["check"],
+  /** Shared code that it uses. */
+  tests: ["check", "test:postgres"],
+  /** Its own code. */
+  own: ["check", "test:postgres", "test:browser"],
+  /** How it is built and packed. */
+  packed: ["check", "test:postgres", "test:browser", "test:package", "test:image"],
+  /** What checks the code of everybody. */
+  rules: ["check", "test:postgres", "test:browser", "test:package", "test:image", "test:rules"],
+  all: JOBS,
+};
+/** What decides how a part is built and packed. */
+const PACKING =
+  /(^|\/)(Dockerfile|\.dockerignore|package\.json|scripts\/(pack|image|build)[\w.-]*)$/;
+/** It is made of the shared code, so it shows for everybody whether that can still be packed. */
 const TEMPLATE = "products/template";
 /** They get a Postgres, if the part does not name another one. */
 const ON_POSTGRES = ["test:postgres", "test:failures"];
@@ -63,7 +77,7 @@ const ON_POSTGRES = ["test:postgres", "test:failures"];
 const MOST = 256;
 /** What belongs to Kit alone. Everything else at the top counts for every part, also what is new and that nobody thought of. */
 const KITS =
-  /^((src|tests|pilot|evals|docs|\.claude-plugin|\.agents)\/|scripts\/(plugins|image|pack|fails-first|failures)\.\w+$|[^/]+\.md$|(Dockerfile|compose\.yaml|LICENSE|\.env\.example|\.dockerignore|\.git-blame-ignore-revs|kit\.oxlintrc\.json|catalogue\.json|knip\.json|standard\.json)$)/;
+  /^((src|tests|pilot|evals|docs|\.claude-plugin|\.agents)\/|scripts\/(plugins|image|pack)\.\w+$|[^/]+\.md$|(Dockerfile|compose\.yaml|LICENSE|\.env\.example|\.dockerignore|\.git-blame-ignore-revs|kit\.oxlintrc\.json|catalogue\.json|knip\.json|standard\.json)$)/;
 /** What judges the code, and does not change how it runs. So every part runs `check` and nothing more. */
 const JUDGES =
   /^scripts\/((standard|imports|borders|parts|bench)\.\w+$|lint\/)|^\.ox(lint|fmt)rc\.json$/;
@@ -80,10 +94,9 @@ const INSIDE = /(^|\/)(tests?|evals|docs|e2e)\/|\.(test|spec)\./;
 
 export interface Hit {
   why: string;
-  /** Only `check`, the jobs in TESTS, or every job that the part has. */
-  only: "check" | "tests" | "all";
+  only: keyof typeof RUNS;
 }
-const MORE: Record<Hit["only"], number> = { check: 0, tests: 1, all: 2 };
+const MORE = Object.keys(RUNS);
 export interface Change {
   files: string[];
   now: Packages;
@@ -98,15 +111,16 @@ export interface Change {
 export function affected({ files, now, before = now, locks, manifests, workspaces }: Change) {
   const found = new Map<string, Hit>();
   const here = partsOf(now);
-  const add = (folder: string, why: string, only: Hit["only"] = "all") => {
+  const add = (folder: string, why: string, only: Hit["only"] = "own") => {
     const part = partOf(folder === "." ? folder : `${folder}/`);
     // The shared packages are tested with Kit, at the top. A part that is gone has nothing left to check, but Kit has.
     const where = isShared(part) || !here.has(part) ? "." : part;
     const old = found.get(where);
-    if (!old || MORE[only] > MORE[old.only]) found.set(where, { why, only });
+    if (!old || MORE.indexOf(only) > MORE.indexOf(old.only)) found.set(where, { why, only });
   };
-  const everyone = (why: string, only: Hit["only"] = "all") => {
-    for (const part of here) if (!isShared(part)) add(part, why, only);
+  const everyone = (why: string, only: Hit["only"] = "tests") => {
+    for (const part of here)
+      if (!isShared(part)) add(part, why, only === "tests" && part === TEMPLATE ? "packed" : only);
   };
   const differs = (pair: [object, object] | undefined, keys: (key: string) => boolean) => {
     if (!pair) return true;
@@ -123,7 +137,11 @@ export function affected({ files, now, before = now, locks, manifests, workspace
     if (GUIDE.test(path) && here.has(DOCS)) add(DOCS, path, "check");
     if (part !== ".") {
       const isJudge = OWN_JUDGES.test(path.slice(part.length + 1));
-      add(part, path, isJudge || WORDS.test(path) ? "check" : "all");
+      add(
+        part,
+        path,
+        isJudge || WORDS.test(path) ? "check" : PACKING.test(path) ? "packed" : "own",
+      );
       if (isJudge || WORDS.test(path) || INSIDE.test(path.slice(part.length))) continue;
       for (const all of [now, before]) {
         const owner = ownerOf(all, path);
@@ -135,7 +153,7 @@ export function affected({ files, now, before = now, locks, manifests, workspace
             : [owner];
         for (const user of usersOf(all, changed)) {
           const its = partOf(user === "." ? user : `${user}/`);
-          add(user, path, its === part || its === TEMPLATE ? "all" : "tests");
+          add(user, path, its === TEMPLATE ? "packed" : its === part ? "own" : "tests");
         }
       }
     } else if (path === "pnpm-lock.yaml") {
@@ -150,8 +168,12 @@ export function affected({ files, now, before = now, locks, manifests, workspace
       if (differs(manifests, (key) => ["packageManager", "pnpm", "engines"].includes(key)))
         everyone(path);
       else add(".", path);
-    } else if (KITS.test(path)) add(".", path, WORDS.test(path) ? "check" : "all");
-    else everyone(path, JUDGES.test(path) ? "check" : "all");
+    } else if (KITS.test(path))
+      add(".", path, WORDS.test(path) ? "check" : PACKING.test(path) ? "packed" : "own");
+    else {
+      everyone(path, JUDGES.test(path) ? "check" : "tests");
+      add(".", path, "rules");
+    }
   }
   return found;
 }
@@ -192,11 +214,6 @@ function used(lock: Lock, part: string) {
   return [...settings, ...resolutions.sort()].join("\n");
 }
 
-const RUNS: Record<Hit["only"], (job: string) => boolean> = {
-  check: (job) => job === "check",
-  tests: (job) => TESTS.includes(job),
-  all: () => true,
-};
 export interface Run {
   /** What the list of jobs on GitHub shows. */
   name: string;
@@ -223,7 +240,7 @@ export function jobs(
         throw Error(`${folder}/package.json: "ci" names ${name}, and there is no such script.`);
     const names = isNight
       ? Object.keys(scripts).filter((name) => /^nightly:|^test:nightly$/.test(name))
-      : JOBS.filter((name) => scripts[name] && RUNS[only](name));
+      : JOBS.filter((name) => scripts[name] && RUNS[only].includes(name));
     return names
       .flatMap((name) => (isNight ? [name] : (ci[name]?.split ?? [name])))
       .flatMap((script) => {
@@ -335,7 +352,7 @@ if (import.meta.main) {
   else {
     for (const [folder, { why, only }] of found)
       console.log(
-        `${folder === "." ? "Kit" : folder}${{ check: " (only `check`)", tests: " (its tests)", all: "" }[only]}: ${why}`,
+        `${folder === "." ? "Kit" : folder}: ${why}. In CI: ${RUNS[only].filter((name) => now.get(folder)?.manifest.scripts?.[name]).join(", ")}`,
       );
     if (!found.size) console.log("Nothing changed.");
     if (!has("--list")) {
@@ -345,12 +362,14 @@ if (import.meta.main) {
       if (!run("run", "build:packages")) failed.push("packages");
       if (!run("run", "borders")) failed.push("the borders");
       if (!run("run", "unused")) failed.push("what nothing uses");
-      for (const folder of found.keys())
+      // Whoever only uses shared code waits for CI. Their checks one after the other take half an hour here.
+      const own = [...found].filter(([, { only }]) => only !== "tests").map(([folder]) => folder);
+      for (const folder of own)
         if (!failed.includes("packages") && !run("-C", folder, "run", "check")) failed.push(folder);
       console.log(
         failed.length
           ? `\nNot done: ${failed.join(", ")}`
-          : "\nAll parts that this change can break are fine.",
+          : `\nFine: ${own.join(", ") || "nothing to check"}. CI checks whoever uses them too.`,
       );
       process.exitCode = failed.length ? 1 : 0;
     }

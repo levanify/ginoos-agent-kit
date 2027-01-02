@@ -5,10 +5,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { before, test } from "node:test";
-import { rules } from "../scripts/lint/plugin.ts";
-import { loosened, looseAt, settingsFor, wrappingIn } from "../scripts/lint/settings.ts";
+import { rules } from "../../scripts/lint/plugin.ts";
+import { loosened, looseAt, settingsFor, wrappingIn } from "../../scripts/lint/settings.ts";
 
-const here = resolve(import.meta.dirname, "..");
+const here = resolve(import.meta.dirname, "../..");
 const E = 'import { Effect } from "effect";\n';
 const C = 'import { Cause, Effect, Schema } from "effect";\n';
 const S = 'import { Effect, Schedule } from "effect";\n';

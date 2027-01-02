@@ -242,6 +242,18 @@ cut one and the first late one by method and route. **One change belongs into on
 started with `runtime.runFork` is not waited for: end it before. A program that never calls `close()` ends when it is done: the timers of loops that the layer
 started do not keep it alive, and every `run` does until it ends. A loop that has work in its hands must keep the program alive itself.
 
+## Programs of others
+
+```ts
+import { startProgram } from "@agent-kit/product/programs";
+
+const { child, kill } = startProgram("claude", ["-p"]);
+```
+
+`child` is as from `spawn`, with a pipe for each of its three streams and without a shell. `kill` ends it and all that it started. So
+does the end of your program, whatever ended it: Ctrl-C, `SIGTERM`, a closed terminal or `kill -9`. On Windows, which has no groups of
+processes, only `kill` and a usual end do that, and only for the program itself.
+
 ## Requests to addresses that users give
 
 ```ts

@@ -17,7 +17,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
-const here = resolve(import.meta.dirname, "..");
+const here = resolve(import.meta.dirname, "../..");
 export const STANDARD = join(here, "scripts/standard.mjs");
 export type Line = { path: string; kind: string; holds: string };
 export const MAP: Line[] = [

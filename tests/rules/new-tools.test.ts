@@ -14,10 +14,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { EFFECT } from "../scripts/lint/settings.ts";
+import { EFFECT } from "../../scripts/lint/settings.ts";
 import { EXAMPLES, MAP } from "./small-product.ts";
 
-const here = resolve(import.meta.dirname, "..");
+const here = resolve(import.meta.dirname, "../..");
 const house = JSON.parse(readFileSync(join(here, "package.json"), "utf8"));
 const LINT = "effect-tsgo oxlint --type-aware --type-check";
 /** In two parts, because the standard reads this file too. */
@@ -29,9 +29,8 @@ const flags = JSON.parse(readFileSync(join(here, "tsconfig.json"), "utf8")).comp
 const FILES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(EXAMPLES),
   "tests/state.test.ts":
-    'import { test } from "node:test";\nimport catalogue from "../catalogue.json" with { type: "json" };\nimport { update } from "../public/state.ts";\ntest("a second click does nothing", () => {\n  update({ text: catalogue.tools.join(), saving: true }, { is: "save", changeId: "1" });\n});\n',
+    'import { test } from "node:test";\nimport { update } from "../public/state.ts";\ntest("a second click does nothing", () => {\n  update({ text: "Milk", saving: true }, { is: "save", changeId: "1" });\n});\n',
   "scripts/say.ts": 'console.log("hello");\n',
-  "catalogue.json": json({ tools: ["append_to_note"] }),
   "AGENTS.md":
     "# Notes\n\n## Where things go\n\n## Rules\n\n| Rule | Enforced by |\n| --- | --- |\n",
   "CLAUDE.md": "Read [AGENTS.md](AGENTS.md).\n",
@@ -253,15 +252,6 @@ describe("a product with the new tools", () => {
       /This tool is gone/,
       ({ edit }) =>
         edit("src/notes.ts", (text) => `${text}// biome-${"ignore"} lint/a/b: it is fine\n`),
-    ],
-    "titles of tests in the catalogue": [
-      /List only the names/,
-      ({ write }) =>
-        write("catalogue.json", json({ tools: { a: ["tests/state.test.ts: a second click"] } })),
-    ],
-    "a name that is in the catalogue twice": [
-      /List each name once/,
-      ({ write }) => write("catalogue.json", json({ tools: ["a", "a"] })),
     ],
     "a file of more than 2,000 lines": [
       /2001 lines, and at most 2000/,

@@ -96,6 +96,10 @@ start(set, typed(["serve"]), {
     ready({
       origin,
       callers: callers[CALLERS === "people" ? "people" : "agents"],
+      controls: {
+        leave: () => people.leave(bob.id, studio),
+        come: () => people.join(bob.id, studio),
+      },
       more: {
         owner: alice.cookie,
         database: DATABASE_URL,
