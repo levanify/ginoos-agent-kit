@@ -1,6 +1,6 @@
 {
   "name": "@miso-agent-stack/product",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "license": "Apache-2.0",
   "description": "What a product needs to work in Miso Agent Stack: the contract of its tools, a check for its CI, and its panel's connection to the chat.",
