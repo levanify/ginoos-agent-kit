@@ -44,7 +44,7 @@ Put it beside their project and not inside it:
 
 ```sh
 mkdir -p ../create-agent-kit
-curl -fL https://github.com/levanify/ginoos-agent-kit/releases/download/demo-v0.7.0/levanify-create-agent-kit-0.7.0.tgz | tar xz -C ../create-agent-kit
+curl -fL https://github.com/levanify/ginoos-agent-kit/releases/download/demo-v0.8.0/levanify-create-agent-kit-0.8.0.tgz | tar xz -C ../create-agent-kit
 git clone --depth 1 --filter=blob:none --sparse https://github.com/levanify/ginoos-agent-kit.git ../ginoos-agent-kit
 git -C ../ginoos-agent-kit sparse-checkout set apps/docs/examples apps/docs/integrate apps/docs/reference apps/docs/sdks apps/docs/start
 ```
@@ -105,7 +105,7 @@ The program has told Agent Access about the app and written `AGENT_ACCESS_URL`, 
 
 ```sh
 mkdir -p vendor
-pnpm --dir ../agent-kit/.agent-kit/sdks/agent-access-sdk --filter @agent-access/client pack --pack-destination "$PWD/vendor"
+pnpm --dir ../agent-kit/.agent-kit/sdks/access/products/access --filter @agent-access/client pack --pack-destination "$PWD/vendor"
 ```
 
 Install the file with the package manager of their project, and `effect` beside it. The client needs exactly this version, and does not start without it. With npm:
@@ -120,7 +120,7 @@ pnpm has `pnpm add --save-exact` for the same. Their own code does not have to u
 - `../ginoos-agent-kit/apps/docs/examples/app/products.js`: copy this to work in the products for a person
 - `../ginoos-agent-kit/apps/docs/integrate/your-app.md`: the same, explained. You have installed the client already
 - `../ginoos-agent-kit/apps/docs/sdks/<id>.md` for each product, and `../ginoos-agent-kit/apps/docs/reference/sdks/<id>.md` for every tool that agents have
-- `../agent-kit/.agent-kit/sdks/agent-access-sdk/docs/connect.md`: only if their app has items that people share with each other
+- `../agent-kit/.agent-kit/sdks/access/products/access/docs/connect.md`: only if their app has items that people share with each other
 
 **A link to what the app made** goes through the sign-in of the product. Whoever is signed in to Agent Access then sees it at once, and not a page to sign in. For the address `http://localhost:4500/#a_9b88`, that is `http://localhost:4500/access/signin?return=%2F%23a_9b88`: the path and what follows it, encoded.
 
