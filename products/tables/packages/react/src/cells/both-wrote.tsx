@@ -1,5 +1,5 @@
+import { openDialog } from "@agent-kit/controls";
 import type { ReactNode } from "react";
-import { open } from "../controls/dialog.tsx";
 import { say } from "../words/say.ts";
 
 /** Asks whose text stays, when somebody else changed a value while this person was writing it. */
@@ -22,7 +22,7 @@ export function BothWrote({
   const title = say("{name} was changed while you were writing", { name });
   return (
     <dialog
-      ref={open}
+      ref={openDialog}
       className="ao ao-question at-dialog"
       aria-label={title}
       // It is closed by now, so what is behind it can have the focus again.

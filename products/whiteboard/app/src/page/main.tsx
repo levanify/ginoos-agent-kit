@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import { keepPage } from "./keep-page.ts";
 import { speakAsChosen } from "./language.tsx";
-import { Mishap } from "./mishap.tsx";
+import { Mishap } from "./parts.ts";
 import { wearTheme } from "./theme.tsx";
 
 const place = document.getElementById("page");

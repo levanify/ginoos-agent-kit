@@ -5,7 +5,7 @@ import { wishFrom } from "./import-wish.ts";
 import type { Choice, ImportWork, Wish } from "./import-work.ts";
 import { LeftOut } from "./left-out.tsx";
 import { mostPages } from "./page-numbers.ts";
-import { Dialog, Form, Wrong } from "./parts.tsx";
+import { Dialog, Form, Wrong } from "./parts.ts";
 
 const kinds = `.pdf,.pptx,.xlsx,.docx,.excalidraw,.json,.csv,.tsv,.txt,${boardFileEnd},${pictureKinds}`;
 
@@ -52,6 +52,7 @@ function Start({
         )}
       </p>
       <ChooseFiles
+        look="quiet"
         says={phrase("File to import")}
         shown={isBusy ? phrase("Reading") : phrase("Choose a file")}
         accept={kinds}

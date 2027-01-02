@@ -2,7 +2,7 @@ import { atLeast, hasRecord, type RawEdit, scopeOf, type Workflow } from "@agent
 import { type ReactNode, useState } from "react";
 import { mayBuildIn } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { BaseHost, BaseView } from "../../host.ts";
 import { Resource } from "../../resource.ts";
 import { say } from "../../words/say.ts";

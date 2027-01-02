@@ -10,6 +10,17 @@
     "POST /mcp"
   ],
   "functions": [
+    "@agent-kit/controls BarGap",
+    "@agent-kit/controls ChooseFiles",
+    "@agent-kit/controls DropFiles",
+    "@agent-kit/controls FileField",
+    "@agent-kit/controls Form",
+    "@agent-kit/controls Wrong",
+    "@agent-kit/controls askBeside",
+    "@agent-kit/controls askForFiles",
+    "@agent-kit/controls openDialog",
+    "@agent-kit/controls partsWith",
+    "@agent-kit/controls pressWith",
     "@agent-kit/database FILES_STEP",
     "@agent-kit/database bucketFrom",
     "@agent-kit/database isSqlite",

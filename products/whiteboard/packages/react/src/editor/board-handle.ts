@@ -8,7 +8,7 @@ import {
   sheetsOf,
   vector,
 } from "@agent-whiteboard/engine";
-import type { IconName } from "../controls/icon.tsx";
+import type { IconName } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Tool } from "./tools.ts";
 

@@ -157,11 +157,6 @@ export const sameEverywhere: Readonly<Record<string, readonly string[] | "all">>
   "editor/writing.tsx": ["https://", ".ao-board-writing a"],
   "editor/style-controls.tsx": ["Courier New", "Arial", "{width} px"],
   "editor/writing-look.ts": ["Courier New", "safe end", "safe center"],
-  "page/agent-keys.tsx": [
-    "Claude Code",
-    "claude mcp add --transport http agent-whiteboard {address}",
-    '{command} --header "Authorization: Bearer {key}"',
-  ],
   "page/main.tsx": ["The page has no place for the app"],
   "editor/board-actions.ts": ["add {preset}"],
   "editor/line-handles.tsx": ["leg {index}", "bend {index}"],

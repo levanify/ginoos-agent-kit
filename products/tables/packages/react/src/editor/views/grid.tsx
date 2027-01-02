@@ -27,7 +27,7 @@ import {
 import { useMayBuild, useMayWrite } from "../../cells/base-now.ts";
 import { addFiles } from "../../cells/files-input.tsx";
 import type { Act } from "../../cells/input.tsx";
-import { Icon } from "../../controls/icon.tsx";
+import { Icon } from "../../controls/press.ts";
 import { CellActions, ExtensionsHere } from "../../extensions/extension.tsx";
 import { type BaseHost, newId } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";

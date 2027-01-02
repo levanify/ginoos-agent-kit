@@ -16,7 +16,7 @@ import { mayBuildIn } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
 import { Confirm } from "../../controls/dialog.tsx";
 import { useMinute } from "../../controls/hooks/use-minute.ts";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import type { BaseHost, BaseView } from "../../host.ts";
 import { heldHere } from "../../local-file.ts";
 import { colorNames } from "../../words/names.ts";

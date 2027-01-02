@@ -1,6 +1,6 @@
 import { tagsOf } from "@agent-whiteboard/engine";
 import { type ReactNode, useId, useState } from "react";
-import { Icon } from "../controls/icon.tsx";
+import { Icon } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Controls, WorldFrame } from "./frame-properties.tsx";
 import { whenChanged } from "./style-controls.tsx";

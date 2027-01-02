@@ -2,7 +2,7 @@ import type { Base, Table, View } from "@agent-tables/engine";
 import type { ReactNode } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { newId } from "../../host.ts";
 import { say } from "../../words/say.ts";
 import { startValues } from "../fields.ts";

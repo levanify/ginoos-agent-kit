@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useMayWrite } from "../../cells/base-now.ts";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { newId } from "../../host.ts";
 import { say } from "../../words/say.ts";
 import { startValues } from "../fields.ts";

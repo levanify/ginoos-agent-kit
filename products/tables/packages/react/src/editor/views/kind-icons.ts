@@ -1,5 +1,5 @@
 import type { Kind } from "@agent-tables/engine";
-import type { IconName } from "../../controls/icon.tsx";
+import type { IconName } from "../../controls/press.ts";
 
 export const kindIcons: Readonly<Record<Kind, IconName>> = {
   text: "textBox",

@@ -1,3 +1,4 @@
+import { DropFiles } from "@agent-kit/controls";
 import {
   type FieldOf,
   type Found,
@@ -10,9 +11,7 @@ import {
 } from "@agent-tables/engine";
 import { Effect } from "effect";
 import { type ReactNode, useId } from "react";
-import { DropFiles } from "../controls/choose-files.tsx";
-import { Icon } from "../controls/icon.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { Icon, IconPress } from "../controls/press.ts";
 import { program, useProgram } from "../program.ts";
 import { say } from "../words/say.ts";
 import { start, update } from "./find-records.ts";
@@ -81,6 +80,7 @@ export function FilesAnswer({
       ) : files.length >= most ? null : (
         <DropFiles
           says={most === 1 ? say("Choose a file") : say("Choose files")}
+          hint={say("or drop it here")}
           accept={accepted[question.takes ?? "any"]}
           many={most > 1}
           off={isBusy}

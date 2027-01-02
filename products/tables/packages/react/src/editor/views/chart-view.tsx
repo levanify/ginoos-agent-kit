@@ -10,7 +10,7 @@ import {
 import { isKeyOf, keysOf, withPart } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { Dialog } from "../../controls/dialog.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { say } from "../../words/say.ts";
 import { changeView } from "../fields.ts";
 import {

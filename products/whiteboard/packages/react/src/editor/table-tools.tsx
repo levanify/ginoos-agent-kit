@@ -1,5 +1,6 @@
+import { BarGap } from "@agent-kit/controls";
 import type { PointerEvent, ReactNode } from "react";
-import { BarGap, IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import { CellLooks } from "./cell-look.tsx";
 import type { Command, Controls, WorldFrame } from "./frame-properties.tsx";

@@ -12,7 +12,7 @@ import {
 } from "@agent-whiteboard/engine";
 import { type CSSProperties, type ReactNode, useDeferredValue, useState } from "react";
 import { usePart } from "../controls/hooks/use-part.ts";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import { type Aim, byPointer } from "./aiming.ts";
 import type { Box } from "./chosen.ts";

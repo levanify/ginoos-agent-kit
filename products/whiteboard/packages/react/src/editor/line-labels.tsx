@@ -1,6 +1,6 @@
 import type { Connector } from "@agent-whiteboard/engine";
 import { type ReactNode, useState } from "react";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import type { Controls } from "./frame-properties.tsx";
 import { type LineWords, newWords, wordsEdit } from "./line-words.ts";

@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  // The pages of Kit itself are drawn with the JSX of packages/product.
+  "compilerOptions": { "jsxImportSource": "react" },
+  "include": ["src", "test"]
+}

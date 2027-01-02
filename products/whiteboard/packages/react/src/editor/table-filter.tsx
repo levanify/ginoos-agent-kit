@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { textOf } from "../controls/form-text.ts";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import { filterSaid } from "../language/table-words.ts";
 import { BarMenu } from "./bar-menu.tsx";

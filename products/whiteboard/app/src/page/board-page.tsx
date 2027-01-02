@@ -18,7 +18,7 @@ import { ImportWork } from "./import-work.ts";
 import { LanguageChoice } from "./language.tsx";
 import { LastWords } from "./last-words.ts";
 import { useModel } from "./model.ts";
-import { useAction, Wrong, when } from "./parts.tsx";
+import { useAction, Wrong, when } from "./parts.ts";
 import { Resource, useResource } from "./resource.ts";
 import { ask, nothing } from "./server.ts";
 import { Sharing } from "./sharing.tsx";

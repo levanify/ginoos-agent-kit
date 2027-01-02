@@ -9,7 +9,7 @@ import {
 import { cellOf } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { Popup } from "../controls/popup.tsx";
-import { IconPress } from "../controls/press.tsx";
+import { IconPress } from "../controls/press.ts";
 import { say } from "../words/say.ts";
 import { typed, ValueInput } from "./input.tsx";
 import { Picker } from "./picker.tsx";

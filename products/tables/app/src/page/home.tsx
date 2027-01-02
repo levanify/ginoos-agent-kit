@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { AgentKeys } from "./agent-keys.tsx";
 import { Bell } from "./inbox.tsx";
 import { LanguageChoice } from "./language.tsx";
-import { Form, useAction, Wrong, when } from "./parts.tsx";
+import { Form, useAction, Wrong, when } from "./parts.ts";
 import { Resource, useResource } from "./resource.ts";
 import { ask, type Bases, list, type Me, made, nothing, type Person } from "./server.ts";
 

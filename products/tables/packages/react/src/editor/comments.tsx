@@ -1,3 +1,4 @@
+import { ChooseFiles } from "@agent-kit/controls";
 import {
   atLeast,
   type Comment,
@@ -17,9 +18,8 @@ import { Effect } from "effect";
 import { type ClipboardEvent, type ReactNode, useRef, useState } from "react";
 import { keepFiles, takesFiles } from "../cells/files-input.tsx";
 import type { Act } from "../cells/input.tsx";
-import { ChooseFiles } from "../controls/choose-files.tsx";
 import { PopupPress } from "../controls/popup.tsx";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import type { BaseHost, BaseView } from "../host.ts";
 import { program, useProgram } from "../program.ts";
 import { tried } from "../resource.ts";

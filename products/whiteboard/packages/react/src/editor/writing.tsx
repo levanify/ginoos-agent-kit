@@ -1,7 +1,7 @@
 import { type FontBook, isRefusal, type Viewport, wordsOf } from "@agent-whiteboard/engine";
 import { type ClipboardEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { useModel } from "../controls/hooks/use-model.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { perLanguage, phrase } from "../language/phrase.ts";
 import type { Command, WorldFrame } from "./frame-properties.tsx";
 import { writingKey } from "./keys.ts";

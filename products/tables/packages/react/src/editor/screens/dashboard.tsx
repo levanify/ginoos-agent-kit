@@ -24,7 +24,7 @@ import { mayBuildIn } from "../../cells/base-now.ts";
 import { Markdown } from "../../cells/rich.tsx";
 import { useMinute } from "../../controls/hooks/use-minute.ts";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { ExtensionsHere, ExtensionWidget } from "../../extensions/extension.tsx";
 import { program, useProgram } from "../../program.ts";
 import { language, say } from "../../words/say.ts";

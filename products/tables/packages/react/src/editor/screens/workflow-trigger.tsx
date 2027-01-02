@@ -12,7 +12,7 @@ import {
 import { keysOf } from "@agent-tables/engine/parts";
 import { type ReactNode, useState } from "react";
 import { useMinute } from "../../controls/hooks/use-minute.ts";
-import { Press } from "../../controls/press.tsx";
+import { Press } from "../../controls/press.ts";
 import { whenChosen } from "../../controls/when-chosen.ts";
 import type { BaseHost } from "../../host.ts";
 import { attempt } from "../../resource.ts";

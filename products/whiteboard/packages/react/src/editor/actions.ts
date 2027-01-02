@@ -1,5 +1,5 @@
 import type { Preset } from "@agent-whiteboard/engine";
-import type { IconName } from "../controls/icon.tsx";
+import type { IconName } from "../controls/press.ts";
 import { isPressed, type Keys } from "./keys.ts";
 import type { Side } from "./steps.ts";
 

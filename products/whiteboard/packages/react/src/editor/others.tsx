@@ -18,7 +18,7 @@ import { type CSSProperties, type ReactNode, useState, useSyncExternalStore } fr
 import { Lifetime } from "../controls/hooks/lifetime.ts";
 import { pointIn } from "../controls/hooks/place.ts";
 import { useModel } from "../controls/hooks/use-model.ts";
-import { IconPress, Press } from "../controls/press.tsx";
+import { IconPress, Press } from "../controls/press.ts";
 import { walkBar } from "../controls/walk-bar.ts";
 import { phrase } from "../language/phrase.ts";
 import { asksToLook, type Emoji, type Peer, type Reaction, type Together } from "../together.ts";

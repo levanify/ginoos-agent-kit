@@ -1,6 +1,6 @@
 import { linkHead, linkWords, liveEmbed, webAddress } from "@agent-whiteboard/engine";
 import { type PointerEvent, type ReactNode, useState } from "react";
-import { Press } from "../controls/press.tsx";
+import { Press } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";
 import { type Aim, byPointer, readied } from "./aiming.ts";
 import type { Box } from "./chosen.ts";

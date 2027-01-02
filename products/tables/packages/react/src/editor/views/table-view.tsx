@@ -11,9 +11,8 @@ import {
 import { type ComponentType, type ReactNode, useContext, useDeferredValue, useRef } from "react";
 import type { Act } from "../../cells/input.tsx";
 import { Confirm } from "../../controls/dialog.tsx";
-import { Icon, type IconName } from "../../controls/icon.tsx";
 import { MenuItem, PopupPress } from "../../controls/popup.tsx";
-import { Press } from "../../controls/press.tsx";
+import { Icon, type IconName, Press } from "../../controls/press.ts";
 import { ExtensionsHere, ExtensionView } from "../../extensions/extension.tsx";
 import { type BaseHost, type BaseView, newId } from "../../host.ts";
 import { program, useProgram } from "../../program.ts";

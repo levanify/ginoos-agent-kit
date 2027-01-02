@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useMayBuild } from "../../cells/base-now.ts";
 import type { Act } from "../../cells/input.tsx";
 import { PopupPress } from "../../controls/popup.tsx";
-import { IconPress, Press } from "../../controls/press.tsx";
+import { IconPress, Press } from "../../controls/press.ts";
 import { newId } from "../../host.ts";
 import { say, sayCount } from "../../words/say.ts";
 import { changeView } from "../fields.ts";

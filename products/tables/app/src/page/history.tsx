@@ -1,6 +1,6 @@
 import { Press, say } from "@agent-tables/react";
 import { type ReactNode, useState } from "react";
-import { Dialog, useAction, Wrong, when } from "./parts.tsx";
+import { Dialog, useAction, Wrong, when } from "./parts.ts";
 import { Resource, useResource } from "./resource.ts";
 import { ask, history, nothing } from "./server.ts";
 
