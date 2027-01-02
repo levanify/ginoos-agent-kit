@@ -105,31 +105,35 @@ describe("a colleague", () => {
     assert.equal(refused.status, "failed");
   });
 
-  test("connects an agent, which can do nothing more from when they take it back", {
-    timeout: 60_000,
-  }, async () => {
-    const { organization } = prepared;
-    const [his, hers] = [
-      await connectAgent(ben, demo.kitResource, organization),
-      await connectAgent(mia, demo.kitResource, organization),
-    ];
-    const list = (agent: typeof his) => agent.call("tables_list_bases");
-    assert.match(await list(hers), /Nordvik Marine/);
-    await list(his);
-    // It is at work, with a call on its way all the time.
-    const refused = new AbortController();
-    const works = (async () => {
-      while (!refused.signal.aborted) await list(his).catch(() => refused.abort());
-    })();
-    const page = await (await ben.open(`${accessUrl}/agents`)).text();
-    const id = /name="id" value="([^"]+)"/.exec(page)?.[1];
-    assert.ok(id, "Agent Access lists the agent that Ben connected");
-    await ben.submit("/agents", { do: "remove", id });
-    await works;
-    await assert.rejects(list(his));
-    assert.match(await list(hers), /Nordvik Marine/);
-    await Promise.all([his.close(), hers.close()]);
-  });
+  test(
+    "connects an agent, which can do nothing more from when they take it back",
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const { organization } = prepared;
+      const [his, hers] = [
+        await connectAgent(ben, demo.kitResource, organization),
+        await connectAgent(mia, demo.kitResource, organization),
+      ];
+      const list = (agent: typeof his) => agent.call("tables_list_bases");
+      assert.match(await list(hers), /Nordvik Marine/);
+      await list(his);
+      // It is at work, with a call on its way all the time.
+      const refused = new AbortController();
+      const works = (async () => {
+        while (!refused.signal.aborted) await list(his).catch(() => refused.abort());
+      })();
+      const page = await (await ben.open(`${accessUrl}/agents`)).text();
+      const id = /name="id" value="([^"]+)"/.exec(page)?.[1];
+      assert.ok(id, "Agent Access lists the agent that Ben connected");
+      await ben.submit("/agents", { do: "remove", id });
+      await works;
+      await assert.rejects(list(his));
+      assert.match(await list(hers), /Nordvik Marine/);
+      await Promise.all([his.close(), hers.close()]);
+    },
+  );
 
   test("sees what the company knows, and nothing of Mia's own", async () => {
     const brain = `${urlOf("brain")}/v1/brains/${await load("brain-id")}/search`;
