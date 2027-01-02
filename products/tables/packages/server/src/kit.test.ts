@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { checkContract } from "@agent-kit/product/check";
 import { inputJsonSchema, stored, withDefault } from "@agent-tables/engine/schema";
+import { checkContract } from "@miso-agent-stack/product/check";
 import { Context, Effect, Schema } from "effect";
 import { expect, test } from "vitest";
 import { Agent } from "./actions/action.ts";
@@ -28,7 +28,7 @@ const listEdits = (input: object) => {
   return Effect.runPromise(Effect.provideContext(said, agent));
 };
 
-test("what Agent Kit offers sends nobody to a tool that it leaves out", async () => {
+test("what Miso Agent Stack offers sends nobody to a tool that it leaves out", async () => {
   const { edits } = stored(
     Schema.Struct({ edits: Schema.Array(Schema.Struct({ edit: Schema.String })) }),
   )(await listEdits({}));
@@ -54,7 +54,7 @@ test("what Agent Kit offers sends nobody to a tool that it leaves out", async ()
   ]);
 });
 
-test("Agent Kit can put a file in a record and look up what a formula can do", () => {
+test("Miso Agent Stack can put a file in a record and look up what a formula can do", () => {
   expect(offered.map(({ name }) => name)).toEqual(
     expect.arrayContaining(["add_file", "read_file", "list_functions"]),
   );
@@ -68,7 +68,7 @@ test("an unknown name does not hide the edits that are known", async () => {
   expect(await listEdits({ names: ["updateRecords"] })).toMatchObject({ refused: "not_there" });
 });
 
-test("Agent Kit can work with every tool, and a released one stays as it is or gets a higher actionVersion", async () => {
+test("Miso Agent Stack can work with every tool, and a released one stays as it is or gets a higher actionVersion", async () => {
   const room = await stockroom(),
     { rpc, agent, close } = await room.copy();
   const { tools } = await rpc(agent, "tools/list"),
@@ -94,7 +94,7 @@ test("Agent Kit can work with every tool, and a released one stays as it is or g
   expect(listed.filter(({ _meta }) => _meta.ui !== undefined)).toMatchObject([
     { name: "read_base", _meta: { ui: { resourceUri: resources[0].uri } } },
   ]);
-  // Agent Kit does without these on purpose, but other agents have them. A new action has to be here, or has a contract.
+  // Miso Agent Stack does without these on purpose, but other agents have them. A new action has to be here, or has a contract.
   const written = listed
     .filter(({ _meta }) => _meta.kit === undefined)
     .map(({ name, inputSchema: { properties, required } }) => {

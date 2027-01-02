@@ -1,5 +1,5 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { type FrameGroup, frameGroup, freshIds, groupOf } from "@agent-whiteboard/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { type Fails, orRefuse, refused } from "../data/refusals.ts";
 import { type Actor, mayOnlyRead } from "../rules/people.ts";

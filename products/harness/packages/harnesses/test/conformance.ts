@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { until } from "@agent-kit/testing";
 import type { Harness } from "@levanify/harness-core";
+import { until } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { KEY, MCP_TOKEN, ofType, pictures, replyIn, resultIn, setup, toolsIn } from "./setup.ts";
 

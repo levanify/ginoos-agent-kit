@@ -115,7 +115,7 @@ function describe({ action, detail }: ActivityEntry): string {
     case "version.committed":
       return `made version ${detail.version}`;
     case "version.approved":
-      return `approved version ${detail.version} for Agent Kit`;
+      return `approved version ${detail.version} for Miso Agent Stack`;
     case "version.published":
       return `made version ${detail.version} live`;
     case "sharing.changed":

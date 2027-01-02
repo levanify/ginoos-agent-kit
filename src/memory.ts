@@ -28,7 +28,7 @@ export class Memory extends Context.Service<
     ) => Effect.Effect<Refresh>;
     readonly revoke: (connection: string, handle: string) => Effect.Effect<void>;
   }
->()("@agent-kit/server/memory") {}
+>()("@miso-agent-stack/server/memory") {}
 export const memoryLayer = Layer.sync(Memory, () => {
   // As text, which takes far less room than what it says.
   const lists = new Map<string, { data: string; expires: number; size: number }>();

@@ -13,8 +13,8 @@ import {
   once,
   printOf,
   type Receipts,
-} from "@agent-kit/database/effect";
-import { Invalid, NotAllowed, newId } from "@agent-kit/product/effect";
+} from "@miso-agent-stack/database/effect";
+import { Invalid, NotAllowed, newId } from "@miso-agent-stack/product/effect";
 import { Context, DateTime, Effect, Layer, Result, Schema } from "effect";
 import { Actor } from "./actor.ts";
 import { type NoteRows, rowsIn } from "./database.ts";

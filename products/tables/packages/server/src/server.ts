@@ -1,9 +1,9 @@
 /** The whole server: as services on Effect, and with promises for programs that have none. */
 import type { People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
-import type { Bucket } from "@agent-kit/database";
-import type { Database as DatabaseLayer } from "@agent-kit/database/effect";
-import { bridge, handlerOf } from "@agent-kit/product/effect";
+import type { Bucket } from "@miso-agent-stack/database";
+import type { Database as DatabaseLayer } from "@miso-agent-stack/database/effect";
+import { bridge, handlerOf } from "@miso-agent-stack/product/effect";
 import { Effect, Fiber, Layer } from "effect";
 import { Site } from "./actions/site.ts";
 import { tablesApp } from "./edge/app.ts";
@@ -34,7 +34,7 @@ export interface Settings {
    * It is closed with everything else.
    */
   readonly database: GivenDatabase;
-  /** Where the contents of files go, from `bucketFrom` of `@agent-kit/database`. Into the database if left out. */
+  /** Where the contents of files go, from `bucketFrom` of `@miso-agent-stack/database`. Into the database if left out. */
   readonly bucket?: Bucket | undefined;
   /** The address people open. Changes from pages at any other address are refused. */
   readonly origin: string;

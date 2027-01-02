@@ -147,9 +147,12 @@ export async function smallProduct(): Promise<Folder> {
   for (const [path, text] of Object.entries(FILES)) made.write(path, text);
   symlinkSync(join(here, "node_modules"), join(top, "node_modules"));
   // The packages themselves, and not their links, because those point into another folder.
-  mkdirSync(join(made.folder, "node_modules/@agent-kit"), { recursive: true });
+  mkdirSync(join(made.folder, "node_modules/@miso-agent-stack"), { recursive: true });
   for (const name of ["product", "database"])
-    symlinkSync(join(here, "packages", name), join(made.folder, "node_modules/@agent-kit", name));
+    symlinkSync(
+      join(here, "packages", name),
+      join(made.folder, "node_modules/@miso-agent-stack", name),
+    );
   const git = (...args: string[]) => execFileSync("git", args, { cwd: top, stdio: "pipe" });
   git("init", "-q", "-b", "main");
   // Git would tidy up in the background while the folder is copied.

@@ -80,7 +80,7 @@ export const within = <S, RBy, const Routes extends readonly Route<unknown>[]>(
   }));
 
 const TRACE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-/** Agent Kit gives each call a trace, so that what both say about it can be joined. */
+/** Miso Agent Stack gives each call a trace, so that what both say about it can be joined. */
 export const traceOf = ({ headers }: Request) => {
   const trace = headers.get("x-kit-trace");
   return trace && TRACE.test(trace) ? trace.toLowerCase() : null;
@@ -428,9 +428,12 @@ export const sameOrigin = (origin: string, refusal: Refusal) => (ask: Ask) => {
 };
 
 /** Fulfilled when the server stops, so that answers without an end can end. */
-export const Stopping = Context.Reference<Deferred.Deferred<void>>("@agent-kit/product/Stopping", {
-  defaultValue: () => Deferred.makeUnsafe<void>(),
-});
+export const Stopping = Context.Reference<Deferred.Deferred<void>>(
+  "@miso-agent-stack/product/Stopping",
+  {
+    defaultValue: () => Deferred.makeUnsafe<void>(),
+  },
+);
 /** The parts of a stream as an answer. The stream stops when who asked goes away. */
 export const streamed = <R>(
   parts: Stream.Stream<Uint8Array<ArrayBuffer>, never, R>,

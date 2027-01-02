@@ -5,8 +5,8 @@ const MINUTE = 60_000;
 const limit = (process.env.RUNS ? 20 : 5) * MINUTE;
 
 /**
- * Not the setup of `@agent-kit/testing`, because only the owner of this repository can let Mail have another package of
- * Agent Kit. See AGENTS.md.
+ * Not the setup of `@miso-agent-stack/testing`, because only the owner of this repository can let Mail have another package of
+ * Miso Agent Stack. See AGENTS.md.
  */
 export default defineConfig({
   test: {

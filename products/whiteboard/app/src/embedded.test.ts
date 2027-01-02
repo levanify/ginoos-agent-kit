@@ -1,8 +1,8 @@
 import { once } from "node:events";
 import { readPeople } from "@agent-access/client";
-import { testDatabase } from "@agent-kit/database/testing";
 import { createWhiteboard, peopleOf } from "@agent-whiteboard/server";
 import { serve } from "@hono/node-server";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { Hono } from "hono";
 import { expect, onTestFinished, test } from "vitest";
 

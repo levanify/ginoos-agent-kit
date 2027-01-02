@@ -1,4 +1,4 @@
-import { int, isoDate, oneOf, trimmed, urlOf } from "@agent-kit/product/effect";
+import { int, isoDate, oneOf, trimmed, urlOf } from "@miso-agent-stack/product/effect";
 import { Schema, Struct } from "effect";
 
 /** Hosts could always change what they got, so the public types stay so. */

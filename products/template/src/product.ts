@@ -1,6 +1,6 @@
 import manifest from "../package.json" with { type: "json" };
 
-/** What this product is called everywhere: in cookies, in MCP, on the page and in Agent Kit. */
+/** What this product is called everywhere: in cookies, in MCP, on the page and in Miso Agent Stack. */
 export const product = {
   handle: "notes",
   title: "Notes",

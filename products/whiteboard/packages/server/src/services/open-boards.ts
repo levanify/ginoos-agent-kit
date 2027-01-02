@@ -1,4 +1,3 @@
-import { Database, type DatabaseError, type StorageUnavailable } from "@agent-kit/database/effect";
 import {
   type Attempt,
   type Board,
@@ -10,6 +9,11 @@ import {
   type Recorded,
   type Refusal,
 } from "@agent-whiteboard/engine";
+import {
+  Database,
+  type DatabaseError,
+  type StorageUnavailable,
+} from "@miso-agent-stack/database/effect";
 import { Context, Effect, FiberSet, Layer, Semaphore } from "effect";
 import { type Deleted, type NotThere, refused } from "../data/refusals.ts";
 import { type Weight, weightOf } from "../rules/weight.ts";

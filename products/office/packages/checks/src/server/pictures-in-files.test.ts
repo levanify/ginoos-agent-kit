@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { unpackFiles } from '@office/ooxml'
 import { fileWorkers, joinedTypes, type Office, type Reply } from '@office/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'

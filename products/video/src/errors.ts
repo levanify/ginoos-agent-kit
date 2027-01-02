@@ -1,8 +1,8 @@
 /** Why Video says no. The codes are released: programs look at them, so keep them. */
-import { Invalid, refusal } from "@agent-kit/product/effect";
+import { Invalid, refusal } from "@miso-agent-stack/product/effect";
 import { Effect, Result, Schema } from "effect";
 
-export { Invalid, NotAllowed, NotFound } from "@agent-kit/product/effect";
+export { Invalid, NotAllowed, NotFound } from "@miso-agent-stack/product/effect";
 
 export class RevisionChanged extends refusal<RevisionChanged>()("RevisionChanged", {
   ...{ status: 409, code: "changed_since" },

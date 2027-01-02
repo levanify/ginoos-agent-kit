@@ -1,10 +1,10 @@
-# @agent-kit/controls
+# @miso-agent-stack/controls
 
 What the pages of our editors have in common, for React: buttons, asking for files, dialogs, and how all that looks.
 Tables and Whiteboard are made with it. It knows no server, no language and no icon: each product passes its own.
 
 ```tsx
-import { ChooseFiles, Form, partsWith, pressWith, Wrong } from "@agent-kit/controls";
+import { ChooseFiles, Form, partsWith, pressWith, Wrong } from "@miso-agent-stack/controls";
 
 // Once, in one file of the product. An icon is one path in a square of 16 by 16.
 export const { Icon, IconPress, Press } = pressWith({ plus: "M8 3v10M3 8h10" });
@@ -16,8 +16,8 @@ export const { AgentKeys, CopyField, Dialog, Mishap } = partsWith(() => ({ close
 ```
 
 ```css
-@import "@agent-kit/controls/look.css"; /* first, and then the colours and what only this product has */
-@import "@agent-kit/controls/page.css"; /* only for a page of its own around the editor */
+@import "@miso-agent-stack/controls/look.css"; /* first, and then the colours and what only this product has */
+@import "@miso-agent-stack/controls/page.css"; /* only for a page of its own around the editor */
 ```
 
 - `look.css` says at its top which colours and sizes the product sets on `.ao`.

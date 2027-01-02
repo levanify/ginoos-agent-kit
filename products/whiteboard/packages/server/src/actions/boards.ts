@@ -1,5 +1,3 @@
-/** What an agent reads and changes on a board. */
-import { reply } from "@agent-kit/product/effect";
 import {
   board as boardType,
   byDefault,
@@ -17,6 +15,8 @@ import {
   withoutResult,
   mustBe,
 } from "@agent-whiteboard/engine";
+/** What an agent reads and changes on a board. */
+import { reply } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { orRefuse, refused } from "../data/refusals.ts";
 import { anything, madeId, said } from "../rules/changes.ts";

@@ -1,4 +1,4 @@
-/** The end of a program with promises, such as the pilot of Agent Kit. A server that is told to stop is in server.test.ts. */
+/** The end of a program with promises, such as the pilot of Miso Agent Stack. A server that is told to stop is in server.test.ts. */
 import assert from "node:assert/strict";
 import { pretendPeople } from "@agent-access/client/testing";
 import { test, vi } from "vitest";

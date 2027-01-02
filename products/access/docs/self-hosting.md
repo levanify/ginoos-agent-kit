@@ -87,9 +87,9 @@ organization that it made.
 Whoever has the owner key can do all of this from anywhere that reaches the server. After 20 wrong keys from one
 network, it answers nobody there for 15 minutes.
 
-## Agent Kit
+## Miso Agent Stack
 
-[Agent Kit](../../../README.md) is one address through which agents use several products. Connect
+[Miso Agent Stack](../../../README.md) is one address through which agents use several products. Connect
 it like any project, once for a server:
 
 ```bash
@@ -115,7 +115,7 @@ agent-access standard tables --scopes none                   # not for new ones 
 ```
 
 An organization has these products from the moment it is made. Whoever made it, and everybody who joins, can choose them
-when they connect an agent to Agent Kit. The page *Projects* does the same, and a program can use
+when they connect an agent to Miso Agent Stack. The page *Projects* does the same, and a program can use
 `POST /v1/operator/standard`.
 
 You can still end or change such a permit for one organization. With `--existing`, an organization in which everybody
@@ -182,7 +182,7 @@ well: they keep a session here until it ends or an admin removes them.
 
 ```bash
 SMTP_URL=smtps://user:password@smtp.example.com
-MAIL_FROM="Agent Kit <hello@example.com>"
+MAIL_FROM="Miso Agent Stack <hello@example.com>"
 ```
 
 Any mail provider with SMTP. `smtp://` starts on port 587 and refuses to go on without encryption. Write
@@ -245,12 +245,12 @@ get nothing there from the moment you update until step 5, and then go on withou
 
 1. Make a backup.
 2. Keep a copy of `KIT_POLICY` and remove it. The server does not start while it is set.
-3. Update this server and Agent Kit together. Kit 0.2 cannot work with this server. Products may stay on 0.2.
-4. Run `agent-access list`. Agent Kit must be "the gateway", and every project under `personal` in your copy must say
+3. Update this server and Miso Agent Stack together. Kit 0.2 cannot work with this server. Products may stay on 0.2.
+4. Run `agent-access list`. Miso Agent Stack must be "the gateway", and every project under `personal` in your copy must say
    "personal". The update knows them by what people chose. Where nobody had chosen anything, say it now:
 
    ```bash
-   agent-access update "Agent Kit" --kind gateway
+   agent-access update "Miso Agent Stack" --kind gateway
    agent-access update memory --kind personal
    ```
 

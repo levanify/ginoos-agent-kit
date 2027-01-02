@@ -1,5 +1,5 @@
-import type { Child } from "@agent-kit/product/html/jsx-runtime";
 import { describeAccess } from "@agent-sites/format";
+import type { Child } from "@miso-agent-stack/product/html/jsx-runtime";
 import { Effect } from "effect";
 import type { SiteWithRole } from "../../contracts.ts";
 import { atLeast } from "../../who.ts";
@@ -190,9 +190,9 @@ function NeedsAttention({ page, visit }: Props) {
         <Act
           action="approve-agent"
           values={{ version: site.draftVersion, live: site.liveVersion ?? 0, address: site.url }}
-          confirm={`Allow Agent Kit to publish version ${site.draftVersion} at ${site.url} once in the next ten minutes?`}
+          confirm={`Allow Miso Agent Stack to publish version ${site.draftVersion} at ${site.url} once in the next ten minutes?`}
         >
-          Approve this draft for Agent Kit
+          Approve this draft for Miso Agent Stack
         </Act>
         <Act action="publish" values={publishing(site, site.draftVersion)}>
           Publish version {site.draftVersion}

@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { inspect } from 'node:util'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { fileWorkers, joinedTypes } from '@office/server'
 import { Schema } from 'effect'
 import { OfficePackage } from '@office/ooxml'

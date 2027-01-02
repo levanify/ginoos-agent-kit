@@ -29,7 +29,7 @@
     }
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@effect/vitest": "4.2.3",
     "@types/node": "^26.6.12",
     "effect": "4.2.3",

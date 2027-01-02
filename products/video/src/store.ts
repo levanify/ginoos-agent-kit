@@ -8,8 +8,8 @@ import {
   Files,
   once,
   type StorageUnavailable,
-} from "@agent-kit/database/effect";
-import { newId } from "@agent-kit/product/effect";
+} from "@miso-agent-stack/database/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import { type ActorShape, nameOf, type Reach, reachesOwn } from "./actor.ts";
 import {

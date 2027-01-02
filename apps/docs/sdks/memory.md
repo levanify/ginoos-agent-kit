@@ -22,7 +22,7 @@ Sources are ranked by trust: what you typed directly outweighs what an agent inf
 Each user has one personal memory plus a separate memory for each organization they belong to. An agent only accesses the memory it was authorized for. The web UI opens on **Only me** by default—switch organizations in the top-right corner to view another.
 :::
 
-## In Agent Kit
+## In Miso Agent Stack
 
 Memory is treated as a personal product. Checking **All current and future work products** won't enable it automatically—each person opts in explicitly when connecting an app.
 

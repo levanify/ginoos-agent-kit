@@ -1,5 +1,6 @@
+import type { ApiKey } from "@levanify/harness-core/effect";
 /** Everything that the server is told from outside. */
-import { bucketSettings, databaseSettings } from "@agent-kit/database/effect";
+import { bucketSettings, databaseSettings } from "@miso-agent-stack/database/effect";
 import {
   explain,
   problemText,
@@ -7,8 +8,7 @@ import {
   SettingsWrong,
   settings,
   url,
-} from "@agent-kit/product/effect";
-import type { ApiKey } from "@levanify/harness-core/effect";
+} from "@miso-agent-stack/product/effect";
 import { Config, Effect, Option, Redacted, Result, Schema } from "effect";
 import { Prices } from "./prices.ts";
 

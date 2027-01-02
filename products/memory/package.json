@@ -57,8 +57,8 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@effect/platform-node": "4.2.3",
     "@electric-sql/pglite": "^0.6.4",
     "@electric-sql/pglite-pgvector": "^0.2.0",
@@ -70,8 +70,8 @@
   },
   "bundleDependencies": [
     "@agent-access/client",
-    "@agent-kit/product",
-    "@agent-kit/database"
+    "@miso-agent-stack/product",
+    "@miso-agent-stack/database"
   ],
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
@@ -82,6 +82,6 @@
     "tsx": "^4.23.16",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
-    "@agent-kit/testing": "workspace:*"
+    "@miso-agent-stack/testing": "workspace:*"
   }
 }

@@ -1,10 +1,16 @@
 /**
- * What an agent can do with a brain. The MCP server, the contract with Agent Kit, what is reported about each call
+ * What an agent can do with a brain. The MCP server, the contract with Miso Agent Stack, what is reported about each call
  * and the tests are all made from this table. Each tool costs tokens in every conversation, so there are few.
  */
-import type { KitTool } from "@agent-kit/product";
-import { action, isAbout, type Anywhere, reply, undescribed } from "@agent-kit/product/effect";
-import { int, record } from "@agent-kit/product/effect/schema";
+import type { KitTool } from "@miso-agent-stack/product";
+import {
+  action,
+  isAbout,
+  type Anywhere,
+  reply,
+  undescribed,
+} from "@miso-agent-stack/product/effect";
+import { int, record } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Schema } from "effect";
 import type { Brain } from "../core/brain.js";
 import { isOfBrain } from "../core/db.js";
@@ -63,7 +69,7 @@ interface Tool<Name extends string, Input, E, R> {
   input: Schema.Codec<Input>;
   /** An agent is offered it if it has this role in one of its brains. The brain itself checks each call. */
   needs: Extract<Role, "viewer" | "editor">;
-  /** What Agent Kit has to know. See docs/product-contract.md of agent-kit. */
+  /** What Miso Agent Stack has to know. See docs/product-contract.md of miso-agent-stack. */
   kit: Omit<KitTool, "v" | "scope">;
   /** Its answer is shown in the panel. */
   panel?: true;

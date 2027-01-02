@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { ROLES } from "@agent-access/client";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { z } from "zod";
 import type { ActionName } from "../src/actions.ts";

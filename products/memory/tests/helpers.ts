@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import type { People as PeopleOfPromises } from "@agent-access/client";
 import { layerFrom, type People } from "@agent-access/client/effect";
 import { pretendPeople, type Pretend } from "@agent-access/client/testing";
-import { Database } from "@agent-kit/database/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Effect, Layer } from "effect";
 import { databaseAt } from "../src/core/db.js";

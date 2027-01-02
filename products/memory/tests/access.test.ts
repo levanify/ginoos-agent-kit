@@ -2,7 +2,7 @@
 
 import { fileURLToPath } from "node:url";
 import { AccessError, justMe, type People } from "@agent-access/client";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MemoryClient, signIn } from "../src/client/index.js";
 import { UnusableAnswer } from "../src/core/problem.js";

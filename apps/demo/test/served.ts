@@ -1,6 +1,6 @@
 /** The app with people that are pretended, and with nothing else running. */
 import { type Pretend, pretendPeople } from "@agent-access/client/testing";
-import { serve } from "@agent-kit/product/effect/node";
+import { serve } from "@miso-agent-stack/product/effect/node";
 import { Effect, Exit, Layer, Redacted, Scope } from "effect";
 import { freePort } from "../kit/src/ports.ts";
 import { app } from "../server/app.ts";
@@ -42,7 +42,7 @@ export const serveDemo = ({ data, from, pages }: Wanted): Promise<Served> =>
       const { appUrl, kitOrigin, kitResource } = about;
       const people = pretendPeople(projectOf(appUrl));
       const organization = people.organization("Halden Capital");
-      people.project("Agent Kit", kitResource);
+      people.project("Miso Agent Stack", kitResource);
       const freshPasses = () => (person: string) =>
         people.passes?.get(person, kitResource) ?? Promise.resolve(null);
       const colleague = { name: "Ben Aas", email: "ben@halden.example", password: "none" };

@@ -42,7 +42,7 @@ export async function serverArchives(out: string, stage: string, version: string
     for (const [dependency, pin] of Object.entries(manifest['dependencies'])) {
       if (typeof pin !== 'string' || pin.length === 0) throw new Error('Invalid dependency in ' + id)
       if (name === 'server' && dependency === 'effect') dependencies[dependency] = pin
-      if (/^@agent-(?:access|kit)\//.test(dependency)) {
+      if (/^@(?:agent-access|miso-agent-stack)\//.test(dependency)) {
         const shared = 'archives/' + dependency.slice(1).replace('/', '-') + '-' + pin + '.tgz'
         await cp(join(out, shared), join(stage, shared))
         dependencies[dependency] = overrides[dependency] = 'file:' + shared

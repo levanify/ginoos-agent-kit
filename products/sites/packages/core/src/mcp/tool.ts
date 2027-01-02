@@ -1,5 +1,5 @@
 /** What the tools share: how one is made, how it answers and refuses, and how it finds its site. */
-import type { KitItem, KitTool } from "@agent-kit/product";
+import type { KitItem, KitTool } from "@miso-agent-stack/product";
 import {
   type About,
   action,
@@ -10,7 +10,7 @@ import {
   type Refusals,
   reply,
   type Tool,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Context, Effect, Result, Schema } from "effect";
 import { requireScope } from "../actors.ts";
 import {
@@ -43,7 +43,7 @@ interface Definition<
   scope: Scope;
   /** Said of what changes something. What only reads can always be repeated. */
   idempotent?: boolean;
-  /** What Agent Kit has to know beyond the scope: docs/product-contract.md at the top of the repository */
+  /** What Miso Agent Stack has to know beyond the scope: docs/product-contract.md at the top of the repository */
   kit?: Omit<KitTool, "v" | "scope">;
   input: I;
   output: O;

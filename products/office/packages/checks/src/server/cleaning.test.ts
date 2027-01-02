@@ -1,6 +1,6 @@
 import { readdir, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { DateTime, Effect } from 'effect'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { isRefusal, type Refusal } from '@office/core'

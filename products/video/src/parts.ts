@@ -1,5 +1,5 @@
 /** What several actions take, answer or can end in. */
-import { reply } from "@agent-kit/product/effect";
+import { reply } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 import { revision, videoId } from "./cut.ts";
 import { Invalid, NotAllowed, NotFound, RevisionChanged } from "./errors.ts";

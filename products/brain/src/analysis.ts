@@ -1,5 +1,5 @@
 /** Caller-side tools. No writes or additional access to the database. */
-import { int, record, trimmed, withDefault } from "@agent-kit/product/effect/schema";
+import { int, record, trimmed, withDefault } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import type { Caller } from "./core/access.js";
 import { Conflict, Forbidden, Invalid, readAs, Unsound } from "./errors.js";

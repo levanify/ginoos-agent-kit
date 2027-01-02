@@ -1,5 +1,5 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
-import { makeLanes } from "@agent-kit/product/effect";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
+import { makeLanes } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Layer } from "effect";
 
 /** The turn that this work is in, if it is in one. */

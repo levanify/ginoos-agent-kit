@@ -1,5 +1,5 @@
 import { isRefusal, issuesIn, readAs, refuse, type Refusal } from '@office/core'
-import type { Ask } from '@agent-kit/product/effect'
+import type { Ask } from '@miso-agent-stack/product/effect'
 import { Effect, Result, type Schema } from 'effect'
 import { jsonFrom } from '../access/json-from.ts'
 import { limits } from '../access/limits.data.ts'

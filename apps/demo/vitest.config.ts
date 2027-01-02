@@ -1,4 +1,4 @@
-import { tests } from "@agent-kit/testing/vitest";
+import { tests } from "@miso-agent-stack/testing/vitest";
 
 /** How Git signs in and reaches GitHub here. The names have numbers, and one without the next makes Git stop. */
 const ofGit = Object.keys(process.env).filter((name) => /^GIT_(CONFIG|SSH|SSL)/.test(name));

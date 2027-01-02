@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { newId } from "@agent-kit/product/effect";
 import {
   type Options,
   type PermissionResult,
@@ -21,6 +20,7 @@ import {
   type TurnContext,
   type TurnOutcome,
 } from "@levanify/harness-core/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import {
   type Cause,
   Deferred,

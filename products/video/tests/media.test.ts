@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { pretendPeople } from "@agent-access/client/testing";
-import { atEnd, must } from "@agent-kit/testing";
+import { atEnd, must } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { test, vi } from "vitest";
 import { createClient } from "../src/client.ts";

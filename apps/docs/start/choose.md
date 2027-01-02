@@ -1,6 +1,6 @@
 # Choose your products
 
-Use a single product or combine as many as you need. Every product runs on its own, and [Agent Kit](/integrate/kit) puts them behind a single address for your agents.
+Use a single product or combine as many as you need. Every product runs on its own, and [Kit](/integrate/kit), the gateway of Miso Agent Stack, puts them behind a single address for your agents.
 
 ## What are you trying to do?
 
@@ -36,7 +36,7 @@ Use a single product or combine as many as you need. Every product runs on its o
 
 | Use case | Recommended products |
 | --- | --- |
-| **A team workspace for Claude, ChatGPT, or Codex** | Access, Agent Kit, Tables, Office |
+| **A team workspace for Claude, ChatGPT, or Codex** | Access, [Kit](/integrate/kit), Tables, Office |
 | **An assistant embedded in your own app** | Harness, plus Memory so it remembers each user |
 | **Search and Q&A over company documents** | Access, Brain, Doc Parser |
 | **Try everything at once** | [The demo](./quick-start) |
@@ -46,7 +46,7 @@ Use a single product or combine as many as you need. Every product runs on its o
 | Scenario | Sign-in method | Notes |
 | --- | --- | --- |
 | Just you, using one product | Owner key | Each product generates one locally—zero setup |
-| A team, multiple products, or Agent Kit | [Access](/integrate/sign-in) | One lightweight server for single sign-in across everything |
+| A team, multiple products, or Kit | [Access](/integrate/sign-in) | One lightweight server for single sign-in across everything |
 | Users of an existing app | `HOST_APP_URL`, `HOST_APP_SECRET` | Your app vouches for signed-in users. [Learn how](/sdks/access#use-the-sign-in-you-have) |
 
 ::: warning Choose before real work begins

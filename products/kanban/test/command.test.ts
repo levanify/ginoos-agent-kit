@@ -8,8 +8,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { testDatabase } from "@agent-kit/database/testing";
-import { atEnd } from "@agent-kit/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { copyTemplate, create, project } from "./support.ts";
 

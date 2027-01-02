@@ -1,5 +1,5 @@
-import { DatabaseUnavailable } from "@agent-kit/database/effect";
 import { type Change, isRefusal, type LiveEvent } from "@agent-whiteboard/engine";
+import { DatabaseUnavailable } from "@miso-agent-stack/database/effect";
 import { Effect, Exit, Fiber, Latch, Stream } from "effect";
 import { afterEach, expect, test, vi } from "vitest";
 import { openedBoards } from "./opened.testing.ts";

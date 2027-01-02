@@ -1,4 +1,3 @@
-import { Database } from "@agent-kit/database/effect";
 import {
   meetingNeeds,
   mostPrivateNotes,
@@ -6,6 +5,7 @@ import {
   revealNotes,
   type SentPrivateNote,
 } from "@agent-whiteboard/engine";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { type Fails, isRefused, orRefuse, refused } from "../data/refusals.ts";
 import { counted, type Draft, type Round } from "../rules/meetings.ts";

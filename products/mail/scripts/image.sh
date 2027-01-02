@@ -25,4 +25,4 @@ done
 # Nothing for MCP or for models came along, because of Google's rules on AI access to mail.
 found=$(docker run --rm "$1" sh -c 'ls node_modules node_modules/@* node_modules/.pnpm')
 grep --quiet "^effect$" <<< "$found"
-if grep --extended-regexp "mcp|modelcontextprotocol|@agent-kit[/+]product|openai|anthropic|@google[/+]genai|ai-sdk|langchain" <<< "$found"; then exit 1; fi
+if grep --extended-regexp "mcp|modelcontextprotocol|@miso-agent-stack[/+]product|openai|anthropic|@google[/+]genai|ai-sdk|langchain" <<< "$found"; then exit 1; fi

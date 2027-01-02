@@ -1,5 +1,5 @@
 /** Reads what programs say, by the schemas beside each adapter and never with a cast. */
-import { explain, problemText, reading } from "@agent-kit/product/effect";
+import { explain, problemText, reading } from "@miso-agent-stack/product/effect";
 import { Result, Schema } from "effect";
 import { Unexpected } from "./errors.ts";
 

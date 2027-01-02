@@ -1,5 +1,5 @@
 import { People } from "@agent-access/client/effect";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { peopleOf } from "../src/server/main.js";

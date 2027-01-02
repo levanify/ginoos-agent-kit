@@ -3,7 +3,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { People } from "@agent-access/client/effect";
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { ready } from "@agent-kit/testing/program";
+import { ready } from "@miso-agent-stack/testing/program";
 import { Effect, Layer } from "effect";
 import pg from "pg";
 

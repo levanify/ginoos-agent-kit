@@ -1,7 +1,7 @@
 /** Text from people stays text, wherever a page puts it. Node cannot read these tags, so `html.test.ts` opens this file. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Child, raw } from "@agent-kit/product/html/jsx-runtime";
+import { type Child, raw } from "@miso-agent-stack/product/html/jsx-runtime";
 
 const HOSTILE = `</p><script>alert("1")</script><b onclick='x'>&lt;`;
 const SAFE =

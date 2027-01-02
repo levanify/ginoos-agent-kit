@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { joinedTypes, picturePainter, type Office, type ServerOptions } from '@office/server'
 import { makePlace, openOffice, somePeople, type Place } from '../server/test-office.ts'
 

@@ -31,7 +31,7 @@
     "@agent-access/cli": "workspace:*",
     "@agent-access/client": "workspace:*",
     "@agent-doc-parser/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@effect/platform-node": "4.2.3",
     "@fontsource-variable/geist": "^6.0.0",
     "@levanify/harness-client": "workspace:*",
@@ -45,7 +45,7 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@levanify/harness-adapters": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^26.6.12",

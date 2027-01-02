@@ -62,11 +62,11 @@ async function consolePage() {
   return { page, sites, site, ann, blocked };
 }
 
-test("a person approves a draft for Agent Kit only after a question, and then it can be published", async () => {
+test("a person approves a draft for Miso Agent Stack only after a question, and then it can be published", async () => {
   const { page, sites, site, ann, blocked } = await consolePage();
   const publish = () =>
     sites.publish(agentOf(ann, { delegated: true }), site.id, 1, { draft: 1, live: null });
-  const label = "Approve this draft for Agent Kit";
+  const label = "Approve this draft for Miso Agent Stack";
   const approve = page.locator("#content").getByRole("button", { name: label });
   const question = page.getByRole("dialog");
   await approve.click();

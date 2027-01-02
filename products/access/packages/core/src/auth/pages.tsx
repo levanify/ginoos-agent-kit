@@ -1,5 +1,5 @@
 /** The pages for signing in, for invitations and for letting an app in. */
-import type { Child } from "@agent-kit/product/html/jsx-runtime";
+import type { Child } from "@miso-agent-stack/product/html/jsx-runtime";
 import type { Shown } from "../portal/shown.ts";
 import { Field, Permission, Problem } from "../portal/views/layout.tsx";
 import { Products, WorksFor } from "./choices.tsx";

@@ -1,5 +1,5 @@
 /** Everything that the environment says, read once when the server starts. */
-import { settings, SettingsWrong } from "@agent-kit/product/effect";
+import { settings, SettingsWrong } from "@miso-agent-stack/product/effect";
 import { Config, Effect, Option, Schema } from "effect";
 
 const text = (name: string) => Config.option(Config.String(name));

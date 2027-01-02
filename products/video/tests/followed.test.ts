@@ -1,8 +1,8 @@
 /** The number of a call in Kit leads to the render that it asked for, also in the log of the worker. */
 import assert from "node:assert/strict";
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { webHandler } from "@agent-kit/product/effect";
-import { atEnd, until } from "@agent-kit/testing";
+import { webHandler } from "@miso-agent-stack/product/effect";
+import { atEnd, until } from "@miso-agent-stack/testing";
 import { Exit, Effect, Layer, Logger, References, Scope } from "effect";
 import { test } from "vitest";
 import { videoApp } from "../src/app.ts";

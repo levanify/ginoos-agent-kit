@@ -1,6 +1,6 @@
 /** What this server makes for itself once and keeps beside the database, for its owner's eyes only. */
 import { dirname, join } from "node:path";
-import { secretIn } from "@agent-kit/product/effect/node";
+import { secretIn } from "@miso-agent-stack/product/effect/node";
 
 /** What addresses of shared views are made with, if LINK_SECRET does not say. It is beside the database and not in it. */
 export function linkSecretBeside(database: string): string {

@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Reranker } from "../src/core/models.js";
 import { openTest } from "./helpers.js";

@@ -29,11 +29,11 @@
             "message": "Only src/sqlite.ts reads SQLite, to take over an old file."
           },
           {
-            "name": "@agent-kit/database",
+            "name": "@miso-agent-stack/database",
             "message": "Only the services touch the database. Add a method to one of them."
           },
           {
-            "name": "@agent-kit/database/effect",
+            "name": "@miso-agent-stack/database/effect",
             "message": "Only the services touch the database. Add a method to one of them."
           }
         ],
@@ -380,11 +380,11 @@
                 "message": "Only src/sqlite.ts reads SQLite, to take over an old file."
               },
               {
-                "name": "@agent-kit/database",
+                "name": "@miso-agent-stack/database",
                 "message": "Only the services touch the database. Add a method to one of them."
               },
               {
-                "name": "@agent-kit/database/effect",
+                "name": "@miso-agent-stack/database/effect",
                 "message": "Only the services touch the database. Add a method to one of them."
               }
             ],
@@ -416,11 +416,11 @@
                 "message": "Only src/sqlite.ts reads SQLite, to take over an old file."
               },
               {
-                "name": "@agent-kit/database",
+                "name": "@miso-agent-stack/database",
                 "message": "Only the services touch the database. Add a method to one of them."
               },
               {
-                "name": "@agent-kit/database/effect",
+                "name": "@miso-agent-stack/database/effect",
                 "message": "Only the services touch the database. Add a method to one of them."
               }
             ],

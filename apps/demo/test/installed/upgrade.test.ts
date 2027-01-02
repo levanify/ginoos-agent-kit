@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atEnd, until } from "@agent-kit/testing";
+import { atEnd, until } from "@miso-agent-stack/testing";
 import { test } from "vitest";
 import { PINS, sdkFolder } from "../../kit/src/pins.ts";
 import { newKit, thisOne } from "./kit.ts";

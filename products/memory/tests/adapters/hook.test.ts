@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { connect } from "../../src/adapters/connect.js";
 import { connectionFor } from "../../src/adapters/home.js";

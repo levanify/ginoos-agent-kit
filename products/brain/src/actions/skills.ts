@@ -1,5 +1,5 @@
 /** Skills as files, for clients that load them by themselves: the extension `io.modelcontextprotocol/skills` of MCP. */
-import type { Resource } from "@agent-kit/product/effect";
+import type { Resource } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { guide, guideName } from "../core/guide.js";
 import { skillFile } from "../core/skills.js";

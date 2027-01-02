@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** The command line. `serve` opens the database; everything else talks to the server, like any other client. */
-import { runProduct } from "@agent-kit/product/effect/node";
+import { runProduct } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer, Result } from "effect";
 import { commandsOf } from "./cli/commands.js";
 import { Remote } from "./cli/remote.js";

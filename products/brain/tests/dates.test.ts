@@ -1,7 +1,7 @@
 /** A fact is as old as what says it. The day somebody fed it says nothing. */
 
-import { must } from "@agent-kit/testing";
 import { utils, write } from "@e965/xlsx";
+import { must } from "@miso-agent-stack/testing";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Brain } from "../src/index.js";

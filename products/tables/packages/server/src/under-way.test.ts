@@ -1,5 +1,5 @@
 /** What can happen while a request is under way: whoever asked loses their right, or the answer of the database is lost. */
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { expect, test } from "vitest";
 import { crew } from "./crew.ts";
 import { createTables, type Settings } from "./index.ts";

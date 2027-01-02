@@ -18,7 +18,7 @@ A middleware vendor does not automatically resolve consent, agent rules or data-
 ```text
 Web client or SDK  ── authenticated requests ──>  Mail service
                                                    │
-Agent Kit ── product pass ──> Mail MCP tools ──> policy and account checks
+Miso Agent Stack ── product pass ──> Mail MCP tools ──> policy and account checks
                                                    │
                                 ┌──────────────────┼──────────────────┐
                           human mail APIs     agent transports    jobs and sync
@@ -107,9 +107,9 @@ queued ──────────> dispatching ───> submitted ──�
 
 A later bounce is a separate delivery event. The service can deduplicate its own requests. Neither provider supplies a universal exactly-once delivery guarantee. For send later, keep a provider draft linked to the job. If sent, edited or deleted elsewhere, pause and reconcile. Never recreate or send a missing draft automatically.
 
-## Agent Kit integration
+## Miso Agent Stack integration
 
-**Not built, and not to be built without the owner's decision.** Mail stays outside Agent Kit and has no MCP tools, because of the Google rules in the next section. [AGENTS.md](../AGENTS.md) says what enforces this. The rest of this section is the original proposal.
+**Not built, and not to be built without the owner's decision.** Mail stays outside Miso Agent Stack and has no MCP tools, because of the Google rules in the next section. [AGENTS.md](../AGENTS.md) says what enforces this. The rest of this section is the original proposal.
 
 The local [Agent Access guide](https://github.com/levanify/agent-access-sdk/blob/ed6c0dc9d8d7325bfafeedbe3ddfb56247258fe6/docs/connect.md) and [Kit contract](https://github.com/levanify/agent-kit/blob/318b83d3264d95c47d9acea76e5db3918d9b5835/docs/product-contract.md) describe identity, product passes and MCP metadata. Mail would need a new entry in [Kit’s catalog](https://github.com/levanify/agent-kit/blob/318b83d3264d95c47d9acea76e5db3918d9b5835/src/products.ts). These are proposed changes for a later release.
 
@@ -123,7 +123,7 @@ The local [Agent Access guide](https://github.com/levanify/agent-access-sdk/blob
 
 **Decision before external launch.** Google identifies interactive email clients as an [approved Gmail use case](https://developers.google.com/workspace/workspace-api-user-data-developer-policy). Its [published terms](https://developers.google.com/workspace/terms) and [rollout dates](https://developers.google.com/workspace/guides/quota-usage-tiers) also specify an AI Tools Addendum effective February 1, 2027. Review the precise product and data flow with Google or qualified counsel before committing to Gmail agent availability.
 
-- Section 1 of the [addendum](https://workspace.google.com/terms/ai-tools/) requires Google MCP for covered AI-driven access and systematic retrieval for AI indexing or querying, subject to a certified internal-use exception. Google also documents its CLI using Google MCP. An Agent Kit MCP tool backed by ordinary REST calls alone does not meet this requirement.
+- Section 1 of the [addendum](https://workspace.google.com/terms/ai-tools/) requires Google MCP for covered AI-driven access and systematic retrieval for AI indexing or querying, subject to a certified internal-use exception. Google also documents its CLI using Google MCP. An Miso Agent Stack MCP tool backed by ordinary REST calls alone does not meet this requirement.
 - Section 2 restricts processing to active authorized tasks, requires deletion after disconnection or revocation, restricts retention of defined Google Technical Information, and prohibits using covered data for training, evaluation datasets or development of a similar service. Clarify section 2(g) for this client. Use synthetic fixtures for development. Keep Gmail-derived data out of general agent memory or model indexes.
 - Evaluate [Gmail MCP tools](https://developers.google.com/workspace/gmail/api/reference/mcp) such as [create draft](https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/create_draft), [reply](https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/reply) and [send message](https://developers.google.com/workspace/gmail/api/reference/mcp/tools_list/send_message). Follow [Google’s setup](https://developers.google.com/workspace/guides/configure-mcp-servers) and [server-driven approvals](https://developers.google.com/workspace/guides/mcp-elicitation). Propagate approval requests to a trusted human interface. Decline or stop if the host lacks support. Never simulate approval or fall back to REST after denial.
 - Keep Gmail agent tools disabled until permitted use, OAuth client configuration, data flows and approvals are verified. Deliver the independently operated human client where approved. Validate separate Microsoft and tenant restrictions for Graph agent use.

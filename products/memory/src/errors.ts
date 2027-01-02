@@ -1,6 +1,6 @@
 /** What a caller can do something about. The codes are released. Everything else that fails is ours, and nobody outside sees more than that. */
-import { Conflict, Invalid, NotFound, refusal } from "@agent-kit/product/effect";
-import type { Problem } from "@agent-kit/product/effect/schema";
+import { Conflict, Invalid, NotFound, refusal } from "@miso-agent-stack/product/effect";
+import type { Problem } from "@miso-agent-stack/product/effect/schema";
 
 export { Conflict, Invalid, NotFound };
 export class Unauthorized extends refusal<Unauthorized>()("Unauthorized", {

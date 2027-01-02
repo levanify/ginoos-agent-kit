@@ -1,6 +1,6 @@
 /** Everything that people and agents can do. AGENTS.md says what a new action needs besides its entry. */
-import type { KitItem } from "@agent-kit/product";
-import * as Kit from "@agent-kit/product/effect";
+import type { KitItem } from "@miso-agent-stack/product";
+import * as Kit from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { Actor, Site } from "./actor.ts";
 import {

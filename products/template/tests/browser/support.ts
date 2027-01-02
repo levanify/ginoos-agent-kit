@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import type { Route } from "@agent-kit/product/effect";
-import { serve } from "@agent-kit/product/effect/node";
-import { showPanel, type ToolCall } from "@agent-kit/product/testing";
-import { atEnd, type Ending, freePort } from "@agent-kit/testing";
+import type { Route } from "@miso-agent-stack/product/effect";
+import { serve } from "@miso-agent-stack/product/effect/node";
+import { showPanel, type ToolCall } from "@miso-agent-stack/product/testing";
+import { atEnd, type Ending, freePort } from "@miso-agent-stack/testing";
 import type { Client } from "@modelcontextprotocol/client";
 import { Effect, Exit, Scope } from "effect";
 import type { Page } from "playwright";

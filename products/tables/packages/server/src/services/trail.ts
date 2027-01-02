@@ -1,4 +1,3 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import {
   type Change,
   goneIn,
@@ -7,6 +6,7 @@ import {
   readChange,
   touchedIn,
 } from "@agent-tables/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Clock, Context, Effect, Layer } from "effect";
 import { fromJson } from "../data/stored.ts";
 import { sure } from "../rules/changes.ts";

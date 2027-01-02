@@ -78,9 +78,9 @@ const connectAll = Effect.fn("connectAll")(function* (
     });
   }
   const row = (name: string, url: string, settings: string) =>
-    Console.log(`  ${name.padEnd(11)} ${url.padEnd(34)} ${settings}`);
+    Console.log(`  ${name.padEnd(16)} ${url.padEnd(34)} ${settings}`);
   yield* Console.log(`\nConnected to ${kit.access}. Start each on its server with its settings:\n`);
-  if (gateway && people) yield* row("Agent Kit", gateway, "settings/kit.env");
+  if (gateway && people) yield* row("Miso Agent Stack", gateway, "settings/kit.env");
   for (const { id, url } of ready) yield* row(labelOf(id), url, `settings/${id}.env`);
   if (kit.app && !skipped.includes("app")) yield* row(kit.app.name, kit.app.url, kit.app.env);
   if (kit.products.harness && !(yield* allIn(file("harness"))).HARNESS_MASTER_KEY)

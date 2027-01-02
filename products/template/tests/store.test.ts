@@ -1,9 +1,9 @@
 /** Who may do what with what is saved, and what happens after a lost answer. */
 import assert from "node:assert/strict";
 import { type Principal, ROLES, type Role } from "@agent-access/client";
-import { Database } from "@agent-kit/database/effect";
-import { testLayer } from "@agent-kit/database/effect/testing";
 import { layer } from "@effect/vitest";
+import { Database } from "@miso-agent-stack/database/effect";
+import { testLayer } from "@miso-agent-stack/database/effect/testing";
 import { Cause, Effect, Exit, Layer, Schema } from "effect";
 import * as fc from "fast-check";
 import { Actor, type ActorShape } from "../src/actor.ts";

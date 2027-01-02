@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import {
   Brain,

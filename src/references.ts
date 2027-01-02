@@ -1,7 +1,7 @@
 /** Links between products. What a link says is sealed, so that nobody can read or make one outside of Kit. */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { KitProduct } from "@agent-access/client/effect";
-import { reading, record } from "@agent-kit/product/effect";
+import { reading, record } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 import type { Tool, ToolResult, Unanswered } from "./model.ts";
 import type { Session } from "./session.ts";
@@ -73,7 +73,7 @@ type Use = (
 export class Links extends Context.Service<
   Links,
   { readonly tools: readonly Tool[]; readonly issue: Use; readonly resolve: Use }
->()("@agent-kit/server/references/Links") {}
+>()("@miso-agent-stack/server/references/Links") {}
 export const linksLayer = (hidden: readonly Redacted.Redacted[], resource: string) =>
   Layer.sync(Links, () => {
     const keys = hidden.map((key) => Buffer.from(Redacted.value(key), "hex"));

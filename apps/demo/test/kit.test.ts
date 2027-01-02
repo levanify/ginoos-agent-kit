@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { Effect, Fiber, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import { afterAll, type TestContext, test } from "vitest";

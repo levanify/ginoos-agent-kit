@@ -1,5 +1,5 @@
 /** What is kept of a conversation, and the facts on top of it. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clean } from "../src/core/text.js";
 import { Forbidden } from "../src/errors.js";

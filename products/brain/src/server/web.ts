@@ -2,8 +2,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { route, type Route } from "@agent-kit/product/effect";
-import { textFile } from "@agent-kit/product/effect/node";
+import { route, type Route } from "@miso-agent-stack/product/effect";
+import { textFile } from "@miso-agent-stack/product/effect/node";
 import { Effect } from "effect";
 
 const SCRIPT = "text/javascript; charset=utf-8";

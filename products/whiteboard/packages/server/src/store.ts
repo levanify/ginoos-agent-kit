@@ -1,4 +1,4 @@
-import { type Database, FILES_STEP, openDatabase } from "@agent-kit/database";
+import { type Database, FILES_STEP, openDatabase } from "@miso-agent-stack/database";
 import { earlierVersions } from "./sqlite-steps.ts";
 
 /**

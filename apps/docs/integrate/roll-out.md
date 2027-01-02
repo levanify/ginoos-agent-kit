@@ -48,6 +48,6 @@ After the first week, check **Agent actions** under your organization in Access 
 
 Adding the next product takes one command and a [permit](./kit#start-it). Nobody needs to reconnect their assistant—except for personal products like Memory.
 
-## Leaving Agent Kit
+## Leaving Miso Agent Stack
 
 All of your work stays in standard files and databases on your own servers. Office exports standard Excel, Word, and PowerPoint files, and Tables exports CSV and Excel. The databases are Postgres, and SQLite in Access and Sites if you chose no server. Tools for Postgres can open what is on a Postgres server. Revoke permits in Access, and agents lose access immediately.

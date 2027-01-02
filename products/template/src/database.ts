@@ -1,5 +1,5 @@
 /** The only way to the rows. A statement that does not say whose rows it means does not compile. */
-import type { Database, DatabaseError, Value } from "@agent-kit/database/effect";
+import type { Database, DatabaseError, Value } from "@miso-agent-stack/database/effect";
 import type { Effect, Schema } from "effect";
 
 /** SQL about one organization, which is `$1`. */

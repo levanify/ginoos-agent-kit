@@ -1,7 +1,7 @@
 /** Puts the services together. The programs differ in where the data is and who the people are. */
 import { existsSync } from "node:fs";
 import { layer as peopleLayer } from "@agent-access/client/effect";
-import { Database, DatabaseNotOpened } from "@agent-kit/database/effect";
+import { Database, DatabaseNotOpened } from "@miso-agent-stack/database/effect";
 import { Effect, Layer, type Redacted } from "effect";
 import { crmLayer } from "./crm.ts";
 import { directoryLocal, directoryLayer } from "./directory.ts";

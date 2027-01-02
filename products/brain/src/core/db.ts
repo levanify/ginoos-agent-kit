@@ -1,5 +1,5 @@
 /**
- * What holds inside one brain. The database itself, a Postgres server or one built in, is that of `@agent-kit/database`.
+ * What holds inside one brain. The database itself, a Postgres server or one built in, is that of `@miso-agent-stack/database`.
  */
 import {
   asOwner,
@@ -11,7 +11,7 @@ import {
   QueryFailed,
   type Statements,
   UniqueViolation,
-} from "@agent-kit/database/effect";
+} from "@miso-agent-stack/database/effect";
 import { Context, Effect, Option, Result, Schema } from "effect";
 import { Conflict, NotFound } from "../errors.js";
 import { RANK, type Role } from "../types.js";

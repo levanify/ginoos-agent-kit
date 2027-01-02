@@ -1,5 +1,4 @@
 import type { Share } from "@agent-access/client/effect";
-import { Database } from "@agent-kit/database/effect";
 import {
   atLeast,
   find,
@@ -15,6 +14,7 @@ import {
   seenInHistory,
 } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { type Fails, isRefused, orRefuse, refuse } from "../data/refusals.ts";
 import { rulesIn } from "../rules/changes.ts";

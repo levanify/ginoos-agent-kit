@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { atEnd, freePort } from "@agent-kit/testing";
+import { atEnd, freePort } from "@miso-agent-stack/testing";
 import { test } from "vitest";
 import manifest from "../package.json" with { type: "json" };
 import { product } from "../src/product.ts";

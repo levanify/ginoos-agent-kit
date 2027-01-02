@@ -1,4 +1,3 @@
-import type { DatabaseError } from "@agent-kit/database/effect";
 import {
   atLeast,
   type BoardReader,
@@ -15,6 +14,7 @@ import {
   type SentChange,
   type SentUndo,
 } from "@agent-whiteboard/engine";
+import type { DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer, Result } from "effect";
 import { type Fails, orRefuse, refused } from "../data/refusals.ts";
 import { inBatch } from "../rules/batch-refusal.ts";

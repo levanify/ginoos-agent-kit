@@ -3,7 +3,7 @@
  * the next request has the same key. The server does it when the first one never came. Otherwise it says that
  * the key is used, the first one is asked again, and what was typed since is an edit of the record it gives.
  */
-import { explain, reading } from "@agent-kit/product/effect/schema";
+import { explain, reading } from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 import type { Call } from "../src/calls.ts";
 import { Creates, Edits, type Kind } from "../src/model.ts";

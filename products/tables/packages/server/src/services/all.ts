@@ -1,4 +1,4 @@
-import type { Bucket } from "@agent-kit/database";
+import type { Bucket } from "@miso-agent-stack/database";
 import { Layer, References } from "effect";
 import type { FileLimits } from "../rules/files.ts";
 import type { MapTiles } from "../rules/maps.ts";

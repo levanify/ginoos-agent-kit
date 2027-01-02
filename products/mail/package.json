@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/database": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
     "@effect/atom-react": "4.2.3",
     "@effect/platform-node": "4.2.3",
     "effect": "4.2.3",

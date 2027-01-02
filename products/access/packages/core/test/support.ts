@@ -153,7 +153,7 @@ export class World {
 
   /** Kit, which every server has at most once. */
   gateway(scopes = ["read", "write"]): Promise<Project> {
-    return this.project("Agent Kit", scopes, "https://kit.example.com", "/mcp", "gateway");
+    return this.project("Miso Agent Stack", scopes, "https://kit.example.com", "/mcp", "gateway");
   }
 
   async operate(operation: string, body: unknown): Promise<unknown> {

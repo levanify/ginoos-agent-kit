@@ -4,7 +4,7 @@
  */
 import { STATUS_CODES } from "node:http";
 import { People } from "@agent-access/client/effect";
-import { httpApp, type Route, respond, route, within } from "@agent-kit/product/effect";
+import { httpApp, type Route, respond, route, within } from "@miso-agent-stack/product/effect";
 import { Effect, Option, Schema } from "effect";
 import { signedOut } from "../actions/page/together.ts";
 import { refused } from "../data/refusals.ts";

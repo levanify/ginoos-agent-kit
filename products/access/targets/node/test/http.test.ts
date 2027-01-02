@@ -1,4 +1,4 @@
-/** What `createHttpServer` adds to the server of `@agent-kit/product`, whose tests have all the rest. */
+/** What `createHttpServer` adds to the server of `@miso-agent-stack/product`, whose tests have all the rest. */
 import { type AddressInfo, connect } from "node:net";
 import { createHttpServer, type HttpOptions } from "@agent-access/node/http";
 import { afterEach, expect, test, vi } from "vitest";

@@ -24,7 +24,7 @@ export class Caller extends Context.Service<Caller, CallerShape>()(
   "@agent-access/client/effect/caller",
 ) {}
 
-/** What the doors of `@agent-kit/product` take from whoever let somebody in. */
+/** What the doors of `@miso-agent-stack/product` take from whoever let somebody in. */
 export interface Entered {
   readonly scopes: readonly Scope[];
   readonly services: Context.Context<Caller>;

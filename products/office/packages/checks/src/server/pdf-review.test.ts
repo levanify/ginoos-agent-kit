@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { pdfPages } from '@office/server'
 import { expect, it } from 'vitest'
 import { sent } from './changed-in-office.ts'

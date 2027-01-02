@@ -1,7 +1,7 @@
 /** What code of one kind may not take from outside. The kind comes from the map in standard.json. */
 import { at, type Node, nodesAt, type Rule } from "./tree.ts";
 
-const GUIDE = "See docs/effect.md of agent-kit.";
+const GUIDE = "See docs/effect.md of miso-agent-stack.";
 const OLD_LIBRARIES =
   /^(zod|hono|@hono\/[\w-]+|@modelcontextprotocol\/(sdk|server|node|hono|express))(\/|$)/;
 const DRAWS = /^hono\/(jsx|html|css)(\/|$)/;
@@ -28,7 +28,7 @@ const OPEN = new Set(["start", "runtime"]);
 export interface About {
   /** Empty for a file without a line in the map. */
   readonly kind: string;
-  /** The one edge file of a product that may not use `@agent-kit/product`. */
+  /** The one edge file of a product that may not use `@miso-agent-stack/product`. */
   readonly isOwnEdge?: boolean;
   /** The shared packages wrap the unstable parts of Effect for everyone. */
   readonly isShared?: boolean;
@@ -43,7 +43,7 @@ export const wrongWith = (
   const inCode = !OPEN.has(kind) && kind !== "pages" && kind !== "views";
   if (OLD_LIBRARIES.test(wanted) && !(kind === "views" && DRAWS.test(wanted)))
     found.push(
-      `Do not use ${wanted}. Schemas are \`Schema\` of effect, and tools and routes are made from an \`action\` of @agent-kit/product.`,
+      `Do not use ${wanted}. Schemas are \`Schema\` of effect, and tools and routes are made from an \`action\` of @miso-agent-stack/product.`,
     );
   const isForPages =
     kind === "pages" && /^(effect\/reactivity|@effect\/atom-react)(\/|$)/.test(wanted);
@@ -54,11 +54,11 @@ export const wrongWith = (
     (PROCESS.test(wanted) || (names.length > 0 && names.every((name) => PROCESS.test(name))));
   if (UNSTABLE.test(wanted) && !isShared && !isForPages && !isForEdge && !isForStart)
     found.push(
-      `${wanted} is unstable, and only the shared packages use it. Take what you need from @agent-kit/product, @agent-kit/database or @agent-access/client. If it is missing there, add it there.`,
+      `${wanted} is unstable, and only the shared packages use it. Take what you need from @miso-agent-stack/product, @miso-agent-stack/database or @agent-access/client. If it is missing there, add it there.`,
     );
   const why = CORE[kind];
   const isStore =
-    /^@agent-kit\/database(\/|$)/.test(wanted) &&
+    /^@miso-agent-stack\/database(\/|$)/.test(wanted) &&
     names.some((name) => /^(Database|Files|Jobs|openDatabase)$/.test(name));
   if (why && (OUTSIDE.test(wanted) || isStore))
     found.push(`${why} ${wanted} belongs in a service. AGENTS.md says where they are.`);
@@ -70,7 +70,7 @@ export const wrongWith = (
     found.push(
       "A rule is a plain function without Effect. Take only `Schema`, `Result` and other data from it. Return the value, or a `Result` if something can go wrong.",
     );
-  if (inCode && /^@agent-kit\/product\/effect/.test(wanted) && names.includes("bridge"))
+  if (inCode && /^@miso-agent-stack\/product\/effect/.test(wanted) && names.includes("bridge"))
     found.push("Return the Effect. Only the file of kind `runtime` has a `bridge` to promises.");
   if (kind !== "settings" && /^(node:)?process$/.test(wanted) && names.includes("env"))
     found.push("Read it with `Config` in the file of kind `settings`.");

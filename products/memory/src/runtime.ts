@@ -8,8 +8,8 @@ import {
   Database,
   type DatabaseNotOpened,
   type DatabaseUnavailable,
-} from "@agent-kit/database/effect";
-import { type Bridge, bridge, type Route, webHandler } from "@agent-kit/product/effect";
+} from "@miso-agent-stack/database/effect";
+import { type Bridge, bridge, type Route, webHandler } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Fiber, Layer, Stream } from "effect";
 import * as connections from "./core/connections.js";
 import type { Principal } from "./core/connections.js";

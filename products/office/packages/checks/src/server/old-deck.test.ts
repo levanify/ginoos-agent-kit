@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { notesOf, readDeck } from '@office/deck'
 import { loadFonts } from '@office/draw'
 import { decks, type Office } from '@office/server'

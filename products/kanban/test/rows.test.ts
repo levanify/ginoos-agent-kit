@@ -1,6 +1,6 @@
 /** The second lock: the rules on rows hold even for a query that forgets the organization. */
 import assert from "node:assert/strict";
-import { openDatabase, type Transaction } from "@agent-kit/database";
+import { openDatabase, type Transaction } from "@miso-agent-stack/database";
 import { type TestContext, test } from "vitest";
 import { Kanban, type Session } from "../src/index.ts";
 import { MIGRATIONS, ROLE } from "../src/schema.ts";

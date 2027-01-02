@@ -86,7 +86,7 @@ const HABITS: Readonly<Record<string, readonly [kind: string, rule: string, code
   "a second bridge": [
     "services",
     "kit(imports)",
-    'import { bridge } from "@agent-kit/product/effect";\nexport const x = bridge;',
+    'import { bridge } from "@miso-agent-stack/product/effect";\nexport const x = bridge;',
   ],
   "old code behind Effect.promise": [
     "services",

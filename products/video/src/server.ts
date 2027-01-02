@@ -1,8 +1,8 @@
 /** `@agent-video/sdk/server`: Video for a program that brings its own people and calls it with requests. */
 import type { People as PeopleOfPromises } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
-import type { Bucket } from "@agent-kit/database/effect";
-import { bridge, Stopping, webHandler } from "@agent-kit/product/effect";
+import type { Bucket } from "@miso-agent-stack/database/effect";
+import { bridge, Stopping, webHandler } from "@miso-agent-stack/product/effect";
 import { Deferred, Effect, Layer, Result } from "effect";
 import { projectOf } from "./address.ts";
 import { videoApp } from "./app.ts";

@@ -15,7 +15,7 @@ export const list = Effect.fn("list")(function* (task: Task) {
     const inKit =
       kind === "gateway"
         ? "the gateway"
-        : `in Agent Kit: ${handle ?? "not permitted yet"}${kind === "personal" ? ", personal" : ""}`;
+        : `in Miso Agent Stack: ${handle ?? "not permitted yet"}${kind === "personal" ? ", personal" : ""}`;
     yield* Console.log(
       `${name}\n  ${address}\n  ${resource ? `${agents}\n  ${inKit}${forNew}` : "not for agents"}\n  ${id}`,
     );

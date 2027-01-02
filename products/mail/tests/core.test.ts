@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { test, vi } from "vitest";
 import { safe } from "../src/content.ts";
 import type { Action } from "../src/sdk.ts";

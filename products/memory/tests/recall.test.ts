@@ -1,5 +1,5 @@
 /** What a search finds, and how much of it an agent gets. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { wordPrefix } from "../src/core/access.js";
 import { RejectedInput } from "../src/core/problem.js";

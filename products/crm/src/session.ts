@@ -1,6 +1,6 @@
 /** Who asks, in which organization, and through what. Only src/people.ts makes one from a request. */
-import type { DatabaseError } from "@agent-kit/database/effect";
-import type { Entered as Let, Respond } from "@agent-kit/product/effect";
+import type { DatabaseError } from "@miso-agent-stack/database/effect";
+import type { Entered as Let, Respond } from "@miso-agent-stack/product/effect";
 import { Context, type Effect, Schema } from "effect";
 import type { AccessAway, Forbidden, SignedOut, Unauthorized } from "./errors.ts";
 import type { Me, Member } from "./model.ts";
@@ -38,7 +38,7 @@ export class Caller extends Context.Service<
 
 export interface Entered extends Let<Caller> {
   readonly me: Me;
-  /** Whether Agent Kit asks for them. */
+  /** Whether Miso Agent Stack asks for them. */
   readonly kit: boolean;
 }
 /** Says who sent a request. There is one for a CRM with Agent Access and one for a CRM without. */

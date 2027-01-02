@@ -4,7 +4,7 @@
  * and a real agent needs at least this much. The outcome of each job is checked, and a wrong one ends the run.
  *
  * Counted once for each job: what the tools say about themselves, the answers and what the agent sends. Directly
- * connected, an agent gets all tools. The other half has only the tools with a contract for Agent Kit, which is what Kit
+ * connected, an agent gets all tools. The other half has only the tools with a contract for Miso Agent Stack, which is what Kit
  * can offer. What Kit itself adds or leaves out on the way is not in it. Not measured either: whether an agent finds the
  * right way, and that a conversation reads the same text again with each step.
  *

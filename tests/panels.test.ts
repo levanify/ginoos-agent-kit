@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { showPanel } from "@agent-kit/product/testing";
+import { showPanel } from "@miso-agent-stack/product/testing";
 import { chromium } from "playwright";
 import { homeView } from "../src/home.ts";
 

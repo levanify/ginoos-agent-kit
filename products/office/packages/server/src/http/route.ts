@@ -1,5 +1,5 @@
 import type { AccessFailure } from '@agent-access/client/effect'
-import { route, type Ask, type No, type Route } from '@agent-kit/product/effect'
+import { route, type Ask, type No, type Route } from '@miso-agent-stack/product/effect'
 import { Cause, Effect } from 'effect'
 import { refuse, type Refusal } from '@office/core'
 import type { Trouble } from '../artifacts/trouble.ts'

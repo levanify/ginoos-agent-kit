@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Stream } from "effect";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { connect } from "../src/adapters/connect.js";

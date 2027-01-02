@@ -1,4 +1,4 @@
-# Working on Agent Kit
+# Working on Miso Agent Stack
 
 | Folder | What it is | It may use |
 | --- | --- | --- |

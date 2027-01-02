@@ -1,8 +1,8 @@
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { Bucket } from "@agent-kit/database";
-import type { Database, Files } from "@agent-kit/database/effect";
 import { LiveEvent, mustBe } from "@agent-whiteboard/engine";
+import type { Bucket } from "@miso-agent-stack/database";
+import type { Database, Files } from "@miso-agent-stack/database/effect";
 import { Context, Effect } from "effect";
 
 /** For tests that stop a program in the middle: at a chosen moment of a transaction, or while its storage is slow. */

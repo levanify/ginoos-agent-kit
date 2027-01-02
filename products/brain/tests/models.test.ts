@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect, Fiber, Result } from "effect";
 import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
 import * as own from "../src/core/models.js";

@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type {} from '@agent-kit/testing/vitest'
+import type {} from '@miso-agent-stack/testing/vitest'
 import { defineConfig } from 'vitest/config'
 import { sharedFolder } from './shared-folder.ts'
 
@@ -19,8 +19,8 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     teardownTimeout: 30_000,
-    setupFiles: [resolve('@agent-kit/testing/setup')],
-    globalSetup: [resolve('@agent-kit/testing/own-temp')],
+    setupFiles: [resolve('@miso-agent-stack/testing/setup')],
+    globalSetup: [resolve('@miso-agent-stack/testing/own-temp')],
     provide: {
       surroundings: {
         keep: [

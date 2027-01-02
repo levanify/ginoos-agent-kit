@@ -1,7 +1,6 @@
 /** Antigravity through its command line program. */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { newId } from "@agent-kit/product/effect";
 import {
   type Harness,
   type HarnessSession,
@@ -9,6 +8,7 @@ import {
   type SessionOptions,
   type TurnContext,
 } from "@levanify/harness-core/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Effect, Result, Schema } from "effect";
 import {
   type Asked,

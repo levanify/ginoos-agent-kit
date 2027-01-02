@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { meaning } from "../src/core/meaning.js";
 import { days } from "../src/core/when.js";

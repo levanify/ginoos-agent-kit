@@ -33,7 +33,7 @@ A mistake that happened twice gets a check, and the check is shown to fail on th
 | At most 2,000 lines in a file. A longer one may only shrink | An agent reads all of it |
 | With Effect: a map of the folders, and imports only between kinds that may use each other | A new file has one right place, and the logic cannot leak into the edge or a page |
 | With Effect: one exact version, and the rules about Effect in the linter, with `effect.json` as the settings of the compiler | The linter sees an effect that never runs and an error that nobody handles |
-| With Effect: no pattern that hides an error or goes around a service, see [Effect in Agent Kit](effect.md) | They compile, and fail later |
+| With Effect: no pattern that hides an error or goes around a service, see [Effect in Miso Agent Stack](effect.md) | They compile, and fail later |
 
 `standard.json` holds what a product cannot meet yet: `maxLines` for long files. There are no other exceptions.
 
@@ -107,7 +107,7 @@ standard names the versions, and plants one mistake for each part of the linter 
   kind of code is, and what it may import. The check fails when they differ.
 - A file that fits no line is refused. Put it where its kind already is. Only a new part of the product gets a new line.
 - `places` names a checker of the product itself, if it is stricter and `check` runs it. Agent Office has one.
-- `ownEdge` names the one edge file with `effect/http`, for a product that may not use `@agent-kit/product`.
+- `ownEdge` names the one edge file with `effect/http`, for a product that may not use `@miso-agent-stack/product`.
 
 **Moved for good.** Once `main` has a map, it stays, and a line cannot change to a kind with fewer rules. Zod, hono and the MCP library
 are gone from the dependencies. Only `views` may keep hono, to draw pages.

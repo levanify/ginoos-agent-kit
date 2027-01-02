@@ -1,6 +1,6 @@
 /** Kit for code with promises: tests and the pilot. A server runs `src/main.ts`. */
 import { People } from "@agent-access/client/effect";
-import { handlerOf } from "@agent-kit/product/effect";
+import { handlerOf } from "@miso-agent-stack/product/effect";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import { live, standardOutput } from "../src/live.ts";
 import { type Entry, Journal } from "../src/model.ts";

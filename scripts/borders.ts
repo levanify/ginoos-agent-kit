@@ -35,15 +35,13 @@ export const OFFERED: Record<string, "everyone" | string[]> = {
   "products/harness/packages/server": ["apps/demo"],
 };
 /** What one part must never have, and why. */
-// Until the packages have their new name, both count.
 const NEVER: [part: string, name: string, why: string][] = [
-  "@agent-kit/product",
-  "@miso-agent-stack/product",
-].map((name) => [
-  "products/mail",
-  name,
-  "Mail has no tools for AI, because of Google's rules on access to mail",
-]);
+  [
+    "products/mail",
+    "@miso-agent-stack/product",
+    "Mail has no tools for AI, because of Google's rules on access to mail",
+  ],
+];
 /** What is found although no package.json names it: modules that a build tool makes, and names of a tsconfig. */
 const MADE = /^(virtual:|cloudflare:|bun:|#|\/|https?:|data:|vite\/client$)/;
 const KITS_TESTS = /^(tests|evals|scripts|standard)\//;

@@ -1,6 +1,6 @@
 /** What people see. */
 import type { Identity, Role } from "@agent-access/client";
-import { type Child, raw } from "@agent-kit/product/html/jsx-runtime";
+import { type Child, raw } from "@miso-agent-stack/product/html/jsx-runtime";
 import type { Note } from "./store.ts";
 
 export const TIDY_CREDITS = 0.5;

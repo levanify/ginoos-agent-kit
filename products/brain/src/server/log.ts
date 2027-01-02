@@ -1,5 +1,5 @@
 /** What the server writes down of itself. */
-import { Logs } from "@agent-kit/product/effect";
+import { Logs } from "@miso-agent-stack/product/effect";
 import { Cause, Layer, Logger } from "effect";
 
 /** What happens, for a program to write down. This one has always had the whole error in it. */

@@ -10,7 +10,7 @@ import {
   trimmed,
   uuid,
   withDefault,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 
 const { isGreaterThan, isMaxCodePoints, isMaxLength, isMinCodePoints, isMinLength, isPattern } =

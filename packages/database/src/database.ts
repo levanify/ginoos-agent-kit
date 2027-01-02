@@ -127,7 +127,7 @@ export async function openDatabase(options: DatabaseOptions): Promise<Database> 
 
 /** Making a new built-in database takes five times as long as copying one, and tests open many. */
 const made = new Map<string, Promise<Blob>>();
-/** Where one run of tests keeps the copies for all of its files. `guard` of `@agent-kit/testing` says it. */
+/** Where one run of tests keeps the copies for all of its files. `guard` of `@miso-agent-stack/testing` says it. */
 const COPIES = Symbol.for("agent-kit.test-copies");
 async function sharedCopy(key: string, make: () => Promise<Blob>): Promise<Blob> {
   const folder: unknown = Reflect.get(globalThis, COPIES);

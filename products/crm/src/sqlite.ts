@@ -1,5 +1,5 @@
 /** How the SQLite file of a version before v0.4 is taken over. Nothing else here knows SQLite. */
-import type { SqliteSource } from "@agent-kit/database";
+import type { SqliteSource } from "@miso-agent-stack/database";
 
 /** What those versions ran, in this order. A file can be from any of them, so this never changes. */
 export const STEPS = [

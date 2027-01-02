@@ -266,9 +266,12 @@ function toolOf(action: Action<unknown>, panel: Panel | undefined): Tool {
   };
 }
 
-const Subject = Context.Reference<{ id?: string } | undefined>("@agent-kit/product/Subject", {
-  defaultValue: () => undefined,
-});
+const Subject = Context.Reference<{ id?: string } | undefined>(
+  "@miso-agent-stack/product/Subject",
+  {
+    defaultValue: () => undefined,
+  },
+);
 /** For the report of this call: the ID of what it is about, once `run` knows it. It counts also if the call then fails. */
 export const isAbout = (id: string): Effect.Effect<void> =>
   Effect.map(Subject, (subject) => {

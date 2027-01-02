@@ -1,5 +1,5 @@
 /** What a note is, and how something about it is refused. Nothing here knows the database, the network or who asks. */
-import { int, isoDateTime, refusal, trimmed, uuid } from "@agent-kit/product/effect";
+import { int, isoDateTime, refusal, trimmed, uuid } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 
 export const NoteId = uuid.pipe(Schema.brand("NoteId"));

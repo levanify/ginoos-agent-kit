@@ -6,7 +6,7 @@ import {
   type Refusal,
   recorded,
   traceOf,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { type Context, Effect, Schema } from "effect";
 import { zipSync } from "fflate";
 import type { Actor } from "./actor.ts";

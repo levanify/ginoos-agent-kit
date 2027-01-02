@@ -1,5 +1,5 @@
 /** What a claim stands on: what is left of it when a source, or an owner's word, takes something away. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Brain } from "../src/index.js";
 import type { Db } from "../src/index.js";

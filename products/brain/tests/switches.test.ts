@@ -1,6 +1,6 @@
-import { must } from "@agent-kit/testing";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Request } from "../src/core/models.js";
 import type { Db } from "../src/index.js";

@@ -1,7 +1,7 @@
 /** What was erased, forgotten or muted stays away, by whatever way it comes back. And nothing else goes with it. */
 
 import { createServer } from "node:http";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Memory } from "../src/runtime.js";
 import type { SavedRecord } from "../src/types.js";

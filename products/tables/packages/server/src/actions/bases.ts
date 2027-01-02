@@ -1,8 +1,8 @@
 /** Bases themselves, their history and their trash. */
 
-import { reply } from "@agent-kit/product/effect";
 import { describeBase, fileOfBase, roles } from "@agent-tables/engine";
 import { int, trimmedText, whole, withDefault } from "@agent-tables/engine/schema";
+import { reply } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { refuse } from "../data/refusals.ts";
 import { newId } from "../rules/tokens.ts";

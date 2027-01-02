@@ -1,5 +1,5 @@
 /** Who is who when mail is as messy as it is. Each of these went wrong with a real model before it was a test. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import type { Brain } from "../src/index.js";

@@ -1,6 +1,6 @@
 /** What may come in. Rules like those of a mail program decide first, by code; then a model looks at what they let through, if someone wrote down what to keep. */
 import { extname } from "node:path";
-import type { Database, DatabaseError } from "@agent-kit/database/effect";
+import type { Database, DatabaseError } from "@miso-agent-stack/database/effect";
 import { Effect, Option, Schema } from "effect";
 import { Forbidden, Invalid, NotFound, readAs } from "../errors.js";
 import { mailOf } from "../rules/names.js";

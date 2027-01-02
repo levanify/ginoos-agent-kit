@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/database": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/database": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@agent-whiteboard/engine": "workspace:*",
     "@effect/platform-node": "4.2.3",
     "@napi-rs/canvas": "1.2.1",
@@ -20,7 +20,7 @@
     "harfbuzzjs": "1.6.4"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0",
     "playwright": "1.66.1"
   }

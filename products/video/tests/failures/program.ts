@@ -2,8 +2,8 @@
 import { copyFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { runProduct } from "@agent-kit/product/effect/node";
-import { ready } from "@agent-kit/testing/program";
+import { runProduct } from "@miso-agent-stack/product/effect/node";
+import { ready } from "@miso-agent-stack/testing/program";
 import { Effect, Layer, Schema } from "effect";
 import { HyperFrames, LongestSilence } from "../../src/film.ts";
 import { listening } from "../../src/listening.ts";

@@ -2,7 +2,7 @@
 
 New here? [Watch the 3-minute film](/#film) first. It shows why a company would want this.
 
-Both the guided tour and the built-in chat talk to the products through [Agent Kit](/integrate/kit), just as Claude or Codex would. The tour runs a fixed sequence of steps, so you don't need an AI model key to try it.
+Both the guided tour and the built-in chat talk to the products through [Miso Agent Stack](/integrate/kit), just as Claude or Codex would. The tour runs a fixed sequence of steps, so you don't need an AI model key to try it.
 
 ## Can we ship tomorrow? {#launch}
 
@@ -37,7 +37,7 @@ The workbook should show 100% for web and 97.6% for Android, with one blocker. B
 
 | Step | What happens |
 | --- | --- |
-| **Access** | You approve the demo to use Agent Kit for one organization |
+| **Access** | You approve the demo to use Miso Agent Stack for one organization |
 | **Doc Parser** | Extracts text from the PDF and pulls its key figures into a table |
 | **Brain** | Indexes the report so the firm can query it, then finds the lenders' covenant limit with its source |
 | **Tables** | Turns the figures into structured records alongside review tasks |

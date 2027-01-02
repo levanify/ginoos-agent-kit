@@ -1,4 +1,3 @@
-import { until } from "@agent-kit/testing";
 import {
   board as boardType,
   LiveEvent,
@@ -9,6 +8,7 @@ import {
   type RawEdit,
   type Role,
 } from "@agent-whiteboard/engine";
+import { until } from "@miso-agent-stack/testing";
 import { afterAll, afterEach, expect, vi } from "vitest";
 import { crew, type Reply, said } from "./crew.ts";
 import { opened } from "./opened.testing.ts";

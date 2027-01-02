@@ -1,10 +1,10 @@
-import { partsWith } from "@agent-kit/controls";
 import { dated, phrase } from "@agent-whiteboard/react";
+import { partsWith } from "@miso-agent-stack/controls";
 import { begin, update } from "./action-model.ts";
 import { useModel } from "./model.ts";
 import { messageOf } from "./resource.ts";
 
-export { Form, openDialog, Wrong } from "@agent-kit/controls";
+export { Form, openDialog, Wrong } from "@miso-agent-stack/controls";
 
 /** Runs one action at a time and keeps what went wrong. */
 export function useAction() {

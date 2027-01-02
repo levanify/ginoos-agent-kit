@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@better-auth/oauth-provider": "1.7.31",
     "better-auth": "1.7.31",
     "effect": "4.2.3"

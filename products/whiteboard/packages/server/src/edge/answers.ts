@@ -1,6 +1,12 @@
 /** What the routes share: reading a request, and writing the answer to it. */
 import type { Respond as OfAccess } from "@agent-access/client/effect";
-import { type Ask, type Refusal, type Respond, type Route, route } from "@agent-kit/product/effect";
+import {
+  type Ask,
+  type Refusal,
+  type Respond,
+  type Route,
+  route,
+} from "@miso-agent-stack/product/effect";
 import { Context, Effect, Result, type Schema, Stream } from "effect";
 import { read } from "../actions/page/ask.ts";
 import { type Fails, Invalid, TooLarge } from "../data/refusals.ts";

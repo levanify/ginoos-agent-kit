@@ -1,5 +1,5 @@
 /** Every setting of the server, read once when it starts, but for what reaches a model. See docs/self-hosting.md. What it cannot use it refuses, and never guesses at. */
-import { isOnThisComputer, settings } from "@agent-kit/product/effect";
+import { isOnThisComputer, settings } from "@miso-agent-stack/product/effect";
 import { Config, Effect, Option, Redacted, Result, Schema } from "effect";
 import { WHO_DECIDES } from "./server/who-decides.js";
 

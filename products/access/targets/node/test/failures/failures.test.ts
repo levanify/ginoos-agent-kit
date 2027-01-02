@@ -2,14 +2,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Operation, OperatorApi, OperatorOperation, Scope } from "@agent-access/client";
 import { migrate } from "@agent-access/core";
-import { testDatabase } from "@agent-kit/database/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import {
   type Example,
   failureTests,
   type Thing,
   type Tried,
   type World,
-} from "@agent-kit/testing/failures";
+} from "@miso-agent-stack/testing/failures";
 import { describe, expect, test } from "vitest";
 import { MIGRATIONS } from "../../../../packages/core/src/db/schema.ts";
 import { openPostgres } from "../../src/postgres.ts";

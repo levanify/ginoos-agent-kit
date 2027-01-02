@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import { scheduler } from 'node:timers/promises'
-import { PREFIX_META } from '@agent-kit/product/panel'
+import { PREFIX_META } from '@miso-agent-stack/product/panel'
 import {
   Client,
   StreamableHTTPClientTransport,

@@ -10,8 +10,8 @@
  * `--as` is owner, editor, viewer or stranger, who is in another organization.
  */
 import { parseArgs } from "node:util";
-import { route } from "@agent-kit/product/effect";
-import { openTab } from "@agent-kit/testing/browser";
+import { route } from "@miso-agent-stack/product/effect";
+import { openTab } from "@miso-agent-stack/testing/browser";
 import { Effect } from "effect";
 import { pageOf } from "../src/product.ts";
 import { listen, showTool } from "../tests/browser/support.ts";

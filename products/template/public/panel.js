@@ -1,4 +1,4 @@
-// Runs after the script of @agent-kit/product/page, which defines boot, data, edit, change, draw, watch and so on.
+// Runs after the script of @miso-agent-stack/product/page, which defines boot, data, edit, change, draw, watch and so on.
 let shown;
 const read = () => data("view_note", { note: shown.id });
 const refresh = async () => display(await read());

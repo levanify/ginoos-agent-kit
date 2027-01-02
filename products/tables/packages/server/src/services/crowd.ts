@@ -5,9 +5,9 @@ import {
   roleFrom,
   type Share,
 } from "@agent-access/client/effect";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { atLeast, type KnownPerson, type Role, roles } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 
 const role = Schema.Literals(roles),

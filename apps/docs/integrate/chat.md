@@ -1,6 +1,6 @@
 # Add a chat
 
-[Harness](/sdks/harness) runs Claude, GPT, and Gemini—each on its provider's official runtime—and gives your app one unified conversation and event stream. When connected to [Agent Kit](./kit), models automatically get access to every product the signed-in user has approved, with no glue code required.
+[Harness](/sdks/harness) runs Claude, GPT, and Gemini—each on its provider's official runtime—and gives your app one unified conversation and event stream. When connected to [Miso Agent Stack](./kit), models automatically get access to every product the signed-in user has approved, with no glue code required.
 
 ## Run the server
 

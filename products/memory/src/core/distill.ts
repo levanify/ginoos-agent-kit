@@ -10,8 +10,13 @@
  */
 import { randomUUID } from "node:crypto";
 import type { AccessFailure } from "@agent-access/client/effect";
-import type { Database, DatabaseError } from "@agent-kit/database/effect";
-import { dropping, inputJsonSchema, int, withDefault } from "@agent-kit/product/effect/schema";
+import type { Database, DatabaseError } from "@miso-agent-stack/database/effect";
+import {
+  dropping,
+  inputJsonSchema,
+  int,
+  withDefault,
+} from "@miso-agent-stack/product/effect/schema";
 import { Cause, Effect, Exit, Schema } from "effect";
 import type { Invalid } from "../errors.js";
 import { FactKind, MAX_FACT_CHARS, TRUST } from "../types.js";

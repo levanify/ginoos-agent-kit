@@ -39,7 +39,7 @@ const LAST_ANSWERS = Duration.seconds(5);
 const LAST_WORDS = 100;
 
 /** Whether the program answers already. What goes wrong before is about the start, and what comes later can be about people. */
-const Answering = Context.Reference<{ is: boolean }>("@agent-kit/product/Answering", {
+const Answering = Context.Reference<{ is: boolean }>("@miso-agent-stack/product/Answering", {
   defaultValue: () => ({ is: false }),
 });
 const answers = Effect.map(Answering, (now) => {

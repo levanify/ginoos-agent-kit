@@ -1,6 +1,6 @@
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import type { Ran } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { fromJson, textOrNull } from "../data/stored.ts";
 import { momentOf } from "../rules/moments.ts";

@@ -1,5 +1,4 @@
 import { type AccessFailure, AccessRefused, type Share } from "@agent-access/client/effect";
-import { Database } from "@agent-kit/database/effect";
 import {
   type Base,
   baseFromFile,
@@ -9,6 +8,7 @@ import {
   withoutSources,
 } from "@agent-tables/engine";
 import { treeOf } from "@agent-tables/engine/parts";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer, type Result } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
 import { type Actor, mayOnlyRead } from "../rules/people.ts";

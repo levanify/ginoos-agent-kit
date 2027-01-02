@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { scratchDatabase, startLocalDatabase, startServer } from '@office/server'
 import { chromium } from 'playwright-core'
 import { builtPage } from '../src/beside-chat/built-pages.ts'

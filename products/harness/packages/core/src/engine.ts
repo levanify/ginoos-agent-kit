@@ -1,5 +1,5 @@
 /** Conversations, and the one turn that each of them can have. */
-import { newId } from "@agent-kit/product/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Context, Deferred, Effect, Exit, FiberMap, Scope, type Stream } from "effect";
 import type {
   Answer,

@@ -1,6 +1,6 @@
-/** What the scripts of a page can ask of `/_sites/data`. The data service applies the rules. */
-import { explain, int, oneOf, reading, record } from "@agent-kit/product/effect/schema";
 import { parseJson as jsonIn, LIMITS } from "@agent-sites/format";
+/** What the scripts of a page can ask of `/_sites/data`. The data service applies the rules. */
+import { explain, int, oneOf, reading, record } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import { Data, type DataContext, type Document, type Write } from "./contracts.ts";
 import { refuse, type SiteError } from "./errors.ts";

@@ -1,6 +1,6 @@
 /** Accounts: who exists, whose address is confirmed, passwords and links to set a new one. */
 
-import { email } from "@agent-kit/product/effect/schema";
+import { email } from "@miso-agent-stack/product/effect/schema";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { Effect, Result, Schema } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";

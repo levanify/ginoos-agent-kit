@@ -118,7 +118,7 @@
     {
       "path": "src/tools.ts",
       "kind": "edge",
-      "holds": "The actions as tools, for agents directly and through Agent Kit."
+      "holds": "The actions as tools, for agents directly and through Miso Agent Stack."
     },
     {
       "path": "src/openapi.ts",
@@ -133,7 +133,7 @@
     {
       "path": "src/panel.ts",
       "kind": "views",
-      "holds": "The record view that Agent Kit opens."
+      "holds": "The record view that Miso Agent Stack opens."
     },
     {
       "path": "src/calls.ts",

@@ -1,7 +1,7 @@
 /** What the database keeps, for whom, and what happens after a lost answer, a crash or a slow worker. */
 import assert from "node:assert/strict";
 import { ROLES, type Role } from "@agent-access/client";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { afterAll, type TestContext, test } from "vitest";
 import { actor, cutOf, database, lasting, openStore, type Store, sameFile } from "./services.ts";
 

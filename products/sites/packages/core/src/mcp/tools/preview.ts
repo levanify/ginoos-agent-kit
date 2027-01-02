@@ -1,11 +1,11 @@
+import { CLIENT_JS } from "@agent-sites/client";
+import { findFile, MANIFEST_PATH, typeOf } from "@agent-sites/format";
 /**
  * The site itself in the chat, for apps that show MCP Apps. It carries the site's files and data with
  * it rather than an address: many chats show no other addresses, and a private site has no public one.
  */
-import type { Panel } from "@agent-kit/product/effect";
-import { int, record, startsWith, withDefault } from "@agent-kit/product/effect/schema";
-import { CLIENT_JS } from "@agent-sites/client";
-import { findFile, MANIFEST_PATH, typeOf } from "@agent-sites/format";
+import type { Panel } from "@miso-agent-stack/product/effect";
+import { int, record, startsWith, withDefault } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Schema } from "effect";
 import { Sites, type SiteWithRole, type Version } from "../../contracts.ts";
 import { type ErrorCode, refuse } from "../../errors.ts";

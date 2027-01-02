@@ -1,5 +1,5 @@
-import { openDialog } from "@agent-kit/controls";
 import { filesIn, type HeldFile, isPicture, sizeText, type Value } from "@agent-tables/engine";
+import { openDialog } from "@miso-agent-stack/controls";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { Icon, IconPress } from "../controls/press.ts";
 import type { FileHome } from "../host.ts";

@@ -1,13 +1,13 @@
 import { cp } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { until } from "@agent-kit/testing";
 import type {
   ClientConversation,
   LogEvent,
   SavedConnection,
   SavedKey,
 } from "@levanify/harness-client";
+import { until } from "@miso-agent-stack/testing";
 import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
 import { pictures } from "../../harnesses/test/setup.ts";

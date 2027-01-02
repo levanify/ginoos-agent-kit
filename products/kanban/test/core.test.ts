@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { atEnd } from "@agent-kit/testing";
+import { atEnd } from "@miso-agent-stack/testing";
 import { beforeEach, test } from "vitest";
 import { type Change, type Edit, Kanban, report, type Session, select } from "../src/index.ts";
 import { lastingPlace, sharedKanban } from "./support.ts";

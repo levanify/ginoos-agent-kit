@@ -1,6 +1,6 @@
 /** Which products an organization may use through Kit. */
 import { type Permit, type Principal, SCOPES } from "@agent-access/client";
-import type { Child } from "@agent-kit/product/html/jsx-runtime";
+import type { Child } from "@miso-agent-stack/product/html/jsx-runtime";
 import { isProduct } from "../../directory/rules.ts";
 import type { Group, OrganizationOpened, Project } from "../../directory/types.ts";
 import { Permission } from "./layout.tsx";
@@ -60,8 +60,8 @@ export function productsPage(
     children: (
       <>
         <p>
-          Agents reach these through Agent Kit, once a person connects it. What each person may open
-          is still decided in the product.
+          Agents reach these through Miso Agent Stack, once a person connects it. What each person
+          may open is still decided in the product.
         </p>
         {permits.length > 0 ? (
           <Table head={["Product", "Who", "Agents may", ...(person.operator ? [""] : [])]}>

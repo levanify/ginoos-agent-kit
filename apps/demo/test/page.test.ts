@@ -20,7 +20,12 @@ const me: Me = {
   sharedKeys: ["anthropic"],
   products: [],
 };
-const kit = { name: "agent-kit", label: "Agent Kit", url: "http://localhost:8800", page: "/allow" };
+const kit = {
+  name: "agent-kit",
+  label: "Miso Agent Stack",
+  url: "http://localhost:8800",
+  page: "/allow",
+};
 const claude = { id: "claude", label: "Claude", harness: "claude", efforts: [] } as const;
 const gpt = { id: "gpt", label: "GPT", harness: "codex", efforts: [] } as const;
 /** What follows from all of these, and everything that has to be done. */

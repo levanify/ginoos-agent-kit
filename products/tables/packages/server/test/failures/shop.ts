@@ -1,4 +1,4 @@
-import type { Input, Thing, World } from "@agent-kit/testing/failures";
+import type { Input, Thing, World } from "@miso-agent-stack/testing/failures";
 /** What the actions are tried with: a small tea shop for each, and how to look at what became of it. */
 import { expect } from "vitest";
 import { numberOf } from "./far.ts";

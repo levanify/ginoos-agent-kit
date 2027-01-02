@@ -1,5 +1,5 @@
 /** Everything that comes from outside is read here, with the schemas of types.ts. */
-import { explain, reading } from "@agent-kit/product/effect/schema";
+import { explain, reading } from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 import { type Invalid, wrongFields } from "./errors.js";
 

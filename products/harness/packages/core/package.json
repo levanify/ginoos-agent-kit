@@ -11,7 +11,7 @@
     "./pages": "./src/pages.ts"
   },
   "dependencies": {
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "effect": "4.2.3"
   },
   "files": [

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { chown } from "node:fs/promises";
-import { newId } from "@agent-kit/product/effect";
 import { PartFailed } from "@levanify/harness-core/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Deferred, Effect, Exit } from "effect";
 import type { Sandbox } from "./sandbox.ts";
 

@@ -1,6 +1,6 @@
 # Requirements
 
-To try Agent Kit locally, a laptop with Node, pnpm, and Git is all you need. Docker is only required for two products (Office and Doc Parser). You don't have to install a database.
+To try Miso Agent Stack locally, a laptop with Node, pnpm, and Git is all you need. Docker is only required for two products (Office and Doc Parser). You don't have to install a database.
 
 ## Local machine
 
@@ -40,7 +40,7 @@ Disk figures were measured on macOS with the demo. Memory numbers are recommenda
 | Brain, Memory | Node | Built-in Postgres | No |
 | Office | Node | Postgres 16 | Locally, for the database |
 | Doc Parser | Python (in Docker) | Stateless | Yes |
-| Agent Kit | Node | Stateless | No |
+| Kit | Node | Stateless | No |
 
 Every product except Office works without a database server. All of them can use one: see [Data and backups](/integrate/data#by-product). [Settings and ports](/reference/settings) has each product's URL and port.
 

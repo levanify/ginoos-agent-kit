@@ -125,7 +125,7 @@ test("a step does nothing for somebody who did not allow it", async () => {
   const before = kit.calls.length;
   const { status, says } = await play("tables", ben);
   assert.equal(status, "failed");
-  assert.match(says, /Allow Agent Kit/);
+  assert.match(says, /Allow Miso Agent Stack/);
   assert.equal(kit.calls.length, before);
 });
 

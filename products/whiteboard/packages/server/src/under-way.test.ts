@@ -1,6 +1,6 @@
 /** What can happen while a request is under way: whoever asked loses their right, or the same request comes again. */
-import { Database } from "@agent-kit/database/effect";
-import { testDatabase } from "@agent-kit/database/testing";
+import { Database } from "@miso-agent-stack/database/effect";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { Effect, Layer } from "effect";
 import { afterEach, expect, test } from "vitest";
 import { crew, mcp } from "./crew.ts";

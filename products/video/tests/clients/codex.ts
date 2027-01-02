@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
-import { atEnd, must } from "@agent-kit/testing";
+import { atEnd, must } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { z } from "zod";
 import { listen } from "../browser/support.ts";

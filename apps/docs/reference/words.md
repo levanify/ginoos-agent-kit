@@ -3,11 +3,11 @@
 | Term | Definition |
 | --- | --- |
 | **Agent** | An AI-powered program acting on a person's behalf, such as Claude Code, ChatGPT, or your app's embedded chat |
-| **Connection** | An authorization granting one app access to a product (or Agent Kit) for one user; revocable anytime |
+| **Connection** | An authorization granting one app access to a product (or Kit) for one user; revocable anytime |
 | **Handle** | The prefix Kit adds to a product's tool names, such as `tables` in `tables_edit_base` |
 | **Harness** | The orchestration layer around an LLM that executes tool calls, prompts for approval, and manages conversation state |
 | **HTTP API** | REST-style endpoints under `/v1` designed for your own backend code |
-| **Kit** | Short for Agent Kit—the single MCP gateway that exposes all connected products behind one URL |
+| **Kit** | The gateway of Miso Agent Stack—the single MCP address that exposes all connected products behind one URL |
 | **Key for agents** | A long-lived bearer token (`aak_…` or `me_…`) for headless scripts and servers that can't complete browser sign-in |
 | **MCP** | Model Context Protocol—the open standard agents use to discover and call tools |
 | **Operator** | The administrator who runs Access and registers products with it |

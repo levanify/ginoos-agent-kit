@@ -39,7 +39,7 @@
     "content-length: (right)",
     "content-type: application/json",
     "",
-    "{\"step\":\"tables\",\"status\":\"failed\",\"says\":\"Allow Agent Kit for this organization first.\",\"checks\":[],\"milliseconds\":0}"
+    "{\"step\":\"tables\",\"status\":\"failed\",\"says\":\"Allow Miso Agent Stack for this organization first.\",\"checks\":[],\"milliseconds\":0}"
   ],
   "POST /api/story/tables as Eve": [
     "403",
@@ -53,7 +53,7 @@
     "content-length: (right)",
     "content-type: application/json",
     "",
-    "{\"says\":\"Mia Holm signed in once. This app may work in 1 products as an agent of Mia Holm.\",\"show\":{\"kind\":\"access\",\"person\":\"Mia Holm\",\"products\":[\"Tables\"]},\"checks\":[{\"says\":\"Belongs to Halden Capital\",\"ok\":true},{\"says\":\"Agent Kit is connected to this organization\",\"ok\":true}],\"step\":\"access\",\"status\":\"done\",\"milliseconds\":0}"
+    "{\"says\":\"Mia Holm signed in once. This app may work in 1 products as an agent of Mia Holm.\",\"show\":{\"kind\":\"access\",\"person\":\"Mia Holm\",\"products\":[\"Tables\"]},\"checks\":[{\"says\":\"Belongs to Halden Capital\",\"ok\":true},{\"says\":\"Miso Agent Stack is connected to this organization\",\"ok\":true}],\"step\":\"access\",\"status\":\"done\",\"milliseconds\":0}"
   ],
   "POST /api/story/crm as Mia": [
     "200",
@@ -95,7 +95,7 @@
     "content-length: (right)",
     "content-type: application/json",
     "",
-    "{\"step\":\"tables\",\"status\":\"failed\",\"says\":\"Allow Agent Kit for this organization first.\",\"checks\":[],\"milliseconds\":0}"
+    "{\"step\":\"tables\",\"status\":\"failed\",\"says\":\"Allow Miso Agent Stack for this organization first.\",\"checks\":[],\"milliseconds\":0}"
   ],
   "POST /api/story/tables/ as Mia": [
     "404",
@@ -137,7 +137,7 @@
     "content-length: (right)",
     "content-type: application/json",
     "",
-    "[{\"says\":\"Mia Holm signed in once. This app may work in 1 products as an agent o… (2288 bytes)"
+    "[{\"says\":\"Mia Holm signed in once. This app may work in 1 products as an agent o… (2295 bytes)"
   ],
   "POST /api/read {\"content-type\":\"multipart/form-data; boundary=b\"} --b\r\ncontent-disposition: form-data; name=\"file\"; filename=\"": [
     "401",

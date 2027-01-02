@@ -39,7 +39,7 @@ test("sends plain text with the name and password from the address", async () =>
   const { port, heard } = await mailServer();
   const send = openMail({
     url: `smtp://me%40x:p%2Fw@127.0.0.1:${port}`,
-    from: "Agent Kit <hello@kit.example>",
+    from: "Miso Agent Stack <hello@kit.example>",
   });
   await send(mail);
   const auth = heard.find((line) => line.startsWith("AUTH PLAIN"))?.split(" ")[2] ?? "";

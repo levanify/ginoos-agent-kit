@@ -1,7 +1,7 @@
 /** What goes wrong with every server one day. `tried` says how this one is tried, and what is left out and why. */
 import assert from "node:assert/strict";
-import { testDatabase } from "@agent-kit/database/testing";
-import { failureTests, type Thing, type World } from "@agent-kit/testing/failures";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import { failureTests, type Thing, type World } from "@miso-agent-stack/testing/failures";
 import { describe, test } from "vitest";
 
 interface Version {

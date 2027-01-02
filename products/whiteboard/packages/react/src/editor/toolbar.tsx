@@ -1,5 +1,5 @@
-import { BarGap } from "@agent-kit/controls";
 import type { Preset } from "@agent-whiteboard/engine";
+import { BarGap } from "@miso-agent-stack/controls";
 import type { ReactNode } from "react";
 import { Icon, type IconName, IconPress, Press } from "../controls/press.ts";
 import { walkBar } from "../controls/walk-bar.ts";

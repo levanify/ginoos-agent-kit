@@ -3574,7 +3574,7 @@
           "tools": [
             {
               "name": "kit_home",
-              "title": "Agent Kit",
+              "title": "Miso Agent Stack",
               "description": "Show recent work, or find a project, file, site, table base, whiteboard or video by name. Open the selected item with its product tool.",
               "annotations": {
                 "readOnlyHint": true,
@@ -3592,7 +3592,7 @@
               },
               "_meta": {
                 "ui": {
-                  "resourceUri": "ui://kit/home-6ec2aff0c7c0.html"
+                  "resourceUri": "ui://kit/home-3a7b23a8957d.html"
                 },
                 "openai/ui": {
                   "entrypoints": [
@@ -3694,7 +3694,7 @@
           ],
           "_meta": {
             "partial": false,
-            "capabilities": "11c565201e96caaa2a388d0aabaf63566b704cbd7e68534cb44ab2e2fb9e5a3f"
+            "capabilities": "61a6f76bc0d317a892b37a0cd029f9a40f3c1c663216ee895f8265492b1f9305"
           }
         }
       }
@@ -3724,7 +3724,7 @@
           "tools": [
             {
               "name": "kit_home",
-              "title": "Agent Kit",
+              "title": "Miso Agent Stack",
               "description": "Show recent work, or find a project, file, site, table base, whiteboard or video by name. Open the selected item with its product tool.",
               "annotations": {
                 "readOnlyHint": true,
@@ -3742,7 +3742,7 @@
               },
               "_meta": {
                 "ui": {
-                  "resourceUri": "ui://kit/home-6ec2aff0c7c0.html"
+                  "resourceUri": "ui://kit/home-3a7b23a8957d.html"
                 },
                 "openai/ui": {
                   "entrypoints": [
@@ -3844,7 +3844,7 @@
           ],
           "_meta": {
             "partial": false,
-            "capabilities": "11c565201e96caaa2a388d0aabaf63566b704cbd7e68534cb44ab2e2fb9e5a3f"
+            "capabilities": "61a6f76bc0d317a892b37a0cd029f9a40f3c1c663216ee895f8265492b1f9305"
           }
         }
       }
@@ -3873,8 +3873,8 @@
         "result": {
           "resources": [
             {
-              "uri": "ui://kit/home-6ec2aff0c7c0.html",
-              "name": "Agent Kit",
+              "uri": "ui://kit/home-3a7b23a8957d.html",
+              "name": "Miso Agent Stack",
               "mimeType": "text/html;profile=mcp-app"
             },
             {
@@ -5146,7 +5146,7 @@
           "tools": [
             {
               "name": "kit_home",
-              "title": "Agent Kit",
+              "title": "Miso Agent Stack",
               "description": "Show recent work, or find a project, file, site, table base, whiteboard or video by name. Open the selected item with its product tool.",
               "annotations": {
                 "readOnlyHint": true,
@@ -5164,7 +5164,7 @@
               },
               "_meta": {
                 "ui": {
-                  "resourceUri": "ui://kit/home-6ec2aff0c7c0.html"
+                  "resourceUri": "ui://kit/home-3a7b23a8957d.html"
                 },
                 "openai/ui": {
                   "entrypoints": [
@@ -5181,7 +5181,7 @@
           ],
           "_meta": {
             "partial": false,
-            "capabilities": "555befdcf2543ea6b7a7bfc517901bf96a7b65f8b94c8481ca4fa3c8e8aa709b"
+            "capabilities": "1d420800e13c3303fc0d809cc0c7f095bb7b6ca380975ca69b564b479e390fb1"
           }
         }
       }
@@ -5210,8 +5210,8 @@
         "result": {
           "resources": [
             {
-              "uri": "ui://kit/home-6ec2aff0c7c0.html",
-              "name": "Agent Kit",
+              "uri": "ui://kit/home-3a7b23a8957d.html",
+              "name": "Miso Agent Stack",
               "mimeType": "text/html;profile=mcp-app"
             }
           ],

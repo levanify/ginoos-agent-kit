@@ -266,15 +266,23 @@ const IMPORTS: readonly (readonly [object, string, RegExp | undefined])[] = [
   [{ kind: "services" }, 'import { readFile } from "node:fs/promises";', undefined],
   [
     { kind: "actions" },
-    'import { Database } from "@agent-kit/database/effect";',
+    'import { Database } from "@miso-agent-stack/database/effect";',
     /belongs in a service/,
   ],
-  [{ kind: "actions" }, 'import { DatabaseBusy } from "@agent-kit/database/effect";', undefined],
+  [
+    { kind: "actions" },
+    'import { DatabaseBusy } from "@miso-agent-stack/database/effect";',
+    undefined,
+  ],
   [{ kind: "rules" }, 'import { Effect } from "effect";', /plain function without Effect/],
   [{ kind: "rules" }, 'import * as Effect from "effect/Effect";', /plain function without Effect/],
   [{ kind: "rules" }, 'import { Result, Schema } from "effect";', undefined],
-  [{ kind: "edge" }, 'import { bridge } from "@agent-kit/product/effect";', /Return the Effect/],
-  [{ kind: "runtime" }, 'import { bridge } from "@agent-kit/product/effect";', undefined],
+  [
+    { kind: "edge" },
+    'import { bridge } from "@miso-agent-stack/product/effect";',
+    /Return the Effect/,
+  ],
+  [{ kind: "runtime" }, 'import { bridge } from "@miso-agent-stack/product/effect";', undefined],
   [{ kind: "services" }, 'import { env } from "node:process";', /Read it with `Config`/],
   [{ kind: "settings" }, 'import { env } from "node:process";', undefined],
   // A file without a line in the map.
@@ -367,7 +375,7 @@ test("kit/imports", () => {
 test("every message says what to write instead", () => {
   for (const [path, all] of found)
     for (const { message } of all)
-      assert.match(message, /`[^`]+`|@agent-kit|docs\/effect\.md|belongs in/, path);
+      assert.match(message, /`[^`]+`|@miso-agent-stack|docs\/effect\.md|belongs in/, path);
 });
 
 interface Top {

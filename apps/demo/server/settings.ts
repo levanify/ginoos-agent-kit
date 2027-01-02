@@ -1,5 +1,5 @@
 /** Everything that the demo is told from outside. */
-import { settings } from "@agent-kit/product/effect";
+import { settings } from "@miso-agent-stack/product/effect";
 import { Config, Option, Redacted, Schema } from "effect";
 import { demoProducts } from "./api.ts";
 

@@ -1,5 +1,5 @@
-import { openDialog } from "@agent-kit/controls";
 import { type ShapeKind, shapeKinds } from "@agent-whiteboard/engine";
+import { openDialog } from "@miso-agent-stack/controls";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Icon } from "../controls/press.ts";
 import { phrase } from "../language/phrase.ts";

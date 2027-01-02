@@ -3,7 +3,7 @@
  * not pass unnoticed. It is far too small to tune on: use evals/ for that, and only move a floor here
  * after a run there says the change is an improvement.
  */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { expect, it } from "vitest";
 import { ago, openTest } from "./helpers.js";
 

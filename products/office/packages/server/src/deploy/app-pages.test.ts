@@ -1,4 +1,4 @@
-import { httpApp, route, webHandler } from '@agent-kit/product/effect'
+import { httpApp, route, webHandler } from '@miso-agent-stack/product/effect'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { nothingHere } from '../http/route.ts'

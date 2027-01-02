@@ -13,7 +13,7 @@ import { version } from './release-version.ts'
 const root = join(import.meta.dirname, '../../../..')
 const pins = Schema.Record(Schema.String, Schema.String)
 const card = Schema.Struct({ dependencies: byDefault(pins, {}) })
-const notOnNpm = /^@(?:office|agent-access|agent-kit)\//
+const notOnNpm = /^@(?:office|agent-access|miso-agent-stack)\//
 
 describe('Installs from our packed archives', () => {
   let out = ''
@@ -65,7 +65,7 @@ describe('Installs from our packed archives', () => {
     const archives = await readdir(join(at, 'archives'))
     const needed = new Set(wanted.get(start))
     for (const name of needed) for (const dependency of wanted.get(name) ?? []) needed.add(dependency)
-    expect(needed).toContain('@agent-kit/product')
+    expect(needed).toContain('@miso-agent-stack/product')
     return [...needed].filter((name) => !archives.some((file) => overrides[name] === `file:archives/${file}`))
   }
 

@@ -1,6 +1,6 @@
 # Connect a single product
 
-Most people connect their chat app once to [Agent Kit](./kit) to get every product behind one URL. You can also connect directly to an individual product—handy when you're trying one out locally.
+Most people connect their chat app once to [Miso Agent Stack](./kit) to get every product behind one URL. You can also connect directly to an individual product—handy when you're trying one out locally.
 
 ## Claude Code and Codex
 

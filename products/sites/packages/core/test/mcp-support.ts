@@ -15,7 +15,7 @@ interface Connect {
   scopes?: Scope[];
   name?: string;
   organization?: string | null;
-  /** As Agent Kit sends it with each call. */
+  /** As Miso Agent Stack sends it with each call. */
   trace?: string;
 }
 

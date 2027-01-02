@@ -1,7 +1,7 @@
 /** What agents and Kit were promised. */
 import assert from "node:assert/strict";
-import { itemsOf } from "@agent-kit/product";
-import { checkContract } from "@agent-kit/product/check";
+import { itemsOf } from "@miso-agent-stack/product";
+import { checkContract } from "@miso-agent-stack/product/check";
 import { Schema } from "effect";
 import { afterAll, test } from "vitest";
 import { must, setup, start } from "./support.ts";

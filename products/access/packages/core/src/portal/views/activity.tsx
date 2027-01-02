@@ -37,9 +37,9 @@ function sentence({ action, detail }: ActivityEntry): string {
     case "credits.added":
       return `Added ${amount(detail.credits)} credits: ${detail.note}`;
     case "product.permitted":
-      return `Let ${detail.who} use ${detail.product} through Agent Kit: ${detail.scopes.join(", ")}`;
+      return `Let ${detail.who} use ${detail.product} through Miso Agent Stack: ${detail.scopes.join(", ")}`;
     case "product.ended":
-      return `Ended ${detail.product} through Agent Kit for ${detail.who}`;
+      return `Ended ${detail.product} through Miso Agent Stack for ${detail.who}`;
     case "agent.connected":
       return `Connected ${detail.agent} to ${detail.project}`;
     case "agent.removed":

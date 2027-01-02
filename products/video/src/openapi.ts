@@ -1,5 +1,5 @@
 /** OpenAPI as programs know it: the actions, and the bytes that go in and out. */
-import type { ApiOptions } from "@agent-kit/product/effect";
+import type { ApiOptions } from "@miso-agent-stack/product/effect";
 import { fileRoutes } from "./files.ts";
 import { version } from "./product.ts";
 

@@ -1,6 +1,6 @@
 /** Requests to the internet, from a server that may sit next to private systems. */
 import { AccessUnreachable } from "@agent-access/client/effect";
-import { sendPublic } from "@agent-kit/product/effect/outbound";
+import { sendPublic } from "@miso-agent-stack/product/effect/outbound";
 import { Effect } from "effect";
 import { failed } from "../errors.ts";
 

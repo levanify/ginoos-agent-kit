@@ -1,5 +1,5 @@
 /** Upkeep in the background: brains with something new are tended to, a few at a time. Their files are read beside that, one brain at a time. */
-import { Database, repeating } from "@agent-kit/database/effect";
+import { Database, repeating } from "@miso-agent-stack/database/effect";
 import { Cause, type Duration, Effect, FiberMap, Scope, Semaphore } from "effect";
 import { systemCaller } from "./access.js";
 import { brainFor, type Models } from "./brain.js";

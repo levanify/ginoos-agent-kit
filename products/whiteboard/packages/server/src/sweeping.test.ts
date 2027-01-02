@@ -1,4 +1,4 @@
-import { Files } from "@agent-kit/database/effect";
+import { Files } from "@miso-agent-stack/database/effect";
 import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, expect, test, vi } from "vitest";

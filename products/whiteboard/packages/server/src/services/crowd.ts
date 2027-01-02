@@ -1,7 +1,7 @@
 import type { Identity, Principal, Share } from "@agent-access/client";
 import { type AccessFailure, People } from "@agent-access/client/effect";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import type { Member } from "@agent-whiteboard/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { everybody, type OneOfThem, Writer, writerIn } from "../rules/members.ts";
 import { saved } from "../rules/saved.ts";

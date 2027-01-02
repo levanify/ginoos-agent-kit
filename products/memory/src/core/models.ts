@@ -1,4 +1,4 @@
-import { dropping } from "@agent-kit/product/effect/schema";
+import { dropping } from "@miso-agent-stack/product/effect/schema";
 /**
  * The optional models. Memory works without any: capture, search, the brief and explicit
  * "remember" call no model at all.
@@ -9,7 +9,7 @@ import { dropping } from "@agent-kit/product/effect/schema";
  *
  * A program that has memory inside may bring its own, with promises. `bring` makes them into what the rest here uses.
  */
-import { startProgram } from "@agent-kit/product/programs";
+import { startProgram } from "@miso-agent-stack/product/programs";
 import { Effect, Option, Redacted, Result, Schema } from "effect";
 import type { Provider, readProviders } from "../settings.js";
 import {

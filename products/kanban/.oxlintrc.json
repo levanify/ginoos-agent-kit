@@ -25,20 +25,20 @@
       {
         "paths": [
           {
-            "name": "@agent-kit/database",
+            "name": "@miso-agent-stack/database",
             "message": "Only src/boards.ts reads and writes the database. Add a method to its workspace."
           },
           {
-            "name": "@agent-kit/database/effect",
+            "name": "@miso-agent-stack/database/effect",
             "message": "Only src/boards.ts reads and writes the database. Add a method to its workspace."
           },
           {
             "name": "node:sqlite",
-            "message": "The data is in Postgres. Old files are read by @agent-kit/database."
+            "message": "The data is in Postgres. Old files are read by @miso-agent-stack/database."
           },
           {
             "name": "pg",
-            "message": "Use @agent-kit/database, in src/boards.ts."
+            "message": "Use @miso-agent-stack/database, in src/boards.ts."
           }
         ],
         "patterns": []

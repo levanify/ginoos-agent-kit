@@ -82,7 +82,7 @@ const Unused = Schema.Struct({ object: Schema.String });
 const Noted = Schema.Struct({ since: Schema.String });
 
 export class Files extends Context.Service<Files, FilesService>()(
-  "@agent-kit/database/effect/files",
+  "@miso-agent-stack/database/effect/files",
 ) {
   /** Needs `FILES_STEP` among the steps of the product. Without a bucket, files stay in the database. */
   static readonly layer = (bucket?: Bucket): Layer.Layer<Files, never, Database> =>

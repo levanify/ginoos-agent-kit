@@ -4,7 +4,7 @@ Notes that belong to an organization. People write them on a page and share them
 MCP and HTTP. Every change is a new revision, so nothing is lost and everything can be undone.
 
 <!-- <only-template> -->
-**This folder is the template for a new product of [Agent Kit](../../README.md).** In this folder:
+**This folder is the template for a new product of [Miso Agent Stack](../../README.md).** In this folder:
 
 ```sh
 pnpm install
@@ -30,7 +30,7 @@ Or in a container: `docker compose up`. Everything is in the folder `data/notes`
 Only one server can use a folder. For more than one, or for backups while it runs, set `DATABASE_URL` to a Postgres server. To
 back up the folder, stop the server and copy it.
 
-## With other people, and in Agent Kit
+## With other people, and in Miso Agent Stack
 
 [Agent Access](../access) knows the people, the organizations and the agents:
 
@@ -39,7 +39,7 @@ agent-access connect --name Notes --url https://notes.example.com --handle notes
 agent-access permit Notes --to "Acme" --scopes read,write
 ```
 
-Put the settings into `.env` in place of `OWNER_KEY`. Then the tools are in [Agent Kit](../..)
+Put the settings into `.env` in place of `OWNER_KEY`. Then the tools are in [Miso Agent Stack](../..)
 as `notes_…`. An agent can also connect to `/mcp` itself.
 
 ## For agents and programs

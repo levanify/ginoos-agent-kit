@@ -95,8 +95,8 @@ To run it inside your own Node server, use `createHarnessServer` from `@levanify
   "pnpm": {
     "overrides": {
       "@agent-access/client": "file:files/agent-access-client-0.6.0.tgz",
-      "@agent-kit/database": "file:files/agent-kit-database-0.2.1.tgz",
-      "@agent-kit/product": "file:files/agent-kit-product-0.2.2.tgz",
+      "@miso-agent-stack/database": "file:files/miso-agent-stack-database-0.2.1.tgz",
+      "@miso-agent-stack/product": "file:files/miso-agent-stack-product-0.2.2.tgz",
       "@levanify/harness-core": "file:files/levanify-harness-core-0.7.0.tgz",
       "@levanify/harness-adapters": "file:files/levanify-harness-adapters-0.7.0.tgz"
     }
@@ -131,7 +131,7 @@ With [Agent Access](../access), people sign in there, once for all its products.
 
 ## Set up Agent Access
 
-[Agent Access](../access) is a small server of its own. It keeps the accounts, groups and invitations for every Agent Kit product, so people sign in once for all of them. You need it when several people use one server. Alone, an owner key is enough. When Harness is part of your own app, [use your app’s sign-in](#put-it-in-your-app) in place of it.
+[Agent Access](../access) is a small server of its own. It keeps the accounts, groups and invitations for every Miso Agent Stack product, so people sign in once for all of them. You need it when several people use one server. Alone, an owner key is enough. When Harness is part of your own app, [use your app’s sign-in](#put-it-in-your-app) in place of it.
 
 **1. Start Agent Access**
 
@@ -297,6 +297,6 @@ This is what we read on 24 December 2026, not legal advice.
 
 ## Develop
 
-`pnpm check` runs the standard of Agent Kit, lint, types and tests. `pnpm test:sandbox` builds the image and runs the real programs in Docker. On a Mac that is the only place where they run by default, because they may ask for your keychain. [AGENTS.md](AGENTS.md) has the rules of the code, and [docs/extending.md](docs/extending.md) says how to add a harness, a key, a setting or a database.
+`pnpm check` runs the standard of Miso Agent Stack, lint, types and tests. `pnpm test:sandbox` builds the image and runs the real programs in Docker. On a Mac that is the only place where they run by default, because they may ask for your keychain. [AGENTS.md](AGENTS.md) has the rules of the code, and [docs/extending.md](docs/extending.md) says how to add a harness, a key, a setting or a database.
 
 Apache-2.0. Not affiliated with Anthropic, OpenAI or Google.

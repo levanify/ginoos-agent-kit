@@ -1,3 +1,4 @@
+import { named } from "@agent-whiteboard/engine";
 /** What agents and programs can do here: the MCP tools, the same as addresses, and the document about them. */
 import {
   type Action,
@@ -9,8 +10,7 @@ import {
   type Route,
   type Tool,
   type ToolResult,
-} from "@agent-kit/product/effect";
-import { named } from "@agent-whiteboard/engine";
+} from "@miso-agent-stack/product/effect";
 import { Effect, Result, Schema } from "effect";
 import { actions } from "../actions/index.ts";
 import { read } from "../actions/page/ask.ts";

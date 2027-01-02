@@ -78,7 +78,7 @@ export function Chat({ model, me, tell }: { model: Model; me: Me; tell: Tell }) 
         placeholder={
           id
             ? "Reply, or ask for something else"
-            : "Ask your agent to research, build or update something…"
+            : "Ask Miso to research, build or update something…"
         }
         rows={id ? 1 : 2}
         value={text}

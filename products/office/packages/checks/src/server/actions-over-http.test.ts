@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Schema } from 'effect'
 import { giving } from '@office/core'

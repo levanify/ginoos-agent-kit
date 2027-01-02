@@ -1,4 +1,4 @@
-import { raw } from "@agent-kit/product/html/jsx-runtime";
+import { raw } from "@miso-agent-stack/product/html/jsx-runtime";
 import type { AgentScope } from "../../directory/types.ts";
 import type { Inside, OrganizationPlace, Place, Shown } from "../shown.ts";
 import { STYLES } from "./styles.ts";

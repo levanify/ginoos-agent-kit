@@ -6,7 +6,7 @@ import {
   DatabaseNotOpened,
   DatabaseErrors,
   DatabaseUnavailable,
-} from "@agent-kit/database/effect";
+} from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { hold } from "./lock.js";
 import { forLog } from "./problem.js";

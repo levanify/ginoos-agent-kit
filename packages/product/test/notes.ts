@@ -19,11 +19,11 @@ import {
 import { panelPage } from "../src/page.ts";
 
 export class Caller extends Context.Service<Caller, { readonly name: string }>()(
-  "@agent-kit/product/test/notes/Caller",
+  "@miso-agent-stack/product/test/notes/Caller",
 ) {}
 type Note = { readonly id: string; readonly text: string; readonly revision: number };
 export class Notes extends Context.Service<Notes, Ref.Ref<ReadonlyMap<string, Note>>>()(
-  "@agent-kit/product/test/notes",
+  "@miso-agent-stack/product/test/notes",
 ) {}
 export class Changed extends refusal<Changed>()("Changed", {
   status: 409,

@@ -59,7 +59,7 @@ const skipped = Effect.fnUntraced(function* (step: Step) {
   const { made, products } = yield* Stage;
   if (step === "access" || step === "harness" || step === "doc-parser") return undefined;
   if (!(yield* products.grant))
-    return yield* new NotYet({ message: "Allow Agent Kit for this organization first." });
+    return yield* new NotYet({ message: "Allow Miso Agent Stack for this organization first." });
   if (!(yield* Demo).products.some(({ id }) => id === step)) return "Product not installed.";
   if (NEEDS_TABLES.includes(step) && !(yield* made).base)
     return "This walkthrough step needs the Tables base.";

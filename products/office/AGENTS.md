@@ -70,7 +70,7 @@ Whatever waits, fails or holds something open is an [Effect](https://effect.webs
 | A released tool keeps its name and shape | `kit-contract.test.ts`, `pnpm contract` |
 | A released step of the database never changes | `released-migrations.test.ts` |
 | Agent Access hears once of everything that an agent does, and never a title | `perform.ts`, `every-tool.test.ts` |
-| The panel calls tools by the name that Agent Kit gives them | `through-kit.test.ts` |
+| The panel calls tools by the name that Miso Agent Stack gives them | `through-kit.test.ts` |
 | Packages and folders import downwards only | lint: `import-map`, `folder-order` |
 | Only the store reaches the database, and only one place the network | lint: `one-door` |
 | Engines use no clock, random number, network, file or page | lint: `repeatable-engine` |

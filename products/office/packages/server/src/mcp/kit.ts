@@ -1,4 +1,4 @@
-import type { KitItem, KitTool } from '@agent-kit/product'
+import type { KitItem, KitTool } from '@miso-agent-stack/product'
 import { type ActionName, actions, ownData } from '@office/core'
 import { Schema } from 'effect'
 import type { Doors } from '../http/doors.ts'

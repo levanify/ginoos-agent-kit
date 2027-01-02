@@ -1,4 +1,4 @@
-@import "@agent-kit/controls/look.css";
+@import "@miso-agent-stack/controls/look.css";
 
 .ao {
   --ink: light-dark(#14171f, #e8eaf0);

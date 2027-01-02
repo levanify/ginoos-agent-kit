@@ -1,6 +1,6 @@
 /** The page as a person uses it. */
 import assert from "node:assert/strict";
-import { openBrowser, openTab } from "@agent-kit/testing/browser";
+import { openBrowser, openTab } from "@miso-agent-stack/testing/browser";
 import { afterAll, type TestContext, test } from "vitest";
 import { setup } from "../support.ts";
 import { listen } from "./support.ts";

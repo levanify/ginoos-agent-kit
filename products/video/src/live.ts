@@ -1,6 +1,6 @@
 /** Everything that a running Video consists of, except who its people are. */
-import { Files } from "@agent-kit/database/effect";
-import { Logs } from "@agent-kit/product/effect";
+import { Files } from "@miso-agent-stack/database/effect";
+import { Logs } from "@miso-agent-stack/product/effect";
 import { Layer } from "effect";
 import { Address } from "./address.ts";
 import { Renderer, rendererLayer } from "./film.ts";

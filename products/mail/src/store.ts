@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
-import { Database, type DatabaseError, type Options, repeating } from "@agent-kit/database/effect";
+import {
+  Database,
+  type DatabaseError,
+  type Options,
+  repeating,
+} from "@miso-agent-stack/database/effect";
 import { Clock, Context, Effect, Layer, Result, Schema, type Scope } from "effect";
 import { isOpen, itself, summary, type Who } from "./accounts.ts";
 import { type Missing, missing, otherMailbox, searchChanged, sentBefore } from "./failures.ts";

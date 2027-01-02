@@ -1,5 +1,5 @@
 /** Starts everything, sets Agent Access up the first time, and serves the app. */
-import { runProduct, serve } from "@agent-kit/product/effect/node";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer, Redacted } from "effect";
 import { app } from "./app.ts";
 import { Demo } from "./demo.ts";

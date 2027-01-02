@@ -11,7 +11,7 @@ A coding agent can build an excellent video on a local machine. The next editor 
 
 ## What the service owns
 
-[Agent Access](../../access) supplies identities, browser sign-in, agent token validation, directory lookup and the sharing component. The service owns project roles and revision checks. The same actions implement REST and MCP. The [Agent Kit product contract](../../../docs/product-contract.md) describes how the gateway can discover those actions.
+[Agent Access](../../access) supplies identities, browser sign-in, agent token validation, directory lookup and the sharing component. The service owns project roles and revision checks. The same actions implement REST and MCP. The [Miso Agent Stack product contract](../../../docs/product-contract.md) describes how the gateway can discover those actions.
 
 The editable source of truth is a structured timeline plus immutable media assets. This keeps agent changes reviewable. An agent can change the cut without generating executable code or needing to read every source file. The ZIP export is a one-way handoff for projects that need custom HTML or animation code.
 

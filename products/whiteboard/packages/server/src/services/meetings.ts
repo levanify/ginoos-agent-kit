@@ -1,5 +1,4 @@
 import type { Share } from "@agent-access/client";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import {
   type Ballot,
   type Meeting,
@@ -8,6 +7,7 @@ import {
   type VoteAsked,
   wrongBallot,
 } from "@agent-whiteboard/engine";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { type Fails, orRefuse, refused } from "../data/refusals.ts";
 import {

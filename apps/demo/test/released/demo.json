@@ -196,7 +196,7 @@
   "access": {
     "projects": [
       {
-        "name": "Agent Kit",
+        "name": "Miso Agent Stack",
         "url": "http://localhost:<port + 22>",
         "callback": "http://localhost:<port + 22>/access/callback",
         "resource": "http://localhost:<port + 22>/mcp",
@@ -206,7 +206,7 @@
         "secret": "secret-of-app_gateway"
       },
       {
-        "name": "Agent Kit Demo",
+        "name": "Miso",
         "url": "http://localhost:<port + 00>",
         "callback": "http://localhost:<port + 00>/access/callback",
         "resource": "http://localhost:<port + 00>/v1",

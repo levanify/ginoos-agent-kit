@@ -1,5 +1,5 @@
 export type { AiCellNow, AiHome, AiNow, AiQueue } from "./ai-host.ts";
-export { ChooseFiles } from "@agent-kit/controls";
+export { ChooseFiles } from "@miso-agent-stack/controls";
 export { PopupPress } from "./controls/popup.tsx";
 export { IconPress, Press } from "./controls/press.ts";
 export { BaseApp } from "./editor/base-app.tsx";

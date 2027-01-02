@@ -2,8 +2,8 @@
 
 import { fileURLToPath } from "node:url";
 import { layer as peopleFromSettings, layerJustMe, People } from "@agent-access/client/effect";
-import { handlerOf } from "@agent-kit/product/effect";
-import { serve } from "@agent-kit/product/effect/node";
+import { handlerOf } from "@miso-agent-stack/product/effect";
+import { serve } from "@miso-agent-stack/product/effect/node";
 import {
   Cause,
   ConfigProvider,

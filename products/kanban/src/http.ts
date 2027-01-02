@@ -1,7 +1,7 @@
 /** The doors as one function, for a host that has its own server or its own people. */
 import type { People } from "@agent-access/client";
 import { layerFrom } from "@agent-access/client/effect";
-import { handlerOf } from "@agent-kit/product/effect";
+import { handlerOf } from "@miso-agent-stack/product/effect";
 import { Effect } from "effect";
 import { cutOff, kanbanApp } from "./edge.js";
 import { type Kanban, runOn } from "./promises.js";

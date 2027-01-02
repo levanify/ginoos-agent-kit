@@ -2,7 +2,7 @@
 
 ## The idea
 
-Agent Kit is a set of projects: Harness, Memory, Brain, Office, Whiteboard, Tables, Sites. Each can be
+Miso Agent Stack is a set of projects: Harness, Memory, Brain, Office, Whiteboard, Tables, Sites. Each can be
 used alone. Agent Access is what they share when they are used together: one sign-in, one list of
 people, one place where an admin decides.
 

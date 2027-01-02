@@ -3,7 +3,7 @@
  * copies of Video have them. A built-in database takes one after the other, but between the queries of one others come.
  */
 import assert from "node:assert/strict";
-import { atEnd, must } from "@agent-kit/testing";
+import { atEnd, must } from "@miso-agent-stack/testing";
 import { type TestContext, test } from "vitest";
 import { actor, cutOf, database, openStore, type Store } from "./services.ts";
 

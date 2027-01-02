@@ -1,7 +1,7 @@
-import { partsWith } from "@agent-kit/controls";
 import { say } from "@agent-tables/react";
+import { partsWith } from "@miso-agent-stack/controls";
 
-export { Form, Wrong } from "@agent-kit/controls";
+export { Form, Wrong } from "@miso-agent-stack/controls";
 export { sayWhen as when, useAction } from "@agent-tables/react";
 
 export const { AgentKeys, CopyField, Dialog, Mishap } = partsWith(() => ({

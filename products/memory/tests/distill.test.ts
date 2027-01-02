@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RejectedInput, UnusableAnswer } from "../src/core/problem.js";
 import { fact, openTest, rememberMany, scripted } from "./helpers.js";

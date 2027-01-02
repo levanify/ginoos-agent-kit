@@ -1,6 +1,6 @@
 /** Puts the services together. Tests give it other people and an empty database. */
 import type { People } from "@agent-access/client/effect";
-import type { Database } from "@agent-kit/database/effect";
+import type { Database } from "@miso-agent-stack/database/effect";
 import { Layer } from "effect";
 import { Site } from "./actor.ts";
 import { storeLayer } from "./store.ts";

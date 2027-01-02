@@ -1,5 +1,5 @@
 /** The rules of a note, as plain functions. */
-import { Invalid } from "@agent-kit/product/effect";
+import { Invalid } from "@miso-agent-stack/product/effect";
 import { Result, Schema } from "effect";
 import { Body, type Content } from "./model.ts";
 

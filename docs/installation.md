@@ -1,4 +1,4 @@
-# Install Agent Kit
+# Install Miso Agent Stack
 
 The [setup program](../apps/demo/SETUP.md) does all of this on one computer, or connects products on servers. By hand it goes
 like this.
@@ -101,7 +101,7 @@ keys of `KIT_REFERENCE_KEYS`. Kit stores nothing, so to go back you start the ea
 old setting is there, and say which.
 
 1. Note the grants in `KIT_POLICY` of Agent Access. Remove it, and start Agent Access 0.3.
-2. Say what is the gateway and what is personal: `agent-access update "Agent Kit" --kind gateway`, and
+2. Say what is the gateway and what is personal: `agent-access update "Miso Agent Stack" --kind gateway`, and
    `agent-access update Memory --kind personal`.
 3. Run `agent-access list`. If a handle is not the one in the names of your tools, set it with `--handle`.
 4. Run `agent-access permit` for each grant.

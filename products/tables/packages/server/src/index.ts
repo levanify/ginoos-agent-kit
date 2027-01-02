@@ -1,4 +1,4 @@
-export { type Bucket, bucketFrom } from "@agent-kit/database";
+export { type Bucket, bucketFrom } from "@miso-agent-stack/database";
 export { mayBeFramed } from "./edge/framing.ts";
 export type { Ai, Answer, Ask } from "./rules/asks.ts";
 export { type MapTiles, pagePolicy, readMaps } from "./rules/maps.ts";

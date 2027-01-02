@@ -23,7 +23,7 @@ await build({
 });
 
 // Their types come along too, or `Boards` and `People` would be `any` for a host.
-const SHARED = ["@agent-kit/product", "@agent-kit/database", "@agent-access/client"];
+const SHARED = ["@miso-agent-stack/product", "@miso-agent-stack/database", "@agent-access/client"];
 const places = new Map();
 for (const name of SHARED) {
   const from = "node_modules/" + name;
@@ -39,7 +39,7 @@ for (const file of await readdir("dist")) {
   if (!file.endsWith(".d.ts")) continue;
   const text = await readFile("dist/" + file, "utf8");
   const next = text.replace(
-    /(from |import\()"(@agent-[^"]+)"/g,
+    /(from |import\()"(@(?:agent|miso-agent)-[^"]+)"/g,
     (_, before, name) => `${before}"${places.get(name).replace(/\.d\.ts$/, ".js")}"`,
   );
   await writeFile("dist/" + file, next);

@@ -21,7 +21,7 @@ const claim = ({ source, name }: { source: string; name: string }, at: number) =
 });
 
 if (said.some(({ name }) => name.startsWith("silent"))) {
-  const { STUBBORN } = await import("@agent-kit/testing/failures");
+  const { STUBBORN } = await import("@miso-agent-stack/testing/failures");
   spawn(process.execPath, [STUBBORN], { stdio: "inherit" });
   writeFileSync(join(tmpdir(), `asked-${process.env.PORT}`), "");
 } else if (said.some(({ name }) => name.startsWith("unreadable")))

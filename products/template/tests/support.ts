@@ -1,5 +1,5 @@
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { atEnd, type Ending, must } from "@agent-kit/testing";
+import { atEnd, type Ending, must } from "@miso-agent-stack/testing";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { openProduct } from "../scripts/open.ts";
 import type { ActorShape } from "../src/actor.ts";

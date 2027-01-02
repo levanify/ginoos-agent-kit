@@ -1,4 +1,3 @@
-import { Database } from "@agent-kit/database/effect";
 import {
   broughtIn,
   type Change,
@@ -8,6 +7,7 @@ import {
   tableFrom,
 } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Exit, Layer, Schema } from "effect";
 import { isNo, orNo, unlessNo } from "../data/as-values.ts";
 import {

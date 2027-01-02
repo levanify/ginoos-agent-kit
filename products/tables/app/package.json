@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/controls": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/controls": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@agent-tables/engine": "workspace:*",
     "@agent-tables/react": "workspace:*",
     "@agent-tables/server": "workspace:*",

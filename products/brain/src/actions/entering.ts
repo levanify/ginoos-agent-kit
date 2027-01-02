@@ -5,7 +5,7 @@ import {
   type Done,
   type PeopleShape,
 } from "@agent-access/client/effect";
-import { respond, type Entered } from "@agent-kit/product/effect";
+import { respond, type Entered } from "@miso-agent-stack/product/effect";
 import { Context, Effect } from "effect";
 import { listBrains, openBrain, openLink, type Caller, type Who } from "../core/access.js";
 import { brainFor, type Brain, type Models } from "../core/brain.js";

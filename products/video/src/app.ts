@@ -18,7 +18,7 @@ import {
   route,
   sameOrigin,
   traceOf,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Context, Effect, Schema } from "effect";
 import { Actor } from "./actor.ts";
 import { Address } from "./address.ts";

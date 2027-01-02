@@ -2,7 +2,6 @@
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { newId } from "@agent-kit/product/effect";
 import {
   type Harness,
   type HarnessSession,
@@ -12,6 +11,7 @@ import {
   type TurnOutcome,
   type Usage,
 } from "@levanify/harness-core/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { type Cause, Deferred, Effect, Exit, Queue, Stream } from "effect";
 import { makeAgy } from "./agy.ts";
 import {

@@ -75,7 +75,7 @@ node packages/cli/dist/cli.js import examples/china-trip
 ## Set up Agent Access
 
 [Agent Access](../access) is a small server of its own. It keeps the accounts, groups and
-invitations for every Agent Kit product, so people sign in once for all of them. You need it to share sites with particular people. Alone, an owner key is enough.
+invitations for every Miso Agent Stack product, so people sign in once for all of them. You need it to share sites with particular people. Alone, an owner key is enough.
 
 **1. Start Agent Access**
 

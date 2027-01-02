@@ -9,7 +9,7 @@ import {
   respond,
   route,
   TooLarge,
-} from "@agent-kit/product/effect";
+} from "@miso-agent-stack/product/effect";
 import { Clock, Context, Effect, Redacted } from "effect";
 import manifest from "../package.json" with { type: "json" };
 import { callTool, listResources, listTools, readResource } from "./calls.ts";

@@ -18,7 +18,7 @@ import {
   worksOn,
 } from "./tree.ts";
 
-const GUIDE = "See docs/effect.md of agent-kit.";
+const GUIDE = "See docs/effect.md of miso-agent-stack.";
 /** A rule about single functions of Effect. `isBad` can look closer at a use. */
 const functions = (
   names: RegExp,
@@ -237,7 +237,7 @@ export const noPromiseLock: Rule = {
       )
         context.report({
           node,
-          message: `For one change at a time use the \`lock\` of a transaction or \`makeLanes\` of @agent-kit/product, for something that is loaded once \`Cache\`, for something that is shared and closed \`RcMap\`, and for work that must end before the program does \`FiberSet\`. ${GUIDE}`,
+          message: `For one change at a time use the \`lock\` of a transaction or \`makeLanes\` of @miso-agent-stack/product, for something that is loaded once \`Cache\`, for something that is shared and closed \`RcMap\`, and for work that must end before the program does \`FiberSet\`. ${GUIDE}`,
         });
     };
     return { NewExpression: check, TSTypeReference: check };

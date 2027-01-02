@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, it, expect } from "vitest";
 import { analysisWorkspace, searchVariants, type AnalysisTemplate, type Db } from "../src/index.js";
 import { passages } from "../src/rules/text.js";

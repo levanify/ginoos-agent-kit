@@ -4,8 +4,8 @@
  * in one object and checks it first, and a route gets a record as the body, and says whether a key was used before it
  * says that the body is wrong.
  */
-import { action, reply } from "@agent-kit/product/effect";
-import { int, isoDate, nothing, uuid } from "@agent-kit/product/effect/schema";
+import { action, reply } from "@miso-agent-stack/product/effect";
+import { int, isoDate, nothing, uuid } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import { ContextOf, Everything, History, Imported, ListOf, RowOf, SettingsNow } from "./answers.ts";
 import { Crm } from "./crm.ts";

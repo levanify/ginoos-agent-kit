@@ -1,7 +1,5 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { repeating } from "@agent-kit/database/effect";
-import { serveWeb } from "@agent-kit/product/effect/web-server";
 import {
   Blobs,
   Control,
@@ -16,6 +14,8 @@ import {
   SiteData,
   type Sql,
 } from "@agent-sites/core";
+import { repeating } from "@miso-agent-stack/database/effect";
+import { serveWeb } from "@miso-agent-stack/product/effect/web-server";
 import { Effect, Layer } from "effect";
 import { fileBlobs } from "./blobs/files.ts";
 import { outbound } from "./outbound.ts";

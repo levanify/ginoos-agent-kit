@@ -1,6 +1,6 @@
-/** Pictures and files that come from a board or go onto one. */
-import { reply } from "@agent-kit/product/effect";
 import { byDefault, isBase64, isUpTo, layoutInput, planLayout } from "@agent-whiteboard/engine";
+/** Pictures and files that come from a board or go onto one. */
+import { reply } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { isRefused, orRefuse, refused } from "../data/refusals.ts";
 import { madeId } from "../rules/changes.ts";

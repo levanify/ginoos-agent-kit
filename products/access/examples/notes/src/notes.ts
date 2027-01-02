@@ -1,7 +1,7 @@
 /** Who may open which note. Pages and agents both ask here. */
 import type { Role } from "@agent-access/client";
 import { type Identity, People } from "@agent-access/client/effect";
-import { NotFound } from "@agent-kit/product/effect";
+import { NotFound } from "@miso-agent-stack/product/effect";
 import { Context, Effect } from "effect";
 import type { Store } from "./store.ts";
 

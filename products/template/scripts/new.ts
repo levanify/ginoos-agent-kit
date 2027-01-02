@@ -11,7 +11,7 @@ import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { Script } from "node:vm";
-import { openDatabase } from "@agent-kit/database";
+import { openDatabase } from "@miso-agent-stack/database";
 
 const text = { type: "string" } as const;
 const { values, positionals } = parseArgs({
@@ -25,7 +25,7 @@ const { title = capital(name) } = values;
 const run = (command: string, ...args: string[]) =>
   execFileSync(command, args, { encoding: "utf8" });
 
-// Agent Kit puts the name in front of every tool, so it takes only this.
+// Miso Agent Stack puts the name in front of every tool, so it takes only this.
 for (const word of [name, item])
   if (!/^[a-z][a-z0-9]{1,19}$/.test(word))
     throw Error(

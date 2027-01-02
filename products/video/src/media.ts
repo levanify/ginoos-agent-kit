@@ -1,6 +1,6 @@
 /** What a media file really holds: its length, one picture, and its scenes and pauses. */
 import { join } from "node:path";
-import { newId } from "@agent-kit/product/effect";
+import { newId } from "@miso-agent-stack/product/effect";
 import { Effect, Schema } from "effect";
 import { type Media, media } from "./cut.ts";
 import { AnalysisFailed, Invalid } from "./errors.ts";

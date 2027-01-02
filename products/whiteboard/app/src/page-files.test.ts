@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { serve } from "@agent-kit/product/effect/node";
+import { serve } from "@miso-agent-stack/product/effect/node";
 import { Effect } from "effect";
 import { expect, onTestFinished, test } from "vitest";
 import { pageFiles } from "./page-files.ts";

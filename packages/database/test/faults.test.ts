@@ -1,8 +1,8 @@
 /** What the tests of a product get for its database: a statement that fails once, and a sign that the jobs are done. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pooled } from "@agent-kit/testing";
-import { heard, sweep } from "@agent-kit/testing/effect";
+import { pooled } from "@miso-agent-stack/testing";
+import { heard, sweep } from "@miso-agent-stack/testing/effect";
 import { Cause, Effect, Exit, Layer, Schema } from "effect";
 import {
   type Database,

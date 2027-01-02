@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { outsideListIn, type Office, type OutsidePlace } from '@office/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fillEveryKind } from '../access/both-filled.ts'

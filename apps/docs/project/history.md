@@ -4,7 +4,7 @@ import { withBase } from "vitepress";
 
 # Earlier plans
 
-These archived documents describe Agent Kit **before 30 December 2026**. Several architectural decisions changed during implementation, so don't use them as current instructions—they're kept here for historical context.
+These archived documents describe Miso Agent Stack **before 30 December 2026**, when it was called Agent Kit. Several architectural decisions changed during implementation, so don't use them as current instructions—they're kept here for historical context.
 
 | Document | Description |
 | --- | --- |

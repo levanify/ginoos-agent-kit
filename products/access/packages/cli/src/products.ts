@@ -1,7 +1,7 @@
-/** The products of Agent Kit, and what somebody does not have to type for them. */
+/** The products of Miso Agent Stack, and what somebody does not have to type for them. */
 import type { ProjectKind, Scope } from "@agent-access/client";
 
-/** What Agent Access has to know about each product of Agent Kit. */
+/** What Agent Access has to know about each product of Miso Agent Stack. */
 export interface ProductDefaults {
   name: string;
   /** Where it runs on your own computer when nothing else is set. */
@@ -22,7 +22,7 @@ const product = (
 ): ProductDefaults => ({ name, url, scopes, path, kind });
 
 /** The address through which agents reach the others. `agent-access connect kit` */
-export const KIT_GATEWAY = product("Agent Kit", "http://localhost:4600", {
+export const KIT_GATEWAY = product("Miso Agent Stack", "http://localhost:4600", {
   scopes: ["read", "write", "publish"],
   kind: "gateway",
 });

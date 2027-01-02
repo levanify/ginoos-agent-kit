@@ -1,6 +1,6 @@
 /** What a brain spends on its organiser. Every call goes through here, so every call is counted and none passes the limit. */
 import type { AccessFailure, Billing } from "@agent-access/client/effect";
-import type { Database, DatabaseError } from "@agent-kit/database/effect";
+import type { Database, DatabaseError } from "@miso-agent-stack/database/effect";
 import { Cause, Effect, Schema } from "effect";
 import { InBrain, tending } from "./db.js";
 import { ModelFailed, UnusableAnswer, type Organiser, type Request, type Used } from "./models.js";

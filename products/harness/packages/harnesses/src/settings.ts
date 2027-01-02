@@ -1,7 +1,7 @@
 /** What these programs take from the environment of the server. Nothing else reads it. */
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { settings } from "@agent-kit/product/effect";
+import { settings } from "@miso-agent-stack/product/effect";
 import { Config, Effect } from "effect";
 import { ANTIGRAVITY_FILE } from "./antigravity-binary.ts";
 

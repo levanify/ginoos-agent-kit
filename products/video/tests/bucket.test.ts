@@ -1,6 +1,6 @@
 /** Media and films in a bucket instead of the database. */
 import assert from "node:assert/strict";
-import { atEnd, listening } from "@agent-kit/testing";
+import { atEnd, listening } from "@miso-agent-stack/testing";
 import { test } from "vitest";
 import { actor, cutOf, database, openStore, sameFile } from "./services.ts";
 

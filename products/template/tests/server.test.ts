@@ -6,7 +6,7 @@ import { createServer as createHttpServer, type ServerResponse } from "node:http
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { setTimeout } from "node:timers/promises";
-import { atEnd, freePort } from "@agent-kit/testing";
+import { atEnd, freePort } from "@miso-agent-stack/testing";
 import { afterAll, test, vi } from "vitest";
 import { product } from "../src/product.ts";
 import { actor, must, setup, start } from "./support.ts";

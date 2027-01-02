@@ -86,7 +86,7 @@ With [Agent Access](https://github.com/levanify/miso-agent-stack/tree/main/produ
 - To let somebody only look, run `pnpm member --organization ORGANIZATION_ID role MEMBER_ID viewer` on the server. `pnpm member --organization ORGANIZATION_ID list` has the ids.
 - Somebody who leaves the organization is out with their next request. Their records stay, and nothing new can be assigned to them. If they come back they are the same member. A colleague who joins can take a minute to appear in the list of members.
 
-**Agent Kit** uses the same address. Set `CRM_MCP=http://localhost:4620/mcp` on Kit. For Kit the tools have plain names such as `get`, because Kit adds its own prefix. Every other agent sees `crm_get`.
+**Miso Agent Stack** uses the same address. Set `CRM_MCP=http://localhost:4620/mcp` on Kit. For Kit the tools have plain names such as `get`, because Kit adds its own prefix. Every other agent sees `crm_get`.
 
 ## Who sees what
 

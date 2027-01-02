@@ -1,5 +1,5 @@
 /** The database with everything that keeps something in it. */
-import { type Bucket, Database, Files, Jobs } from "@agent-kit/database/effect";
+import { type Bucket, Database, Files, Jobs } from "@miso-agent-stack/database/effect";
 import { Layer, type Redacted } from "effect";
 import { projectsLayer } from "./projects.ts";
 import { rendersLayer } from "./renders.ts";

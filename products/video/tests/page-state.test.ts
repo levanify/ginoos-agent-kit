@@ -1,6 +1,6 @@
 /** What Studio and the panel decide, without a browser: what happened goes in, the new state and the requests come out. */
 import assert from "node:assert/strict";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { test } from "vitest";
 import * as panel from "../public/panel-state.ts";
 import * as studio from "../public/studio/state.ts";

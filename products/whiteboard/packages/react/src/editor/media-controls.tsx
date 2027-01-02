@@ -1,4 +1,3 @@
-import { askBeside, ChooseFiles, FileField } from "@agent-kit/controls";
 import {
   type BoardReader,
   type FileHost,
@@ -6,6 +5,7 @@ import {
   type Sample,
   shownPart,
 } from "@agent-whiteboard/engine";
+import { askBeside, ChooseFiles, FileField } from "@miso-agent-stack/controls";
 import { type ReactNode, useState } from "react";
 import { useWork } from "../controls/hooks/use-work.ts";
 import { Icon, Press } from "../controls/press.ts";

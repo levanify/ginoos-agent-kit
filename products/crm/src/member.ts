@@ -1,6 +1,6 @@
 /** Who the members are, for whoever has the database. */
 import { parseArgs } from "node:util";
-import { runProduct } from "@agent-kit/product/effect/node";
+import { runProduct } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer, Redacted } from "effect";
 import { CannotRun } from "./errors.ts";
 import { databaseHere } from "./live.ts";

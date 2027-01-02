@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { pretendStorage } from "@agent-kit/testing";
+import { pretendStorage } from "@miso-agent-stack/testing";
 import { Cause, ConfigProvider, Effect, Exit, Layer, Logger, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import {

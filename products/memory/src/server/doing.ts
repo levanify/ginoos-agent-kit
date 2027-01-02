@@ -4,7 +4,7 @@
  */
 
 import type { Outcome } from "@agent-access/client/effect";
-import { isRefusal } from "@agent-kit/product/effect";
+import { isRefusal } from "@miso-agent-stack/product/effect";
 import { Cause, Clock, Effect, Exit } from "effect";
 import type { Memory } from "../core/engine.js";
 

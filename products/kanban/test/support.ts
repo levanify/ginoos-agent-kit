@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Api, Scope } from "@agent-access/client";
 import { pretendPeople } from "@agent-access/client/testing";
-import { testDatabase } from "@agent-kit/database/testing";
-import { atEnd, type Ending } from "@agent-kit/testing";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import { atEnd, type Ending } from "@miso-agent-stack/testing";
 import { afterAll, inject, type TestContext } from "vitest";
 import { application } from "../src/http.ts";
 import { Kanban } from "../src/index.ts";
@@ -96,7 +96,7 @@ export async function setup(given?: Kanban) {
       },
       body: JSON.stringify(data),
     });
-  /** An agent of Anna. A delegated one comes through Agent Kit. */
+  /** An agent of Anna. A delegated one comes through Miso Agent Stack. */
   function agent(scopes: Scope[], { delegated = false } = {}) {
     const headers = {
       authorization: "Bearer " + people.allow(a.id, { organization: org, scopes, name: "Planner" }),

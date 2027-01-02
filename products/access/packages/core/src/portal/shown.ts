@@ -1,5 +1,5 @@
 /** What the server decided to show, before it is drawn. */
-import type { Child } from "@agent-kit/product/html/jsx-runtime";
+import type { Child } from "@miso-agent-stack/product/html/jsx-runtime";
 import type { Account } from "../directory/types.ts";
 
 export type Place =

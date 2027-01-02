@@ -1,6 +1,6 @@
 /** A brain at a glance: how much it holds, what it is mostly about, and whether its models work. */
 
-import { Database } from "@agent-kit/database/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Effect } from "effect";
 import type { Overview } from "../types.js";
 import { InBrain, always } from "./db.js";

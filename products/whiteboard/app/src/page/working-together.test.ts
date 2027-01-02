@@ -1,8 +1,8 @@
 import { pretendPeople } from "@agent-access/client/testing";
-import { until } from "@agent-kit/testing";
 import type { RawEdit, Role } from "@agent-whiteboard/engine";
 import { LiveBoard } from "@agent-whiteboard/react";
 import { peopleOf } from "@agent-whiteboard/server";
+import { until } from "@miso-agent-stack/testing";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { opened } from "../../../packages/server/src/opened.testing.ts";
 import { quickPauses } from "./quick-pauses.testing.ts";

@@ -1,7 +1,7 @@
-/** What an agent or a program can do. The MCP tools, the HTTP API and its description are all made from these. */
-import type { KitTool } from "@agent-kit/product";
-import { action, type Reply } from "@agent-kit/product/effect";
 import { exactly, jsonSchema, problemsInFull, readAs } from "@agent-whiteboard/engine";
+/** What an agent or a program can do. The MCP tools, the HTTP API and its description are all made from these. */
+import type { KitTool } from "@miso-agent-stack/product";
+import { action, type Reply } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Result, Schema } from "effect";
 import { type Fails, inTheirWords, refusals, refused } from "../data/refusals.ts";
 import { type Agent as AgentShape, mayOnlyRead } from "../rules/people.ts";
@@ -34,7 +34,7 @@ interface Definition<
   readonly destructive?: true;
   /** It is not about what is on the board, so people there do not see the agent come. */
   readonly unseen?: true;
-  /** Agent Kit offers it too. What it does not say here is worked out. */
+  /** Miso Agent Stack offers it too. What it does not say here is worked out. */
   readonly kit?: Omit<KitTool, "v" | "scope">;
   /** Chat apps show the panel with what it gives. */
   readonly opensPanel?: true;

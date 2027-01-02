@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
-import { bucketFrom } from "@agent-kit/database";
-import { databaseSettings } from "@agent-kit/database/effect";
-import { SettingsWrong, settings } from "@agent-kit/product/effect";
+import { bucketFrom } from "@miso-agent-stack/database";
+import { databaseSettings } from "@miso-agent-stack/database/effect";
+import { SettingsWrong, settings } from "@miso-agent-stack/product/effect";
 import { Config, Effect, Option, Schema } from "effect";
 
 /** Everything that this server is told from outside. docs/running-a-server.md explains it. No other file reads it. */

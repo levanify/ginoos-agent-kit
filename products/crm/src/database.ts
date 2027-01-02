@@ -1,6 +1,6 @@
-/** An open database for programs with promises, such as the pilot of Agent Kit. src/http.ts serves it. */
-import type { Database as Open } from "@agent-kit/database/effect";
-import { bridge } from "@agent-kit/product/effect";
+/** An open database for programs with promises, such as the pilot of Miso Agent Stack. src/http.ts serves it. */
+import type { Database as Open } from "@miso-agent-stack/database/effect";
+import { bridge } from "@miso-agent-stack/product/effect";
 import { Effect, Layer } from "effect";
 import { databaseAt, type Place } from "./live.ts";
 import { Stored, storedLayer } from "./stored.ts";

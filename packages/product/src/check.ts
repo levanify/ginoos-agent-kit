@@ -74,7 +74,8 @@ export function inspect({ tools, resources, personal = false }: Offered): Invent
     };
   }
   if (!Object.keys(inventory).length) wrong.push("no tool has a contract");
-  if (wrong.length) throw new Error(`Agent Kit cannot work with this:\n- ${wrong.join("\n- ")}`);
+  if (wrong.length)
+    throw new Error(`Miso Agent Stack cannot work with this:\n- ${wrong.join("\n- ")}`);
   return inventory;
 }
 const isHome = ({ _meta: { kit } = {} }: ToolLike) =>

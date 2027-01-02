@@ -1,4 +1,4 @@
-import { FILES_STEP, JOBS_CALL_STEP, JOBS_STEP } from "@agent-kit/database/effect";
+import { FILES_STEP, JOBS_CALL_STEP, JOBS_STEP } from "@miso-agent-stack/database/effect";
 
 /** What the search for titles looks at. One letter with an accent can also be written as two characters. */
 export const folded = (text: string) => text.normalize("NFC").toLowerCase();

@@ -377,7 +377,7 @@ describe("an agent", () => {
   });
 });
 
-describe("with Agent Kit", () => {
+describe("with Miso Agent Stack", () => {
   async function start() {
     const { world, olive, id, boards } = await acme();
     const kit = await world.gateway(["read", "write", "publish"]);

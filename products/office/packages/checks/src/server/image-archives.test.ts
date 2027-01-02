@@ -38,7 +38,17 @@ it('V01 installs only the server dependency graph from offline Office archives [
     await mkdir(join(dist, 'archives'), { recursive: true })
     await writeFile(join(dist, 'THIRD-PARTY-LICENCES.txt'), 'test notices')
     for (const file of ['LICENSE', 'NOTICE']) await cp(join(root, file), join(folder, file))
-    await pack('server', "export {title} from '@office/pdf'", { '@office/pdf': version })
+    await pack('server', "export {title} from '@office/pdf'", {
+      '@office/pdf': version,
+      '@miso-agent-stack/product': '1.2.3',
+    })
+    const shared = join(folder, 'shared')
+    await mkdir(shared)
+    await writeFile(
+      join(shared, 'package.json'),
+      JSON.stringify({ name: '@miso-agent-stack/product', version: '1.2.3' }),
+    )
+    await npm(folder, shared, 'pack', '--pack-destination', join(dist, 'archives'))
     await pack('pdf', "export {title} from '@office/palette'", { '@office/palette': version })
     await pack('palette', "export const title='from local palette'", {})
     await pack('unrelated', 'export const other=true', {})
@@ -64,6 +74,7 @@ it('V01 installs only the server dependency graph from offline Office archives [
     const card = await readFile(join(image, 'package.json'), 'utf8')
     expect(card).not.toContain('unrelated')
     expect(card).toContain(`file:archives/office-pdf-${version}.tgz`)
+    expect(card).toContain('file:archives/miso-agent-stack-product-1.2.3.tgz')
     expect(card).toContain(`file:archives/office-palette-${version}.tgz`)
     const correct = await readFile(manifest('palette'), 'utf8')
     for (const invalid of [correct.replace(version, '0.0.1'), correct.replace('palette', 'another')]) {

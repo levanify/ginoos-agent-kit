@@ -5,10 +5,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { join } from "node:path";
 import type { Pass } from "@agent-access/client";
-import { Stopping, streamed } from "@agent-kit/product/effect";
 import { createHarnessClient } from "@levanify/harness-client";
 import { applyEvent, emptyView } from "@levanify/harness-core";
 import { createHarnessServer, projectOf } from "@levanify/harness-server";
+import { Stopping, streamed } from "@miso-agent-stack/product/effect";
 import { Context, Deferred, Effect, Layer, Redacted, Schema, Stream } from "effect";
 import { Store } from "../kit/src/store.ts";
 import { Demo } from "./demo.ts";

@@ -1,4 +1,4 @@
-import { httpApp, webHandler, type Ask, type Route } from '@agent-kit/product/effect'
+import { httpApp, webHandler, type Ask, type Route } from '@miso-agent-stack/product/effect'
 import { Effect } from 'effect'
 import { refuse } from '@office/core'
 import { actionRoutes } from './action-routes.ts'

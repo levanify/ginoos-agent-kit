@@ -1,8 +1,8 @@
 import { once } from "node:events";
 import { copyFileSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { testDatabase } from "@agent-kit/database/testing";
 import { serve } from "@hono/node-server";
+import { testDatabase } from "@miso-agent-stack/database/testing";
 import { expect, onTestFinished, test } from "vitest";
 import { folder, start } from "./start.testing.ts";
 

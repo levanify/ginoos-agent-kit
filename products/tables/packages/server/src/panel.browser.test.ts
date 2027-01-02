@@ -1,5 +1,5 @@
 /** The panel beside a chat, in a real browser with a stand-in for the chat app. */
-import { showPanel, type ToolCall } from "@agent-kit/product/testing";
+import { showPanel, type ToolCall } from "@miso-agent-stack/product/testing";
 import { type Browser, chromium, type FrameLocator, type Page } from "playwright-core";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { panel } from "./edge/panel.ts";
@@ -29,7 +29,7 @@ const say = (value: unknown, isError = false): Result => ({
     },
   },
 });
-/** What Agent Kit says when the answer of a product got lost. */
+/** What Miso Agent Stack says when the answer of a product got lost. */
 const unconfirmed: Result = {
   isError: true,
   content: [{ type: "text", text: "Product did not confirm the result." }],

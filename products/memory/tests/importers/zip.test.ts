@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 import { readZip } from "../../src/importers/zip.js";

@@ -1,4 +1,4 @@
-import { tests } from "@agent-kit/testing/vitest";
+import { tests } from "@miso-agent-stack/testing/vitest";
 
 const service = process.env.DOC_PARSER_URL;
 

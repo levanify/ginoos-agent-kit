@@ -3,7 +3,7 @@
  * what is saved or read there.
  */
 import assert from "node:assert/strict";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect, Option, Redacted, Result, Schema } from "effect";
 import { strToU8, zipSync } from "fflate";
 import { test } from "vitest";

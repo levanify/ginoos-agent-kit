@@ -3,8 +3,8 @@
  * behind one can be reached in no other way: it needs a `Person` or an `Entrance`, and only a door gives them.
  */
 import { People, Respond, traceOf } from "@agent-access/client/effect";
-import type { Entered } from "@agent-kit/product/effect";
-import { refusal } from "@agent-kit/product/effect";
+import type { Entered } from "@miso-agent-stack/product/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Context, Effect } from "effect";
 import { Agent } from "../actions/action.ts";
 import { loadCrowd } from "../actions/page/board.ts";

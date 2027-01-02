@@ -18,7 +18,7 @@ import {
   type Problem,
   reading,
   uuid,
-} from "@agent-kit/product/effect/schema";
+} from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 
 const { String: Str, Finite, NullOr, optional, Literals, isPattern } = Schema;

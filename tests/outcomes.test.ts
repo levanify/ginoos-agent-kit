@@ -1,7 +1,7 @@
 /** Every kind of call against every way that a product can answer, compared with a few lines that say what is right. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { KitTool } from "@agent-kit/product";
+import type { KitTool } from "@miso-agent-stack/product";
 import { kit, product, reply, text, tool } from "./support.ts";
 
 const SCOPES = ["read", "write", "publish"] as const;

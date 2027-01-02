@@ -1,4 +1,3 @@
-import { repeating } from "@agent-kit/database/effect";
 import {
   type Here,
   isRefusal,
@@ -11,6 +10,7 @@ import {
   type Role,
   type SentReaction,
 } from "@agent-whiteboard/engine";
+import { repeating } from "@miso-agent-stack/database/effect";
 import {
   Context,
   type Duration,

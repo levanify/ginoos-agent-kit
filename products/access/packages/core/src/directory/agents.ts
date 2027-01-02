@@ -107,7 +107,10 @@ export const productsFor = Effect.fn("agents.productsFor")(function* (
   { token, handle }: { token: string; handle?: string | undefined },
 ) {
   if (gateway.kind !== "gateway")
-    return yield* refused("forbidden", "Only Agent Kit can work in other products like this.");
+    return yield* refused(
+      "forbidden",
+      "Only Miso Agent Stack can work in other products like this.",
+    );
   const source = yield* hashToken(token);
   const found = yield* usable(gateway, source);
   if (!found) return [];

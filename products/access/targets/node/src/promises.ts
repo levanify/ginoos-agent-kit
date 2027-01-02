@@ -22,7 +22,7 @@ import {
   type WebHandler,
   type WebServerOptions,
   webServer,
-} from "@agent-kit/product/effect/web-server";
+} from "@miso-agent-stack/product/effect/web-server";
 import { Cause, Console, DateTime, Effect, Exit, FiberSet, Logger, Schema, Scope } from "effect";
 import { environment } from "./environment.ts";
 import { failed, SystemFailed } from "./errors.ts";

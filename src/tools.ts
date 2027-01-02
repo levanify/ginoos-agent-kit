@@ -1,12 +1,12 @@
 /** How the tools and panels of a product look from outside: under the handle that Access gives it. */
-import { contractOf } from "@agent-kit/product";
-import { PREFIX_META } from "@agent-kit/product/panel";
+import { contractOf } from "@miso-agent-stack/product";
+import { PREFIX_META } from "@miso-agent-stack/product/panel";
 import { Predicate } from "effect";
 import type { Contents, Tool } from "./model.ts";
 
 /**
  * Panels from before 0.2 call their tools by plain names, and a chat can hold such a panel forever. This
- * list never grows: newer panels use `toolName` of @agent-kit/product.
+ * list never grows: newer panels use `toolName` of @miso-agent-stack/product.
  */
 const PLAIN = new Map([
   ...["fetch", "edit", "undo"].map((tool) => [tool, "office"] as const),

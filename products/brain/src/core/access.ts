@@ -11,7 +11,7 @@ import {
   type Identity,
   type Share,
 } from "@agent-access/client/effect";
-import { Database } from "@agent-kit/database/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Effect, Result, Schema } from "effect";
 import { Forbidden, Invalid, NotFound, readAs } from "../errors.js";
 import { oneLine, sha } from "../rules/text.js";

@@ -1,5 +1,5 @@
 /** What the dashboard and programs can do, each with its address below `/v1`. No rules live here: the brain itself says who may. */
-import { action, Stopping, undescribed } from "@agent-kit/product/effect";
+import { action, Stopping, undescribed } from "@miso-agent-stack/product/effect";
 import { Deferred, Effect, Schema } from "effect";
 import { createBrain, listBrains } from "../core/access.js";
 import { Conflict, Invalid, readAs, REFUSALS } from "../errors.js";

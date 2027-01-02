@@ -1,5 +1,5 @@
 {
-  "name": "@agent-kit/server",
+  "name": "@miso-agent-stack/server",
   "private": true,
   "version": "0.3.2",
   "license": "Apache-2.0",
@@ -12,7 +12,7 @@
     "start": "node src/main.ts",
     "build:packages": "pnpm --filter \"{packages/*}\" --filter \"@agent-access/client\" --filter \"@agent-access/cli\" --filter \"@agent-doc-parser/client\" run build",
     "prepare": "[ -n \"$ONE_PART\" ] || pnpm run build:packages",
-    "test": "node --import @agent-kit/testing/node --test --test-global-setup=packages/testing/src/own-temp.ts \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
+    "test": "node --import @miso-agent-stack/testing/node --test --test-global-setup=packages/testing/src/own-temp.ts \"tests/*.test.ts\" \"packages/*/test/*.test.ts\"",
     "build:products": "pnpm --filter agent-kanban-sdk --filter agent-crm-sdk run build",
     "bench": "node scripts/bench.mjs sh -c 'pnpm build:products >&2 && tsx evals/tools.ts'",
     "check": "pnpm run build:packages && pnpm run borders && pnpm run standard && node scripts/bench.mjs --check && oxfmt --check \"!products\" \"!apps\" && pnpm run lint && pnpm run test",
@@ -30,21 +30,21 @@
     "unused": "knip --no-config-hints --include files,exports,types",
     "nightly:unused": "pnpm install --frozen-lockfile --ignore-scripts && pnpm build:packages && knip --no-config-hints",
     "test:rules": "node --test \"tests/rules/*.test.ts\"",
-    "test:postgres": "node --import @agent-kit/testing/node --test --test-global-setup=packages/testing/src/own-temp.ts \"packages/database/test/*.test.ts\"",
-    "test:failures": "node --import @agent-kit/testing/node --test --test-global-setup=packages/testing/src/own-temp.ts packages/testing/test/failures.test.ts packages/testing/test/tap.test.ts",
+    "test:postgres": "node --import @miso-agent-stack/testing/node --test --test-global-setup=packages/testing/src/own-temp.ts \"packages/database/test/*.test.ts\"",
+    "test:failures": "node --import @miso-agent-stack/testing/node --test --test-global-setup=packages/testing/src/own-temp.ts packages/testing/test/failures.test.ts packages/testing/test/tap.test.ts",
     "test:products": "pnpm install --frozen-lockfile --prefer-offline && pnpm suite && pnpm links",
     "test:package": "scripts/pack.sh dist/files",
     "test:image": "docker build --tag agent-kit . && scripts/image.sh agent-kit"
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
-    "@agent-kit/product": "workspace:*",
+    "@miso-agent-stack/product": "workspace:*",
     "@effect/platform-node": "4.2.3",
     "effect": "4.2.3",
     "eventsource-parser": "3.1.1"
   },
   "devDependencies": {
-    "@agent-kit/testing": "workspace:*",
+    "@miso-agent-stack/testing": "workspace:*",
     "@effect/tsgo": "0.81.1",
     "@hono/node-server": "^1.19.5",
     "@modelcontextprotocol/client": "2.6.0",

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * What every Agent Kit repository must have so that an agent can work in it unsupervised.
+ * What every Miso Agent Stack repository must have so that an agent can work in it unsupervised.
  * A product in products/ or apps/ of that repository is judged alone, as if it were a repository: node ../../scripts/standard.mjs
  * What the whole repository has once stands at the top: the lockfile, the version of Node, the workflows and this file.
  * Run: node scripts/standard.mjs [folder] [--prove] [--write]. `--write` makes the settings of the linter and the table in AGENTS.md
@@ -432,7 +432,7 @@ for (const [start, why] of Object.entries(plain)) {
   if (typeof why !== "string" || !/\S\s+\S/.test(why)) report("map", start, `Say in \`plain\` in one sentence why this stays without Effect. ${WHEN_PLAIN}`);
   if (!code.some((path) => under(start, path))) report("map", start, "Nothing is there any more. Remove it from `plain` in standard.json.");
   if (!["client", "start", "rules"].includes(kindOfEntry(start))) report("map", start, `Only code of kind \`rules\`, \`client\` and \`start\` can be in \`plain\`, as a line of the map or a part of one. ${WHEN_PLAIN} Everything else is written with Effect.`);
-  if (mapBefore.map && !Object.keys(mapBefore.plain ?? {}).some((before) => under(before, start))) report("map", start, "`plain` only gets shorter. Write this with Effect: docs/effect.md of agent-kit shows it.");
+  if (mapBefore.map && !Object.keys(mapBefore.plain ?? {}).some((before) => under(before, start))) report("map", start, "`plain` only gets shorter. Write this with Effect: docs/effect.md of miso-agent-stack shows it.");
 }
 for (const path of code.filter(isPlain)) {
   // A rule can use `Schema` and `Result` like any other. The start file of a process shows what that process loads.
@@ -450,14 +450,12 @@ if (hasOwnChecker) {
 
 // 9. What was given up. The linter has the rules about the code itself.
 /** They wrap unstable parts of Effect for the products. */
-/** Until the packages have their new name, both count. */
-const PRODUCT = ["@agent-kit/product", "@miso-agent-stack/product"];
-const isShared = (path) => [...PRODUCT, "@agent-kit/database", "@miso-agent-stack/database", "@agent-access/client"].includes(packageOf(path)?.name);
-/** A product that may not take @agent-kit/product names one edge file in `ownEdge`, and only that file has `effect/http`. */
+const isShared = (path) => ["@miso-agent-stack/product", "@miso-agent-stack/database", "@agent-access/client"].includes(packageOf(path)?.name);
+/** A product that may not take @miso-agent-stack/product names one edge file in `ownEdge`, and only that file has `effect/http`. */
 const ownEdge = typeof settings.ownEdge === "string" ? settings.ownEdge : undefined;
 if (settings.ownEdge !== undefined) {
   if (!ownEdge || !known.has(ownEdge) || kindOf(ownEdge) !== "edge") report("map", "standard.json", "`ownEdge` is the path of one file of kind `edge`. A second file is not allowed: let the first one serve all routes.");
-  if (manifests.some(([, manifest]) => PRODUCT.some((name) => Object.hasOwn(usesOf(manifest), name)))) report("map", "standard.json", "Remove `ownEdge`. This repository has @agent-kit/product, which has the edges for MCP and HTTP.");
+  if (manifests.some(([, manifest]) => Object.hasOwn(usesOf(manifest), "@miso-agent-stack/product"))) report("map", "standard.json", "Remove `ownEdge`. This repository has @miso-agent-stack/product, which has the edges for MCP and HTTP.");
 }
 const OUTSIDE = /^(node:)?(fs|child_process|cluster|dgram|dns|http|http2|https|net|readline|sqlite|timers|tls|worker_threads)(\/|$)|^(pg|postgres|@electric-sql\/pglite)(\/|$)|^bun:sqlite$/;
 const OLD_LIBRARIES = /^(zod|hono|@hono\/[\w-]+|@modelcontextprotocol\/(sdk|server|node|hono|express))(\/|$)/;
@@ -495,7 +493,7 @@ const places = {
   shared: isInside ? [] : linter.SHARED.filter((folder) => files.some((path) => path.startsWith(folder))),
   wrapping: isInside ? linter.wrappingIn(relative(top, root).replaceAll("\\", "/")) : [],
   lintsData: isInside && hasReason(settings.lintsData),
-  isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@(agent-kit|miso-agent-stack)\/product\/html"/.test(read(path))),
+  isText: isInside && ours.some((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path) && /"jsxImportSource": "@miso-agent-stack\/product\/html"/.test(read(path))),
 };
 const made = topRules.rules ? [[lintSettings, linter.settingsFor(topRules, places, lintNow, !isInside)], ...(isInside || !usesEffect ? [] : [["effect.json", linter.EFFECT]])] : [];
 if (lintParts && made.length) {
@@ -631,7 +629,7 @@ if (process.argv.includes("--prove") || (process.env.CI && resolve(import.meta.d
     if (wrong && !PLACES[kind].uses.includes(wrong.kind)) {
       const target = code.find((each) => under(wrong.path, each) && kindOf(each) === wrong.kind);
       const text = strip(`import { planted } from "./${posix.relative(posix.dirname(file), target ?? file)}";\n`);
-      if (target && !wrongImports(file, kind, { ...text, imports: importsIn(text) }).length) report("proof", path, `The standard does not notice an import of ${target} here. Tell the owner of agent-kit.`);
+      if (target && !wrongImports(file, kind, { ...text, imports: importsIn(text) }).length) report("proof", path, `The standard does not notice an import of ${target} here. Tell the owner of miso-agent-stack.`);
     }
   }
   const manager = (house.packageManager ?? "npm").split("@")[0];

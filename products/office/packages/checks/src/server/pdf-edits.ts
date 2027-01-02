@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import type { FontBook } from '@office/draw'
 import { actionClient, type OfficeActionClient } from '@office/core'
 import { pdfPages, picturePainter, type Office } from '@office/server'

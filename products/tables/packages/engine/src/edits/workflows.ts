@@ -1,4 +1,4 @@
-import { explain } from "@agent-kit/product/effect/schema";
+import { explain } from "@miso-agent-stack/product/effect/schema";
 import { Result, Schema } from "effect";
 import { appProblem, apps } from "../apps.ts";
 import { dayOf } from "../days.ts";

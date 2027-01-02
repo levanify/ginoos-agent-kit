@@ -1,5 +1,5 @@
 /** The preview as a person sees it in a chat, in a real browser. */
-import { showPanel, type ToolCall } from "@agent-kit/product/testing";
+import { showPanel, type ToolCall } from "@miso-agent-stack/product/testing";
 import type { Browser, FrameLocator, Locator } from "playwright";
 import { afterAll, beforeAll, expect, onTestFinished, test } from "vitest";
 import { openBrowser } from "./browser.ts";
@@ -103,7 +103,7 @@ test.each(["strict", "loose"] as const)(
   },
 );
 
-test("the preview calls its tool by the name that Agent Kit gives it", async () => {
+test("the preview calls its tool by the name that Miso Agent Stack gives it", async () => {
   const { calls, site } = await shown("sites__");
   await site.getByText("Wall").waitFor();
   expect(new Set(calls)).toEqual(new Set(["sites__load_preview"]));

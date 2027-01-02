@@ -65,7 +65,7 @@ export const prepare = Effect.fn("prepare")(function* (ownerKey: Redacted.Redact
   const projects: Partial<Record<Key, Settings>> = { ...known?.projects };
   yield* access.call("begin", operator);
   const app: ProjectInput = {
-    name: "Agent Kit Demo",
+    name: "Miso",
     url: appUrl,
     callback: `${appUrl}/access/callback`,
     resource: `${appUrl}/v1`,

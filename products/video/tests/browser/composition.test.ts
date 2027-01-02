@@ -1,6 +1,6 @@
 /** What a cut looks like, measured in the browser that renders it. */
 import assert from "node:assert/strict";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { Effect } from "effect";
 import * as fc from "fast-check";
 import { type TestContext, test } from "vitest";

@@ -1,5 +1,5 @@
 /** The program. Someone who stops it lets every call end first: a write cut off leaves its author unsure. */
-import { runProduct, serve } from "@agent-kit/product/effect/node";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
 import { Effect, Layer } from "effect";
 import { live, standardOutput } from "./live.ts";
 import { appOf } from "./server.ts";

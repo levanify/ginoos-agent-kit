@@ -73,7 +73,7 @@ export async function linkToAllow(person: string): Promise<string | undefined> {
 
 Display that URL as an "Allow Tables" link. Access asks the user which organization to grant access to and what scopes your app can use, then sends them back. They can revoke permission anytime under **Your agents**.
 
-**Need multiple products? Ask once.** Request access to Agent Kit instead of individual products, and the same approval screen covers all of them. Tool names then use Kit's prefixed format, like `tables_edit_base`.
+**Need multiple products? Ask once.** Request access to Miso Agent Stack instead of individual products, and the same approval screen covers all of them. Tool names then use Kit's prefixed format, like `tables_edit_base`.
 
 ## Call a product {#make-the-call}
 

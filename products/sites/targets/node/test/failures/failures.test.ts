@@ -3,8 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { testDatabase } from "@agent-kit/database/testing";
-import { type Changes, failureTests, type Thing, type World } from "@agent-kit/testing/failures";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import {
+  type Changes,
+  failureTests,
+  type Thing,
+  type World,
+} from "@miso-agent-stack/testing/failures";
 import { Effect, Redacted } from "effect";
 import { describe, test } from "vitest";
 import { openPostgres } from "../../src/postgres.ts";

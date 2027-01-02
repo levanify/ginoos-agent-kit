@@ -1,6 +1,6 @@
 # The database of a product
 
-Every product keeps its data in Postgres, through `@agent-kit/database` (`packages/database`). The same SQL runs in two
+Every product keeps its data in Postgres, through `@miso-agent-stack/database` (`packages/database`). The same SQL runs in two
 places: on a server, or built into the process ([PGlite](https://pglite.dev)) for people who run one product by
 themselves. A product names it in its package.json as `workspace:*`, as it does with `@agent-access/client`.
 
@@ -21,8 +21,8 @@ A stand-in of your own for `Database`, `Sql` or `Transaction`, as in a test, nee
 
 ## With Effect
 
-`@agent-kit/database/effect` offers the same database to code that is written with [Effect](https://effect.website). It
-needs `effect` 4.2.3, exactly. `@agent-kit/database/effect/testing` has a layer with a fresh database for each test.
+`@miso-agent-stack/database/effect` offers the same database to code that is written with [Effect](https://effect.website). It
+needs `effect` 4.2.3, exactly. `@miso-agent-stack/database/effect/testing` has a layer with a fresh database for each test.
 
 ```ts
 const DatabaseLive = Database.layer({ url, name: "kanban", migrations: MIGRATIONS, pool, sqlite: OLD });
@@ -66,7 +66,7 @@ const move = Effect.fn("Cards.move")(
   job again.
 - **A job remembers the call that stored it**, if `JOBS_CALL_STEP` is among the steps, as a new one at the end. The log then
   has the number of the call as `call` for every try, for a dead job and for the try that did the work. It is the `trace`
-  of Agent Kit. Jobs without a number, and servers of the release before, go on as they did. A job that stores another
+  of Miso Agent Stack. Jobs without a number, and servers of the release before, go on as they did. A job that stores another
   job does not hand the number on.
 - **Waiting for jobs does not keep a process alive**, only a job that is at work does, until its end is saved. A server
   stays up because it listens. A process that has nothing but workers needs `Layer.launch` with `NodeRuntime.runMain`.
@@ -126,8 +126,8 @@ Every statement runs in a way that a pooler such as PgBouncer allows in transact
   at most 200 MB. Call `sweep` now and then, or with Effect add the layer `Files.sweeping`. A file that cannot be removed is left
   for the next day, and the others go.
 
-Test on both: `testDatabase()` from `@agent-kit/database/testing` gives `memory:`, or a new database on the server in
+Test on both: `testDatabase()` from `@miso-agent-stack/database/testing` gives `memory:`, or a new database on the server in
 `TEST_DATABASE_URL` with a login that has no special rights. `failOnce(t, /INSERT INTO notes/)` breaks the connection at
 that statement, once, and with `{ when: "after" }` it is saved and only the answer is lost. `jobsDone` of
-`@agent-kit/database/effect/testing` waits until all jobs are done. The rest is in the
+`@miso-agent-stack/database/effect/testing` waits until all jobs are done. The rest is in the
 [test kit](../packages/testing/README.md).

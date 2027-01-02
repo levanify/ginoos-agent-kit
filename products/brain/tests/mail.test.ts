@@ -1,4 +1,4 @@
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../src/index.js";
 import { partsOf, saidIn, type Mail } from "../src/rules/mail.js";

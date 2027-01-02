@@ -1,4 +1,4 @@
-import type { Files } from "@agent-kit/database/effect";
+import type { Files } from "@miso-agent-stack/database/effect";
 import { Layer } from "effect";
 import { boardsLayer } from "./boards.ts";
 import { changeLogLayer } from "./change-log.ts";

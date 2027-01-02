@@ -1,5 +1,5 @@
 /** What is due is looked after again and again, whatever goes wrong in one look. */
-import { DatabaseUnavailable } from "@agent-kit/database/effect";
+import { DatabaseUnavailable } from "@miso-agent-stack/database/effect";
 import { Effect, Layer, References, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, test } from "vitest";

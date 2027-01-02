@@ -2,8 +2,6 @@ import http from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { pipeline } from "node:stream";
-import { newId } from "@agent-kit/product/effect";
-import { isPublicAddress, publicLookup } from "@agent-kit/product/effect/outbound";
 import {
   type Credential,
   type Gateway,
@@ -12,6 +10,8 @@ import {
   type ModelAccess,
   PartFailed,
 } from "@levanify/harness-core/effect";
+import { newId } from "@miso-agent-stack/product/effect";
+import { isPublicAddress, publicLookup } from "@miso-agent-stack/product/effect/outbound";
 import { Effect, FiberSet, Result } from "effect";
 import { readableToolLists } from "./tool-schemas.ts";
 

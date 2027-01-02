@@ -1,6 +1,6 @@
 import { layerFrom } from "@agent-access/client/effect";
-import { Database, Files } from "@agent-kit/database/effect";
 import type { LiveEvent } from "@agent-whiteboard/engine";
+import { Database, Files } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Fiber, Layer, ManagedRuntime, Stream } from "effect";
 import { expect } from "vitest";
 import { toErrors } from "./logs.ts";

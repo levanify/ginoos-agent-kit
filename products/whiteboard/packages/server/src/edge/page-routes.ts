@@ -1,6 +1,6 @@
 /** The addresses that the pages ask, for people who are signed in. */
 import { answerSharing, People } from "@agent-access/client/effect";
-import type { Refusal, Route } from "@agent-kit/product/effect";
+import type { Refusal, Route } from "@miso-agent-stack/product/effect";
 import { Effect, type Schema } from "effect";
 import type { From, PageAct } from "../actions/page/ask.ts";
 import * as board from "../actions/page/board.ts";

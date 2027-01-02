@@ -48,11 +48,11 @@ export function llmsTxt(menu: MenuItem[], site: string): string {
     );
     return `## ${text}\n\n${lines.join("\n")}\n`;
   });
-  return `# Agent Kit
+  return `# Miso Agent Stack
 
 > Open-source workspace products that people and AI agents use together on your own servers, with single sign-in and one MCP address. Your work stays yours, and any assistant can pick up where another left off.
 
-To set up Agent Kit for someone, follow this guide from top to bottom: https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/demo/SETUP.md
+To set up Miso Agent Stack for someone, follow this guide from top to bottom: https://raw.githubusercontent.com/levanify/miso-agent-stack/main/apps/demo/SETUP.md
 
 Everything is in one repository: ${SOURCE}. To modify a product, read AGENTS.md in its folder below products/ first. To build a new one, start from ${SOURCE}/tree/main/products/template.
 

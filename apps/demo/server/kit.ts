@@ -66,7 +66,7 @@ const failed = (reason: KitFailed["reason"]) => (cause: unknown) =>
     : new KitFailed({ reason, message: cause instanceof Error ? cause.message : String(cause) });
 
 const NOT_ALLOWED = new KitFailed({
-  ...{ reason: "not allowed", message: "Allow Agent Kit for the demo organization first." },
+  ...{ reason: "not allowed", message: "Allow Miso Agent Stack for the demo organization first." },
 });
 
 export const KitLive = Layer.effect(
@@ -112,7 +112,10 @@ export const KitLive = Layer.effect(
           Effect.timeoutOrElse({
             duration: "55 seconds",
             orElse: () =>
-              new KitFailed({ reason: "not reached", message: "Agent Kit does not answer." }),
+              new KitFailed({
+                reason: "not reached",
+                message: "Miso Agent Stack does not answer.",
+              }),
           }),
         );
         return { client, names: catalog.tools.filter(isForModels).map(({ name }) => name) };

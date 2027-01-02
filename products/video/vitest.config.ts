@@ -1,4 +1,4 @@
-import { tests } from "@agent-kit/testing/vitest";
+import { tests } from "@miso-agent-stack/testing/vitest";
 
 /** What HyperFrames needs to make a film. */
 const films = {

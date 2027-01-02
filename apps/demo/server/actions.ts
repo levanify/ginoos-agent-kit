@@ -1,7 +1,7 @@
 /** What the page asks, and what a request may do here. */
 import { type Identity, People } from "@agent-access/client/effect";
 import { DocParser } from "@agent-doc-parser/client/effect";
-import { refusal } from "@agent-kit/product/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Effect, Exit } from "effect";
 import type { Health, Me, ReadFile } from "./api.ts";
 import { Demo } from "./demo.ts";

@@ -108,7 +108,7 @@ test("who hears of a mistake of ours can quote it, and the log has the same refe
   assert.equal(new Set(lines.map(({ about }) => about.reference)).size, said.length);
 });
 
-test("in a call from Agent Kit the reference begins its trace, and every line of the log has that", async () => {
+test("in a call from Miso Agent Stack the reference begins its trace, and every line of the log has that", async () => {
   const { handle, lines } = await mistaken();
   const headers = { "x-kit-trace": TRACE };
   const answer = await handle(new Request("http://x/save", { method: "POST", headers }));

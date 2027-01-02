@@ -160,7 +160,7 @@ describe("create_site", () => {
       expect(read.text).toContain(text);
   });
 
-  test("tells Agent Kit what each tool needs, and what was worked on last", async () => {
+  test("tells Miso Agent Stack what each tool needs, and what was worked on last", async () => {
     const { connect } = await setup();
     const { client, ok } = await connect(ann);
     const { tools } = await client.listTools();

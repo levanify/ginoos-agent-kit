@@ -1,6 +1,6 @@
-/** Everything that this server is told from outside. README.md explains each setting. */
-import { isOnThisComputer } from "@agent-kit/product/effect";
 import { bucketFrom } from "@agent-tables/server";
+/** Everything that this server is told from outside. README.md explains each setting. */
+import { isOnThisComputer } from "@miso-agent-stack/product/effect";
 import { Config, Effect, Schema } from "effect";
 
 /** A setting that is wrong. The message names it, and never says its value. */

@@ -1,6 +1,6 @@
 import { hostApp, signHostPerson } from "@agent-access/client";
-import { until } from "@agent-kit/testing";
 import { createHarnessClient } from "@levanify/harness-client";
+import { until } from "@miso-agent-stack/testing";
 import { describe, expect, it, vi } from "vitest";
 import { postgresStore, projectOf } from "../src/index.ts";
 import {

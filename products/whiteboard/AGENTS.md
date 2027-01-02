@@ -48,7 +48,7 @@ What each file holds stands in `map` of `standard.json`.
 | What an edit does, for its snapshot | `packages/engine/src/edits/every-effect.test.ts` |
 | Something an agent or a program can do | the file in `packages/server/src/actions` that it belongs to. MCP, HTTP and OpenAPI come from it |
 | An example of it, which is run over MCP and HTTP | `packages/server/src/examples.testing.ts` |
-| What Agent Kit reads about a tool | `kit` in its action, and `packages/server/src/edge/programs.ts` |
+| What Miso Agent Stack reads about a tool | `kit` in its action, and `packages/server/src/edge/programs.ts` |
 | The panel in a chat | `packages/server/src/panel.js` |
 | Something only a person can do in the browser | `packages/server/src/actions/page`, with its address in `packages/server/src/edge/page-routes.ts` |
 | What several of them need, with the database or in memory | a service in `packages/server/src/services` |
@@ -70,7 +70,7 @@ What each file holds stands in `map` of `standard.json`.
 | A released tool keeps its name and its input, and a wrong request is refused with a reason | `packages/server/src/kit.test.ts`, with `kit-contract.json`, and `refused.test.ts` |
 | A step of the database that was released never changes | `packages/server/src/earlier-databases.test.ts` |
 | Boards and databases of earlier versions open, and their changes go forward and back | `packages/engine/src/pairs/earlier-saves.test.ts`, `packages/server/src/earlier-rows.test.ts` and `earlier-databases.test.ts` |
-| All data goes through `@agent-kit/database`. SQLite is only read, to take over the file of an earlier version | `no-restricted-imports` |
+| All data goes through `@miso-agent-stack/database`. SQLite is only read, to take over the file of an earlier version | `no-restricted-imports` |
 | Changes at the same moment are saved in order, and memory never says what the database does not | `packages/server/src/saving.test.ts` |
 | An organization cannot see or change anything of another | `packages/server/src/access.test.ts` |
 | Pressing and dragging draw only what changes, so the React compiler keeps every component | `app/src/page/renders.test.ts` |

@@ -1,3 +1,4 @@
+import { GuardFailed, refuse, type Sql, type SqlResult } from "@agent-sites/core";
 import {
   ConstraintViolation,
   Database,
@@ -8,8 +9,7 @@ import {
   type Rows,
   SerializationFailure,
   UniqueViolation,
-} from "@agent-kit/database/effect";
-import { GuardFailed, refuse, type Sql, type SqlResult } from "@agent-sites/core";
+} from "@miso-agent-stack/database/effect";
 import { Cause, Context, Effect, Exit, Layer, Random, type Redacted, Schema } from "effect";
 import { type Query, toPostgres } from "./postgres-query.ts";
 
@@ -20,7 +20,7 @@ interface Limits {
   longest?: number | undefined;
 }
 
-/** The connections of `@agent-kit/database`, which every product has. What it keeps is made by `migrate`, also there. */
+/** The connections of `@miso-agent-stack/database`, which every product has. What it keeps is made by `migrate`, also there. */
 export const openPostgres = (url: Redacted.Redacted, { max = 5, longest }: Limits = {}) =>
   Effect.map(
     Layer.build(Database.layer({ url, name: "sites", migrations: [], pool: max, longest })),

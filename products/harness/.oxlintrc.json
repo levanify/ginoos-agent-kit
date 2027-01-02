@@ -618,11 +618,11 @@
           {
             "paths": [
               {
-                "name": "@agent-kit/database",
+                "name": "@miso-agent-stack/database",
                 "message": "Only store.ts writes conversations and only vault.ts writes secrets. Add a method there."
               },
               {
-                "name": "@agent-kit/database/effect",
+                "name": "@miso-agent-stack/database/effect",
                 "message": "Only store.ts writes conversations and only vault.ts writes secrets. Add a method there."
               },
               {
@@ -677,11 +677,11 @@
           {
             "paths": [
               {
-                "name": "@agent-kit/database",
+                "name": "@miso-agent-stack/database",
                 "message": "Only store.ts writes conversations and only vault.ts writes secrets. Add a method there."
               },
               {
-                "name": "@agent-kit/database/effect",
+                "name": "@miso-agent-stack/database/effect",
                 "message": "Only store.ts writes conversations and only vault.ts writes secrets. Add a method there."
               }
             ],

@@ -1,5 +1,5 @@
 /** Caller-side research state for one investigation. No new storage, graph, or permission model. */
-import { int, isoDateTime } from "@agent-kit/product/effect/schema";
+import { int, isoDateTime } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema, SchemaTransformation } from "effect";
 import { readAs, Unsound } from "./errors.js";
 import { line, list } from "./fields.js";

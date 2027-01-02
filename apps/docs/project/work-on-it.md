@@ -1,6 +1,6 @@
 # Contribute with an agent
 
-All of Agent Kit is in [one repository](https://github.com/levanify/miso-agent-stack), with a folder for each product. A coding agent can work on one product without the others. You describe what you want changed, and the [automated checks](./checks) verify the result.
+All of Miso Agent Stack is in [one repository](https://github.com/levanify/miso-agent-stack), with a folder for each product. A coding agent can work on one product without the others. You describe what you want changed, and the [automated checks](./checks) verify the result.
 
 ## Modify a product
 

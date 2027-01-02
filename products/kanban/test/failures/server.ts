@@ -1,7 +1,7 @@
 /** The server as it runs, with pretend people, for the failure tests. They start it as a process of its own. */
 import { pretendPeople } from "@agent-access/client/effect/testing";
-import { runProduct, serve } from "@agent-kit/product/effect/node";
-import { ready } from "@agent-kit/testing/program";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
+import { ready } from "@miso-agent-stack/testing/program";
 import { Effect, Layer, Option } from "effect";
 import { kanbanApp } from "../../src/edge.js";
 import { boardsIn } from "../../src/promises.js";

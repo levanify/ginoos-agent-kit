@@ -195,8 +195,8 @@ export function projectsPage(visit: Visit, all: Project[]) {
           <section aria-labelledby="standard">
             <h2 id="standard">Give a product to every new organization</h2>
             <p>
-              Everybody in an organization can then use it through Agent Kit from the start. You can
-              still end it for one organization, on its page <em>Products</em>.
+              Everybody in an organization can then use it through Miso Agent Stack from the start.
+              You can still end it for one organization, on its page <em>Products</em>.
             </p>
             <form method="post" class="stack">
               <ProductFields products={products} />

@@ -1,5 +1,5 @@
 /** The tables of the database, and how they came to be. */
-import { FILES_STEP } from "@agent-kit/database";
+import { FILES_STEP } from "@miso-agent-stack/database";
 
 /**
  * Each step runs once, in order. Add a step at the end; never change one that has been released.

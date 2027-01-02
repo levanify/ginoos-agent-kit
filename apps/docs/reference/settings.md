@@ -6,7 +6,7 @@ Every product uses the same sign-in configuration. Set **exactly one** of these:
 
 | Environment variables | Mode |
 | --- | --- |
-| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` | Team sign-in and Agent Kit integration ([setup guide](/integrate/sign-in)) |
+| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` | Team sign-in and Kit integration ([setup guide](/integrate/sign-in)) |
 | `HOST_APP_URL`, `HOST_APP_SECRET` | Reuse your existing app's authentication ([setup guide](/sdks/access#use-the-sign-in-you-have)) |
 | `OWNER_KEY` | Single-user mode |
 
@@ -52,7 +52,7 @@ Office has its own settings for connections: `OFFICE_DATABASE_POOLER` and `OFFIC
 
 [Data and backups](/integrate/data) says what each product needs, how to move from SQLite, and what to back up.
 
-## Agent Kit settings
+## Kit settings
 
 | Variable | Description |
 | --- | --- |

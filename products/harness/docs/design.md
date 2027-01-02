@@ -107,7 +107,7 @@ interface Sandbox {
 
 `Store` in [parts.ts](../packages/core/src/parts.ts) is all that the engine asks of a database. [ports.ts](../packages/core/src/ports.ts) has it for programs with promises. [store-contract.ts](../packages/core/test/store-contract.ts) says what it must do, and runs against both the memory store and Postgres.
 
-[store.ts](../packages/server/src/store.ts) keeps it in Postgres, through `@agent-kit/database`: on a server, or built into this process. Both run the same SQL and the same tests.
+[store.ts](../packages/server/src/store.ts) keeps it in Postgres, through `@miso-agent-stack/database`: on a server, or built into this process. Both run the same SQL and the same tests.
 
 - **The order of events.** A client says which event it had last, and gets what came after. So whoever can see event 8 must be able to see 7, for ever. Every change of a conversation takes a lock on that conversation first, and holds it until it is committed. Numbers are then given in the order in which events become visible, without gaps, also when two servers write.
 - **An answer that got lost.** A server can save something and lose the connection before it says so. The end of a turn is tried again, so the store ends each turn only once and gives back the first end. Another event that was saved but never published leaves a gap in the stream. `feed.ts` sees it and reads the log.

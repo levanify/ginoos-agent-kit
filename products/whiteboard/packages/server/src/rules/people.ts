@@ -23,7 +23,7 @@ interface Visitor extends Someone {
 export interface Agent extends Someone {
   readonly via: "agent";
   readonly identity: AgentIdentity;
-  /** Joins what Agent Kit and this server say about one call. */
+  /** Joins what Miso Agent Stack and this server say about one call. */
   readonly trace: string | null;
 }
 export function personOf(identity: Identity): Visitor {

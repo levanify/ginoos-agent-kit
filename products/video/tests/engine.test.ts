@@ -1,6 +1,6 @@
 /** The rules of a cut: what it can hold, and that no edit loses or invents anything. */
 import assert from "node:assert/strict";
-import { atEnd, must } from "@agent-kit/testing";
+import { atEnd, must } from "@miso-agent-stack/testing";
 import { Schema } from "effect";
 import * as fc from "fast-check";
 import { test } from "vitest";

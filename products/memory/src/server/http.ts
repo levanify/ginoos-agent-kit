@@ -1,6 +1,6 @@
 /** The server over HTTP: the addresses of api.ts, the tools of an agent, signing in, and the dashboard. */
 import { People } from "@agent-access/client/effect";
-import { httpApp, route, usualRefusals, within } from "@agent-kit/product/effect";
+import { httpApp, route, usualRefusals, within } from "@miso-agent-stack/product/effect";
 import { Effect } from "effect";
 import { SORRY } from "../errors.js";
 import { toolsWith } from "./agents.js";

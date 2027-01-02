@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { Database, type DatabaseError } from "@agent-kit/database/effect";
 import { atLeast, type Base, type Change, find, reportKinds, reportOf } from "@agent-tables/engine";
 import { stored } from "@agent-tables/engine/schema";
+import { Database, type DatabaseError } from "@miso-agent-stack/database/effect";
 import { Context, Effect, Layer } from "effect";
 import { type Fails, orRefuse, refuse } from "../data/refusals.ts";
 import { fromJson, textOrNull } from "../data/stored.ts";

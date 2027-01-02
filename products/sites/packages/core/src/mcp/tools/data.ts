@@ -1,5 +1,5 @@
-import { int, record } from "@agent-kit/product/effect/schema";
 import { LIMITS } from "@agent-sites/format";
+import { int, record } from "@miso-agent-stack/product/effect/schema";
 import { Effect, Result, Schema } from "effect";
 import { Data, type Document, type Query, Sources, type Write } from "../../contracts.ts";
 import { refuse, type SiteError } from "../../errors.ts";

@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
-import { Database } from "@agent-kit/database/effect";
 import type { ApiKey, ServerAddress } from "@levanify/harness-core/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Effect, Layer, Redacted, Result, Schema } from "effect";
 import { Vault } from "./parts.ts";
 import { failed, written } from "./rows.ts";

@@ -80,7 +80,7 @@ describe("a colleague", () => {
     await post(ben, `${appUrl}/api/story/doc-parser`);
     const result = (await (await post(ben, `${appUrl}/api/story/tables`)).json()) as Result;
     assert.equal(result.status, "failed");
-    assert.match(result.says, /Allow Agent Kit/);
+    assert.match(result.says, /Allow Miso Agent Stack/);
   });
 
   test("allows a product, uses it, and takes it back", async () => {

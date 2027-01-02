@@ -1,7 +1,7 @@
 /** What goes wrong with every server one day. `tried` says how Kanban is tried, and what is left out and why. */
-import { Database } from "@agent-kit/database/effect";
-import { testDatabase } from "@agent-kit/database/testing";
-import { failureTests, type Thing, type World } from "@agent-kit/testing/failures";
+import { Database } from "@miso-agent-stack/database/effect";
+import { testDatabase } from "@miso-agent-stack/database/testing";
+import { failureTests, type Thing, type World } from "@miso-agent-stack/testing/failures";
 import { Effect, Layer } from "effect";
 import { describe, test } from "vitest";
 import type { Event, Notice } from "../../src/model.js";

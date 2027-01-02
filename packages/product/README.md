@@ -1,6 +1,6 @@
-# @agent-kit/product
+# @miso-agent-stack/product
 
-What a product needs to be part of Agent Kit. [What a product tells Kit](../../docs/product-contract.md)
+What a product needs to be part of Miso Agent Stack. [What a product tells Kit](../../docs/product-contract.md)
 explains the contract itself.
 
 | Entry | Holds | Runs in |
@@ -22,7 +22,7 @@ The entries under `./effect` need `effect` and `@effect/platform-node` 4.2.3, ex
 ## Errors
 
 ```ts
-import { NotFound, refusal } from "@agent-kit/product/effect";
+import { NotFound, refusal } from "@miso-agent-stack/product/effect";
 
 // Ready: Invalid 400, SignedOut 401, NotAllowed 403, NotFound 404, Conflict 409, TooLarge 413, TooMany 429, Unavailable 503.
 return yield* new NotFound({ message: "There is no such note.", next: "Call list_notes." });
@@ -43,7 +43,7 @@ words of your own, write `{reference}` where it belongs: `"That did not work. Qu
 ## Actions
 
 ```ts
-import { action, reply, uuid } from "@agent-kit/product/effect";
+import { action, reply, uuid } from "@miso-agent-stack/product/effect";
 
 export const readNote = action({
   name: "read_note",
@@ -97,11 +97,11 @@ To decode somewhere else: `Schema.decodeUnknownEffect(schema, reading)`; `proble
 ## The product and its doors
 
 ```ts
-import { actionRoutes, httpApp, mcpRoute, openApiRoute, product, route, sameOrigin, within } from "@agent-kit/product/effect";
+import { actionRoutes, httpApp, mcpRoute, openApiRoute, product, route, sameOrigin, within } from "@miso-agent-stack/product/effect";
 
 export const notes = product({
   name: "agent-notes", title: "Notes", version, instructions: "…",
-  panel: panelPage("agent-notes", "Notes", script),   // from @agent-kit/product/page
+  panel: panelPage("agent-notes", "Notes", script),   // from @miso-agent-stack/product/page
   actions: [readNote, editNote],
   item: (given, data) => …,                           // the ID that a call was about, never a text of a person
 });
@@ -153,7 +153,7 @@ export const app = httpApp({
 ## Start and stop
 
 ```ts
-import { runProduct, serve, serveStdio } from "@agent-kit/product/effect/node";
+import { runProduct, serve, serveStdio } from "@miso-agent-stack/product/effect/node";
 
 runProduct(
   Effect.gen(function* () {
@@ -185,13 +185,13 @@ invitation or a webhook, do not log that error yourself.
 
 **The log** says of a defect which action or route it was, the trace, the names and codes of the errors, and where in the code. Not the message: libraries repeat
 in it what a person wrote. A product that logs the whole error asks for it: `runProduct(main, layer, { logs: "whole" })`, and without
-`runProduct` `Layer.succeed(Logs, "whole")` among the layers. In a call from Agent Kit every line of the log has its number as `trace`, also your own
+`runProduct` `Layer.succeed(Logs, "whole")` among the layers. In a call from Miso Agent Stack every line of the log has its number as `trace`, also your own
 lines, and a job that the call stored has it as `call` (`JOBS_CALL_STEP` in docs/database.md). A start that fails says everything, such as which settings are wrong.
 
 ### A product that answers every request itself
 
 ```ts
-import { serveWeb } from "@agent-kit/product/effect/web-server";
+import { serveWeb } from "@miso-agent-stack/product/effect/web-server";
 const { port } = yield* serveWeb(handle, { port: 8787, scheme: "https:", trustProxy: true });
 ```
 
@@ -208,10 +208,10 @@ is in the log without the address. It listens on every network, and until the sc
 
 ## Pages that the server draws
 
-With `"jsx": "react-jsx", "jsxImportSource": "@agent-kit/product/html"` in tsconfig.json, `<p title={title}>{text}</p>` is markup right away, and
+With `"jsx": "react-jsx", "jsxImportSource": "@miso-agent-stack/product/html"` in tsconfig.json, `<p title={title}>{text}</p>` is markup right away, and
 `String(page)` is what to send. Every text and attribute is escaped. A promise, a function or an unknown object in a page is an error. Only `raw`
 puts in markup, styles and scripts, so never give it anything from outside. An address with `javascript:` is left out, and `onclick` and the like and
-`srcdoc` are errors: `import { type Child, raw } from "@agent-kit/product/html/jsx-runtime"`. The names are
+`srcdoc` are errors: `import { type Child, raw } from "@miso-agent-stack/product/html/jsx-runtime"`. The names are
 those of HTML (`class`, `for`). It needs no Effect, and the DOM lib for its types. vitest keeps translated files: after changing `jsxImportSource`, run
 `npx vitest --clearCache` once.
 
@@ -245,7 +245,7 @@ started do not keep it alive, and every `run` does until it ends. A loop that ha
 ## Programs of others
 
 ```ts
-import { startProgram } from "@agent-kit/product/programs";
+import { startProgram } from "@miso-agent-stack/product/programs";
 
 const { child, kill } = startProgram("claude", ["-p"]);
 ```
@@ -257,7 +257,7 @@ processes, only `kill` and a usual end do that, and only for the program itself.
 ## Requests to addresses that users give
 
 ```ts
-import { sendPublic } from "@agent-kit/product/effect/outbound";
+import { sendPublic } from "@miso-agent-stack/product/effect/outbound";
 const answer = yield* sendPublic(new Request(address, { signal: AbortSignal.timeout(10_000) }));
 ```
 
@@ -273,7 +273,7 @@ For other requests there are the two parts it is made of: `isPublicAddress`, and
 ## Tests
 
 ```ts
-import { contractCases, listTools } from "@agent-kit/product/effect/testing";
+import { contractCases, listTools } from "@miso-agent-stack/product/effect/testing";
 
 for (const { name, run } of contractCases(notes, { handle, headers: { authorization } }, {
   read_note: { input: { note: id }, gives: { text: "One" }, refused: { NotFound: { note: other } } },
@@ -284,12 +284,12 @@ for (const { name, run } of contractCases(notes, { handle, headers: { authorizat
 For each action: works in both doors with the same answer, as its schema says; an unknown field is refused by name; each error in `errors` has its status and
 code; with `kit.retry: "key"` a repeat gives the first answer. The compiler asks for an example for every action, or a text why it has none.
 
-`checkTools(file, tools)` from `@agent-kit/product/check` prints each difference to the tool list of the old code. Write that file **before** you change
+`checkTools(file, tools)` from `@miso-agent-stack/product/check` prints each difference to the tool list of the old code. Write that file **before** you change
 anything (`UPDATE_CONTRACT=1`), and keep `checkContract` as it is. Same shape: nothing printed.
 
 ## Good to know
 
-- **Own MCP part.** Effect's `McpServer` (4.2.3) refuses every client before 2026-07-28 that has no session, and Agent Kit is one; it also drops `title` and
+- **Own MCP part.** Effect's `McpServer` (4.2.3) refuses every client before 2026-07-28 that has no session, and Miso Agent Stack is one; it also drops `title` and
   `execution`, adds `annotations`, wants pictures as bytes, and needs 2.4 ms for a call instead of 0.3. So this package has a small stateless one: versions
   2024-10-07 to 2025-11-25 and 2026-07-28, HTTP and standard input. It is tried with `@modelcontextprotocol/client` 2.6.0 and `sdk` 1.32.3. It answers
   in JSON, never as an event stream; clients must accept both.

@@ -1,4 +1,4 @@
-import { BarGap } from "@agent-kit/controls";
+import { BarGap } from "@miso-agent-stack/controls";
 import type { ReactNode } from "react";
 import { colourName } from "../controls/colour-name.ts";
 import { IconPress, Press } from "../controls/press.ts";

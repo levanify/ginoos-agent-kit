@@ -1,7 +1,7 @@
 /** What Kit and chat apps see: the tools, the panel, and what every model is told. */
-import { product as define, Invalid } from "@agent-kit/product/effect";
-import { textFile } from "@agent-kit/product/effect/node";
-import { panelPage } from "@agent-kit/product/page";
+import { product as define, Invalid } from "@miso-agent-stack/product/effect";
+import { textFile } from "@miso-agent-stack/product/effect/node";
+import { panelPage } from "@miso-agent-stack/product/page";
 import { Option, Schema } from "effect";
 import { actions } from "./actions.ts";
 import { NoteId } from "./model.ts";

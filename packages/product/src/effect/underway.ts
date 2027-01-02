@@ -129,10 +129,10 @@ export function makeAtWork(): AtWork {
 export interface IfCut {
   answer?: (no: Refusal) => Response;
 }
-export const IfCut = Context.Reference<IfCut | null>("@agent-kit/product/IfCut", {
+export const IfCut = Context.Reference<IfCut | null>("@miso-agent-stack/product/IfCut", {
   defaultValue: () => null,
 });
 /** Of the bridge that this runs in. Elsewhere, whoever opened it says when it ends. */
-export const Underway = Context.Reference<AtWork | null>("@agent-kit/product/Underway", {
+export const Underway = Context.Reference<AtWork | null>("@miso-agent-stack/product/Underway", {
   defaultValue: () => null,
 });

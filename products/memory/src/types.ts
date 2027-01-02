@@ -14,7 +14,7 @@ import {
   telling,
   trimmed,
   withDefault,
-} from "@agent-kit/product/effect/schema";
+} from "@miso-agent-stack/product/effect/schema";
 import { Schema, SchemaTransformation, Struct } from "effect";
 
 /**

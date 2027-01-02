@@ -4,7 +4,7 @@ Each SDK is versioned and released independently. Here are the versions covered 
 
 | Component | Version | Summary |
 | --- | --- | --- |
-| [Agent Kit](/integrate/kit) | [%kit%](%kit-release%) | Single MCP address for agents |
+| [Kit](/integrate/kit) | [%kit%](%kit-release%) | Single MCP address for agents |
 | [Access](/sdks/access) | [%access%](%access-release%) | Single sign-in, products, and permits |
 | [Harness](/sdks/harness) | [%harness%](%harness-release%) | Claude, GPT, and Gemini in one conversation |
 | [Brain](/sdks/brain) | [%brain%](%brain-release%) | Shared team knowledge with citations |
@@ -99,7 +99,7 @@ The changelog of each product has the rest.
 
 If you run Office as before, you have nothing to do except the backup. New are files [in a bucket](/integrate/data#files), a pooler in front of the database, and a limit for connections. A new database can now be set up by a login that owns it and has `CREATEROLE`, without being a superuser.
 
-### Upgrading to Agent Kit 0.1 and Access 0.3
+### Upgrading to Kit 0.1 and Access 0.3
 
 Access now stores all product registrations and permits centrally, replacing the old environment variables in Kit and Access. In brief:
 

@@ -6,7 +6,7 @@ import { newId } from "./ids.ts";
  * `places`: the names of the errors, their codes, and where in the code it was. Libraries put what they were given into
  * the message of an error, so that can be what a person wrote. `whole`: that too.
  */
-export const Logs = Context.Reference<"places" | "whole">("@agent-kit/product/Logs", {
+export const Logs = Context.Reference<"places" | "whole">("@miso-agent-stack/product/Logs", {
   defaultValue: () => "places",
 });
 
@@ -48,7 +48,7 @@ export const withoutWords = (cause: Cause.Cause<unknown>): string =>
     .join("\n");
 
 /**
- * Tells the log that something of ours failed. `trace` joins it with what Agent Kit says about the call. Gives a short
+ * Tells the log that something of ours failed. `trace` joins it with what Miso Agent Stack says about the call. Gives a short
  * reference, for the caller to quote: the log has the same one. It is the beginning of the trace, if there is one.
  */
 export const logDefect = Effect.fnUntraced(function* (

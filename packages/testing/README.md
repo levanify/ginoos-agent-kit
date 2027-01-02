@@ -3,7 +3,7 @@
 What the tests of every product need, so that no product writes it again. It works with Node's own test runner and with
 Vitest: where a function takes `t`, give it the `t` of the test, and it cleans up at the end.
 
-It is private and only for `devDependencies`: `"@agent-kit/testing": "workspace:*"`. `scripts/borders.ts` refuses it
+It is private and only for `devDependencies`: `"@miso-agent-stack/testing": "workspace:*"`. `scripts/borders.ts` refuses it
 anywhere else, and no image has it.
 
 ## No internet and no settings of this computer
@@ -11,13 +11,13 @@ anywhere else, and no image has it.
 With Node:
 
 ```sh
-node --import @agent-kit/testing/node --test --test-global-setup=../../packages/testing/src/own-temp.ts "tests/*.test.ts"
+node --import @miso-agent-stack/testing/node --test --test-global-setup=../../packages/testing/src/own-temp.ts "tests/*.test.ts"
 ```
 
 With Vitest, the whole `vitest.config.ts` of a product. Each group is one `vitest run --project unit`:
 
 ```ts
-import { tests } from "@agent-kit/testing/vitest";
+import { tests } from "@miso-agent-stack/testing/vitest";
 
 export default tests({
   unit: ["tests/*.test.ts"],
@@ -165,8 +165,8 @@ Do not wait for real in a test. Move the clock:
 | `./effect` | `heard` | a log that fails the test when a job failed in the background and the test did not expect it |
 | | `sweep` | stops an action at each of its steps, does it again, and checks what is there |
 | `./browser` | `openBrowser`, `openTab` | a page that fails the test when its script fails or it asks for the internet |
-| `@agent-kit/database/testing` | `testDatabase`, `failOnce` | a fresh database, and one whose connection breaks at a statement |
-| `@agent-kit/database/effect/testing` | `testLayer`, `jobsDone` | the same as a layer, and a sign that all jobs are done |
+| `@miso-agent-stack/database/testing` | `testDatabase`, `failOnce` | a fresh database, and one whose connection breaks at a statement |
+| `@miso-agent-stack/database/effect/testing` | `testLayer`, `jobsDone` | the same as a layer, and a sign that all jobs are done |
 
 ## Stopped anywhere
 

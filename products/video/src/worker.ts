@@ -1,6 +1,6 @@
 /** Makes the films that are waiting, one at a time. */
-import { Jobs, repeating } from "@agent-kit/database/effect";
-import type { Refusal } from "@agent-kit/product/effect";
+import { Jobs, repeating } from "@miso-agent-stack/database/effect";
+import type { Refusal } from "@miso-agent-stack/product/effect";
 import { Effect, Fiber } from "effect";
 import { RenderFailed } from "./errors.ts";
 import { Renderer } from "./film.ts";

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Database } from "@agent-kit/database/effect";
+import { Database } from "@miso-agent-stack/database/effect";
 import { Effect, ManagedRuntime } from "effect";
 import { expect, inject, it } from "vitest";
 import { brainFor, createBrain, databaseAt, openBrain } from "../src/effect.js";

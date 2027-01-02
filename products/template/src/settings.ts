@@ -1,6 +1,6 @@
 /** Everything that this server is told from outside. `.env.example` explains it. */
-import { databaseSettings } from "@agent-kit/database/effect";
-import { settings } from "@agent-kit/product/effect";
+import { databaseSettings } from "@miso-agent-stack/database/effect";
+import { settings } from "@miso-agent-stack/product/effect";
 import { Config } from "effect";
 import { product } from "./product.ts";
 

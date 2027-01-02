@@ -1,7 +1,7 @@
 /** The panel in a real browser. The chat around it is a stand-in, and in the last tests the server is not. */
 
-import { showPanel, type ToolCall } from "@agent-kit/product/testing";
-import { must } from "@agent-kit/testing";
+import { showPanel, type ToolCall } from "@miso-agent-stack/product/testing";
+import { must } from "@miso-agent-stack/testing";
 import type { Client } from "@modelcontextprotocol/client";
 import type { Browser, FrameLocator } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";

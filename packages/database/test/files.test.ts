@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, type TestContext, test } from "node:test";
-import { pretendStorage } from "@agent-kit/testing";
+import { pretendStorage } from "@miso-agent-stack/testing";
 import {
   bucketFrom,
   FILES_STEP,

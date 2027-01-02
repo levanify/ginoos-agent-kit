@@ -1,6 +1,6 @@
-/** What an agent or a program can do. The MCP tools, the HTTP API and its description are all made from these. */
-import { action, type Reply, refusal } from "@agent-kit/product/effect";
 import { type Fields, inputOf } from "@agent-tables/engine/schema";
+/** What an agent or a program can do. The MCP tools, the HTTP API and its description are all made from these. */
+import { action, type Reply, refusal } from "@miso-agent-stack/product/effect";
 import { Cause, Context, Effect, Exit, Option, Schema } from "effect";
 import { type Fails, NotAllowed, type Outage, refusals } from "../data/refusals.ts";
 import { type Agent as AgentShape, mayOnlyRead } from "../rules/people.ts";
@@ -86,7 +86,7 @@ export const outward = <A, E extends { readonly _tag: string }, R>(
     },
   );
 
-/** What Agent Kit needs to know beyond the rest of an action. */
+/** What Miso Agent Stack needs to know beyond the rest of an action. */
 interface ForKit {
   /** The fields that together name what it opens. */
   readonly reference?: readonly string[];
@@ -109,7 +109,7 @@ interface Definition<
   readonly method?: "GET" | "POST";
   /** Under /v1. A part such as :base is taken from the input. */
   readonly path: `/${string}`;
-  /** Agent Kit offers it too. */
+  /** Miso Agent Stack offers it too. */
   readonly kit?: ForKit;
   /** Its result opens the panel beside a chat. */
   readonly opensPanel?: true;

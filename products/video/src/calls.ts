@@ -1,5 +1,5 @@
 /** Video for another program, over HTTP. */
-import { reading } from "@agent-kit/product/effect";
+import { reading } from "@miso-agent-stack/product/effect";
 import { Context, Effect, Layer, Redacted, Schema } from "effect";
 import { strFromU8, unzipSync } from "fflate";
 import {

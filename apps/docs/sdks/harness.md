@@ -20,7 +20,7 @@ When you switch models mid-conversation, Harness hands off the context the new r
 
 ## Good to know
 
-- Set `KIT_MCP` so every model can use all products the signed-in user approved in [Agent Kit](/integrate/kit).
+- Set `KIT_MCP` so every model can use all products the signed-in user approved in [Miso Agent Stack](/integrate/kit).
 - By default, models can call product tools and ask clarifying questions. Shell and file access require enabling the sandbox, which gives each conversation its own isolated container. Build its image with `pnpm build-sandbox`, and again when you update from 0.5.
 - Users can save encrypted personal API keys, or you can supply shared organization keys and meter usage with credits.
 

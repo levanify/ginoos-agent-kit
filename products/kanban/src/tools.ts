@@ -1,6 +1,6 @@
 /** Everything that a person or an agent can do. MCP, HTTP and the page are all made from this list. */
-import type { KitItem } from "@agent-kit/product";
-import { action, reply } from "@agent-kit/product/effect";
+import type { KitItem } from "@miso-agent-stack/product";
+import { action, reply } from "@miso-agent-stack/product/effect";
 import { DateTime, Effect, Exit } from "effect";
 import { Boards, READ_ONLY } from "./boards.js";
 import { calls } from "./calls.js";

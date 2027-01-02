@@ -1,6 +1,6 @@
 /** What a browser loads and what only people may do, address by address. */
 import assert from "node:assert/strict";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { strFromU8, unzipSync } from "fflate";
 import { test } from "vitest";
 import { z } from "zod";

@@ -1,4 +1,4 @@
-import { tests } from "@agent-kit/testing/vitest";
+import { tests } from "@miso-agent-stack/testing/vitest";
 
 const failures = "packages/server/test/failures/*.test.ts";
 const inDocker = "packages/harnesses/test/sandbox/**/*.test.ts";

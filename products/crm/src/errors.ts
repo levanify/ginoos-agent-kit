@@ -1,5 +1,5 @@
 /** What a caller can do something about. Anything else that goes wrong is a defect: it is logged, and nobody outside sees it. */
-import { refusal } from "@agent-kit/product/effect";
+import { refusal } from "@miso-agent-stack/product/effect";
 import { Schema } from "effect";
 import { REFUSALS, type RefusalCode } from "./codes.ts";
 

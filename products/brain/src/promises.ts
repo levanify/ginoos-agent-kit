@@ -9,8 +9,14 @@ import {
 import { AccessRefused, AccessUnreachable, layerFrom, People } from "@agent-access/client/effect";
 import { DocParserError, type DocParser, type Parsed } from "@agent-doc-parser/client";
 import { FileUnreadable, ParserRefused, ParserUnavailable } from "@agent-doc-parser/client/effect";
-import { Database } from "@agent-kit/database/effect";
-import { answerLine, bridge, Stopping, webHandler, type Bridge } from "@agent-kit/product/effect";
+import { Database } from "@miso-agent-stack/database/effect";
+import {
+  answerLine,
+  bridge,
+  Stopping,
+  webHandler,
+  type Bridge,
+} from "@miso-agent-stack/product/effect";
 import { Context, Deferred, Effect, Layer, Result, Schema } from "effect";
 import { enteredWith, identityOf, Site } from "./actions/entering.js";
 import * as review from "./analysis.js";

@@ -1,9 +1,9 @@
 /** `pnpm start`: the server with settings from the environment, until it is asked to stop. */
 import { join } from "node:path";
 import { layerJustMe, layer as peopleLayer } from "@agent-access/client/effect";
-import { isOnThisComputer } from "@agent-kit/product/effect";
-import { runProduct, secretIn, serve } from "@agent-kit/product/effect/node";
 import { makeDockerSandbox } from "@levanify/harness-adapters/effect";
+import { isOnThisComputer } from "@miso-agent-stack/product/effect";
+import { runProduct, secretIn, serve } from "@miso-agent-stack/product/effect/node";
 import { Console, Effect, Layer, Redacted } from "effect";
 import { harnessApp } from "./app.ts";
 import { databaseLayer } from "./database.ts";

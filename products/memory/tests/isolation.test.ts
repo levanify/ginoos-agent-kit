@@ -1,5 +1,5 @@
 /** Who sees what, and that what was erased is gone. */
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fact, openTest, scripted } from "./helpers.js";
 

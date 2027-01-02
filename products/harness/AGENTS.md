@@ -60,7 +60,7 @@ What each file holds stands in `map` of `standard.json`.
 | The sandbox                               | `packages/harnesses/src/sandbox/`, `sandbox/`      | `packages/harnesses/test/sandbox/`                           |
 | An endpoint                               | `packages/server/src/app.ts`, `endpoints.ts`       | an example in `endpoints.test.ts` and in `test/failures`     |
 | Who may open what                         | `packages/server/src/people.ts`                    | `packages/server/test/endpoints.test.ts`, `people.test.ts`   |
-| Agent Kit and other products              | `packages/server/src/products.ts`                  | `packages/server/test/products.test.ts`                      |
+| Miso Agent Stack and other products              | `packages/server/src/products.ts`                  | `packages/server/test/products.test.ts`                      |
 | The database                              | a new step in `packages/server/src/database.ts`    | `packages/server/test/store.test.ts`, `store-contract.ts`    |
 | A setting of the server                   | `packages/server/src/main.ts`, `.env.example`      | `packages/server/test/main.test.ts`                          |
 | The browser client and its hooks          | `packages/client/src/`                             | `packages/server/test/client.test.ts`, `examples/chat/test/` |
@@ -72,7 +72,7 @@ What each file holds stands in `map` of `standard.json`.
 | `core` uses no other package of ours, `client` and `harnesses` only `core`, `server` not `client` | lint: `no-restricted-imports`                           |
 | `core` and `client` use web APIs only                                                             | lint: `no-nodejs-modules`                               |
 | Only `turn.ts` asks the policy. Only `process.ts` and `docker.ts` start programs                  | lint: `no-restricted-imports`                           |
-| Only `store.ts` writes conversations, and only `vault.ts` secrets                                 | lint: `no-restricted-imports` on `@agent-kit/database`  |
+| Only `store.ts` writes conversations, and only `vault.ts` secrets                                 | lint: `no-restricted-imports` on `@miso-agent-stack/database`  |
 | What is written because of what was read has a lock. Nothing else is waited for inside            | `store-contract.ts`, `store.test.ts` with calls at once |
 | Settings come from the environment in `main.ts` only                                              | lint: `effecttsgo/process-env`                          |
 | No `any`, no lost promise, no import cycle, no forgotten case                                     | lint, and `../../scripts/standard.mjs --prove`          |

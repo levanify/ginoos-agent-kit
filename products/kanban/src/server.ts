@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
 import { layer, layerJustMe, People } from "@agent-access/client/effect";
-import { runProduct, serve } from "@agent-kit/product/effect/node";
+import { runProduct, serve } from "@miso-agent-stack/product/effect/node";
 import { Clock, Console, Effect, Layer, Option, Redacted } from "effect";
 import { Boards } from "./boards.js";
 import { demoBoard } from "./demo.js";

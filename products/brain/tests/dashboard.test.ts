@@ -1,7 +1,7 @@
 /** Every page of the dashboard in a real browser, as people use it, with the real server behind it. */
 
 import { fileURLToPath } from "node:url";
-import { must } from "@agent-kit/testing";
+import { must } from "@miso-agent-stack/testing";
 import type { Page } from "playwright";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { browser } from "./browser.js";

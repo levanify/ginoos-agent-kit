@@ -1,4 +1,4 @@
-/** For Vitest: `tests` of `@agent-kit/testing/vitest` runs it before each file. */
+/** For Vitest: `tests` of `@miso-agent-stack/testing/vitest` runs it before each file. */
 import { afterAll, afterEach, inject, vi } from "vitest";
 import { guard } from "./guard.ts";
 

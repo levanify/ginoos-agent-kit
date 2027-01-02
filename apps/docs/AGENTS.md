@@ -1,8 +1,8 @@
-# Agent Kit documentation
+# Miso Agent Stack documentation
 
 [The guide at the top](../../AGENTS.md) holds here too: installing, checks, commits, releases, and when to stop and ask.
 
-The website about Agent Kit, for people who use it and for their agents. It says what is true now, in plain words.
+The website about Miso Agent Stack, for people who use it and for their agents. It says what is true now, in plain words.
 
 ```sh
 pnpm dev                            # look at a page while you write

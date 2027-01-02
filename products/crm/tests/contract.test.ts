@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkContract } from "@agent-kit/product/check";
+import { checkContract } from "@miso-agent-stack/product/check";
 import { test } from "vitest";
 import { REFUSALS } from "../src/client.ts";
 import { version } from "../src/version.ts";

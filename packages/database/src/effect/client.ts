@@ -23,20 +23,23 @@ export interface Begins {
   readonly as?: As | undefined;
   readonly isolation?: Isolation | undefined;
 }
-export const Beginning = Context.Reference<Begins>("@agent-kit/database/Beginning", {
+export const Beginning = Context.Reference<Begins>("@miso-agent-stack/database/Beginning", {
   defaultValue: () => ({}),
 });
 /** The transaction of promise code that the next one happens in. */
-export const Joining = Context.Reference<Connection | undefined>("@agent-kit/database/Joining", {
-  defaultValue: () => undefined,
-});
+export const Joining = Context.Reference<Connection | undefined>(
+  "@miso-agent-stack/database/Joining",
+  {
+    defaultValue: () => undefined,
+  },
+);
 
 /** Where new code in a transaction of promise code leaves what waits for the commit. */
 export interface Waits {
   readonly handle: Handle;
   readonly add: (work: Effect.Effect<void>) => void;
 }
-export const Outside = Context.Reference<Waits | undefined>("@agent-kit/database/Outside", {
+export const Outside = Context.Reference<Waits | undefined>("@miso-agent-stack/database/Outside", {
   defaultValue: () => undefined,
 });
 
@@ -233,7 +236,7 @@ export const clientOf = Effect.fnUntraced(function* (handle: Handle) {
   const known = clients.get(handle);
   if (known) return known;
   // A name of its own for each client: a transaction in one database can be inside one in another.
-  const level: Level = Context.Service(`@agent-kit/database/Transaction/${++named}`);
+  const level: Level = Context.Service(`@miso-agent-stack/database/Transaction/${++named}`);
   const shared: Shared = { asked: asking(handle.driver.longest), level };
   const client = yield* SqlClient.make({
     driver: "agent-kit",

@@ -1,7 +1,7 @@
 /** The server as it is built, with one organization in it, for the failure tests. They start it as a process of its own. */
 import { createHash, randomInt } from "node:crypto";
-import { until } from "@agent-kit/testing";
-import { ready } from "@agent-kit/testing/program";
+import { until } from "@miso-agent-stack/testing";
+import { ready } from "@miso-agent-stack/testing/program";
 import pg from "pg";
 
 const { PORT, DATABASE_URL, CALLERS } = process.env;

@@ -1,4 +1,4 @@
-import { freePort } from '@agent-kit/testing'
+import { freePort } from '@miso-agent-stack/testing'
 import { textOfBytes, unpackFiles } from '@office/ooxml'
 import { fileWorkers, joinedTypes, type Office } from '@office/server'
 import { expect, it } from 'vitest'

@@ -1,6 +1,6 @@
 /**
  * MCP without sessions: every message stands on its own, so any instance of a server can answer it. Effect's own
- * server keeps a session in memory for each protocol before 2026-07-28, and Agent Kit and many clients call
+ * server keeps a session in memory for each protocol before 2026-07-28, and Miso Agent Stack and many clients call
  * without one. Over HTTP and over standard input it is the same code.
  */
 import { type Cause, Effect, Exit, Schema } from "effect";

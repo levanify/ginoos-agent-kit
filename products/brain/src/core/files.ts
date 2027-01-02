@@ -1,7 +1,7 @@
 /**
  * Where the originals are kept, byte for byte: a folder, or any S3-compatible store. The database holds what they say.
  *
- * Not with `Files` of @agent-kit/database. That has no folder and no role of a machine in place of a key, and it finds an
+ * Not with `Files` of @miso-agent-stack/database. That has no folder and no role of a machine in place of a key, and it finds an
  * object only by a table of its own. Every file that is stored now would have to be moved first.
  */
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
