@@ -1,6 +1,7 @@
 import { giving, turnedInto, readAs, actions, type ActionName } from '@office/core'
 import { Result, Schema } from 'effect'
-import { freshId, printOfContent } from '../store/together/transaction.ts'
+import { freshId } from '../store/together/transaction.ts'
+import { printOfRequest } from './passwords.ts'
 
 const Handed = giving({
   changeId: Schema.optional(Schema.Unknown),
@@ -11,7 +12,7 @@ const Seen = turnedInto(Schema.String, (seen) => seen.split('.')[0])
 const Generation = turnedInto(Schema.String.check(Schema.isPattern(/^g\d+-/)), (id) => id.split('-')[0])
 function forThisFile(name: ActionName, { changeId, request: _request, seen: _seen, ...wish }: typeof Handed.Type) {
   const begun = name === 'create' ? Result.getOrUndefined(readAs(Generation, changeId)) : undefined
-  return begun === undefined ? {} : { changeId: `${begun}-${printOfContent({ name, changeId, wish })}` }
+  return begun === undefined ? {} : { changeId: `${begun}-${printOfRequest({ name, changeId, wish })}` }
 }
 export const paperwork: ReadonlySet<string> = new Set(['changeId', 'request'])
 export interface Called {
@@ -28,7 +29,7 @@ export function withPaperwork(name: ActionName, asked: unknown, generation: stri
     input: {
       ...(request === undefined ? {} : { request }),
       ...(isOurId
-        ? { changeId: `${generation}-${request === undefined ? freshId('x') : printOfContent({ name, handed })}` }
+        ? { changeId: `${generation}-${request === undefined ? freshId('x') : printOfRequest({ name, handed })}` }
         : {}),
       ...handed,
       ...forThisFile(name, handed),

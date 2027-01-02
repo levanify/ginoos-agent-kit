@@ -109,6 +109,19 @@ describe('a file that was signed before it came here', () => {
     },
     90_000,
   )
+  it('F10 lets nothing with a password wait for a person, so that the password is never stored', async () => {
+    const { id } = await arrives('spreadsheet'),
+      protect = { edit: 'protectSheet', sheet: 'Sheet1', on: true }
+    expect(await agent.tryEdit(id, [{ ...protect, password: 'harbour' }])).toMatchObject({
+      refused: 'not_allowed',
+      message: saying('we keep no password'),
+    })
+    expect(await agent.tryEdit(id, [protect])).toMatchObject({ status: 'waiting_for_approval' })
+    const kept = await its.place.database.ask(
+      "select asked ->> 'edits' as edits from approval where asked ->> 'id' = '" + id + "'",
+    )
+    expect(kept).toHaveLength(1)
+  }, 90_000)
   it('F10 lets a person end the signature in the editor, and until then no typed change gets in', async () => {
     const { id } = await arrives('spreadsheet'),
       type = (await joinedTypes(fontFolder)).find((t) => t.name === 'spreadsheet'),

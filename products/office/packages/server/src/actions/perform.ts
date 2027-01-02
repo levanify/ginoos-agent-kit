@@ -14,8 +14,9 @@ import { plan } from '../store/plan.ts'
 import { request } from '../store/request.ts'
 import type { DidBefore } from '../store/sent.ts'
 import { mayUseChangeId, sent, usedForSomethingElse } from '../store/sent.ts'
-import { freshId, printOfContent, type Entered } from '../store/together/transaction.ts'
+import { freshId, type Entered } from '../store/together/transaction.ts'
 import type { Answer, Call, Desk, Done, Ready } from './handler.ts'
+import { mayWait, printOfRequest } from './passwords.ts'
 import { Confirmations } from './confirmations.ts'
 import { waitingAgain, waitingFor } from './waiting.ts'
 
@@ -114,7 +115,7 @@ const carriedOut = Effect.fn('carriedOut')(function* (
   const { right } = desk.keeper.world,
     arrival = right.arrival()
   const open = openerFor(desk, caller.key),
-    print = printOfContent({ name, wish: ready.wish })
+    print = printOfRequest({ name, wish: ready.wish })
   const within = (carryOut: (work: Work, call: Call) => Effect.Effect<Answer | Refusal, Trouble>) =>
     desk.keeper.work(
       open,
@@ -260,8 +261,10 @@ const ask = Effect.fn('ask')(function* (
   print: string,
   needs: NeedsPerson,
   instead: Refusal | undefined,
-): Effect.fn.Return<Answer, Trouble> {
-  const id = freshId('p')
+): Effect.fn.Return<Answer | Refusal, Trouble> {
+  const id = freshId('p'),
+    no = mayWait(input)
+  if (no !== undefined) return no
   yield* work.tx.tell(approval.add, {
     id,
     request: call.request,
