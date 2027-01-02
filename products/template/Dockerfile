@@ -10,7 +10,8 @@ COPY packages/ packages/
 COPY products/access/package.json products/access/tsconfig.json products/access/
 COPY products/access/packages/client/ products/access/packages/client/
 COPY products/template/ products/template/
-RUN pnpm install --frozen-lockfile --filter "agent-notes..." && pnpm --filter "agent-notes^..." run build && \
+# ONE_PART: the packages that it uses are built below, and the others not at all.
+RUN ONE_PART=1 pnpm install --frozen-lockfile --filter "agent-notes..." && pnpm --filter "agent-notes^..." run build && \
     node scripts/deploy.mjs agent-notes /out
 
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
