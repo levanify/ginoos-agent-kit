@@ -10,6 +10,10 @@ export interface View {
 export const heard = (alias: string, muted: number): string =>
   `(${alias}.client_id is null or ${alias}.client_id::text <> all($${muted}::text[]))`;
 
+/** The opposite: only what they wrote. */
+export const hidden = (alias: string, muted: number): string =>
+  `(${alias}.client_id is not null and ${alias}.client_id::text = any($${muted}::text[]))`;
+
 /** The condition for rows of `alias`, given the numbers of the parameters that hold a View. */
 export const visible = (alias: string, spaces: number, muted: number): string =>
   `($${spaces}::text[] is null or ${alias}.space = any($${spaces}::text[])) and ${heard(alias, muted)}`;
